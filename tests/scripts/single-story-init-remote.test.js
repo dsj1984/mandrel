@@ -563,6 +563,40 @@ describe('single-story-init — early claim publication + rollback (Story #4620)
     assert.deepEqual(provider.transitions, ['agent::blocked']);
   });
 
+  for (const [name, getParentIssue, listings] of [
+    ['has no parent', async () => null, 0],
+    [
+      'could not be looked up',
+      async () => {
+        throw new Error('HTTP 502');
+      },
+      1,
+    ],
+  ]) {
+    it(`lists the open Epics ${listings} time(s) when the parent ${name}`, async () => {
+      const provider = recordingProvider();
+      let listed = 0;
+      Object.assign(provider, {
+        getParentIssue,
+        listTicketsByLabel: async () => {
+          listed += 1;
+          return [];
+        },
+      });
+      const { success } = await runSingleStoryInit(
+        baseArgs(provider, {
+          injectedProvisionWorktree: async () => ({
+            workCwd: '/tmp/wt',
+            worktreeCreated: true,
+            installStatus: { status: 'skipped', reason: 'test' },
+          }),
+        }),
+      );
+      assert.equal(success, true);
+      assert.equal(listed, listings);
+    });
+  }
+
   it('on the happy path flips agent::executing before provisioning and does not roll back', async () => {
     const provider = recordingProvider();
     provider.getTicket = async () => ({
@@ -672,7 +706,7 @@ describe('composeStoryInitResult — board-sync summary (Story #5784)', () => {
       storyBranch: 'story-5784',
       baseBranch: 'main',
       config: { project: { baseBranch: 'main' }, delivery: { routing } },
-      story: { title: 't' },
+      story: { title: 'feat: Start the Story (refs #5784)' },
       runtime: { worktreeEnabled: true },
       workCwd: '/tmp/wt',
       worktreeCreated: true,
@@ -685,10 +719,9 @@ describe('composeStoryInitResult — board-sync summary (Story #5784)', () => {
 
   it('carries the Story-start title on the stdout line, null when off or dry', () => {
     const { result, summary } = compose(null);
-    const command =
-      'node .agents/scripts/session-title.js --event deliver --ids 5784';
-    assert.equal(summary.sessionTitle, command);
-    assert.equal(result.sessionTitle, command);
+    const title = { title: '◑ #5784: Start the Story', apply: true };
+    assert.deepEqual(summary.sessionTitle, title);
+    assert.deepEqual(result.sessionTitle, title);
     assert.equal(
       compose(null, { routing: { sessionTitles: false } }).summary.sessionTitle,
       null,

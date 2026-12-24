@@ -1584,6 +1584,7 @@ describe('runSingleStoryClose orchestration', () => {
     assert.equal(result.pushed, true);
     assert.equal(result.pushOutcome, 'skipped-already-at-head');
     assert.equal(terminal.pushOutcome, 'skipped-already-at-head');
+    assert.equal(terminal.sessionTitle.title, '◕ #9: At tip');
   });
 
   it('throws when a validation gate fails', async (t) => {
@@ -1785,6 +1786,7 @@ describe('runSingleStoryClose orchestration', () => {
 
     assert.equal(success, false);
     assert.equal(terminal.status, 'pending');
+    assert.equal(terminal.sessionTitle.title, '◕ #5377: x');
     assert.equal(terminal.phase, 'close-validation');
     assert.equal(
       terminal.nextCommand,
@@ -1963,106 +1965,109 @@ describe('runSingleStoryClose orchestration', () => {
     );
   });
 
-  it('routes the label flip through transitionTicketState so ColumnSync attempts a Projects v2 mutation', async (t) => {
-    // Regression guard. The pre-fix path called
-    // `provider.updateTicket({ labels })` directly, which skipped
-    // `syncProjectStatusColumn` and left the GitHub Projects board on
-    // the Story's prior status column for the entire run. This test
-    // pins the contract by asserting that ColumnSync's GraphQL
-    // surface is touched on the close flip. The close flip
-    // targets `agent::closing` (→ `In Progress` column), not
-    // `agent::done`; the `Done` column flip happens at confirm-merge.
-    const gh = makeFakeGh((args) => {
-      if (args[1] === 'list') return [];
-      if (args[1] === 'create') {
-        return 'https://github.com/owner/repo/pull/2717\n';
+  for (const [from, writes] of [
+    ['agent::blocked', 1],
+    ['agent::executing', 0],
+  ]) {
+    it(`the closing flip from ${from} sends ${writes} board write(s)`, async (t) => {
+      // The flip goes through `transitionTicketState`, so a column change
+      // (On Hold to In Progress) reaches the board; executing to closing keeps
+      // the column and sends the board nothing at all.
+      const gh = makeFakeGh((args) => {
+        if (args[1] === 'list') return [];
+        if (args[1] === 'create') {
+          return 'https://github.com/owner/repo/pull/2717\n';
+        }
+        if (args[1] === 'merge') return 'ok';
+        throw new Error(`unexpected gh: ${args.join(' ')}`);
+      });
+      t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
+      mockCloseValidation(t, defaultCloseValidationMock());
+      t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
+
+      const graphqlCalls = [];
+      const base = makeFakeProvider({
+        initialStory: {
+          id: 2717,
+          state: 'open',
+          title: 'Column sync regression',
+          labels: [from],
+        },
+      });
+      const provider = {
+        ...base,
+        projectNumber: 1,
+        owner: 'owner',
+        repo: 'repo',
+        async graphql(query, vars) {
+          graphqlCalls.push({ query, vars });
+          if (query.includes('viewer {')) {
+            return {
+              viewer: {
+                projectV2: {
+                  id: 'PROJ',
+                  field: {
+                    id: 'FIELD',
+                    options: [
+                      { id: 'opt-done', name: 'Done' },
+                      { id: 'opt-inprog', name: 'In Progress' },
+                    ],
+                  },
+                },
+              },
+            };
+          }
+          if (query.includes('projectItems(first')) {
+            return {
+              repository: {
+                issue: {
+                  projectItems: {
+                    nodes: [{ id: 'ITEM-1', project: { id: 'PROJ' } }],
+                  },
+                },
+              },
+            };
+          }
+          if (query.includes('updateProjectV2ItemFieldValue')) {
+            return {
+              updateProjectV2ItemFieldValue: {
+                projectV2Item: { id: vars.itemId },
+              },
+            };
+          }
+          return {};
+        },
+      };
+
+      const { runSingleStoryClose } = await import(
+        `${SUT_URL}?t=column-sync-${writes}`
+      );
+      const { success } = await runSingleStoryClose({
+        storyId: 2717,
+        cwd: '/repo',
+        skipValidation: true,
+        skipSync: true,
+        waitForMerge: false,
+        injectedProvider: provider,
+        injectedConfig: fakeConfig(),
+        injectedRunCodeReview: noopReview(),
+        injectedGh: gh,
+      });
+
+      assert.equal(success, true);
+      const mutations = graphqlCalls.filter((c) =>
+        c.query.includes('updateProjectV2ItemFieldValue'),
+      );
+      assert.equal(mutations.length, writes);
+      if (writes === 0) {
+        assert.deepEqual(graphqlCalls, []);
+        return;
       }
-      if (args[1] === 'merge') return 'ok';
-      throw new Error(`unexpected gh: ${args.join(' ')}`);
+      assert.equal(mutations[0].vars.optionId, 'opt-inprog');
+      assert.equal(mutations[0].vars.itemId, 'ITEM-1');
+      assert.equal(mutations[0].vars.projectId, 'PROJ');
     });
-    t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
-    mockCloseValidation(t, defaultCloseValidationMock());
-    t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
-
-    const graphqlCalls = [];
-    const base = makeFakeProvider({
-      initialStory: {
-        id: 2717,
-        state: 'open',
-        title: 'Column sync regression',
-        labels: ['agent::executing'],
-      },
-    });
-    const provider = {
-      ...base,
-      projectNumber: 1,
-      owner: 'owner',
-      repo: 'repo',
-      async graphql(query, vars) {
-        graphqlCalls.push({ query, vars });
-        if (query.includes('viewer {')) {
-          return {
-            viewer: {
-              projectV2: {
-                id: 'PROJ',
-                field: {
-                  id: 'FIELD',
-                  options: [
-                    { id: 'opt-done', name: 'Done' },
-                    { id: 'opt-inprog', name: 'In Progress' },
-                  ],
-                },
-              },
-            },
-          };
-        }
-        if (query.includes('projectItems(first')) {
-          return {
-            repository: {
-              issue: {
-                projectItems: {
-                  nodes: [{ id: 'ITEM-1', project: { id: 'PROJ' } }],
-                },
-              },
-            },
-          };
-        }
-        if (query.includes('updateProjectV2ItemFieldValue')) {
-          return {
-            updateProjectV2ItemFieldValue: {
-              projectV2Item: { id: vars.itemId },
-            },
-          };
-        }
-        return {};
-      },
-    };
-
-    const { runSingleStoryClose } = await import(`${SUT_URL}?t=column-sync`);
-    const { success } = await runSingleStoryClose({
-      storyId: 2717,
-      cwd: '/repo',
-      skipValidation: true,
-      skipSync: true,
-      waitForMerge: false,
-      injectedProvider: provider,
-      injectedConfig: fakeConfig(),
-      injectedRunCodeReview: noopReview(),
-      injectedGh: gh,
-    });
-
-    assert.equal(success, true);
-    const mutation = graphqlCalls.find((c) =>
-      c.query.includes('updateProjectV2ItemFieldValue'),
-    );
-    assert.ok(
-      mutation,
-      'ColumnSync must issue the updateProjectV2ItemFieldValue mutation when the Story flips to agent::closing',
-    );
-    assert.equal(mutation.vars.optionId, 'opt-inprog');
-    assert.equal(mutation.vars.itemId, 'ITEM-1');
-    assert.equal(mutation.vars.projectId, 'PROJ');
-  });
+  }
 
   it('swallows updateTicket failures so the run still returns success', async (t) => {
     const gh = makeFakeGh((args) => {
@@ -2576,7 +2581,6 @@ describe('runSingleStoryClose — the lease is held until the merge confirms (St
             config: args.config,
           });
           return {
-            statusResync: true,
             worktreeReap: true,
             refCleanup: true,
             baseFastForward: true,
@@ -2680,6 +2684,10 @@ describe('runSingleStoryClose — the lease is held until the merge confirms (St
     });
 
     assert.equal(terminal.status, 'blocked');
+    assert.equal(
+      terminal.sessionTitle.title,
+      '⊗ #4861: blocked but still owned',
+    );
     assert.deepEqual(
       releaseCalls,
       [],
@@ -2785,7 +2793,6 @@ describe('runSingleStoryClose — the lease is held until the merge confirms (St
       terminal: 'landed',
       action: 'done',
       tail: {
-        statusResync: true,
         worktreeReap: true,
         refCleanup: true,
         baseFastForward: true,
@@ -3039,7 +3046,6 @@ describe('runSingleStoryClose — the lease is held until the merge confirms (St
       terminal: 'landed',
       action: 'done',
       tail: {
-        statusResync: true,
         worktreeReap: true,
         refCleanup: true,
         baseFastForward: true,
@@ -3159,7 +3165,6 @@ describe('runSingleStoryClose — the lease is held until the merge confirms (St
       terminal: 'landed',
       action: 'done',
       tail: {
-        statusResync: true,
         worktreeReap: true,
         refCleanup: true,
         baseFastForward: true,
@@ -3854,7 +3859,6 @@ describe('runSingleStoryClose — the REST transport (Story #5793)', () => {
     t.mock.module(POST_LAND_URL, {
       namedExports: {
         runPostLandTail: async () => ({
-          statusResync: true,
           worktreeReap: true,
           refCleanup: true,
           baseFastForward: true,

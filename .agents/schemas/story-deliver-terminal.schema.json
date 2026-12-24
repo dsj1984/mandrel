@@ -96,7 +96,6 @@
       "type": ["object", "null"],
       "description": "Per-step outcomes of the post-land tail. Deliberately per-step booleans rather than one aggregate success bit: the worktree-reap defect this repo fixed existed precisely because a phase reported an outcome it never checked, and an aggregate invites that class of bug back. A false here degrades the report, never the land.",
       "required": [
-        "statusResync",
         "worktreeReap",
         "refCleanup",
         "baseFastForward",
@@ -109,7 +108,6 @@
           "type": "boolean",
           "description": "The merged PR carries a verification-results review record: close's own post (details.reviewRecord already-recorded), the handoff deposit matching the merged head posted at land (posted-from-deposit), or an Unreviewed marker (unreviewed-no-deposit | unreviewed-stale-deposit). A tail run without a PR number reports true with no-pr. Only a failed read or post reports false, and like every tail step that degrades the report, never the land."
         },
-        "statusResync": { "type": "boolean" },
         "worktreeReap": {
           "type": "boolean",
           "description": "Story #5533 — the Story worktree was reaped. Worktree lifetime is Story lifetime: the close pipeline no longer reaps, so a pending, blocked or failed close keeps its working copy, and this step — run under the post-land lock BEFORE refCleanup, because git branch -D refuses a branch a live worktree holds — is the one place it is removed. Nothing to reap, or delivery.worktreeIsolation.reapOnSuccess false, reports true (details.worktreeReap says which); a refused reap (a dirty tree) reports false, and like every tail step that degrades the report, never the land."
@@ -334,9 +332,14 @@
       "additionalProperties": false
     },
     "sessionTitle": {
-      "type": ["string", "null"],
-      "minLength": 1,
-      "description": "The session-title.js command a close or confirm-merge ending owes the session: --event delivered for landed, landing for pending or failed, blocked for blocked, each over the Story id; null for escalated and whenever delivery.routing.sessionTitles is false. Absent on an envelope deliver-light emits. Run a non-null one and apply what it prints (runbooks/session-titles.md)."
+      "type": ["object", "null"],
+      "required": ["title", "apply"],
+      "properties": {
+        "title": { "type": "string", "minLength": 1 },
+        "apply": { "const": true }
+      },
+      "additionalProperties": false,
+      "description": "The finished session title of this close or confirm-merge ending: delivered for landed, landing for pending or failed, blocked for blocked, each over the Story id and, when it was read, the Story title; null for escalated and whenever delivery.routing.sessionTitles is false. Absent on an envelope deliver-light emits. Apply a non-null one (runbooks/session-titles.md)."
     },
     "nextActions": {
       "type": "array",

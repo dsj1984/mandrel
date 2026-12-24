@@ -1,10 +1,7 @@
 /**
- * lib/orchestration/ticketing/transition.js — Single-ticket state mutators:
- * state-label transitions and tasklist checkbox toggling.
- *
- * A leaf module: the upward cascade lives in `bulk.js` and `state.js` injects
- * it via {@link registerCascadeRunner}, so both depend downward on this file
- * without a cycle.
+ * lib/orchestration/ticketing/transition.js — the single-ticket state-label
+ * transition. It touches that ticket only; a container Epic follows its
+ * children through `epic-rollup.js`.
  */
 
 import { Logger } from '../../Logger.js';
@@ -16,25 +13,8 @@ import {
   emitRuntimeFriction,
   RUNTIME_FRICTION_CATEGORIES,
 } from '../../observability/runtime-friction.js';
-import { ColumnSync } from '../column-sync.js';
-import { ALL_STATES, STATE_LABELS } from './reads.js';
-
-/**
- * Injected upward-cascade runner; a no-op until `state.js` registers the real
- * one at module load, so this module is safe to use in isolation.
- *
- * @type {(provider: object, ticketId: number, opts: object) => Promise<void>}
- */
-let _runUpwardCascade = async () => {};
-
-/**
- * @param {(provider: object, ticketId: number, opts: object) => Promise<void>} runner
- */
-export function registerCascadeRunner(runner) {
-  if (typeof runner === 'function') {
-    _runUpwardCascade = runner;
-  }
-}
+import { ColumnSync, columnUnchanged } from '../column-sync.js';
+import { ALL_STATES, LABEL_MERGE_MAX_AGE_MS, STATE_LABELS } from './reads.js';
 
 /**
  * Injected default notifier for the blocked-Story alert; `null` until
@@ -79,7 +59,9 @@ async function loadTicketSnapshot(provider, opts, ticketId) {
   if (opts.ticketSnapshot) return opts.ticketSnapshot;
   if (typeof provider.getTicket !== 'function') return null;
   try {
-    return await provider.getTicket(ticketId);
+    return await provider.getTicket(ticketId, {
+      maxAgeMs: LABEL_MERGE_MAX_AGE_MS,
+    });
   } catch (err) {
     Logger.debug(
       `[Ticketing] fromState lookup failed for #${ticketId}: ${err.message ?? err}`,
@@ -93,7 +75,11 @@ const BOARD_SYNC_REMEDIES = Object.freeze({
   'not-on-project': 'node .agents/scripts/board-backfill.js',
 });
 
-const SILENT_BOARD_SKIPS = new Set(['no-project', 'graphql-blocked']);
+const SILENT_BOARD_SKIPS = new Set([
+  'no-project',
+  'graphql-blocked',
+  'same-column',
+]);
 
 /** Warns on every flip, never latched: agents read the flip's own output. */
 function reportBoardSync(ticketId, newState, boardSync) {
@@ -122,8 +108,9 @@ function columnSyncFor(provider, _makeColumnSync, config) {
 }
 
 /**
- * Mirror the new state onto the Projects v2 Status column. Best-effort: a
- * board failure never blocks the label transition; the outcome is returned.
+ * Mirror the new state onto the Projects v2 Status column, unless the label
+ * change keeps the column. Best-effort: a board failure never blocks the label
+ * transition; the outcome is returned.
  * An injected `_makeColumnSync` bypasses the registry.
  *
  * @param {(opts: object) => { sync: (id: number, labels: string[]) => Promise<object> }} [_makeColumnSync]
@@ -133,9 +120,12 @@ async function syncProjectStatusColumn(
   provider,
   ticketId,
   newState,
-  _makeColumnSync,
-  config,
+  priorLabels,
+  { _makeColumnSync, config },
 ) {
+  if (columnUnchanged(priorLabels, newState)) {
+    return { status: 'skipped', reason: 'same-column' };
+  }
   try {
     const sync = columnSyncFor(provider, _makeColumnSync, config);
     return await sync.sync(ticketId, [newState]);
@@ -203,12 +193,11 @@ async function emitBlockedFriction(ticketId, newState, opts) {
  * @param {import('../../ITicketingProvider.js').ITicketingProvider} provider
  * @param {number} ticketId
  * @param {string} newState - Must be one of STATE_LABELS.
- * @param {{ notify?: Function, cascade?: boolean, ticketSnapshot?: object, block?: { reason?: string, phase?: string, resume?: string, prUrl?: string }, _makeColumnSync?: Function, _runBlockedCommand?: Function }} [opts]
+ * @param {{ notify?: Function, ticketSnapshot?: object, block?: { reason?: string, phase?: string, resume?: string, prUrl?: string }, _makeColumnSync?: Function, _runBlockedCommand?: Function }} [opts]
  *   A Story entering `agent::blocked` always alerts, through `notify` or the
  *   registered default, described by `block`, and runs
  *   `github.notifications.blockedCommand` (`_runBlockedCommand` is its test
  *   seam). No other transition notifies.
- *   `cascade: false` suppresses the upward parent cascade.
  *   `ticketSnapshot` is a pre-fetched ticket that saves the `fromState` read
  *   and the provider's label-merge read. `_makeColumnSync` is a test seam.
  * @returns {Promise<{ boardSync: { status: string, reason?: string, column?: string, detail?: string } }>}
@@ -249,18 +238,10 @@ export async function transitionTicketState(
     provider,
     ticketId,
     newState,
-    opts._makeColumnSync,
-    opts.config,
+    priorLabels,
+    opts,
   );
   reportBoardSync(ticketId, newState, boardSync);
-
-  // Every transition re-derives parent state from children (not just `done`),
-  // keeping the board accurate when work starts or a child blocks.
-  if (opts.cascade !== false) {
-    await _runUpwardCascade(provider, ticketId, {
-      notify: opts.notify,
-    });
-  }
 
   await notifyTransition(provider, ticketId, {
     opts,
@@ -269,34 +250,4 @@ export async function transitionTicketState(
     newState,
   });
   return { boardSync };
-}
-
-/**
- * Toggle `- [ ] #N` ↔ `- [x] #N` in the parent's body.
- *
- * @param {import('../../ITicketingProvider.js').ITicketingProvider} provider
- * @param {{ checked: boolean }} opts
- */
-export async function toggleTasklistCheckbox(
-  provider,
-  ticketId,
-  subIssueId,
-  { checked },
-) {
-  const ticket = await provider.getTicket(ticketId);
-  const body = ticket.body || '';
-
-  if (!body.includes(`#${subIssueId}`)) {
-    return;
-  }
-
-  const [from, to] = checked ? ['\\s*', 'x'] : ['[xX]', ' '];
-  const box = new RegExp(`-\\s*\\[${from}\\]\\s+#${subIssueId}\\b`, 'g');
-  const newBody = body.replace(box, `- [${to}] #${subIssueId}`);
-
-  if (newBody !== body) {
-    await provider.updateTicket(ticketId, {
-      body: newBody,
-    });
-  }
 }

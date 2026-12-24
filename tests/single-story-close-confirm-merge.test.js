@@ -84,9 +84,7 @@ import { makeRestPullRequest } from './helpers/rest-pull-request.js';
 /**
  * Fake ticketing provider mirroring the minimal surface the sibling suites
  * rely on: `getTicket` / `updateTicket` for the label flip, `postComment` for
- * the friction comment. No `getTicketDependencies` / `getSubTickets` means
- * the upward-cascade guard in `transitionTicketState` no-ops (best-effort,
- * matching the established fake-provider contract).
+ * the friction comment.
  */
 function makeFakeProvider({
   initialStory = {
@@ -195,7 +193,6 @@ function phaseArgs(overrides = {}) {
     sleepFn: async () => {},
     nowMsFn: makeClock(0),
     runPostLandTailFn: async () => ({
-      statusResync: true,
       worktreeReap: true,
       refCleanup: true,
       baseFastForward: true,
@@ -234,7 +231,6 @@ describe('merge wait — the confirmed path', () => {
         runPostLandTailFn: async (args) => {
           tailArgs = args;
           return {
-            statusResync: true,
             worktreeReap: true,
             refCleanup: true,
             baseFastForward: true,
@@ -2096,7 +2092,6 @@ describe('Story #4681 — local branch-delete failure never blocks a landed merg
         runPostLandTailFn: async (args) => {
           tailCalls.push(args);
           return {
-            statusResync: true,
             worktreeReap: true,
             refCleanup: true,
             baseFastForward: true,
@@ -2909,7 +2904,6 @@ describe('runConfirmMergePhase — in-poll advisory disarm (Story #5096)', () =>
 
 describe('merge wait — decisions made once (Story #5383)', () => {
   const TAIL_OK = async () => ({
-    statusResync: true,
     worktreeReap: true,
     refCleanup: true,
     baseFastForward: true,

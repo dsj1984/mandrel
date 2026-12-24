@@ -668,25 +668,29 @@ describe('plan-context stdout purity (Story #2278 discipline)', () => {
       });
       return JSON.parse(captured.trim()).sessionTitle;
     };
-    const cmd = 'node .agents/scripts/session-title.js --event';
-    assert.equal(
+    const titled = (title) => ({ title, apply: true });
+    assert.deepEqual(
       await titleFor({
         mode: 'seed',
         seedText: 'Add a --json flag to `doctor`',
       }),
-      `${cmd} plan-seed --summary "Add a json flag to doctor"`,
+      titled('○ Add a --json flag to `doctor`'),
     );
-    assert.equal(
+    assert.deepEqual(
       await titleFor({
         mode: 'seed-file',
         seedFilePath: 'temp/notes/big_idea-v2.md',
         seedFileContent: ONE_PAGER,
       }),
-      `${cmd} plan-seed --summary "big idea v2"`,
+      titled('○ big idea v2'),
     );
-    assert.equal(
+    assert.deepEqual(
       await titleFor({ mode: 'tickets', ticketIds: [4525, 4526] }),
-      `${cmd} plan-ticket --ids 4525,4526`,
+      titled('○ #4525 #4526: Source ticket'),
+    );
+    assert.deepEqual(
+      await titleFor({ mode: 'amends', amendsId: 4525 }),
+      titled('○ #4525: Source ticket'),
     );
     assert.equal(
       await titleFor(

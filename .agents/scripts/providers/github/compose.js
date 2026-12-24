@@ -36,22 +36,11 @@ export function composeGateways(provider) {
     classifyGithubError,
     restFallback: createSubIssueRestFallback({ ...ghDeps, cache: p._cache }),
   });
-  p.comments = new CommentGateway({
-    ...ghDeps,
-    hooks: { invalidateTicket: (id) => p.invalidateTicket(id) },
-  });
+  p.comments = new CommentGateway(ghDeps);
   p.labels = new LabelGateway(ghDeps);
   p.branchProtection = new BranchProtectionGateway(ghDeps);
   p.mergeMethods = new MergeMethodsGateway(ghDeps);
-  p.issues = new IssuesGateway({
-    ...ghDeps,
-    hooks: {
-      getTicket: (id, o) => p.getTicket(id, o),
-      getTickets: (id) => p.getTickets(id),
-      getNativeSubIssues: (n, id) => p.subIssues.getNativeSubIssues(n, id),
-      primeTicketCache: (t) => p.primeTicketCache(t),
-    },
-  });
+  p.issues = new IssuesGateway(ghDeps);
 
   p._ctx = {
     owner: p.owner,

@@ -89,11 +89,7 @@ const DELEGATIONS = [
   ['getParentIssue', 'issues.getParentIssue'],
   ['getEpic', 'issues.getEpic'],
   ['branchExists', 'issues.branchExists'],
-  ['getSubTickets', 'issues.getSubTickets'],
-  ['_getReferencedChildren', 'issues._getReferencedChildren'],
-  ['getTickets', 'tickets.getTickets'],
   ['getTicket', 'tickets.getTicket'],
-  ['getTicketDependencies', 'tickets.getTicketDependencies'],
   ['createIssue', 'tickets.createIssue'],
   ['updateTicket', 'tickets.updateTicket'],
   ['_applyLabelMutations', 'tickets._applyLabelMutations'],
@@ -122,17 +118,8 @@ for (const [name, target] of DELEGATIONS) {
   };
 }
 
-GitHubProvider.prototype.primeTicketCache = function (t) {
-  this.tickets.primeTicketCache(t);
-};
-GitHubProvider.prototype.invalidateTicket = function (id) {
-  this.tickets.invalidateTicket(id);
-};
 GitHubProvider.prototype._normalizeLabelListResult = function (r) {
   return this.labels._normalizeLabelListResult(r);
-};
-GitHubProvider.prototype._getChecklistChildren = function (body) {
-  return this.issues._getChecklistChildren(body);
 };
 GitHubProvider.prototype._updateLabels = function (id, mutations, hasOther) {
   return this._applyLabelMutations(id, mutations, hasOther);

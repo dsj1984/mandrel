@@ -1,7 +1,4 @@
-import {
-  parseFooterBlockedByIds,
-  parseFooterBlocksIds,
-} from './story-body/footer-block.js';
+import { parseFooterBlockedByIds } from './story-body/footer-block.js';
 
 /**
  * Footer-scoped and strict: only a standalone `blocked by #N` line in the
@@ -10,15 +7,6 @@ import {
  */
 export function parseBlockedBy(body) {
   return parseFooterBlockedByIds(body);
-}
-
-/**
- * Footer-scoped like `parseBlockedBy`: only a standalone `blocks #N` line in
- * the `---` footer declares a parent, because the cascade marks that parent
- * `agent::done`.
- */
-export function parseBlocks(body) {
-  return parseFooterBlocksIds(body);
 }
 
 /**

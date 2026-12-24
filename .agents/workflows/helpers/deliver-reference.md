@@ -262,7 +262,8 @@ sub-agent per lens, all in one turn.
 - The parent lookup resolves the native parent edge in **one** call
   (`getParentIssue`), falling back to a `type::epic` scan for a child linked by
   checklist alone. An authoritative "no parent" narrows that scan to Epics
-  whose body checklist names the Story (no per-Epic native read); only a
+  whose body checklist names the Story (no per-Epic native read), and at init
+  it ends the rollup with no scan: landing still finds such an Epic. Only a
   degraded lookup reads every scanned Epic's native children. Children are the body checklist **union** the native
   sub-issue edges — the same reader `/mandrel-deliver`'s expansion uses.
 - A checklist row citing an id that resolves to nothing is **dropped with a
@@ -279,7 +280,7 @@ sub-agent per lens, all in one turn.
 | **Per-Story (always)** | Gates, branch discipline, close-and-land | `deliver-story` / `single-story-close` |
 | **Per-Story (handoff)** | `verify[]` entries · `acceptance[]` judged by a fresh reviewer | `story-handoff.js` + `acceptance-check.js` |
 | **Per-Story (derived level)** | Review depth | `review-depth.js` + `code-review.js` |
-| **Per-Story land tail** | Status resync · Epic rollup · ref cleanup · base fast-forward | `single-story-close/phases/post-land.js` (in-process, per-step reported) |
+| **Per-Story land tail** | Epic rollup · ref cleanup · base fast-forward | `single-story-close/phases/post-land.js` (in-process, per-step reported) |
 
 ## Async merge-confirm mode (`delivery.mergeWatch.mode: "async"`)
 

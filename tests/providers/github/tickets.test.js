@@ -1,8 +1,8 @@
 /**
  * Unit tests for `.agents/scripts/providers/github/tickets.js`.
  *
- * Covers ticket CRUD (create / get / list / update) plus cache priming
- * semantics. Uses a fake gh-exec facade so no subprocess fires; the test
+ * Covers ticket CRUD (create / get / update) plus what each write and each
+ * overlapping read does to the ticket cache. Uses a fake gh-exec facade so no subprocess fires; the test
  * routes on the `[method, endpoint]` shape produced by `gh.api(...)`.
  */
 
@@ -10,6 +10,8 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+
+import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..', '..', '..');
@@ -26,6 +28,26 @@ const cacheMod = await import(
 );
 const ghExecMod = await import(
   pathToFileURL(path.join(ROOT, '.agents', 'scripts', 'lib', 'gh-exec.js')).href
+);
+
+const { acquireLease } = await import(
+  pathToFileURL(
+    path.join(ROOT, '.agents/scripts/lib/orchestration/ticket-lease.js'),
+  ).href
+);
+
+const { transitionTicketState } = await import(
+  pathToFileURL(
+    path.join(
+      ROOT,
+      '.agents/scripts/lib/orchestration/ticketing/transition.js',
+    ),
+  ).href
+);
+const { confirmStoryMerged } = await import(
+  pathToFileURL(
+    path.join(ROOT, '.agents/scripts/lib/single-story/confirm-merge.js'),
+  ).href
 );
 
 const { TicketGateway } = ticketsMod;
@@ -135,160 +157,6 @@ describe('providers/github/tickets.js — TicketGateway', () => {
     await gateway.getTicket(7);
     await gateway.getTicket(7, { fresh: true });
     assert.equal(gh.__exec.calls.length, 2);
-  });
-
-  it('getTickets: searches server-side and post-filters by Epic body reference', async () => {
-    const gh = makeFakeGh({
-      'GET /search/issues': {
-        status: 200,
-        json: {
-          total_count: 3,
-          items: [
-            {
-              number: 100,
-              id: 1000,
-              title: 'in-scope',
-              body: 'Epic: #10',
-              labels: [{ name: 'type::task' }],
-              state: 'open',
-            },
-            {
-              // Search tokenization false positive — the regex post-filter
-              // must drop it (#10 must not match #101).
-              number: 101,
-              id: 1010,
-              title: 'wrong-epic',
-              body: 'Epic: #101',
-              labels: [{ name: 'type::task' }],
-              state: 'open',
-            },
-            {
-              number: 102,
-              id: 1020,
-              title: 'a-pr',
-              body: 'Epic: #10',
-              labels: [],
-              state: 'open',
-              pull_request: { url: 'pr' },
-            },
-          ],
-        },
-      },
-    });
-    const gateway = new TicketGateway({ gh, owner: 'o', repo: 'r' });
-    const tickets = await gateway.getTickets(10);
-    assert.equal(tickets.length, 1);
-    assert.equal(tickets[0].id, 100);
-    // Search path only: two search queries (Epic + parent), no repo-wide list.
-    const endpoints = gh.__exec.calls.map((c) => c.args[3]);
-    assert.ok(endpoints.every((e) => e.startsWith('/search/issues?')));
-    assert.equal(endpoints.length, 2);
-  });
-
-  it('getTickets: dedupes issues matched by both Epic and parent queries', async () => {
-    const issue = {
-      number: 200,
-      id: 2000,
-      title: 'both-refs',
-      body: 'parent: #10\nEpic: #10',
-      labels: [],
-      state: 'open',
-    };
-    const gh = makeFakeGh({
-      'GET /search/issues': {
-        status: 200,
-        json: { total_count: 1, items: [issue] },
-      },
-    });
-    const gateway = new TicketGateway({ gh, owner: 'o', repo: 'r' });
-    const tickets = await gateway.getTickets(10);
-    assert.equal(tickets.length, 1);
-    assert.equal(tickets[0].id, 200);
-  });
-
-  it('getTickets: falls back to the repo-wide listing when search fails', async () => {
-    const gh = makeFakeGh({
-      'GET /search/issues': { status: 422 },
-      'GET /repos/o/r/issues': {
-        status: 200,
-        json: [
-          {
-            number: 300,
-            id: 3000,
-            title: 'via-fallback',
-            body: 'Epic: #10',
-            labels: [],
-            state: 'open',
-          },
-        ],
-      },
-    });
-    const gateway = new TicketGateway({ gh, owner: 'o', repo: 'r' });
-    const tickets = await gateway.getTickets(10);
-    assert.equal(tickets.length, 1);
-    assert.equal(tickets[0].id, 300);
-  });
-
-  it('getTickets: memoizes per epic+filters and clears the memo on writes', async () => {
-    const gh = makeFakeGh({
-      'GET /search/issues': {
-        status: 200,
-        json: {
-          total_count: 1,
-          items: [
-            {
-              number: 400,
-              id: 4000,
-              title: 'memoized',
-              body: 'Epic: #10',
-              labels: [],
-              state: 'open',
-            },
-          ],
-        },
-      },
-      'POST /repos/o/r/issues': {
-        status: 201,
-        json: { number: 401, id: 4010, node_id: 'n401', html_url: 'u' },
-      },
-    });
-    const gateway = new TicketGateway({ gh, owner: 'o', repo: 'r' });
-    await gateway.getTickets(10);
-    const callsAfterFirst = gh.__exec.calls.length;
-    const second = await gateway.getTickets(10);
-    assert.equal(second.length, 1);
-    assert.equal(gh.__exec.calls.length, callsAfterFirst);
-    await gateway.getTickets(10, { state: 'open' });
-    assert.ok(gh.__exec.calls.length > callsAfterFirst);
-    const callsBeforeWrite = gh.__exec.calls.length;
-    await gateway.createIssue({ title: 't', body: 'b' });
-    await gateway.getTickets(10);
-    assert.ok(gh.__exec.calls.length > callsBeforeWrite + 1);
-  });
-
-  it('getTicketDependencies: parses blocks/blocked-by from body', async () => {
-    const gh = makeFakeGh({
-      'GET /issues/55': {
-        status: 200,
-        json: {
-          number: 55,
-          id: 550,
-          node_id: 'node_55',
-          title: 'T55',
-          // `blockedBy` is footer-scoped: only a `blocked by #N`
-          // line inside the `---` footer block declares an edge; the
-          // `blocks #N` parent edge is footer-scoped the same way.
-          body: 'blocks #30\n\n---\nblocked by #10\nblocks #20',
-          labels: [],
-          assignees: [],
-          state: 'open',
-        },
-      },
-    });
-    const gateway = new TicketGateway({ gh, owner: 'o', repo: 'r' });
-    const deps = await gateway.getTicketDependencies(55);
-    assert.ok(deps.blockedBy.includes(10));
-    assert.deepEqual(deps.blocks, [20]);
   });
 
   it('createIssue: POSTs a bare body (no parent footer), surfaces nodeId, and adds the issue to the board when a project number resolves (Story #3822)', async () => {
@@ -524,27 +392,13 @@ describe('providers/github/tickets.js — TicketGateway', () => {
       'a permanent error bubbles on the first attempt — no backoff burned',
     );
   });
-
-  it('primeTicketCache / invalidateTicket: exposed for parent provider compatibility', () => {
-    const cache = createInlineTicketCache();
-    const gateway = new TicketGateway({
-      gh: makeFakeGh({}),
-      owner: 'o',
-      repo: 'r',
-      cache,
-    });
-    gateway.primeTicketCache([{ id: 1, title: 'T1', labels: [] }]);
-    assert.equal(cache.has(1), true);
-    gateway.invalidateTicket(1);
-    assert.equal(cache.has(1), false);
-  });
 });
 
 // Storyless mapper
 // guard. In 2-tier mode a Story can legitimately have zero Task children,
 // which surfaces at the provider boundary as an empty/missing sub-issue
-// node in the GraphQL response. The mappers must return `null` (or an
-// empty list) instead of throwing on missing children.
+// node in the GraphQL response. The mapper must return `null` instead of
+// throwing on a missing child.
 describe('providers/github mappers — Storyless tolerance (Story #3097)', () => {
   it('subIssueNodeToTicket returns null for a missing sub-issue node', async () => {
     const mappersMod = await import(
@@ -562,58 +416,6 @@ describe('providers/github mappers — Storyless tolerance (Story #3097)', () =>
     const { subIssueNodeToTicket } = mappersMod;
     assert.equal(subIssueNodeToTicket(null), null);
     assert.equal(subIssueNodeToTicket(undefined), null);
-  });
-
-  it('subIssueNodesToTickets returns [] for a Storyless Story (no child Tasks)', async () => {
-    const mappersMod = await import(
-      pathToFileURL(
-        path.join(
-          ROOT,
-          '.agents',
-          'scripts',
-          'providers',
-          'github',
-          'mappers.js',
-        ),
-      ).href
-    );
-    const { subIssueNodesToTickets } = mappersMod;
-    assert.deepEqual(subIssueNodesToTickets([]), []);
-    assert.deepEqual(subIssueNodesToTickets(null), []);
-    assert.deepEqual(subIssueNodesToTickets(undefined), []);
-  });
-
-  it('subIssueNodesToTickets skips null entries and maps the rest', async () => {
-    const mappersMod = await import(
-      pathToFileURL(
-        path.join(
-          ROOT,
-          '.agents',
-          'scripts',
-          'providers',
-          'github',
-          'mappers.js',
-        ),
-      ).href
-    );
-    const { subIssueNodesToTickets } = mappersMod;
-    const out = subIssueNodesToTickets([
-      null,
-      {
-        number: 5,
-        databaseId: 50,
-        id: 'node_5',
-        title: 'Child',
-        body: 'b',
-        labels: { nodes: [{ name: 'type::task' }] },
-        assignees: { nodes: [] },
-        state: 'OPEN',
-      },
-      undefined,
-    ]);
-    assert.equal(out.length, 1);
-    assert.equal(out[0].id, 5);
-    assert.equal(out[0].state, 'open');
   });
 });
 
@@ -644,9 +446,271 @@ describe('providers/github.js — surface stays byte-identical', () => {
     const provider = new GitHubProvider({ owner: 'o', repo: 'r' }, { gh });
     const ticket = await provider.getTicket(77);
     assert.equal(ticket.id, 77);
-    // tickets gateway is the shared owner; invalidation through provider
-    // surfaces on the gateway's cache.
-    provider.invalidateTicket(77);
-    assert.equal(provider.tickets.cache.has(77), false);
+    // The tickets gateway owns the cache every sibling gateway shares.
+    assert.equal(provider.tickets.cache.peek(77), ticket);
   });
+});
+
+/** The whole issue as GitHub's REST API answers with it. */
+function wholeIssue(number, extra = {}) {
+  return {
+    number,
+    id: number * 10,
+    node_id: `node_${number}`,
+    title: `T${number}`,
+    body: '',
+    labels: [{ name: 'agent::ready' }],
+    assignees: [],
+    state: 'open',
+    ...extra,
+  };
+}
+
+/** A gateway over `respond(request)`, recording each request it sends. */
+function gatewayOver(respond) {
+  const sent = [];
+  const gh = {
+    api: async (request) => {
+      sent.push(`${request.method} ${request.endpoint}`);
+      return respond(request);
+    },
+  };
+  return { gateway: new TicketGateway({ gh, owner: 'o', repo: 'r' }), sent };
+}
+
+const answer = (json) => ({ stdout: JSON.stringify(json) });
+
+describe('TicketGateway — a write keeps the answer GitHub gave (Story #6465)', () => {
+  for (const [name, mutations] of [
+    [
+      'an update',
+      {
+        labels: { add: ['agent::done'], remove: ['agent::ready'] },
+        state: 'closed',
+      },
+    ],
+    ['a claim', { addAssignees: ['dsj1984'] }],
+  ]) {
+    it(`${name}: the next read sends nothing and returns that answer`, async () => {
+      const after = wholeIssue(5, {
+        labels: [{ name: 'agent::done' }, { name: 'added-by-a-human' }],
+        assignees: [{ login: 'dsj1984' }],
+        state: 'closed',
+      });
+      const { gateway, sent } = gatewayOver(({ method }) =>
+        answer(method === 'GET' ? wholeIssue(5) : after),
+      );
+      await gateway.getTicket(5);
+      await gateway.updateTicket(5, mutations);
+      const requests = sent.length;
+
+      const ticket = await gateway.getTicket(5);
+      assert.equal(sent.length, requests);
+      assert.deepEqual(ticket.labels, ['agent::done', 'added-by-a-human']);
+      assert.deepEqual(ticket.assignees, ['dsj1984']);
+      assert.equal(ticket.state, 'closed');
+    });
+  }
+
+  it('a labels-only add answers with labels, so the entry is dropped', async () => {
+    const { gateway, sent } = gatewayOver(({ method }) =>
+      answer(method === 'POST' ? [{ name: 'agent::ready' }] : wholeIssue(5)),
+    );
+    await gateway.getTicket(5);
+    await gateway.updateTicket(5, { labels: { add: ['x'] } });
+    await gateway.getTicket(5);
+    assert.equal(sent.filter((r) => r.startsWith('GET')).length, 2);
+  });
+
+  for (const [name, stdout] of [
+    ['empty', ''],
+    ['not JSON', '<html>'],
+    ['another issue', JSON.stringify(wholeIssue(6))],
+    ['partial', JSON.stringify({ number: 5, state: 'open' })],
+  ]) {
+    it(`an answer that is ${name} drops the entry`, async () => {
+      const { gateway, sent } = gatewayOver(({ method }) =>
+        method === 'PATCH' ? { stdout } : answer(wholeIssue(5)),
+      );
+      await gateway.getTicket(5);
+      await gateway.updateTicket(5, { body: 'new' });
+      await gateway.getTicket(5);
+      assert.equal(sent.filter((r) => r.startsWith('GET')).length, 2);
+    });
+  }
+
+  it('posting a comment leaves the cached ticket in place', async () => {
+    const { GitHubProvider } = await import(
+      pathToFileURL(path.join(ROOT, '.agents/scripts/providers/github.js')).href
+    );
+    const sent = [];
+    const gh = {
+      api: async ({ method }) => {
+        sent.push(method);
+        return answer(method === 'POST' ? { id: 1 } : wholeIssue(5));
+      },
+    };
+    const provider = new GitHubProvider({ owner: 'o', repo: 'r' }, { gh });
+    const before = await provider.getTicket(5);
+    await provider.postComment(5, { body: 'hi', type: 'progress' });
+    assert.equal(await provider.getTicket(5), before);
+    assert.deepEqual(sent, ['GET', 'POST']);
+  });
+});
+
+describe('TicketGateway — overlapping reads (Story #6465)', () => {
+  /** GETs wait on `reads[i]`; a PATCH answers at once. */
+  function heldReads(patched) {
+    const reads = [];
+    const made = gatewayOver(({ method }) => {
+      if (method !== 'GET') return answer(patched);
+      const read = Promise.withResolvers();
+      reads.push(read);
+      return read.promise;
+    });
+    return { ...made, reads };
+  }
+
+  const titled = (title) => answer(wholeIssue(5, { title }));
+
+  it('two reads started together send one request', async () => {
+    const { gateway, reads, sent } = heldReads();
+    const both = Promise.all([gateway.getTicket(5), gateway.getTicket(5)]);
+    await new Promise((r) => setImmediate(r));
+    reads[0].resolve(titled('shared'));
+    const [a, b] = await both;
+    assert.equal(a, b);
+    assert.equal(sent.length, 1);
+  });
+
+  it('a failed read is tried again by the next caller', async () => {
+    let fail = true;
+    const { gateway, sent } = gatewayOver(() => {
+      if (!fail) return answer(wholeIssue(5));
+      fail = false;
+      const err = new Error('gh: Not Found (HTTP 404)');
+      err.status = 404;
+      throw err;
+    });
+    const together = [gateway.getTicket(5), gateway.getTicket(5)];
+    for (const { status } of await Promise.allSettled(together)) {
+      assert.equal(status, 'rejected');
+    }
+    assert.equal((await gateway.getTicket(5)).id, 5);
+    assert.equal(sent.length, 2);
+  });
+
+  it('a fresh read sends its own request, and the older answer never replaces its', async () => {
+    const { gateway, reads, sent } = heldReads();
+    const plain = gateway.getTicket(5);
+    const fresh = gateway.getTicket(5, { fresh: true });
+    await new Promise((r) => setImmediate(r));
+    assert.equal(sent.length, 2);
+    reads[1].resolve(titled('fresh'));
+    await fresh;
+    reads[0].resolve(titled('older'));
+    await plain;
+    assert.equal((await gateway.getTicket(5)).title, 'fresh');
+    assert.equal(sent.length, 2);
+  });
+
+  it('a read that started before a write never replaces the newer answer', async () => {
+    const { gateway, reads, sent } = heldReads(
+      wholeIssue(5, { title: 'written' }),
+    );
+    const early = gateway.getTicket(5);
+    await gateway.updateTicket(5, { title: 'written' });
+    reads[0].resolve(titled('older'));
+    await early;
+    assert.equal((await gateway.getTicket(5)).title, 'written');
+    assert.equal(sent.length, 2);
+  });
+
+  it('nor does it after a write whose answer is no issue', async () => {
+    const { gateway, reads, sent } = heldReads([{ name: 'x' }]);
+    const early = gateway.getTicket(5);
+    await gateway.updateTicket(5, { labels: { add: ['x'] } });
+    reads[0].resolve(titled('older'));
+    await early;
+    const next = gateway.getTicket(5);
+    await new Promise((r) => setImmediate(r));
+    assert.equal(sent.length, 3, 'the next read asks GitHub again');
+    reads[1].resolve(titled('newer'));
+    assert.equal((await next).title, 'newer');
+  });
+});
+
+describe('TicketGateway — the lease claim (Story #6465)', () => {
+  it('checks the owner with a fresh read, not the claim answer, and backs out', async () => {
+    const patches = [];
+    const claimed = wholeIssue(5, { assignees: [{ login: 'me' }] });
+    let gets = 0;
+    const { gateway } = gatewayOver(({ method, body }) => {
+      if (method === 'POST') return answer(claimed);
+      if (method === 'PATCH') {
+        patches.push(body);
+        return answer(wholeIssue(5, { assignees: [{ login: 'winner' }] }));
+      }
+      gets += 1;
+      return answer(
+        gets === 1
+          ? wholeIssue(5)
+          : wholeIssue(5, {
+              assignees: [{ login: 'me' }, { login: 'winner' }],
+            }),
+      );
+    });
+    const lease = await acquireLease({
+      provider: gateway,
+      ticketId: 5,
+      operator: 'me',
+    });
+    assert.equal(gets, 2);
+    assert.equal(lease.acquired, false);
+    assert.equal(lease.reason, 'lost-race');
+    assert.equal(lease.owner, 'winner');
+    assert.deepEqual(patches, [{ assignees: ['winner'] }]);
+  });
+});
+
+describe('TicketGateway — a label write after a long wait (Story #6465)', () => {
+  const flips = {
+    'a block': (provider) =>
+      transitionTicketState(provider, 5, 'agent::blocked', {
+        config: { project: { paths: { tempRoot: makeTempDir('wait-') } } },
+      }),
+    'the done flip': (provider) =>
+      confirmStoryMerged({
+        provider,
+        storyId: 5,
+        prNumber: 9,
+        prState: { state: 'MERGED', mergedAt: '2026-12-24T00:00:00Z' },
+        injectedNotify: async () => {},
+      }),
+  };
+  for (const [name, flip] of Object.entries(flips)) {
+    it(`${name} keeps a label added while the merge was awaited`, async () => {
+      let now = 0;
+      let labels = [{ name: 'agent::closing' }];
+      const written = [];
+      const gh = {
+        api: async ({ method, body }) => {
+          if (method === 'PATCH') written.push(body.labels);
+          return answer(wholeIssue(5, { labels }));
+        },
+      };
+      const gateway = new TicketGateway({
+        gh,
+        owner: 'o',
+        repo: 'r',
+        cache: createInlineTicketCache({ now: () => now }),
+      });
+      await gateway.getTicket(5);
+      labels = [...labels, { name: 'risk::high' }];
+      now += 10 * 60_000;
+      await flip(gateway);
+      assert.equal(written.length, 1);
+      assert.ok(written[0].includes('risk::high'));
+    });
+  }
 });

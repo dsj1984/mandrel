@@ -19,7 +19,10 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import { forEachLine } from '../.agents/scripts/lib/observability/signals-writer.js';
 import { resolveMergeWaitConfig } from '../.agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-decision.js';
-import { NEXT_COMMANDS } from '../.agents/scripts/lib/orchestration/story-deliver-terminal.js';
+import {
+  exitCodeForTerminal,
+  NEXT_COMMANDS,
+} from '../.agents/scripts/lib/orchestration/story-deliver-terminal.js';
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
 import { runConfirmMerge } from '../.agents/scripts/single-story-confirm-merge.js';
 import {
@@ -130,10 +133,10 @@ describe('single-story-confirm-merge --wait', () => {
     assert.equal(terminal.status, 'blocked');
     assert.equal(terminal.blocked.blockClass, 'checks-pending-timeout');
     assert.equal(success, true, 'blocked is a reported terminal, not a crash');
-    assert.equal(
-      terminal.sessionTitle,
-      'node .agents/scripts/session-title.js --event blocked --ids 555',
-    );
+    assert.deepEqual(terminal.sessionTitle, {
+      title: '⊗ #555: Waiting on merge',
+      apply: true,
+    });
   });
 
   it('reports landed with the tail when the resumed wait sees the merge', async () => {
@@ -150,7 +153,6 @@ describe('single-story-confirm-merge --wait', () => {
         confirmed: true,
         terminal: 'landed',
         tail: {
-          statusResync: true,
           worktreeReap: true,
           refCleanup: true,
           baseFastForward: true,
@@ -164,10 +166,10 @@ describe('single-story-confirm-merge --wait', () => {
     });
 
     assert.equal(terminal.status, 'landed');
-    assert.equal(
-      terminal.sessionTitle,
-      'node .agents/scripts/session-title.js --event delivered --ids 555',
-    );
+    assert.deepEqual(terminal.sessionTitle, {
+      title: '● #555: Waiting on merge',
+      apply: true,
+    });
   });
 
   it('carries a null sessionTitle when delivery.routing.sessionTitles is false', async () => {
@@ -187,7 +189,6 @@ describe('single-story-confirm-merge --wait', () => {
         confirmed: true,
         terminal: 'landed',
         tail: {
-          statusResync: true,
           worktreeReap: true,
           refCleanup: true,
           baseFastForward: true,
@@ -234,6 +235,101 @@ describe('single-story-confirm-merge --wait', () => {
 
     assert.equal(entered, false, 'the default path must not wait');
     assert.equal(terminal.status, 'landed');
+  });
+});
+
+describe('single-story-confirm-merge — the one read behind its title', () => {
+  const PENDING = {
+    confirmed: false,
+    terminal: 'pending',
+    waitBudget: {
+      maxWaitSeconds: 300,
+      waitedSeconds: 300,
+      cumulativeSeconds: 300,
+      maxBudgetSeconds: 3600,
+    },
+    prProbe: { state: 'OPEN', checksStatus: 'still-running' },
+  };
+
+  /** A resumed wait whose only ticket read is the title's. */
+  async function confirmWith(getTicket, { titles = true } = {}) {
+    const reads = [];
+    const { terminal } = await runConfirmMerge({
+      storyId: 555,
+      cwd: '/repo',
+      pr: 77,
+      wait: true,
+      injectedProvider: {
+        ...makeProvider(OPEN_STORY),
+        getTicket: (id) => {
+          reads.push(id);
+          return getTicket(id);
+        },
+      },
+      injectedConfig: {
+        ...fakeConfig(),
+        delivery: { routing: { sessionTitles: titles } },
+      },
+      injectedGh: makeGh(),
+      injectedNotify: async () => {},
+      runConfirmMergePhaseFn: async () => PENDING,
+    });
+    return { terminal, reads };
+  }
+
+  it('reads the Story once when a title is due, and never when titles are off', async () => {
+    const on = await confirmWith(async () => OPEN_STORY);
+    assert.deepEqual(on.reads, [555]);
+    assert.equal(on.terminal.sessionTitle.title, '◕ #555: Waiting on merge');
+    const off = await confirmWith(async () => OPEN_STORY, { titles: false });
+    assert.deepEqual(off.reads, []);
+    assert.equal(off.terminal.sessionTitle, null);
+  });
+
+  for (const [name, getTicket] of [
+    ['fails', async () => Promise.reject(new Error('HTTP 502'))],
+    [
+      'hits a used-up rate limit',
+      async () => {
+        throw Object.assign(new Error('API rate limit exceeded'), {
+          kind: 'primary',
+        });
+      },
+    ],
+    [
+      'throws before it returns a promise',
+      () => {
+        throw new Error('no credentials');
+      },
+    ],
+  ]) {
+    it(`carries the id alone and the same ending when the read ${name}`, async () => {
+      const { terminal } = await confirmWith(getTicket);
+      const { terminal: untitled } = await confirmWith(getTicket, {
+        titles: false,
+      });
+      assert.deepEqual(terminal.sessionTitle, { title: '◕ #555', apply: true });
+      assert.equal(terminal.status, untitled.status);
+      assert.equal(
+        exitCodeForTerminal(terminal),
+        exitCodeForTerminal(untitled),
+      );
+      assert.equal(terminal.nextCommand, untitled.nextCommand);
+    });
+  }
+
+  it('gives up on a read that hangs after 3 seconds and carries the id alone', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    let asked = false;
+    const running = confirmWith(() => {
+      asked = true;
+      return new Promise(() => {});
+    });
+    while (!asked) await new Promise((resolve) => setImmediate(resolve));
+    t.mock.timers.tick(3000);
+    const { terminal } = await running;
+    assert.deepEqual(terminal.sessionTitle, { title: '◕ #555', apply: true });
+    assert.equal(terminal.status, 'pending');
   });
 });
 
@@ -360,7 +456,6 @@ describe('single-story-confirm-merge --wait — the shared wait recovery (Story 
       '../.agents/scripts/lib/orchestration/single-story-close/phases/confirm-merge.js'
     );
     const tail = {
-      statusResync: true,
       worktreeReap: true,
       refCleanup: true,
       baseFastForward: true,
@@ -593,7 +688,6 @@ describe('single-story-confirm-merge --wait — the shared wait recovery (Story 
           ...(nowMsFn && { nowMsFn }),
           confirmStoryMergedFn: async () => ({ action: 'done', merged: true }),
           runPostLandTailFn: async () => ({
-            statusResync: true,
             worktreeReap: true,
             refCleanup: true,
             baseFastForward: true,

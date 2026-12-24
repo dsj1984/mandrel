@@ -24,6 +24,7 @@ import { recordStoryOutcome } from './lib/observability/story-outcome.js';
 import { emitTerseResult } from './lib/observability/terse-result.js';
 import { probeCloseArtifacts } from './lib/orchestration/deliver-recover.js';
 import { MERGE_WAIT_GH_TIMEOUT_MS } from './lib/orchestration/merge-poll.js';
+import { boundedLookup } from './lib/orchestration/run-session-title.js';
 import { closeArmedPr } from './lib/orchestration/single-story-close/phases/auto-merge.js';
 import { runConfirmMergePhase as defaultRunConfirmMergePhase } from './lib/orchestration/single-story-close/phases/confirm-merge.js';
 import { resolveMergeWaitConfig } from './lib/orchestration/single-story-close/phases/merge-wait-decision.js';
@@ -142,6 +143,18 @@ export async function resolvePrNumber({ storyBranch, gh, cwd, gitSpawnFn }) {
   }
 }
 
+/**
+ * No phase here hands back the Story title, so a due one is read, bounded;
+ * a failed read leaves the id alone.
+ */
+async function confirmTitle(terminal, { config, provider }) {
+  if (!closeTitle(config, terminal)) return null;
+  const ticketTitle = await boundedLookup(
+    async () => (await provider.getTicket(terminal.storyId))?.title,
+  );
+  return closeTitle(config, terminal, ticketTitle);
+}
+
 async function logConfirmResult(result, terminal, { config, provider }) {
   emitTerseResult({
     label: 'CONFIRM MERGE RESULT',
@@ -154,7 +167,7 @@ async function logConfirmResult(result, terminal, { config, provider }) {
       status: terminal?.status,
     },
   });
-  terminal.sessionTitle = closeTitle(config, terminal);
+  terminal.sessionTitle = await confirmTitle(terminal, { config, provider });
   emitTerminalEnvelope(terminal, { config });
   await emitTerminalFriction({ envelope: terminal, tool: CLI_SOURCE, config });
   await recordStoryOutcome({

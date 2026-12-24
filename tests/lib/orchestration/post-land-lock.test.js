@@ -40,10 +40,6 @@ function fakeGitSpawn(trace) {
 /** Base seams that let both git mutations run to a clean success. */
 function baseSeams(trace) {
   return {
-    reassertStatusColumnFn: async () => {
-      trace?.push('statusResync');
-      return { status: 'synced' };
-    },
     gitSpawnFn: fakeGitSpawn(trace),
     planFastForwardFn: () => ({ runnable: true, reason: null }),
     executeFastForwardFn: () => {
@@ -117,7 +113,6 @@ describe('runPostLandTail — lock scope (Story #4622)', () => {
 
     assert.deepEqual(tail, {
       reviewRecord: true,
-      statusResync: true,
       worktreeReap: true,
       refCleanup: true,
       baseFastForward: true,
@@ -127,7 +122,6 @@ describe('runPostLandTail — lock scope (Story #4622)', () => {
       epicRollup: true,
       details: {
         reviewRecord: 'no-pr',
-        statusResync: null,
         worktreeReap: null,
         refCleanup: null,
         baseFastForward: null,
@@ -147,7 +141,6 @@ describe('runPostLandTail — lock scope (Story #4622)', () => {
     // GitHub write, and running it after every step means the claim outlives
     // everything that could still fail.
     assert.deepEqual(events, [
-      'statusResync',
       'epicRollup',
       'acquire',
       'worktreeReap',
@@ -240,7 +233,6 @@ describe('runPostLandTail — real cross-process serialization (Story #4622)', (
     const yieldTick = () => new Promise((r) => setImmediate(r));
 
     const seams = () => ({
-      reassertStatusColumnFn: async () => ({ status: 'synced' }),
       gitSpawnFn: (_cwd, ...args) => {
         if (args[0] === 'show-ref') return { status: 0 };
         if (args[0] === 'branch' && args[1] === '-D') {
@@ -307,11 +299,10 @@ describe('runPostLandTail — real cross-process serialization (Story #4622)', (
       cwd: tmpDir,
       provider: {},
       ...baseSeams(events),
-      reassertStatusColumnFn: slow('statusResync', { status: 'synced' }),
       rollUpEpicForStoryFn: slow('epicRollup', { epics: [], closed: [] }),
       reapPlanRunLabelsForStoryFn: slow('reap', { deleted: [], failed: [] }),
     });
-    assert.equal(peak, 3, 'every GitHub step was in flight at once');
+    assert.equal(peak, 2, 'every GitHub step was in flight at once');
     assert.equal(events.at(-1), 'leaseRelease', 'lease release runs last');
     assert.equal(events.at(-2), 'tempPurge', 'purge follows every reader');
   });
@@ -324,22 +315,44 @@ describe('runPostLandTail — real cross-process serialization (Story #4622)', (
       cwd: tmpDir,
       provider: {},
       ...baseSeams([]),
-      reassertStatusColumnFn: async () => {
+      rollUpEpicForStoryFn: async () => {
         throw new Error('boom');
       },
       reapPlanRunLabelsForStoryFn: async () => ({ deleted: [], failed: [] }),
     });
-    assert.equal(tail.statusResync, false);
-    assert.equal(tail.details.statusResync, 'boom');
+    assert.equal(tail.epicRollup, false);
+    assert.equal(tail.details.epicRollup, 'boom');
     for (const key of [
       'refCleanup',
       'baseFastForward',
       'tempPurge',
       'leaseRelease',
-      'epicRollup',
     ]) {
       assert.equal(tail[key], true, key);
     }
+  });
+});
+
+describe('runPostLandTail — the board (Story #6465)', () => {
+  it('neither writes nor reads the Story column: the done flip was the last write', async () => {
+    const provider = {
+      projectNumber: 1,
+      owner: 'o',
+      repo: 'r',
+      getTicket: async () => ({ labels: ['agent::done'], assignees: [] }),
+      graphql: async () => assert.fail('the land tail touched the board'),
+    };
+    const tail = await runPostLandTail({
+      storyId: 6465,
+      storyBranch: 'story-6465',
+      baseBranch: 'main',
+      cwd: tmpDir,
+      provider,
+      ...baseSeams([]),
+      reapPlanRunLabelsForStoryFn: async () => ({ deleted: [], failed: [] }),
+    });
+    assert.equal('statusResync' in tail, false);
+    assert.equal('statusResync' in tail.details, false);
   });
 });
 

@@ -31,14 +31,12 @@ export class CommentGateway {
    *   gh: object,
    *   owner: string,
    *   repo: string,
-   *   hooks?: { invalidateTicket?: (id: number) => void },
    * }} deps
    */
-  constructor({ gh, owner, repo, hooks = {} } = {}) {
+  constructor({ gh, owner, repo } = {}) {
     this._gh = gh;
     this.owner = owner;
     this.repo = repo;
-    this._hooks = hooks;
   }
 
   /**
@@ -93,7 +91,8 @@ export class CommentGateway {
 
   /**
    * Accepts `{ body, type }` or a bare string; a known `type` gets its badge
-   * prepended.
+   * prepended. Leaves the ticket cache alone: a comment changes no cached
+   * field.
    *
    * @field-manifest POST /repos/{owner}/{repo}/issues/{n}/comments:
    *                 id (returned for the caller's `commentId`)
@@ -107,9 +106,6 @@ export class CommentGateway {
       body: { body: withBadge(normalized) },
     });
     const comment = parseApiJson(result);
-    if (typeof this._hooks.invalidateTicket === 'function') {
-      this._hooks.invalidateTicket(ticketId);
-    }
     return { commentId: comment.id };
   }
 }

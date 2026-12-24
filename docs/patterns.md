@@ -810,7 +810,7 @@ try {
 ### Problem
 
 Framework hot paths that read many tickets per pass — dependency-graph
-resolution, bulk issue/sub-issue reads, bulk state transitions — were
+resolution, an Epic's children, plan writes — were
 serial `for..of` loops over `await`. On a 20-story run the wall-clock
 compounded linearly. Converting to naked `Promise.all` would swap that
 for an unbounded thundering herd against the GitHub API and risk
@@ -824,10 +824,8 @@ the first unhandled rejection aggregates out. Live adoption points
 include:
 
 - `resolve-stories.js` — the `/mandrel-deliver` dependency-graph fanout.
-- `providers/github/issues.js`, `providers/github/sub-issues.js`, and
-  `providers/github/blocked-by-add.js` — provider-side bulk reads and
-  edge writes.
-- `lib/orchestration/ticketing/bulk.js` — bulk ticket mutations.
+- `providers/github/blocked-by-add.js` — provider-side edge writes.
+- `lib/orchestration/epic-rollup.js` — an Epic's child reads.
 
 Each site picks a cap for its bottleneck: GitHub-API fanouts cap to
 stay under secondary rate limits; disk-bound fanouts cap low because
@@ -846,34 +844,36 @@ higher parallelism doesn't help and can contend on locks.
   stream is the available evidence. Constants until then, not premature
   configurability.
 
-## Prime the ticket cache after every `getTickets` sweep
+## Keep the answer to a write
 
 ### Problem
 
-`GitHubProvider` has carried a per-instance ticket cache for several
-releases, but the bulk `getTickets(...)` sweep wasn't priming it.
-Callers then did a second round-trip on every subsequent `getTicket(id)`
-over the same set — a textbook N+1 that no one had noticed because it
-was hidden behind two separate call sites and the cache's "it's there,
-we use it" reputation.
+`GitHubProvider` dropped a ticket from its cache after every write and every
+comment, so one delivery read the same issue nine times. GitHub had already
+sent the whole issue back with each change.
 
 ### Solution
 
-Every bulk-read call site is followed by `provider.primeTicketCache(result)`.
-Since the v2 Story collapse the only in-tree sweep lives inside the provider
-itself (`providers/github/issues.js`), which primes as part of the read; the
-discipline is the standing rule for any future bulk read. `primeTicketCache`
-was already exported and tested; adoption is a one-line diff per site. A
-regression test asserts zero extra HTTP calls across a sweep-plus-N-reads
-sequence against a mocked `fetchImpl`.
+The ticket cache (`providers/github/cache.js`) holds the newest answer GitHub
+gave, whoever asked for it:
+
+- An update or an assignment stores the issue in its response. A response that
+  is not the whole issue — a labels-only add, or one that cannot be read —
+  drops the entry instead.
+- Posting a comment leaves the cache alone, because a comment changes no cached
+  field.
+- Two reads of one ticket share the request already on its way. A failed read
+  is not remembered, and a write supersedes a read in flight, so an older
+  answer that arrives late is never stored.
+- `{ fresh: true }` always sends its own request. Use it where another process
+  may have written, as the lease claim does.
 
 ### Consequences
 
-- Passes that read a set and then re-read its members are free.
-- The discipline is a pattern, not a new API — the helper already
-  existed; we just made adoption consistent.
-- Invalidation semantics are unchanged: any write through the provider
-  invalidates the affected entries.
+- A step that reads what the previous step wrote costs no request.
+- The cache has no expiry. A caller that merges into what it read after a long
+  wait passes `{ maxAgeMs }`: a label write replaces the whole set, and an old
+  copy would erase a label added meanwhile.
 
 ## Quality gates: one clear measure per gate
 

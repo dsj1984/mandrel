@@ -206,7 +206,7 @@ async function flipStoryToExecuting(provider, storyId, story, config) {
       provider,
       storyId,
       STATE_LABELS.EXECUTING,
-      { ticketSnapshot: story, cascade: false, config },
+      { ticketSnapshot: story, config },
     );
   } catch (err) {
     Logger.error(
@@ -221,10 +221,17 @@ async function flipStoryToExecuting(provider, storyId, story, config) {
 
 /**
  * Roll a container Epic's status up from its children (it carries no
- * `agent::*` label of its own). Never throws.
+ * `agent::*` label of its own). GitHub's "no parent" ends it here; landing
+ * still scans for an Epic that names the Story only in its checklist. Never
+ * throws.
  */
 async function rollUpContainerEpic(provider, storyId, config) {
-  const outcome = await rollUpEpicForStory({ storyId, provider, config });
+  const outcome = await rollUpEpicForStory({
+    storyId,
+    provider,
+    config,
+    scanOrphans: false,
+  });
   for (const epic of outcome.epics) {
     if (!epic.column) continue;
     progress(
@@ -241,9 +248,7 @@ async function rollUpContainerEpic(provider, storyId, config) {
  */
 async function rollbackClaimOnInitFailure(provider, storyId, config) {
   try {
-    await transitionTicketState(provider, storyId, STATE_LABELS.READY, {
-      cascade: false,
-    });
+    await transitionTicketState(provider, storyId, STATE_LABELS.READY);
     progress(
       'ROLLBACK',
       `↩️  Reverted Story #${storyId} → agent::ready after init failure`,

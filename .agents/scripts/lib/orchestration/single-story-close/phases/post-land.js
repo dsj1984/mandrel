@@ -21,7 +21,6 @@ import {
   planFastForward as defaultPlanFastForward,
 } from '../../git-cleanup/phases/fast-forward.js';
 import { reapPlanRunLabelsForStory as defaultReapPlanRunLabelsForStory } from '../../plan-run-labels/reap.js';
-import { reassertStatusColumn as defaultReassertStatusColumn } from '../../reassert-status-column.js';
 import { releaseStoryLease as defaultReleaseStoryLease } from '../../single-story-lease-guard.js';
 import { recordLandReview as defaultRecordLandReview } from './land-review-record.js';
 import { reapWorktreePhase as defaultReapWorktreePhase } from './worktree-reap.js';
@@ -56,35 +55,6 @@ async function step(run, { name, progress }) {
     progress?.('POST-LAND', `⚠️ ${name} threw (land stands): ${detail}`);
     return { ok: false, detail };
   }
-}
-
-/**
- * Re-assert the Projects v2 Status column against the bot's late write.
- * `skipped` (no board) is success; only `drifted` degrades.
- */
-async function stepStatusResync({
-  storyId,
-  provider,
-  config,
-  progress,
-  reassertStatusColumnFn,
-}) {
-  const outcome = await reassertStatusColumnFn({
-    provider,
-    ticketId: storyId,
-    config,
-    logger: {
-      info: (m) => progress?.('POST-LAND', m),
-      warn: (m) => progress?.('POST-LAND', `⚠️ ${m}`),
-    },
-  });
-  if (outcome?.status === 'synced' || outcome?.status === 'skipped') {
-    return { ok: true, detail: null };
-  }
-  return {
-    ok: false,
-    detail: `status column ${outcome?.status ?? 'unknown'} (target=${outcome?.column ?? 'n/a'}, attempts=${outcome?.attempts ?? 0})`,
-  };
 }
 
 /**
@@ -378,7 +348,7 @@ function toTailReport(outcomes) {
  * @param {number|null} [args.prNumber] Absent skips the review record.
  * @param {object} [args.gh] The caller's gh, for the review record's PR read.
  * @param {(tag: string, msg: string) => void} [args.progress]
- * @returns {Promise<{ reviewRecord: boolean, statusResync: boolean, worktreeReap: boolean, refCleanup: boolean, baseFastForward: boolean, reviewDispositions: boolean, tempPurge: boolean, leaseRelease: boolean, epicRollup: boolean, details: Record<string, string|null> }>}
+ * @returns {Promise<{ reviewRecord: boolean, worktreeReap: boolean, refCleanup: boolean, baseFastForward: boolean, reviewDispositions: boolean, tempPurge: boolean, leaseRelease: boolean, epicRollup: boolean, details: Record<string, string|null> }>}
  */
 export async function runPostLandTail({
   storyId,
@@ -391,7 +361,6 @@ export async function runPostLandTail({
   provider,
   config,
   progress,
-  reassertStatusColumnFn = defaultReassertStatusColumn,
   gitSpawnFn = defaultGitSpawn,
   planFastForwardFn = defaultPlanFastForward,
   executeFastForwardFn = defaultExecuteFastForward,
@@ -425,18 +394,7 @@ export async function runPostLandTail({
 
   // The GitHub steps are independent of each other and of the local
   // lock-held mutations, so all of them run concurrently.
-  const [statusResync, , epicRollup, local] = await Promise.all([
-    step(
-      () =>
-        stepStatusResync({
-          storyId,
-          provider,
-          config,
-          progress,
-          reassertStatusColumnFn,
-        }),
-      { name: 'status-column resync', progress },
-    ),
+  const [, epicRollup, local] = await Promise.all([
     step(
       () =>
         stepPlanRunLabelReap({
@@ -500,7 +458,6 @@ export async function runPostLandTail({
 
   const tail = toTailReport({
     reviewRecord,
-    statusResync,
     worktreeReap,
     refCleanup,
     baseFastForward,

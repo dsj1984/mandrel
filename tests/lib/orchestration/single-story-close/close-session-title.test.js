@@ -1,5 +1,5 @@
 /**
- * Close's terminal envelope carries the session-title.js command for its own
+ * Close's terminal envelope carries the finished session title of its own
  * ending, so an inline run titles from the envelope it already reads.
  */
 
@@ -19,7 +19,9 @@ import {
 import { makeTempDir } from '../../../../.agents/scripts/lib/test-temp.js';
 
 const STORY = 6290;
-const TITLE = 'node .agents/scripts/session-title.js --event';
+const STORY_TITLE = 'feat: Carry the finished title (refs #6290)';
+const SUBJECT = 'Carry the finished title';
+const applied = (title) => ({ title, apply: true });
 const tempRoot = makeTempDir('close-session-title-');
 const configWith = (sessionTitles) => ({
   project: { baseBranch: 'main', paths: { tempRoot } },
@@ -49,16 +51,21 @@ async function emitted(t, fn) {
 }
 
 describe('closeTitle', () => {
-  for (const [status, event] of [
-    ['landed', 'delivered'],
-    ['pending', 'landing'],
-    ['failed', 'landing'],
-    ['blocked', 'blocked'],
+  for (const [status, glyph] of [
+    ['landed', '●'],
+    ['pending', '◕'],
+    ['failed', '◕'],
+    ['blocked', '⊗'],
   ]) {
-    it(`titles ${status} as ${event}`, () => {
-      assert.equal(
-        closeTitle(configWith(true), { status, storyId: STORY }),
-        `${TITLE} ${event} --ids ${STORY}`,
+    it(`titles ${status} as ${glyph}, with the id alone when no title is known`, () => {
+      const terminal = { status, storyId: STORY };
+      assert.deepEqual(
+        closeTitle(configWith(true), terminal, STORY_TITLE),
+        applied(`${glyph} #${STORY}: ${SUBJECT}`),
+      );
+      assert.deepEqual(
+        closeTitle(configWith(true), terminal),
+        applied(`${glyph} #${STORY}`),
       );
     });
   }
@@ -83,12 +90,17 @@ describe('closeTitle', () => {
 describe('close terminal envelope — sessionTitle', () => {
   it('a landed close emits and returns delivered, and the envelope validates', async (t) => {
     const { outcome, envelope } = await emitted(t, () =>
-      alreadyClosedResult(STORY, null, configWith(true)),
+      alreadyClosedResult({
+        storyId: STORY,
+        stateReason: null,
+        storyTitle: STORY_TITLE,
+        config: configWith(true),
+      }),
     );
-    const expected = `${TITLE} delivered --ids ${STORY}`;
+    const expected = applied(`● #${STORY}: ${SUBJECT}`);
     assert.equal(envelope.status, 'landed');
-    assert.equal(envelope.sessionTitle, expected);
-    assert.equal(outcome.terminal.sessionTitle, expected);
+    assert.deepEqual(envelope.sessionTitle, expected);
+    assert.deepEqual(outcome.terminal.sessionTitle, expected);
     assert.deepEqual(validateTerminalEnvelope(envelope).errors, []);
   });
 
@@ -99,15 +111,21 @@ describe('close terminal envelope — sessionTitle', () => {
         preflight: { verdict: 'auth-failed', reason: 'auth' },
         config: configWith(true),
         startedAtMs: Date.now(),
+        storyTitle: STORY_TITLE,
       }),
     );
-    assert.equal(envelope.sessionTitle, `${TITLE} blocked --ids ${STORY}`);
+    assert.deepEqual(envelope.sessionTitle, applied(`⊗ #${STORY}: ${SUBJECT}`));
     assert.deepEqual(validateTerminalEnvelope(envelope).errors, []);
   });
 
   it('emits null when delivery.routing.sessionTitles is false', async (t) => {
     const { outcome, envelope } = await emitted(t, () =>
-      alreadyClosedResult(STORY, null, configWith(false)),
+      alreadyClosedResult({
+        storyId: STORY,
+        stateReason: null,
+        storyTitle: STORY_TITLE,
+        config: configWith(false),
+      }),
     );
     assert.equal(envelope.sessionTitle, null);
     assert.equal(outcome.terminal.sessionTitle, null);
@@ -135,11 +153,21 @@ describe('close terminal envelope — nextActions', () => {
 
   it('landed and failed closes emit no next action', async (t) => {
     const landed = await emitted(t, () =>
-      alreadyClosedResult(STORY, null, configWith(true)),
+      alreadyClosedResult({
+        storyId: STORY,
+        stateReason: null,
+        storyTitle: STORY_TITLE,
+        config: configWith(true),
+      }),
     );
     assert.deepEqual(landed.envelope.nextActions, []);
     const failed = await emitted(t, () =>
-      alreadyClosedResult(STORY, 'not_planned', configWith(true)),
+      alreadyClosedResult({
+        storyId: STORY,
+        stateReason: 'not_planned',
+        storyTitle: STORY_TITLE,
+        config: configWith(true),
+      }),
     );
     assert.equal(failed.envelope.status, 'failed');
     assert.deepEqual(failed.envelope.nextActions, []);

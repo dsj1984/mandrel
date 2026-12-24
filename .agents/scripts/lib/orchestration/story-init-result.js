@@ -33,7 +33,12 @@ export function composeStoryInitResult({
 }) {
   const dependenciesInstalled =
     INSTALL_FLAGS[installStatus.status] ?? 'skipped';
-  const sessionTitle = storyStartTitle(config, storyId, dryRun);
+  const sessionTitle = storyStartTitle({
+    config,
+    storyId,
+    ticketTitle: story.title,
+    dryRun,
+  });
   const result = {
     storyId,
     epicId: null,
@@ -70,8 +75,9 @@ export function composeStoryInitResult({
 }
 
 /** A dry run starts nothing, so it titles nothing. */
-function storyStartTitle(config, storyId, dryRun) {
-  return dryRun ? null : stageTitle(config, 'deliver', { ids: [storyId] });
+function storyStartTitle({ config, storyId, ticketTitle, dryRun }) {
+  if (dryRun) return null;
+  return stageTitle(config, 'deliver', { ids: [storyId], ticketTitle });
 }
 
 function summarizeBoardSync(boardSync) {

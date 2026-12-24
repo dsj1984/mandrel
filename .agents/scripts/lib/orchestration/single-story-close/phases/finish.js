@@ -157,6 +157,7 @@ export async function finishWithMergeWait(prCtx, deps) {
     config: prCtx.config,
     phaseTimer: prCtx.phaseTimer,
     worker: prCtx.worker,
+    storyTitle: prCtx.storyTitle,
     provider: deps.provider,
   });
   reportWaitTerminal(terminal, { storyId: prCtx.storyId, prUrl: prCtx.prUrl });
@@ -228,6 +229,7 @@ export async function finishWithoutMergeWait(prCtx, waitForMergeReason) {
     config: prCtx.config,
     phaseTimer: prCtx.phaseTimer,
     worker: prCtx.worker,
+    storyTitle: prCtx.storyTitle,
   });
   progress(
     'DONE',
@@ -240,20 +242,27 @@ export async function finishWithoutMergeWait(prCtx, waitForMergeReason) {
  * A full-suite lock wait expired: `pending`, nothing pushed.
  *
  * @param {{ waitedSeconds: number, expired: boolean }|null} lockWait
- * @param {{ storyId: number, storyBranch: string, baseBranch: string,
- *   config: object, startedAtMs: number }} ctx
+ * @param {{ storyId: number, storyTitle?: string, storyBranch: string,
+ *   baseBranch: string, config: object, startedAtMs: number }} ctx
  * @returns {Promise<{ success: false, result: object, terminal: object }>}
  */
 export async function finishDeferred(
   lockWait,
-  { config, startedAtMs, phaseTimer, worker, ...ids },
+  { config, startedAtMs, phaseTimer, worker, storyTitle, ...ids },
 ) {
   const { result, terminal, note } = lockWaitPending({
     ...ids,
     lockWait,
     elapsedSeconds: elapsedSecondsSince(startedAtMs),
   });
-  await emitTerminal({ terminal, result, config, phaseTimer, worker });
+  await emitTerminal({
+    terminal,
+    result,
+    config,
+    phaseTimer,
+    worker,
+    storyTitle,
+  });
   progress('PENDING', note);
   return { success: false, result, terminal };
 }

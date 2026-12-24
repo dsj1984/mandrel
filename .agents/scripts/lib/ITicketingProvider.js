@@ -17,35 +17,13 @@ export class ITicketingProvider {
   async getEpic(_epicId) {
     throw new Error('Not implemented: getEpic');
   }
-  /**
-   * @param {number} epicId
-   * @param {{ label?: string, state?: string }} [filters={}]
-   * @returns {Promise<Array<{
-   *   id: number,
-   *   title: string,
-   *   labels: string[],
-   *   state: string
-   * }>>}
-   */
-  async getTickets(_epicId, _filters) {
-    throw new Error('Not implemented: getTickets');
-  }
 
   /**
-   * @param {number} parentId
-   * @returns {Promise<Array<{
-   *   id: number,
-   *   title: string,
-   *   labels: string[],
-   *   state: string
-   * }>>}
-   */
-  async getSubTickets(_parentId) {
-    throw new Error('Not implemented: getSubTickets');
-  }
-
-  /**
+   * May answer from a cache or join a read already in flight.
+   *
    * @param {number} ticketId
+   * @param {{ fresh?: boolean, maxAgeMs?: number }} [opts] `fresh` always
+   *   sends its own read; `maxAgeMs` bounds the age of a cached answer.
    * @returns {Promise<{
    *   id: number,
    *   title: string,
@@ -55,17 +33,9 @@ export class ITicketingProvider {
    *   state: string
    * }>}
    */
-  async getTicket(_ticketId) {
+  async getTicket(_ticketId, _opts) {
     throw new Error('Not implemented: getTicket');
   }
-
-  /**
-   * Seed the ticket cache so later `getTicket` calls skip a round-trip. A
-   * no-op by default, so callers need no capability check.
-   *
-   * @param {Array<{ id: number }>} _tickets
-   */
-  primeTicketCache(_tickets) {}
 
   /**
    * List tickets carrying `labels` in the mapped shape: `id` MUST be the issue
@@ -106,17 +76,6 @@ export class ITicketingProvider {
    */
   async getParentIssue(_number) {
     throw new Error('Not implemented: getParentIssue');
-  }
-
-  /**
-   * @param {number} ticketId
-   * @returns {Promise<{
-   *   blocks: number[],
-   *   blockedBy: number[]
-   * }>}
-   */
-  async getTicketDependencies(_ticketId) {
-    throw new Error('Not implemented: getTicketDependencies');
   }
 
   async getTicketComments(_ticketId) {
