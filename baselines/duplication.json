@@ -195,12 +195,6 @@
       "percentage": 4.89
     },
     {
-      "path": ".agents/scripts/resync-status-column.js",
-      "duplicatedLines": 10,
-      "totalLines": 165,
-      "percentage": 6.06
-    },
-    {
       "path": ".agents/scripts/review-dispositions-report.js",
       "duplicatedLines": 8,
       "totalLines": 129,
@@ -289,12 +283,6 @@
       "duplicatedLines": 38,
       "totalLines": 448,
       "percentage": 8.48
-    },
-    {
-      "path": "scripts/post-structured-comment.js",
-      "duplicatedLines": 12,
-      "totalLines": 127,
-      "percentage": 9.45
     },
     {
       "path": "scripts/prune-baseline-orphans.js",
