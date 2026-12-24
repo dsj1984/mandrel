@@ -10,12 +10,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnCapture } from '../child-exec.js';
+import { gitSpawn } from '../git-utils.js';
 
 const BASELINE_MERGE_DRIVER_NAME = 'mandrel-baseline';
 
+/** The git-config section holding the driver's `name` and `driver` keys. */
+export const BASELINE_MERGE_DRIVER_SECTION = `merge.${BASELINE_MERGE_DRIVER_NAME}`;
+
 const BASELINE_MERGE_ATTRIBUTE = `baselines/*.json merge=${BASELINE_MERGE_DRIVER_NAME}`;
 
-export const BASELINE_MERGE_DRIVER_CONFIG_KEY = `merge.${BASELINE_MERGE_DRIVER_NAME}.driver`;
+export const BASELINE_MERGE_DRIVER_CONFIG_KEY = `${BASELINE_MERGE_DRIVER_SECTION}.driver`;
 
 /** Relative: git runs the driver from the worktree root, in every worktree. */
 const DRIVER_SCRIPT = '.agents/scripts/merge-baseline.js';
@@ -185,12 +189,72 @@ function ensureDriverGitConfig(projectRoot, spawnImpl = spawnCapture) {
     [
       'config',
       '--local',
-      `merge.${BASELINE_MERGE_DRIVER_NAME}.name`,
+      `${BASELINE_MERGE_DRIVER_SECTION}.name`,
       'mandrel baseline merge by row identity',
     ],
     opts,
   );
   return { action: (set?.status ?? 1) === 0 ? 'set' : 'failed' };
+}
+
+const ATTRIBUTE_TOKEN = new RegExp(
+  `[ \\t]+merge=${BASELINE_MERGE_DRIVER_NAME}(?=\\s|$)`,
+  'g',
+);
+
+/** A pattern with no attribute after it, which says nothing to git. */
+const BARE_PATTERN = /^\s*(?:"(?:[^"\\]|\\.)*"|\S+)\s*$/;
+
+/**
+ * Take the driver out of `.gitattributes` text: the whole line only when
+ * nothing else is on it. Comments and every other attribute stay.
+ *
+ * @param {string} gitattributes
+ */
+export function withoutBaselineMergeAttribute(gitattributes) {
+  return gitattributes
+    .split('\n')
+    .flatMap((line) => {
+      if (line.trim().startsWith('#')) return [line];
+      const next = line.replace(ATTRIBUTE_TOKEN, '');
+      return next !== line && BARE_PATTERN.test(next) ? [] : [next];
+    })
+    .join('\n');
+}
+
+/**
+ * Does this clone's git config name the driver on this project's behalf? A
+ * project inside a larger repository shares its config, so a registration the
+ * enclosing repository declares for itself is not this project's to undo.
+ *
+ * @param {string} projectRoot
+ */
+export function hasBaselineMergeDriverConfig(projectRoot) {
+  const up = gitSpawn(projectRoot, 'rev-parse', '--show-cdup');
+  if (up.status !== 0) return false;
+  const enclosing = path.join(projectRoot, up.stdout);
+  const isEnclosed = up.stdout !== '';
+  if (
+    isEnclosed &&
+    probeGitattributesLine(enclosing, fs).action === 'already-present'
+  ) {
+    return false;
+  }
+  const keys = `^merge\\.${BASELINE_MERGE_DRIVER_NAME}\\.`;
+  const args = ['config', '--local', '--get-regexp', keys];
+  return gitSpawn(projectRoot, ...args).status === 0;
+}
+
+/** @param {string} projectRoot */
+export function removeBaselineMergeDriverConfig(projectRoot) {
+  const { status, stderr } = gitSpawn(
+    projectRoot,
+    'config',
+    '--local',
+    '--remove-section',
+    BASELINE_MERGE_DRIVER_SECTION,
+  );
+  if (status !== 0) throw new Error(stderr || `git config exited ${status}`);
 }
 
 /**

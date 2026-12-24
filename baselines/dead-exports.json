@@ -15,10 +15,6 @@
       "symbol": "__testing"
     },
     {
-      "file": ".agents/scripts/lib/onboard/init-tail.js",
-      "symbol": "*"
-    },
-    {
       "file": ".agents/scripts/lib/orchestration/git-cleanup/phases/git-probes.js",
       "symbol": "defaultGhRunner"
     },

@@ -223,7 +223,7 @@ Run `mandrel --help` for a subcommand list. Each subcommand supports
 | `update` | Upgrade mandrel to the newest published version. | `--dry-run`, `--install-cmd` |
 | `migrate` | Apply pending migrations, or the steps of a version range. | `--from`, `--to`, `--dry-run` |
 | `explain` | Print resolved config values and their sources. | `--json` |
-| `uninstall` | Reverse a recorded install using the install ledger. | `--include-github`, `--dry-run` |
+| `uninstall` | Remove everything Mandrel installed, keep your own files and edits, and name the command that finishes (deleting .agents/ by hand is not enough while the package is installed). | `--include-github`, `--dry-run` |
 
 <!-- END GENERATED:cli-subcommands -->
 
@@ -268,18 +268,44 @@ mandrel sync-agents        # rebuild .claude/agents/ and .codex/agents/mandrel-*
 
 ### `mandrel uninstall`
 
-Reverses a recorded install using the install ledger
-(`.agents/.install-manifest.json`). Each ledger entry is a
-mutation-manifest record; uninstall walks reversible entries and undoes
-exactly what the install applied, without touching pre-existing operator
-content. GitHub-side state (labels, branch protection, project board fields)
-requires manual reversal and is surfaced as a follow-up checklist.
+Gives the project back as it was before Mandrel. It works in any checkout,
+with or without the install ledger (`.agents/.install-manifest.json`), which
+only the clone that ran the install has.
 
 ```bash
-mandrel uninstall                      # reverse all local install mutations
-mandrel uninstall --dry-run            # preview what would be reversed
-mandrel uninstall --include-github     # acknowledge GitHub-side manual steps
+mandrel uninstall --dry-run            # list what would go and what would stay
+mandrel uninstall                      # undo the install
+mandrel uninstall --include-github     # acknowledge the GitHub follow-ups
 ```
+
+**It removes** the `.agents/` payload, the generated Claude Code and Codex
+commands, skills and agents, the npm scripts Mandrel seeded and its part of
+`prepare`, the `AGENTS.md` block, the baseline merge driver in
+`.gitattributes` and in this clone's git config, the pre-commit line and the
+ignore rules. An issue form, its workflow and a `mandrel init` placeholder doc
+go only while they still hold the generated text. A folder left empty goes too.
+
+**It keeps, and lists once with the reason:**
+
+- `.agents/local/`, `*.local.*` overrides, and any `.agents/` file you added or
+  changed;
+- any file in a generated folder without Mandrel's marker, and an edited issue
+  form, workflow or hook;
+- `.agentrc.json`, unless the ledger shows the install created it and nobody
+  edited it since;
+- the ignore rule for `.env` or `.mcp.json` while such a file exists;
+- `baselines/`, `temp/` and `.worktrees/`;
+- everything on GitHub: labels, project board, branch protection and merge
+  settings, which you reverse there by hand.
+
+**Deleting `.agents/` by hand is not enough.** While the package stays
+installed, its install hook writes the folder back. `mandrel uninstall` never
+edits your dependencies or lockfile, so its last line names the one command
+left to run, for example `npm uninstall mandrel`.
+
+It changes nothing when `.agents/` comes from another Mandrel version: run
+`npx mandrel sync` first. When a file could not be undone it exits 1 and keeps
+the ledger; fix that file and run it again.
 
 ---
 

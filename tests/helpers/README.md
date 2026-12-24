@@ -305,3 +305,12 @@ import '../helpers/local-session-env.js';
 
 A test about cloud or isolation-off behaviour passes its own `env` object
 instead of relying on the ambient one.
+
+---
+
+## `system-prompt-doc.js`
+
+The `AGENTS.md` text the install writes: `SYSTEM_PROMPT_BLOCK` and
+`SYSTEM_PROMPT_ENTRY_DOC`. It is spelled out instead of imported, because
+consumers have this text on disk and a change to it should fail the tests that
+wire, move and remove it.
