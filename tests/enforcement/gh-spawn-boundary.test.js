@@ -53,6 +53,22 @@ function spawnsGhDirectly(source) {
   return GH_SPAWN_PATTERNS.some((re) => re.test(code));
 }
 
+/** The one module that may speak HTTP itself: it posts to the webhook. */
+const WEBHOOK = '.agents/scripts/notify.js';
+
+/** A `fetch` call or reference, or an HTTP client import. */
+const HTTP_CLIENT_PATTERNS = [
+  /(?<![\w.'"`-])fetch\(/,
+  /\bglobalThis\.fetch\b/,
+  /['"](?:node:)?https?2?['"]/,
+  /['"](?:undici|axios|node-fetch|got|@octokit\/[\w-]+)['"]/,
+];
+
+function sendsHttpItself(source) {
+  const code = stripJsComments(source);
+  return HTTP_CLIENT_PATTERNS.some((re) => re.test(code));
+}
+
 /** @returns {string[]} repo-relative POSIX paths of shipped `.js` sources. */
 function listSourceFiles(root) {
   const found = [];
@@ -101,6 +117,29 @@ describe('spawnsGhDirectly (the ratchet itself)', () => {
   });
 });
 
+describe('sendsHttpItself (the ratchet itself)', () => {
+  it('flags fetch and HTTP client imports', () => {
+    for (const source of [
+      'const r = await fetch(url);',
+      'const send = opts.fetchImpl ?? globalThis.fetch;',
+      "import https from 'node:https';",
+      "import { Octokit } from '@octokit/rest';",
+    ]) {
+      assert.equal(sendsHttpItself(source), true, source);
+    }
+  });
+
+  it('passes a git fetch and prose in comments', () => {
+    for (const source of [
+      "probes.fetch(cwd, 'origin');",
+      "gitSpawn(cwd, 'fetch', 'origin');",
+      '// fetch(url) was here',
+    ]) {
+      assert.equal(sendsHttpItself(source), false, source);
+    }
+  });
+});
+
 describe('gh spawns across the shipped tree', () => {
   const files = listSourceFiles(REPO_ROOT);
   const read = (file) => fs.readFileSync(path.join(REPO_ROOT, file), 'utf8');
@@ -124,5 +163,13 @@ describe('gh spawns across the shipped tree', () => {
         '→ route them through runGh(args, opts, runner) or exec() from gh-exec.js,\n' +
         '  which applies github.cliConfigDir (GH_CONFIG_DIR) before the spawn.',
     );
+  });
+
+  it('no script but the webhook notifier sends HTTP requests itself', () => {
+    const senders = files.filter(
+      (file) =>
+        file.startsWith('.agents/scripts/') && sendsHttpItself(read(file)),
+    );
+    assert.deepEqual(senders, [WEBHOOK]);
   });
 });

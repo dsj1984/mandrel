@@ -38,18 +38,19 @@ describe('resolveOrCreateProject — public surface', () => {
 });
 
 describe('addItemToProject — scope refusal reaches the caller (Story #5727)', () => {
-  /** A ctx whose GraphQL endpoint answers every request with `errors`. */
+  /** A ctx whose every GraphQL request fails with `errors`. */
   function ctxAnswering(errors) {
     const requests = [];
     return {
       requests,
       projectNumber: 3,
       projectOwner: 'acme',
-      token: 'test-token',
       state: { projectId: null },
-      fetchImpl: async (_url, init) => {
-        requests.push(JSON.parse(init.body));
-        return { ok: true, json: async () => ({ errors }) };
+      graphql: async (query, variables) => {
+        requests.push({ query, variables });
+        throw new Error(
+          `[GitHubProvider] GraphQL errors: ${JSON.stringify(errors)}`,
+        );
       },
     };
   }

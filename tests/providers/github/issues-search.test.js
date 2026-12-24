@@ -145,7 +145,7 @@ describe('GitHubProvider.searchIssues delegation', () => {
   it('forwards to the issues gateway', async () => {
     const provider = new GitHubProvider(
       { owner: 'octo', repo: 'demo' },
-      { token: 'ghp_test', gh: { api: async () => ({ stdout: '{}' }) } },
+      { gh: { api: async () => ({ stdout: '{}' }) } },
     );
     let received;
     provider.issues = {

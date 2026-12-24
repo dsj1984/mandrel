@@ -3,7 +3,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
-import { ITicketingProvider } from '../../../../.agents/scripts/lib/ITicketingProvider.js';
 import {
   _resetStructuredCommentCache,
   STATE_LABELS,
@@ -16,9 +15,8 @@ import {
   upsertStructuredComment,
 } from '../../../../.agents/scripts/lib/orchestration/ticketing/state.js';
 
-class MockProvider extends ITicketingProvider {
+class MockProvider {
   constructor() {
-    super();
     this.updates = [];
     this.comments = [];
     this.edited = [];

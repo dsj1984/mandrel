@@ -483,7 +483,7 @@ describe('providers/github/blocked-by-add.js — applyBlockedByDependencies', ()
 describe('GitHubProvider — dependency-write interface (Story #4544)', () => {
   it('hands the writer exactly the identifiers it needs, without exposing internals', async () => {
     // `applyBlockedByDependencies` needs the `gh` facade plus owner/repo —
-    // none of which the ITicketingProvider surface carries. This method is the
+    // none of which another provider method hands out. This method is the
     // declared hand-off, so its shape is a contract between the two modules:
     // if it drifts, the orchestration caller silently mirrors zero edges.
     const { GitHubProvider } = await import(
@@ -494,7 +494,7 @@ describe('GitHubProvider — dependency-write interface (Story #4544)', () => {
     const gh = { api: async () => ({ stdout: '[]', stderr: '', code: 0 }) };
     const provider = new GitHubProvider(
       { owner: 'octo', repo: 'widget' },
-      { gh, token: 'test-token' },
+      { gh },
     );
 
     assert.deepEqual(provider.getDependencyWriteContext(), {
