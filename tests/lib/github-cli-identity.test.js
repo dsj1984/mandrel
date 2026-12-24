@@ -477,6 +477,12 @@ describe('AC-6 no token in any diagnostic', () => {
     assertNoToken(failureDetail(new Error(`no stderr ${SENTINEL}`)));
   });
 
+  it('a failure that says nothing is still described', () => {
+    for (const failure of [undefined, null, {}, { stderr: ' \n' }]) {
+      assert.equal(failureDetail(failure), 'unknown error');
+    }
+  });
+
   it('a failed identity check never carries a token gh echoed', async () => {
     const userError = Object.assign(new Error(`boom ${SENTINEL}`), {
       stderr: `HTTP 500 ${SENTINEL}`,
