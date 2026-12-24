@@ -6697,18 +6697,6 @@
       "toHistoryRun": 2,
       "updateReviewHistory": 1
     },
-    ".agents/scripts/lib/orchestration/review-owned-rules.js": {
-      "<anon inCheckerScope(instance)#0>": 1,
-      "<anon ownedFamily(finding,owned)#0>": 1,
-      "<anon resolveOwnedRules/ran(status)#0>": 1,
-      "<anon settleOwned(entry,owned)#0>": 3,
-      "<anon withoutOwnedLocations/filter(i)#0>": 1.001953125,
-      "applyOwnedRules": 6.166666666666667,
-      "inCitationScope": 2,
-      "isOwned": 3,
-      "resolveOwnedRules": 4.25,
-      "withoutOwnedLocations": 2.0078125
-    },
     ".agents/scripts/lib/orchestration/review-providers/acceptance-check.js": {
       "<anon answersOf(settled)#0>": 2,
       "<anon buildPrompt/criteria.map(criterion,index)#0>": 1,
@@ -6974,18 +6962,6 @@
       "splitDegradations": 2,
       "summarizeDegradations": 2
     },
-    ".agents/scripts/lib/orchestration/review-providers/finding-families.js": {
-      "<anon canonicalClass/FINDING_FAMILIES.find(f)#0>": 1,
-      "<anon checkerBackedFamilies/FINDING_FAMILIES.filter(f)#0>": 2,
-      "<anon checkerBackedFamilies/map(f)#0>": 1,
-      "<anon FINDING_FAMILIES.map(f)#0>": 1,
-      "<anon instanceKey(i)#0>": 1,
-      "<anon isRegisteredFamily(cls)#0>": 1,
-      "<anon mergeFamilies/filter(i)#0>": 1,
-      "canonicalClass": 2,
-      "checkerBackedFamilies": 2,
-      "mergeFamilies": 6
-    },
     ".agents/scripts/lib/orchestration/review-providers/finding-identity.js": {
       "<anon fileKey(finding)#0>": 2,
       "<anon findingId(finding)#0>": 1,
@@ -7105,27 +7081,6 @@
       "delegateCli": 1,
       "resolveLlmReviewDelegate": 1
     },
-    ".agents/scripts/lib/orchestration/review-providers/mi-exemptions.js": {
-      "formatExemptionNotice": 3,
-      "partitionByIgnoreGlobs": 4,
-      "resolveMaintainabilityIgnoreGlobs": 2,
-      "scopeMaintainabilityFiles": 1
-    },
-    ".agents/scripts/lib/orchestration/review-providers/native.js": {
-      "<anon analyzeChangedFiles/scorableFiles.map(relPath)#0>": 2,
-      "<anon createNativeProvider/filter(f)#0>": 1,
-      "<anon scoreOnPool/reportFn()#0>": 1,
-      "<anon scoreSerially/reportFn()#0>": 1,
-      "accumulateClassified": 4,
-      "analyzeChangedFiles": 4,
-      "classifyChangedFile": 6,
-      "createNativeProvider": 8,
-      "createNativeProviderForRegistry": 1,
-      "readHeadSource": 2,
-      "scoreOnPool": 8,
-      "scoreSerially": 3,
-      "scoreSourceReport": 2
-    },
     ".agents/scripts/lib/orchestration/review-providers/parse-findings.js": {
       "<anon buildInstances/filter(i)#0>": 2,
       "<anon parseProviderFindings/unwrapped.map(entry)#0>": 1,
@@ -7197,25 +7152,6 @@
       "<anon probeReviewReadiness/chain.inline.filter(entry)#0>": 1,
       "probeReviewReadiness": 8,
       "runPreflight": 1
-    },
-    ".agents/scripts/lib/orchestration/review-providers/security-review.js": {
-      "<anon buildSecurityReviewPrompt/replace:_guidance_()#0>": 1,
-      "<anon createSecurityReviewProvider/(input)#0>": 1.0004347886579292,
-      "buildSecurityReviewPrompt": 5,
-      "buildSecurityReviewUnavailableError": 1,
-      "buildUnparseableFallbackFinding": 1,
-      "createSecurityReviewProvider": 9.035217881292262,
-      "createSecurityReviewProviderForRegistry": 1.2962962962962963,
-      "defaultInvokeSecurityReview": 1,
-      "mapSecurityReviewSeverity": 2,
-      "parseSecurityReviewFindings": 1,
-      "probeClaudeCli": 1.7865270823850707
-    },
-    ".agents/scripts/lib/orchestration/review-providers/ultrareview.js": {
-      "buildUltrareviewMessage": 3,
-      "createUltrareviewProvider": 1,
-      "createUltrareviewProviderForRegistry": 1,
-      "directives": 1
     },
     ".agents/scripts/lib/orchestration/review-survival.js": {
       "<anon countRun/findings.some(f)#0>": 2,
@@ -9620,12 +9556,6 @@
       "fileReply": 1,
       "handleCrapWorkerMessage": 8,
       "isWorkItem": 3
-    },
-    ".agents/scripts/lib/workers/maintainability-report-worker.js": {
-      "handleMaintainabilityReportWorkerMessage": 7,
-      "isSourceShaped": 4,
-      "okReply": 1,
-      "reportFromSource": 2
     },
     ".agents/scripts/lib/workers/serve-worker-messages.js": {
       "<anon serveWorkerMessages/port.on:message(msg)#0>": 2,

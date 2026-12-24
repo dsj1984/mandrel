@@ -676,6 +676,10 @@
       "symbol": "setLevel"
     },
     {
+      "file": ".agents/scripts/lib/maintainability-engine.js",
+      "symbol": "calculateReport"
+    },
+    {
       "file": ".agents/scripts/lib/mandrel-catalog.js",
       "symbol": "isVagueDescription"
     },
@@ -880,28 +884,12 @@
       "symbol": "renderFinding"
     },
     {
-      "file": ".agents/scripts/lib/orchestration/review-providers/native.js",
-      "symbol": "analyzeChangedFiles"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/review-providers/native.js",
-      "symbol": "classifyChangedFile"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/review-providers/native.js",
-      "symbol": "createNativeProvider"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/review-providers/native.js",
-      "symbol": "readHeadSource"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/review-providers/native.js",
-      "symbol": "scoreSourceReport"
-    },
-    {
       "file": ".agents/scripts/lib/orchestration/review-providers/parse-findings.js",
       "symbol": "coerceString"
+    },
+    {
+      "file": ".agents/scripts/lib/orchestration/review-providers/review-guidance.js",
+      "symbol": "renderGuidanceBlock"
     },
     {
       "file": ".agents/scripts/lib/orchestration/review-providers/review-provider-factory.js",
@@ -913,59 +901,7 @@
     },
     {
       "file": ".agents/scripts/lib/orchestration/review-providers/review-provider-factory.js",
-      "symbol": "listInlineProviders"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/review-providers/review-provider-factory.js",
-      "symbol": "listPromptProviders"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/review-providers/review-provider-factory.js",
       "symbol": "listRegisteredProviders"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/review-providers/security-review.js",
-      "symbol": "buildSecurityReviewPrompt"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/review-providers/security-review.js",
-      "symbol": "buildSecurityReviewUnavailableError"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/review-providers/security-review.js",
-      "symbol": "buildUnparseableFallbackFinding"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/review-providers/security-review.js",
-      "symbol": "createSecurityReviewProvider"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/review-providers/security-review.js",
-      "symbol": "mapSecurityReviewSeverity"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/review-providers/security-review.js",
-      "symbol": "parseSecurityReviewFindings"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/review-providers/security-review.js",
-      "symbol": "SECURITY_REVIEW_REMEDIATIONS"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/review-providers/security-review.js",
-      "symbol": "SECURITY_REVIEW_SEVERITY_MAP"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/review-providers/ultrareview.js",
-      "symbol": "buildUltrareviewMessage"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/review-providers/ultrareview.js",
-      "symbol": "createUltrareviewProvider"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/review-providers/ultrareview.js",
-      "symbol": "ULTRAREVIEW_PROMPT_TEMPLATE"
     },
     {
       "file": ".agents/scripts/lib/orchestration/run-epilogue.js",
