@@ -254,6 +254,17 @@ describe('the CI recovery watch without GraphQL', { skip }, () => {
     assert.doesNotMatch(log, /gh pr checks <pr>/);
   });
 
+  it('names the same pull request to poll with --repo and without --story', async () => {
+    serve({
+      'GET /commits/head-1/check-runs?per_page=100': runsOf(run('unit', null)),
+    });
+    const { log } = await watch({ storyId: null, repo: 'other/repo' });
+    assert.match(
+      log,
+      /node \.agents\/scripts\/pr-watch-with-update\.js --pr 7 --repo other\/repo$/m,
+    );
+  });
+
   it('waits for a required check that has not attached beside ones that have', async () => {
     serve({
       'GET /commits/head-1/check-runs?per_page=100': {

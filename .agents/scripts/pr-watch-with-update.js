@@ -396,10 +396,12 @@ function buildWatchArgs({
 }
 
 /** `gh pr checks` needs GraphQL, so a REST session waits by watching again. */
-function pollCommand({ prNumber, storyId }) {
-  return prSurfaceUsesRest() && storyId
+function pollCommand({ prNumber, storyId, repo }) {
+  if (!prSurfaceUsesRest()) return 'gh pr checks <pr> --watch';
+  const watch = storyId
     ? NEXT_COMMANDS.watchCi(storyId, prNumber)
-    : 'gh pr checks <pr> --watch';
+    : `node .agents/scripts/pr-watch-with-update.js --pr ${prNumber}`;
+  return repo ? `${watch} --repo ${repo}` : watch;
 }
 
 /** What an exit-1 empty set is: a refused or failed read, never slow CI. */
@@ -419,6 +421,7 @@ function reportUnattachedOrError({
   envelope,
   prNumber,
   storyId,
+  repo,
   knobs,
   logger,
   print,
@@ -440,7 +443,7 @@ function reportUnattachedOrError({
         'and the pull request still reads back fine — this is CI that has not started, NOT a red check. ' +
         'Keep polling:',
     );
-    logger.warn?.(`[pr-watch]   ${pollCommand({ prNumber, storyId })}`);
+    logger.warn?.(`[pr-watch]   ${pollCommand({ prNumber, storyId, repo })}`);
     return STILL_RUNNING_EXIT_CODE;
   }
   logger.error?.(
@@ -508,6 +511,7 @@ function reportStillRunning({
   envelope,
   prNumber,
   storyId,
+  repo,
   logger,
   print,
 }) {
@@ -519,7 +523,7 @@ function reportStillRunning({
   logger.warn?.(
     `[pr-watch] required check(s) still running after ${result.polls} polls + ${result.resumesApplied} resumes: ${stillPending}. Keep polling:`,
   );
-  logger.warn?.(`[pr-watch]   ${pollCommand({ prNumber, storyId })}`);
+  logger.warn?.(`[pr-watch]   ${pollCommand({ prNumber, storyId, repo })}`);
   return STILL_RUNNING_EXIT_CODE;
 }
 
@@ -694,6 +698,7 @@ export async function runPrWatch({
       envelope,
       prNumber,
       storyId,
+      repo,
       knobs,
       logger,
       print,
@@ -726,6 +731,7 @@ export async function runPrWatch({
       envelope,
       prNumber,
       storyId,
+      repo,
       logger,
       print,
     });
