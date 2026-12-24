@@ -3601,8 +3601,7 @@
     ".agents/scripts/lib/dependency-parser.js": {
       "extractEpicIdFromBody": 3,
       "isSafeBranchComponent": 1,
-      "parseBlockedBy": 1,
-      "parseBlocks": 2
+      "parseBlockedBy": 1
     },
     ".agents/scripts/lib/dependency-version.js": {
       "resolveDependencyVersion": 5.091033227127902,
@@ -7361,8 +7360,6 @@
       "<anon stepPlanRunLabelReap/outcome.deleted.map(d)#0>": 1,
       "<anon stepPlanRunLabelReap/outcome.failed.map(f)#0>": 1,
       "<anon stepPlanRunLabelReap/warn(message)#0>": 1,
-      "<anon stepStatusResync/info(m)#0>": 1,
-      "<anon stepStatusResync/warn(m)#0>": 1,
       "<anon stepWorktreeReap/progress(tag,msg)#0>": 1,
       "<anon toTailReport/entries.map(k,o)#0>": 1,
       "<anon toTailReport/entries.map(k,o)#1>": 1,
@@ -7376,7 +7373,6 @@
       "stepLeaseRelease": 3,
       "stepPlanRunLabelReap": 3,
       "stepRefCleanup": 3,
-      "stepStatusResync": 3,
       "stepTempPurge": 2,
       "stepWorktreeReap": 3,
       "toTailReport": 1
@@ -8206,7 +8202,6 @@
       "<anon findStructuredComment/comments.filter(c)#0>": 2,
       "<anon structuredCommentCacheKey/map(k)#0>": 1,
       "assertValidStructuredCommentType": 2,
-      "buildStorylessTicketSnapshot": 3,
       "findStructuredComment": 4,
       "forgetStructuredComment": 1,
       "getProviderCommentCache": 4,
@@ -8216,13 +8211,10 @@
       "structuredCommentMarker": 5
     },
     ".agents/scripts/lib/orchestration/ticketing/state.js": {
-      "<anon registerCascadeRunner(provider,ticketId,opts)#0>": 1,
-      "<anon registerDefaultNotifier(args)#0>": 1,
-      "transitionStoryDirect": 1
+      "<anon registerDefaultNotifier(args)#0>": 1
     },
     ".agents/scripts/lib/orchestration/ticketing/transition.js": {
       "_resetColumnSyncCache": 1,
-      "<anon _runUpwardCascade()#0>": 1,
       "<anon transitionTicketState/ALL_STATES.filter(state)#0>": 1,
       "<anon transitionTicketState/priorLabels.find(l)#0>": 1,
       "<anon transitionTicketState/priorLabels.find(l)#1>": 1,
@@ -8231,11 +8223,9 @@
       "emitBlockedFriction": 4,
       "loadTicketSnapshot": 3,
       "notifyTransition": 6,
-      "registerCascadeRunner": 2,
       "registerDefaultNotifier": 2,
       "reportBoardSync": 3,
       "syncProjectStatusColumn": 1,
-      "toggleTasklistCheckbox": 6,
       "transitionTicketState": 5,
       "validateTransitionInputs": 2
     },
@@ -8653,14 +8643,10 @@
       "<anon parseFooterBlockedByIds/map(ref)#0>": 1,
       "<anon parseFooterBlockedByRefs/filter(ref)#0>": 1,
       "<anon parseFooterBlockedByRefs/map(line)#0>": 1,
-      "<anon parseFooterBlocksIds/filter(id)#0>": 1,
-      "<anon parseFooterBlocksIds/map(id)#0>": 1,
-      "<anon parseFooterBlocksIds/map(line)#0>": 1,
       "extractFooterBlock": 3,
       "isFooterSeparator": 2,
       "parseFooterBlockedByIds": 1,
-      "parseFooterBlockedByRefs": 2,
-      "parseFooterBlocksIds": 1
+      "parseFooterBlockedByRefs": 2
     },
     ".agents/scripts/lib/story-body/story-body.js": {
       "<anon extractChangePaths/changes.map(entry)#0>": 4,
@@ -9647,11 +9633,8 @@
     },
     ".agents/scripts/providers/github.js": {
       "<anon (args)#0>": 1,
-      "<anon GitHubProvider.prototype._getChecklistCh(body)#0>": 1,
       "<anon GitHubProvider.prototype._normalizeLabel(r)#0>": 1,
-      "<anon GitHubProvider.prototype._updateLabels(id,mutations,hasOther)#0>": 1,
-      "<anon GitHubProvider.prototype.invalidateTicke(id)#0>": 1,
-      "<anon GitHubProvider.prototype.primeTicketCach(t)#0>": 1
+      "<anon GitHubProvider.prototype._updateLabels(id,mutations,hasOther)#0>": 1
     },
     ".agents/scripts/providers/github/auth.js": {
       "__setExecSyncForTests": 1,
@@ -9690,14 +9673,10 @@
       "<anon composeGateways/addItemToProject(id)#0>": 1,
       "<anon composeGateways/addItemToProject(id)#1>": 1,
       "<anon composeGateways/ensureIdentity()#0>": 1,
-      "<anon composeGateways/getNativeSubIssues(n,id)#0>": 1,
       "<anon composeGateways/getProjectNumber()#0>": 1,
       "<anon composeGateways/getTicket(id,o)#0>": 1,
       "<anon composeGateways/getTicket(id,o)#1>": 1,
-      "<anon composeGateways/getTickets(id)#0>": 1,
       "<anon composeGateways/ghGraphql(q,v,o)#0>": 1,
-      "<anon composeGateways/invalidateTicket(id)#0>": 1,
-      "<anon composeGateways/primeTicketCache(t)#0>": 1,
       "composeGateways": 1.000030517578125
     },
     ".agents/scripts/providers/github/errors.js": {
@@ -9766,10 +9745,8 @@
       "<anon normalizeLabels/raw.nodes.map(l)#0>": 1.0007513148009015,
       "<anon subIssueNodeToTicket/map(a)#0>": 1,
       "baseIssueFields": 1,
-      "issueToListItem": 1,
       "issueToTicket": 1,
       "normalizeLabels": 4.012021036814425,
-      "subIssueNodesToTickets": 3,
       "subIssueNodeToTicket": 3
     },
     ".agents/scripts/providers/github/projects-v2-graphql.js": {
@@ -9915,10 +9892,8 @@
       "toRunOptions": 2
     },
     ".agents/scripts/resync-status-column.js": {
-      "buildReassertOptions": 4,
       "main": 11.06974307580175,
       "parseArgv": 1,
-      "resolveEffectiveConfig": 2,
       "validateRequiredArgs": 13.608557123350021,
       "writeUsageErrors": 1
     },
