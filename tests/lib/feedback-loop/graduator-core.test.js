@@ -15,6 +15,7 @@ import {
   probePathStatus,
   runChild,
 } from '../../../.agents/scripts/lib/feedback-loop/graduator-core.js';
+import { takeRefusedLimit } from '../../../.agents/scripts/lib/gh-rate-limit.js';
 
 /**
  * Route a spawn by command + first arg to a responder returning
@@ -82,6 +83,20 @@ describe('runChild', () => {
     assert.equal(res.stderr, 'err');
     assert.equal(res.code, 7);
     assert.equal(res.spawnError, null);
+  });
+
+  it('remembers a refusal by a used-up GitHub limit', async () => {
+    const stderr = 'gh: API rate limit exceeded for user ID 1. (HTTP 403)';
+    const spawnImpl = makeSpawnStub({
+      ghList: () => ({ stdout: '', stderr, code: 1 }),
+    });
+    const res = await runChild({
+      cmd: 'gh',
+      args: ['issue', 'list'],
+      spawnImpl,
+    });
+    assert.equal(res.stderr, stderr);
+    assert.match(takeRefusedLimit().message, /rate limit exceeded/);
   });
 });
 

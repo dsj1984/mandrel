@@ -14,11 +14,20 @@ export const DEFAULT_RUN_CHILD_TIMEOUT_MS = 30000;
 /**
  * The feedback loop's single spawn helper (gh env ensured first). Never
  * throws: spawn and config errors land in `spawnError`; an overrun is SIGKILL'd and resolves `timedOut: true`.
- * `timeoutMs` of `0`/`Infinity` disables the watchdog.
+ * `timeoutMs` of `0`/`Infinity` disables the watchdog. A refusal by a used-up
+ * GitHub rate limit is recorded.
  *
  * @returns {Promise<{ code: number|null, stdout: string, stderr: string, spawnError: Error|null, timedOut: boolean }>}
  */
-export function runChild({
+export async function runChild(options) {
+  const result = await spawnToEnd(options);
+  if (childFailed(result)) {
+    await noteGhRefusal(options.args, result, options.spawnImpl);
+  }
+  return result;
+}
+
+function spawnToEnd({
   cmd,
   args,
   spawnImpl = defaultSpawn,
@@ -103,17 +112,8 @@ function runWith(gh, cmd, args) {
   });
 }
 
-/** {@link runChild} for `gh`: a used-up rate limit is recorded. */
-export async function runGhChild(options) {
-  const result = await runChild(options);
-  if (childFailed(result)) {
-    await noteGhRefusal(options.args, result, options.spawnImpl);
-  }
-  return result;
-}
-
-function runGh({ ghPath, spawnImpl, cwd, timeoutMs }, args) {
-  return runGhChild({ cmd: ghPath, args, spawnImpl, cwd, timeoutMs });
+function runGh(gh, args) {
+  return runWith(gh, gh.ghPath, args);
 }
 
 function childFailed(res) {
