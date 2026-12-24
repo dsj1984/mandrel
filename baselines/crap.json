@@ -3619,10 +3619,19 @@
       "toRepoRel": 1
     },
     ".agents/scripts/lib/duplicate-search.js": {
+      "<anon findSimilarOpenStories/candidates.map(story,words,storyWords)#0>": 1,
+      "<anon findSimilarOpenStories/filter(match)#0>": 1,
+      "<anon findSimilarOpenStories/map(story)#0>": 1,
+      "<anon findSimilarOpenStories/openStories.filter(story)#0>": 1,
+      "<anon seedAsSource/find(line)#0>": 1,
       "<anon tokenize/filter(t)#0>": 2,
+      "byScore": 2,
       "findSimilarOpenStories": 4,
       "overlapScore": 7,
-      "tokenize": 3
+      "seedAsSource": 1,
+      "similarity": 1,
+      "tokenize": 3,
+      "wordsOf": 1
     },
     ".agents/scripts/lib/env-loader.js": {
       "<anon loadEnv/forEach(line)#0>": 3,
@@ -5192,7 +5201,11 @@
       "renderDocSection": 6
     },
     ".agents/scripts/lib/orchestration/epic-candidates.js": {
+      "<anon findOpenEpicCandidates/epics.map(epic)#0>": 1,
+      "<anon findOpenEpicCandidates/filter(c)#0>": 1,
+      "<anon findOpenEpicCandidates/openStories.map(s)#0>": 1,
       "<anon findOpenEpicCandidates/sort(a,b)#0>": 2,
+      "<anon scoreEpic/childIds.map(childId)#0>": 1,
       "buildEpicUrl": 3,
       "findOpenEpicCandidates": 6,
       "scoreEpic": 5
@@ -5736,6 +5749,9 @@
       "<anon truncateField/filter(v)#0>": 1.0054956238550783,
       "<anon truncateField/map(k,v)#0>": 1.0054956238550783,
       "<anon truncateField/sort(a,b)#0>": 1.0054956238550783,
+      "<anon truncateTicketBodies/cutTo(limit)#0/tickets.map(ticket)#0>": 2,
+      "<anon truncateTicketBodies/cutTo(limit)#0>": 1,
+      "<anon truncateTicketBodies/tickets.map(t)#0>": 1,
       "appendPlanningGuidance": 3,
       "buildAmendmentModeEnvelope": 5.008200418221329,
       "buildPlanContext": 1,
@@ -5749,14 +5765,17 @@
       "buildUiSurfaceSignal": 6.0056857441809965,
       "capPlanContextEnvelope": 7.004301783264746,
       "countEnumeratedItems": 3,
+      "duplicateFields": 2,
       "extractPriorArtifacts": 3.0146549969468754,
       "fetchSourceTickets": 3.0236172044774285,
       "gatherEnvelopeInputs": 2,
       "jsonBytes": 1,
+      "readOpenStories": 1,
       "renderPlanningGuidanceBlock": 3,
       "renderStoriesTemplate": 1,
       "truncateField": 8.351719926725016,
       "truncateString": 2,
+      "truncateTicketBodies": 4,
       "uiSurfaceReason": 5.025,
       "withAdvisorySignals": 1
     },
