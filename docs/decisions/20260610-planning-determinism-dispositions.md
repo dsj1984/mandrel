@@ -1,6 +1,7 @@
 # ADR 20260610-planning-determinism-dispositions: Per-layer dispositions for the deterministic planning proxies
 
-**Status:** Accepted in part — the dispositions stand; the `/epic-plan` rows are
+**Status:** Accepted in part, amended 2026-12-24 by Story #6459 (the duplicate
+check and the scenario index) — the dispositions stand; the `/epic-plan` rows are
 superseded, three of the four "simplification deferred" rows were executed
 by deletion, and the file-assumption / `maxTickets` row is superseded by
 [`20260912-5312`](20260912-5312.md)
@@ -74,6 +75,29 @@ hallucinations):**
   substitute that does not first require fetching the same corpus. Not a
   guarantee surface — it ranks candidates, it does not block creation.
 
+  > **Amended by Story #6459 (2026-12-24).** The ranking stays plain word
+  > overlap, over open Stories only. What changed around it:
+  >
+  > - **One listing.** A planning run lists the open `type::story` issues once
+  >   and uses that list for duplicates, dependency candidates and the child
+  >   titles that rank Epics. The GitHub search in front of it is gone: when an
+  >   open Story was re-planned, the search returned only that Story, which was
+  >   then dropped as its own source, so an identical open Story was never
+  >   reported.
+  > - **The cutoff is 0.3, was 0.15.** Over the whole list 0.15 would stop
+  >   Gate #1 on nearly every re-plan: of the last 400 closed Stories, each
+  >   compared with 20 others, 379 had a match at 0.15 and 50 at 0.3. Four
+  >   plans that had been filed twice scored 0.55 to 0.80.
+  > - **Titles are compared too, and the higher score counts.** A one-line seed
+  >   cannot reach the cutoff against a whole body (median 0.045 against its
+  >   own Story). Title against title, three of the four twice-filed plans
+  >   scored 0.33 to 0.82 and one 0.25, while 11 of 400 unrelated Stories
+  >   reached 0.3. Several source tickets are each compared on their own.
+  > - **HTML comments and section headings are not counted**, on either side:
+  >   a plan marker matches nothing, and every Story carries the same headings.
+  > - **A failed listing is reported** as a check that did not run, never as an
+  >   empty result.
+
 **Kept for now, simplification deferred to a follow-up (each is net-new
 deletion/refactor beyond a prose-and-guarantee sweep, and several touch live
 test surfaces or the dead-stratum boundary owned by #3908/#3909/#3911):**
@@ -90,7 +114,9 @@ test surfaces or the dead-stratum boundary owned by #3908/#3909/#3911):**
 - **BDD `findBestScenarioMatch` Jaccard matcher** — **still deferred, and the
   only survivor of this block** (`lib/bdd-scenario-scanner.js`). Keep the
   scanner index; the model authors the Disposition column either way, so the
-  matcher is removable.
+  matcher is removable. *(Story #6459: the scenario index and the BDD runner
+  probe left the planning envelope, where nothing used them. The scanner stays
+  for `/qa-run`.)*
 - ~~**Risk-verdict derivation/routing (~180 LOC)**~~ — **done by deletion**
   (#4542). No risk-verdict schema remains; `lib/orchestration/ceremony-routing.js`
   records that it *previously* consumed the planner's own risk verdict and now

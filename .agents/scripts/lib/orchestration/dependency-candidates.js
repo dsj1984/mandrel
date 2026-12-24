@@ -8,8 +8,6 @@
  * @module lib/orchestration/dependency-candidates
  */
 
-import { Logger } from '../Logger.js';
-import { TYPE_LABELS } from '../label-constants.js';
 import { parse as parseStoryBody } from '../story-body/story-body.js';
 import { storyFootprint } from '../wave-runner/footprint.js';
 
@@ -37,21 +35,20 @@ function footprintOf(issue) {
 }
 
 /**
- * Returns `[]` without contacting the provider when the seed names no paths
- * (the common case).
+ * `[]` when the seed names no paths (the common case).
  *
  * @param {{
  *   predictedPaths: string[],
- *   provider: object,
+ *   openStories: Array<object>,
  *   owner?: string,
  *   repo?: string,
  *   excludeIds?: Iterable<number|string>,
  * }} args
- * @returns {Promise<Array<{ id: number, title: string, url: string, state: string, overlappingPaths: string[] }>>}
+ * @returns {Array<{ id: number, title: string, url: string, state: string, overlappingPaths: string[] }>}
  */
-export async function findDependencyCandidates({
+export function findDependencyCandidates({
   predictedPaths,
-  provider,
+  openStories,
   owner,
   repo,
   excludeIds = [],
@@ -60,27 +57,13 @@ export async function findDependencyCandidates({
     (p) => typeof p === 'string' && p.trim() !== '',
   );
   if (wanted.length === 0) return [];
-  if (typeof provider?.listTicketsByLabel !== 'function') return [];
 
   const excluded = new Set(
     [...excludeIds].map((id) => Number(id)).filter((n) => Number.isFinite(n)),
   );
 
-  let issues;
-  try {
-    issues = await provider.listTicketsByLabel({
-      state: 'open',
-      labels: TYPE_LABELS.STORY,
-    });
-  } catch (err) {
-    Logger.warn(
-      `[dependency-candidates] open-Story listing degraded to no candidates: ${err?.message ?? err}`,
-    );
-    return [];
-  }
-
   const out = [];
-  for (const issue of Array.isArray(issues) ? issues : []) {
+  for (const issue of openStories) {
     // Declared ticket shape: `id` is the issue number.
     const id = Number(issue?.id);
     if (!Number.isInteger(id) || id <= 0 || excluded.has(id)) continue;

@@ -52,76 +52,20 @@ describe('buildComplexitySignals — signals, not routing (AC-1, AC-2)', () => {
     }
   });
 
-  test('classifies predicted paths against the sensitive-path taxonomy and repo state', () => {
-    const signals = buildComplexitySignals({
-      seedText:
-        'Tweak src/auth/session.js and add the new src/widgets/list.js helper.',
-      injectedRules: RULES,
-      // path.resolve produces platform separators — normalize before the
-      // suffix match so the probe also fires on Windows (backslash paths).
-      pathExistsFn: (abs) =>
-        abs.replaceAll('\\', '/').endsWith('src/auth/session.js'),
+  test('carries the predicted paths and nothing the planner does not use', () => {
+    const seedText =
+      'Tweak src/auth/session.js, add src/widgets/list.js, then re-read src/auth/session.js.';
+    assert.deepEqual(buildComplexitySignals({ seedText }), {
+      predictedPaths: ['src/auth/session.js', 'src/widgets/list.js'],
+      advisory: true,
+      routingAuthority: false,
     });
-    assert.deepEqual(signals.predictedPaths, [
-      'src/auth/session.js',
-      'src/widgets/list.js',
-    ]);
-    assert.deepEqual(signals.sensitivePathClasses, ['security']);
-    assert.deepEqual(signals.repoState, {
-      existingPaths: ['src/auth/session.js'],
-      missingPaths: ['src/widgets/list.js'],
-    });
-  });
-
-  test('reports the enumerated-artifact count with no threshold beside it (Story #5312)', () => {
-    const signals = buildComplexitySignals({
-      seedText: 'Overhaul:\n- add login\n- add billing\n- add audit log',
-    });
-    assert.equal(signals.artifactCount, 3);
-    assert.equal('maxArtifacts' in signals, false);
-    assert.equal('riskHeuristicHits' in signals, false);
-    assert.equal('gate' in signals, false);
   });
 
   test('is total: an empty seed yields empty signals, never a throw', () => {
     for (const seedText of ['', undefined, null]) {
-      const signals = buildComplexitySignals({ seedText });
-      assert.equal(signals.artifactCount, 0);
-      assert.deepEqual(signals.predictedPaths, []);
-      assert.deepEqual(signals.sensitivePathClasses, []);
+      assert.deepEqual(buildComplexitySignals({ seedText }).predictedPaths, []);
     }
-  });
-});
-
-describe('review depth and plan routing see the same consumer class', () => {
-  test('a consumer-only class reaches deriveChangeLevel and buildComplexitySignals alike', () => {
-    const injectedConfig = {
-      delivery: {
-        codeReview: {
-          sensitivePaths: {
-            'edge-auth': { filePatterns: ['apps/web/src/middleware.ts'] },
-          },
-        },
-      },
-    };
-    const selectSensitivePathClassesFn = (args) =>
-      selectSensitivePathClasses({ ...args, injectedConfig });
-    const file = 'apps/web/src/middleware.ts';
-
-    const review = deriveChangeLevel({
-      changedFiles: [file],
-      injectedRules: RULES,
-      selectSensitivePathClassesFn,
-    });
-    const plan = buildComplexitySignals({
-      seedText: `Harden ${file}.`,
-      injectedRules: RULES,
-      selectSensitivePathClassesFn,
-      pathExistsFn: () => true,
-    });
-
-    assert.deepEqual(review.classes, ['edge-auth']);
-    assert.deepEqual(plan.sensitivePathClasses, review.classes);
   });
 });
 

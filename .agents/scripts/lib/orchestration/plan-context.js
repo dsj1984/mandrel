@@ -6,10 +6,12 @@
 
 import { readFile } from 'node:fs/promises';
 import { matchWebSurface } from '../audit-suite/selector.js';
-import { findSimilarOpenStories } from '../duplicate-search.js';
+import { findSimilarOpenStories, seedAsSource } from '../duplicate-search.js';
+import { fetchPriorFeedback } from '../feedback-loop/prior-feedback-fetcher.js';
 import { extractProvenanceFooters } from '../findings/route-finding.js';
 import { loadGuidanceFile, MAX_GUIDANCE_CHARS } from '../guidance-file.js';
 import { Logger } from '../Logger.js';
+import { TYPE_LABELS } from '../label-constants.js';
 import { PROJECT_ROOT } from '../project-root.js';
 import { parse as parseStoryBody } from '../story-body/story-body.js';
 import {
@@ -22,7 +24,7 @@ import { buildComplexitySignals } from './complexity-gate.js';
 import { findDependencyCandidates } from './dependency-candidates.js';
 import { buildDocsDigest } from './docs-digest.js';
 import { findOpenEpicCandidates } from './epic-candidates.js';
-import { buildAuthoringContext } from './planning/authoring-context.js';
+import { buildMemoryPoolAdvisory } from './planning/memory-pool-advisory.js';
 
 /**
  * The only bound on envelope size: ~2× a measured ~120 KB seed-mode envelope.
@@ -99,6 +101,40 @@ function truncateField(value, excess) {
 }
 
 /**
+ * Cut the longest ticket bodies to one common length. Every ticket stays:
+ * persist reads the source ids from here.
+ *
+ * @returns {{ value: object[], note: string }|null} `null` when no body is
+ *   left to cut.
+ */
+function truncateTicketBodies(tickets, excess) {
+  const bytes = jsonBytes(tickets);
+  const cutTo = (limit) =>
+    tickets.map((ticket) => {
+      const over = Buffer.byteLength(ticket.body, 'utf-8') - limit;
+      return over > 0
+        ? { ...ticket, body: truncateString(ticket.body, over) }
+        : ticket;
+    });
+
+  let low = 0;
+  let high = Math.max(
+    ...tickets.map((t) => Buffer.byteLength(t.body, 'utf-8')),
+  );
+  while (low < high) {
+    const limit = Math.ceil((low + high) / 2);
+    if (jsonBytes(cutTo(limit)) <= bytes - excess) low = limit;
+    else high = limit - 1;
+  }
+  const value = cutTo(low);
+  if (jsonBytes(value) >= bytes) return null;
+  return {
+    value,
+    note: `ticket bodies cut to a prefix of at most ${low} bytes, all ${tickets.length} tickets kept`,
+  };
+}
+
+/**
  * Truncate the largest fields to fit, rather than refuse: an oversize seed is
  * the operator's real input, and a partial plan that says so beats none.
  *
@@ -122,7 +158,10 @@ function capPlanContextEnvelope(envelope, opts = {}) {
       .sort((a, b) => b[1] - a[1]);
     let applied = false;
     for (const [field, bytes] of candidates) {
-      const cut = truncateField(next[field], excess);
+      const cut =
+        field === 'sourceTickets'
+          ? truncateTicketBodies(next[field], excess)
+          : truncateField(next[field], excess);
       if (cut === null) continue;
       next[field] = cut.value;
       const record = truncated.find((t) => t.field === field);
@@ -435,125 +474,124 @@ export function buildSystemPrompts({ mode } = {}) {
 }
 
 /**
- * Open-Story duplicate search; failures degrade to [] (triage, not a gate).
+ * The run's one listing of open Stories. Never throws: planning continues
+ * without it, and `error` keeps a failed read apart from an empty backlog.
  *
- * @param {{
- *   seed: string,
- *   provider: object,
- *   config: object,
- *   excludeIds?: Iterable<number|string>,
- * }} args
- * @returns {Promise<Array<object>>}
+ * @returns {Promise<{ stories: object[]|null, error?: string }>}
  */
-async function searchStoryDuplicates({
-  seed,
-  provider,
-  config,
-  excludeIds = [],
-}) {
+async function readOpenStories(provider) {
   try {
-    return await findSimilarOpenStories({
-      seed,
-      provider,
-      owner: config.github?.owner,
-      repo: config.github?.repo,
-      excludeIds,
-    });
+    return {
+      stories: await provider.listTicketsByLabel({
+        state: 'open',
+        labels: TYPE_LABELS.STORY,
+      }),
+    };
   } catch (err) {
-    Logger.warn(
-      `[plan-context] duplicate search degraded to no candidates: ${err?.message ?? err}`,
-    );
-    return [];
+    const error = err?.message ?? String(err);
+    Logger.warn(`[plan-context] open Stories could not be read: ${error}`);
+    return { stories: null, error };
   }
 }
 
 /**
- * Gather independent envelope inputs concurrently; order-preserving, so the
- * result matches a serial build. `docsContextFiles` is emptied because no
- * plan id exists yet for a digest file — the inline digest replaces it.
+ * `duplicates` is `null`, never `[]`, when the check could not run, and
+ * `duplicateCheckError` says why.
+ *
+ * @param {Awaited<ReturnType<typeof readOpenStories>>} listing
+ * @param {Array<{ title: string, body: string }>} sources
+ * @param {number[]} excludeIds
+ * @returns {{ duplicates: Array<object>|null, duplicateCheckError?: string }}
+ */
+function duplicateFields(listing, sources, excludeIds) {
+  if (listing.stories === null) {
+    return {
+      duplicates: null,
+      duplicateCheckError:
+        'the duplicate check did not run: open Stories could not be read ' +
+        `(${listing.error})`,
+    };
+  }
+  return {
+    duplicates: findSimilarOpenStories({
+      sources,
+      openStories: listing.stories,
+      excludeIds,
+    }),
+  };
+}
+
+/**
+ * Gather the envelope fields the planner reads besides its input. The reads
+ * run concurrently and the result does not depend on which settles first.
  *
  * @param {{
  *   seed: string,
- *   epicTitle: string,
- *   excludeIds?: Iterable<number|string>,
+ *   sources: Array<{ title: string, body: string }>,
+ *   excludeIds?: number[],
+ *   predictedPaths: string[],
  *   provider: object,
  *   config: object,
  *   settings: object,
- *   cwd?: string,
  * }} args
  * @returns {Promise<{
- *   duplicates: Array<object>,
- *   authoring: object,
+ *   duplicates: Array<object>|null,
+ *   duplicateCheckError?: string,
  *   epicCandidates: Array<object>,
  *   dependencyCandidates: Array<object>,
  *   docsContext: { mode: 'digest-inline', digest: string }|null,
+ *   memoryPoolAdvisory: object,
+ *   priorFeedback: object,
  * }>}
  */
 async function gatherEnvelopeInputs({
   seed,
-  epicTitle,
+  sources,
   excludeIds = [],
-  predictedPaths = [],
+  predictedPaths,
   provider,
   config,
   settings,
-  cwd,
 }) {
-  const paths = settings?.paths ?? {};
-  const [
-    duplicates,
-    authoring,
-    inlineDigest,
-    epicCandidates,
-    dependencyCandidates,
-  ] = await concurrentMap(
-    [
-      () => searchStoryDuplicates({ seed, provider, config, excludeIds }),
-      () =>
-        buildAuthoringContext(
-          0,
-          /* provider (unused behind the prefetch seam) */ {},
-          { ...settings, docsContextFiles: [] },
-          {
-            epic: { id: 0, title: epicTitle, body: seed },
-            github: config.github ?? null,
-            cwd,
-          },
-        ),
-      () =>
-        buildDocsDigest({
-          docsContextFiles: settings?.docsContextFiles,
-          docsRoot: paths.docsRoot,
-        }),
-      () =>
-        findOpenEpicCandidates({
-          seed,
-          provider,
-          owner: config.github?.owner,
-          repo: config.github?.repo,
-        }),
-      () =>
-        findDependencyCandidates({
-          predictedPaths,
-          provider,
-          owner: config.github?.owner,
-          repo: config.github?.repo,
-          excludeIds,
-        }),
-    ],
-    (gather) => gather(),
-    { concurrency: FANOUT_CONCURRENCY },
-  );
+  const { owner, repo } = config.github ?? {};
+  const reading = readOpenStories(provider);
+  const [listing, digest, epicCandidates, memoryPoolAdvisory, priorFeedback] =
+    await concurrentMap(
+      [
+        () => reading,
+        () =>
+          buildDocsDigest({
+            docsContextFiles: settings?.docsContextFiles,
+            docsRoot: settings?.paths?.docsRoot,
+          }),
+        async () =>
+          findOpenEpicCandidates({
+            seed,
+            provider,
+            openStories: (await reading).stories ?? [],
+            owner,
+            repo,
+          }),
+        () => buildMemoryPoolAdvisory({ cwd: PROJECT_ROOT }),
+        () => fetchPriorFeedback({ owner, repo }),
+      ],
+      (gather) => gather(),
+      { concurrency: FANOUT_CONCURRENCY },
+    );
 
   return {
-    duplicates,
-    authoring,
+    ...duplicateFields(listing, sources, excludeIds),
     epicCandidates,
-    dependencyCandidates,
-    docsContext:
-      inlineDigest == null
-        ? null
-        : { mode: 'digest-inline', digest: inlineDigest },
+    dependencyCandidates: findDependencyCandidates({
+      predictedPaths,
+      openStories: listing.stories ?? [],
+      owner,
+      repo,
+      excludeIds,
+    }),
+    docsContext: digest == null ? null : { mode: 'digest-inline', digest },
+    memoryPoolAdvisory,
+    priorFeedback,
   };
 }
 
@@ -575,26 +613,18 @@ async function buildSeedFileModeEnvelope({
     );
   }
 
-  // Before the gather: dependency candidates intersect `predictedPaths`.
   const complexitySignals = withAdvisorySignals(
-    buildComplexitySignals({ seedText: content, cwd }),
+    buildComplexitySignals({ seedText: content }),
     { config, cwd },
   );
 
-  const {
-    duplicates,
-    authoring,
-    docsContext,
-    epicCandidates,
-    dependencyCandidates,
-  } = await gatherEnvelopeInputs({
+  const gathered = await gatherEnvelopeInputs({
     seed: content,
-    epicTitle: seedFilePath ?? 'seed',
+    sources: [seedAsSource(content)],
     predictedPaths: complexitySignals.predictedPaths,
     provider,
     config,
     settings,
-    cwd,
   });
 
   return {
@@ -607,17 +637,8 @@ async function buildSeedFileModeEnvelope({
     },
     // Advisory only — no routing authority.
     complexitySignals,
-    duplicates,
-    epicCandidates,
-    dependencyCandidates,
-    docsContext,
-    bddRunner: authoring.bddRunner,
-    bddScenarios: authoring.bddScenarios,
-    memoryPoolAdvisory: authoring.memoryPoolAdvisory,
-    priorFeedback: authoring.priorFeedback,
+    ...gathered,
     systemPrompts: buildSystemPrompts(),
-    planState: null,
-    planProfile: 'story-default',
   };
 }
 
@@ -683,7 +704,7 @@ async function fetchSourceTickets(ticketIds, provider) {
   );
 }
 
-/** Dup search excludes the source ids: a ticket is not its own duplicate. */
+/** The duplicate check skips the source ids: a ticket never repeats itself. */
 async function buildTicketsModeEnvelope({
   ticketIds,
   provider,
@@ -702,44 +723,26 @@ async function buildTicketsModeEnvelope({
     .join('\n\n---\n\n');
 
   const complexitySignals = withAdvisorySignals(
-    buildComplexitySignals({ seedText: seed, cwd }),
+    buildComplexitySignals({ seedText: seed }),
     { config, cwd },
   );
 
-  const {
-    duplicates,
-    authoring,
-    docsContext,
-    epicCandidates,
-    dependencyCandidates,
-  } = await gatherEnvelopeInputs({
+  const gathered = await gatherEnvelopeInputs({
     seed,
-    epicTitle: sourceTickets[0]?.title ?? 'tickets',
+    sources: sourceTickets,
     excludeIds: ticketIds,
     predictedPaths: complexitySignals.predictedPaths,
     provider,
     config,
     settings,
-    cwd,
   });
 
   return {
     mode: 'tickets',
     sourceTickets,
-    seed: { text: seed, path: null },
     complexitySignals,
-    duplicates,
-    epicCandidates,
-    dependencyCandidates,
-    docsContext,
-    bddRunner: authoring.bddRunner,
-    bddScenarios: authoring.bddScenarios,
-    memoryPoolAdvisory: authoring.memoryPoolAdvisory,
-    priorFeedback: authoring.priorFeedback,
+    ...gathered,
     systemPrompts: buildSystemPrompts({ mode: 'tickets' }),
-    planState: null,
-    planProfile:
-      ticketIds.length === 1 ? 'story-default' : 'story-from-tickets',
     instruction:
       'Analyze the source ticket(s) and author proper type::story ' +
       'ticket(s) under the default-single split policy. Prefer rewriting ' +
@@ -780,17 +783,10 @@ function extractPriorArtifacts(priorBody) {
  *   amendsId: number,
  *   provider: object,
  *   config: object,
- *   settings: object,
  *   cwd?: string,
  * }} args
  */
-async function buildAmendmentModeEnvelope({
-  amendsId,
-  provider,
-  config,
-  settings: _settings,
-  cwd,
-}) {
+async function buildAmendmentModeEnvelope({ amendsId, provider, config, cwd }) {
   if (!provider || typeof provider.getTicket !== 'function') {
     throw new Error(
       '[plan-context] --amends requires provider.getTicket() to load the prior Story.',
@@ -805,40 +801,25 @@ async function buildAmendmentModeEnvelope({
   const priorBody = typeof prior.body === 'string' ? prior.body : '';
   const { priorAcceptance, deliveredFiles } = extractPriorArtifacts(priorBody);
 
-  // A one-member gather, kept on the same path as the other builders.
-  const [duplicates] = await concurrentMap(
-    [
-      () =>
-        searchStoryDuplicates({
-          seed: priorBody,
-          provider,
-          config,
-          excludeIds: [amendsId],
-        }),
-    ],
-    (gather) => gather(),
-    { concurrency: FANOUT_CONCURRENCY },
-  );
+  const title = prior.title ?? '';
+  const listing = await readOpenStories(provider);
 
   return {
     mode: 'amends',
     amends: {
       id: Number(prior.id ?? prior.number ?? amendsId),
-      title: prior.title ?? '',
+      title,
       priorBody,
       priorAcceptance,
       deliveredFiles,
     },
-    seed: { text: priorBody, path: null },
     complexitySignals: withAdvisorySignals(
-      buildComplexitySignals({ seedText: priorBody, cwd }),
+      buildComplexitySignals({ seedText: priorBody }),
       { config, cwd },
     ),
-    duplicates,
+    ...duplicateFields(listing, [{ title, body: priorBody }], [amendsId]),
     docsContext: null,
     systemPrompts: buildSystemPrompts(),
-    planState: null,
-    planProfile: 'story-amendment',
   };
 }
 
@@ -916,7 +897,6 @@ async function buildPlanContextEnvelope({
       amendsId,
       provider,
       config,
-      settings,
       cwd,
     });
   }

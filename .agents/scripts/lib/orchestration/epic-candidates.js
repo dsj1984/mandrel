@@ -10,7 +10,6 @@
 import { overlapScore, tokenize } from '../duplicate-search.js';
 import { Logger } from '../Logger.js';
 import { TYPE_LABELS } from '../label-constants.js';
-import { concurrentMap, FANOUT_CONCURRENCY } from '../util/concurrent-map.js';
 import { isEpicTicket, readEpicChildIds } from './epic-container.js';
 
 /**
@@ -22,35 +21,13 @@ function buildEpicUrl(id, { owner, repo } = {}) {
 }
 
 /**
- * Child titles carry the concrete vocabulary an abstract Epic title lacks.
- * Best-effort: failures only reduce tokens.
+ * Child titles carry the concrete vocabulary an abstract Epic title lacks. A
+ * child outside the open-Story listing adds nothing.
  *
- * @param {{ childIds: number[], provider: object }} opts
+ * @param {{ epic: object, seedTokens: Set<string>, storyTitles: Map<number, string>, owner?: string, repo?: string }} opts
+ * @returns {{ id: number, title: string, url: string, score: number, childIds: number[] }|null}
  */
-async function readChildTitles({ childIds, provider }) {
-  if (childIds.length === 0 || typeof provider?.getTicket !== 'function') {
-    return '';
-  }
-  const titles = await concurrentMap(
-    childIds,
-    async (id) => {
-      try {
-        const child = await provider.getTicket(id);
-        return typeof child?.title === 'string' ? child.title : '';
-      } catch {
-        return '';
-      }
-    },
-    { concurrency: FANOUT_CONCURRENCY },
-  );
-  return titles.filter((t) => t !== '').join(' ');
-}
-
-/**
- * @param {{ epic: object, seedTokens: Set<string>, provider: object, owner?: string, repo?: string }} opts
- * @returns {Promise<{ id: number, title: string, url: string, score: number, childIds: number[] }|null>}
- */
-async function scoreEpic({ epic, seedTokens, provider, owner, repo }) {
+function scoreEpic({ epic, seedTokens, storyTitles, owner, repo }) {
   // Declared ticket shape: `id` is the issue number.
   const id = Number(epic?.id);
   if (!Number.isInteger(id) || id <= 0) return null;
@@ -58,9 +35,10 @@ async function scoreEpic({ epic, seedTokens, provider, owner, repo }) {
   const title = typeof epic?.title === 'string' ? epic.title : '';
   const body = typeof epic?.body === 'string' ? epic.body : '';
   const childIds = readEpicChildIds(body);
-  const childTitles = await readChildTitles({ childIds, provider });
+  const childTitles = childIds
+    .map((childId) => storyTitles.get(childId) ?? '')
+    .join(' ');
 
-  // The tokenizer drops marker/id noise.
   const corpus = `${title}\n${body}\n${childTitles}`;
   const score = overlapScore(seedTokens, tokenize(corpus));
 
@@ -80,12 +58,19 @@ async function scoreEpic({ epic, seedTokens, provider, owner, repo }) {
  * @param {{
  *   seed: string,
  *   provider: object,
+ *   openStories?: Array<{ id: number, title: string }>,
  *   owner?: string,
  *   repo?: string,
  * }} args
  * @returns {Promise<Array<{ id: number, title: string, url: string, score: number, childIds: number[] }>>}
  */
-export async function findOpenEpicCandidates({ seed, provider, owner, repo }) {
+export async function findOpenEpicCandidates({
+  seed,
+  provider,
+  openStories = [],
+  owner,
+  repo,
+}) {
   if (typeof seed !== 'string' || seed.trim() === '') return [];
   if (typeof provider?.listTicketsByLabel !== 'function') return [];
 
@@ -106,13 +91,10 @@ export async function findOpenEpicCandidates({ seed, provider, owner, repo }) {
   }
 
   const epics = (Array.isArray(issues) ? issues : []).filter(isEpicTicket);
-  const scored = await concurrentMap(
-    epics,
-    (epic) => scoreEpic({ epic, seedTokens, provider, owner, repo }),
-    { concurrency: FANOUT_CONCURRENCY },
-  );
+  const storyTitles = new Map(openStories.map((s) => [s.id, s.title]));
 
-  return scored
+  return epics
+    .map((epic) => scoreEpic({ epic, seedTokens, storyTitles, owner, repo }))
     .filter((c) => c !== null)
     .sort((a, b) => b.score - a.score || a.id - b.id);
 }
