@@ -129,7 +129,7 @@ describe('unified /mandrel-deliver router', () => {
   });
 
   it('keeps --concurrency opt-in so a local override is not silently defeated', () => {
-    // `resolveConcurrencyCap` returns the `--concurrency` flag before it ever
+    // `resolveCapPrecedence` takes the `--concurrency` flag before it ever
     // reads config, so any explicit value outranks
     // `delivery.deliverRunner.concurrencyCap` (including a `.agentrc.local.json`
     // override). The canonical sequencing command must therefore NOT hardcode

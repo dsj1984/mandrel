@@ -1,83 +1,15 @@
 /**
- * Validate stories-wave-tick's flag inputs and resolve the per-beat
+ * Validate a delivery beat's inputs and resolve the per-beat
  * concurrency cap and footprint-guard settings from config.
  */
 
 import {
-  getPaths,
   getRunners,
   getWorktreeIsolation,
   resolveConfig,
   resolveWorktreeEnabled,
 } from '../config-resolver.js';
 import { expandIdList } from '../util/parse-id-list.js';
-
-const isPositiveInt = (v) => Number.isInteger(v) && v > 0;
-
-function dependsOnError(dependsOn, where) {
-  const j = dependsOn.findIndex((dep) => !isPositiveInt(dep));
-  return j === -1
-    ? null
-    : `${where}: dependsOn[${j}] must be a positive integer`;
-}
-
-function isStringArray(files) {
-  return Array.isArray(files) && files.every((f) => typeof f === 'string');
-}
-
-/**
- * One DAG entry → its node, or the first validation error.
- *
- * @param {unknown} entry
- * @param {number} i
- * @returns {{ node: {id: number, dependsOn: number[], files?: string[]}|null, error: string|null }}
- */
-function validateDagEntry(entry, i) {
-  const at = `DAG entry at index ${i}`;
-  if (!entry || typeof entry !== 'object') {
-    return { node: null, error: `${at} must be an object` };
-  }
-  const { id, dependsOn, files } = entry;
-  if (!isPositiveInt(id)) {
-    return { node: null, error: `${at} must have a positive integer "id"` };
-  }
-  const where = `${at} (id=${id})`;
-  if (!Array.isArray(dependsOn)) {
-    return { node: null, error: `${where} must have a "dependsOn" array` };
-  }
-  const depError = dependsOnError(dependsOn, where);
-  if (depError) return { node: null, error: depError };
-  const node = { id, dependsOn: [...dependsOn] };
-  if (files === undefined) return { node, error: null };
-  if (!isStringArray(files)) {
-    return {
-      node: null,
-      error: `${where}: "files" must be an array of strings`,
-    };
-  }
-  node.files = [...files];
-  return { node, error: null };
-}
-
-/**
- * Validate the raw DAG array. An optional `files` footprint is forwarded so
- * the overlap guard is active in flag mode too.
- *
- * @param {unknown} raw Parsed JSON value from --dag or --dag-file.
- * @returns {{ nodes: Array<{id: number, dependsOn: number[], files?: string[]}>, error: string|null }}
- */
-export function parseDag(raw) {
-  if (!Array.isArray(raw)) {
-    return { nodes: null, error: 'DAG input must be a JSON array' };
-  }
-  const nodes = [];
-  for (let i = 0; i < raw.length; i++) {
-    const { node, error } = validateDagEntry(raw[i], i);
-    if (error) return { nodes: null, error };
-    nodes.push(node);
-  }
-  return { nodes, error: null };
-}
 
 /**
  * Parse a CSV of ids or `A-B` ranges into a deduped set. Rejects any bad
@@ -93,34 +25,10 @@ export function parseIdCsv(raw, flag) {
 }
 
 /**
- * @returns {{ ids: Set<number>|null, error: string|null }}
- */
-export function parseDoneIds(raw) {
-  return parseIdCsv(raw, '--done');
-}
-
-/**
- * @returns {{ value: number|null, error: string|null }}
- */
-export function parseInFlight(raw) {
-  if (raw == null) {
-    return { value: 0, error: null };
-  }
-  const num = typeof raw === 'number' ? raw : Number(raw);
-  if (!Number.isInteger(num) || num < 0) {
-    return {
-      value: null,
-      error: `--in-flight must be a non-negative integer, got "${raw}"`,
-    };
-  }
-  return { value: num, error: null };
-}
-
-/**
  * Cap when worktree isolation resolves off — a safety floor, so it outranks
  * even an explicit `--concurrency`.
  */
-export const WORKTREE_DISABLED_CONCURRENCY_CAP = 1;
+const WORKTREE_DISABLED_CONCURRENCY_CAP = 1;
 
 /**
  * @returns {{ value: number|null, error: string|null }}
@@ -137,13 +45,6 @@ export function parseConcurrencyOverride(raw) {
     };
   }
   return { value: num, error: null };
-}
-
-/**
- * @param {NodeJS.ProcessEnv} [opts.env]
- */
-export function resolveConcurrencyCap(opts = {}) {
-  return resolveCapPrecedence(opts).cap;
 }
 
 /**
@@ -208,7 +109,7 @@ export function resolveCapPrecedence({ cwd, config, override, env } = {}) {
  * @param {NodeJS.ProcessEnv} [args.env]
  * @returns {typeof args.requested}
  */
-export function resolveWorktreeClamp({ requested, config, env } = {}) {
+function resolveWorktreeClamp({ requested, config, env } = {}) {
   const worktreeEnabled = resolveWorktreeEnabled(
     {
       config: { delivery: { worktreeIsolation: getWorktreeIsolation(config) } },
@@ -233,18 +134,14 @@ export function resolveWorktreeClamp({ requested, config, env } = {}) {
 }
 
 /**
- * `tempRoot` is the configured one, not a hardcoded `temp/`, so the overlap
- * guard excludes the project's actual scratch root.
- *
  * @param {object} [opts]
  * @param {string} [opts.cwd]
  * @param {object} [opts.config]
- * @returns {{ footprintGuard: 'enforce'|'advisory', tempRoot: string }}
+ * @returns {{ footprintGuard: 'enforce'|'advisory' }}
  */
 export function resolveFootprintGuardSettings({ cwd, config } = {}) {
   const resolved = config ?? resolveConfig({ cwd });
   return {
     footprintGuard: getRunners(resolved).deliverRunner.footprintGuard,
-    tempRoot: getPaths(resolved).tempRoot,
   };
 }

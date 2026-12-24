@@ -205,43 +205,6 @@ describe('lib/wave-runner/ready-set — planReadySet dependency gating', () => {
   });
 });
 
-describe('lib/wave-runner/ready-set — planReadySet dropForeign policy', () => {
-  // The default (dropForeign:false) keeps a foreign dependency as a gate —
-  // the standalone / operator-DAG contract (see the "absent foreign
-  // dependency as a barrier" test above). The Epic path opts into
-  // dropForeign:true so a `blocked by #N` whose target is out-of-scope (a
-  // foreign id or a typo) is pruned rather than treated as a permanent
-  // unsatisfiable gate that would silently strand the dependent.
-  it('dropForeign:true prunes a foreign dependency so the dependent becomes schedulable', () => {
-    const C = story(3, { dependsOn: [99] });
-    const selected = dispatchSet({
-      stories: [C],
-      inFlight: 0,
-      globalCap: 5,
-      dropForeign: true,
-    });
-    assert.deepEqual(ids(selected), [3]);
-  });
-
-  it('dropForeign:true still gates on an IN-scope, not-done dependency', () => {
-    const A = story(1);
-    const C = story(3, { dependsOn: [1] });
-    const selected = dispatchSet({
-      stories: [A, C],
-      inFlight: 0,
-      globalCap: 5,
-      dropForeign: true,
-    });
-    assert.deepEqual(ids(selected), [1]);
-  });
-
-  it('defaults to dropForeign:false — a foreign dependency stays a barrier', () => {
-    const C = story(3, { dependsOn: [99] });
-    const selected = dispatchSet({ stories: [C], globalCap: 5 });
-    assert.deepEqual(ids(selected), []);
-  });
-});
-
 describe('lib/wave-runner/ready-set — planReadySet capacity', () => {
   it('never returns more than globalCap - inFlight stories', () => {
     const stories = [story(1), story(2), story(3), story(4), story(5)];
@@ -719,8 +682,7 @@ describe('planReadySet — in-flight footprints are reserved, not just counted',
     ]);
   });
 
-  it('reserves nothing when the caller supplies no records (flag-mode parity)', () => {
-    // Flag mode holds ids and a count, never records.
+  it('reserves nothing when the caller supplies no records', () => {
     const { selected, withheldByInFlight } = planReadySet({
       stories: [story(1, { files: ['lib/shared.js'] })],
       inFlight: 1,
@@ -892,11 +854,10 @@ describe('Story text never manufactures a collision', () => {
     );
   });
 
-  it('a tempRoot option is accepted and changes nothing', () => {
+  it('a scratch path named only in prose is no collision', () => {
     const a = story(1, { files: ['lib/a.js'], body: 'see .scratch/x.md' });
     const b = story(2, { files: ['lib/b.js'], body: 'see .scratch/x.md' });
     assert.equal(storiesOverlap(a, b), false);
-    assert.equal(storiesOverlap(a, b, { tempRoot: '.scratch' }), false);
   });
 });
 

@@ -23,7 +23,7 @@
  * lands every Story whose dependency closure lies inside the set within
  * `|stories|` beats.
  *
- * Out of model (Non-Goals): `stories-wave-tick.js`'s cross-beat reservation
+ * Out of model (Non-Goals): the beat's cross-beat reservation
  * handoff and the idle watchdog. Parameters come from
  * `tests/helpers/fast-check-config.js`.
  */
@@ -81,12 +81,11 @@ const planArb = fc.record({
     ),
   cap: fc.integer({ min: 1, max: 4 }),
   mode: fc.constantFrom(GUARD_MODES.ENFORCE, GUARD_MODES.ADVISORY),
-  dropForeign: fc.boolean(),
 });
 
 class Run {
-  constructor({ stories, cap, mode, dropForeign }) {
-    Object.assign(this, { stories, cap, mode, dropForeign });
+  constructor({ stories, cap, mode }) {
+    Object.assign(this, { stories, cap, mode });
     this.state = new Map(stories.map((s) => [s.id, 'ready']));
     this.byId = new Map(stories.map((s) => [s.id, s]));
   }
@@ -112,11 +111,7 @@ class Run {
   /** Dependency-eligible per the model, not the scheduler. */
   eligibleIds() {
     return this.idsIn('ready')
-      .filter((s) =>
-        s.deps.every((d) =>
-          this.byId.has(d) ? this.state.get(d) === 'done' : this.dropForeign,
-        ),
-      )
+      .filter((s) => s.deps.every((d) => this.state.get(d) === 'done'))
       .map((s) => s.id);
   }
 
@@ -127,7 +122,7 @@ class Run {
       if (memo.has(id)) return memo.get(id);
       const ok = this.byId
         .get(id)
-        .deps.every((d) => (this.byId.has(d) ? landable(d) : this.dropForeign));
+        .deps.every((d) => this.byId.has(d) && landable(d));
       memo.set(id, ok);
       return ok;
     };
@@ -143,7 +138,6 @@ class Run {
       inFlightRecords: reorder(inFlightRecords),
       globalCap: this.cap,
       footprintGuard: this.mode,
-      dropForeign: this.dropForeign,
     });
   }
 }
