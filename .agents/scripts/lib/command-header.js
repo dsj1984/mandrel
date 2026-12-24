@@ -16,6 +16,14 @@ export function applyHeader(content, header) {
   return `${block}\n${header}${body}`;
 }
 
+/** Opens every file either host's projections write. */
+const GENERATED_MARKER_RE =
+  /^(?:<!--|#) AUTO-GENERATED (?:— do not edit|from \.agents\/local\/|by mandrel)/m;
+
+export function isGeneratedFile(content) {
+  return GENERATED_MARKER_RE.test(content);
+}
+
 /**
  * `command: false` in frontmatter opts a workflow out of slash-command
  * projection (e.g. a lens the host ships natively). The sync and the doctor

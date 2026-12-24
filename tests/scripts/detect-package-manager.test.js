@@ -43,6 +43,13 @@ describe('detectPackageManager', () => {
     );
   });
 
+  it('detects bun from the text lockfile bun.lock', () => {
+    assert.equal(
+      detectPackageManager('/root', makeExists(['bun.lock', 'package.json'])),
+      'bun',
+    );
+  });
+
   it('detects npm from package-lock.json', () => {
     assert.equal(
       detectPackageManager('/root', makeExists(['package-lock.json'])),

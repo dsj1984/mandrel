@@ -5,6 +5,8 @@ import { describe, it } from 'node:test';
 
 import {
   buildLedgerRecord,
+  hashFile,
+  LEDGER_SCHEMA_VERSION,
   ledgerPath,
   readInstallLedger,
   writeInstallLedger,
@@ -34,6 +36,29 @@ describe('install ledger', () => {
     assert.deepEqual(fs.readdirSync(path.join(root, '.agents')), [
       '.install-manifest.json',
     ]);
+  });
+
+  it('records the hash of a file the install wrote, at the same schema', () => {
+    const root = makeTempDir('ledger-');
+    const file = path.join(root, 'a.json');
+    fs.writeFileSync(file, '{}\n');
+    const entry = (target) => ({
+      phaseGroup: 'core',
+      target,
+      action: 'create',
+      reversible: true,
+    });
+    const { schemaVersion, entries } = buildLedgerRecord({
+      entries: [entry('a.json'), entry('b.json')],
+      approvedGroups: ['core'],
+      installedHashes: { 'a.json': hashFile(file) },
+    });
+    assert.equal(schemaVersion, 2);
+    assert.equal(LEDGER_SCHEMA_VERSION, 2);
+    assert.match(entries[0].installedHash, /^sha256:[0-9a-f]{64}$/);
+    assert.equal(Object.hasOwn(entries[1], 'installedHash'), false);
+    fs.writeFileSync(file, '{ }\n');
+    assert.notEqual(hashFile(file), entries[0].installedHash);
   });
 
   it('reads an absent ledger as null', () => {

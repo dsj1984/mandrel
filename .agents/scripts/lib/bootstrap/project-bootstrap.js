@@ -27,9 +27,16 @@ import { applyQualityBootstrap } from './quality-bootstrap.js';
 
 export const SYNC_COMMAND = 'node .agents/scripts/sync-claude-commands.js';
 
-const SYNC_AGENTS_COMMAND = 'node .agents/scripts/sync-claude-agents.js';
+export const SYNC_AGENTS_COMMAND = 'node .agents/scripts/sync-claude-agents.js';
 
 export const BOOTSTRAP_COMMAND = 'node .agents/scripts/bootstrap.js';
+
+/** `prepare` is separate: it may be appended to the operator's own command. */
+export const SEEDED_NPM_SCRIPTS = Object.freeze({
+  'sync:commands': SYNC_COMMAND,
+  'sync:agents': SYNC_AGENTS_COMMAND,
+  bootstrap: BOOTSTRAP_COMMAND,
+});
 
 /** The pre-guard `prepare` form; bootstrap and the 2.79.0 migration upgrade it. */
 export const LEGACY_PREPARE_COMMAND = `${SYNC_COMMAND} && ${SYNC_AGENTS_COMMAND}`;
@@ -90,6 +97,12 @@ export const GITIGNORE_BLOCKS = Object.freeze({
   },
 });
 
+/** Wordings older versions wrote; an uninstall still removes them. */
+export const RETIRED_GITIGNORE_BLOCKS = Object.freeze([
+  '# Claude Code slash commands are generated from .agents/workflows/ — do not commit.\n.claude/commands/',
+  '# Claude Code plugin projection is generated from .agents/workflows/ — do not commit.\n.claude/plugins/mandrel/\n.claude/.claude-plugin/\n.claude/commands/',
+]);
+
 function agentRootOf(ctx) {
   return ctx.agentRoot ?? path.join(ctx.projectRoot, '.agents');
 }
@@ -131,9 +144,9 @@ function detectPackageManager(projectRoot, fsImpl = fs) {
 }
 
 /** @returns {'added'|'already-present'} */
-function ensureScript(scripts, key, command) {
+function ensureScript(scripts, key) {
   if (scripts[key]) return 'already-present';
-  scripts[key] = command;
+  scripts[key] = SEEDED_NPM_SCRIPTS[key];
   return 'added';
 }
 
@@ -191,18 +204,10 @@ function ensurePackageJson(ctx) {
   pkg.scripts = pkg.scripts ?? {};
   const outcomes = {
     created: !existing,
-    scriptsSyncCommands: ensureScript(
-      pkg.scripts,
-      'sync:commands',
-      SYNC_COMMAND,
-    ),
-    scriptsSyncAgents: ensureScript(
-      pkg.scripts,
-      'sync:agents',
-      SYNC_AGENTS_COMMAND,
-    ),
+    scriptsSyncCommands: ensureScript(pkg.scripts, 'sync:commands'),
+    scriptsSyncAgents: ensureScript(pkg.scripts, 'sync:agents'),
     scriptsPrepare: ensurePrepareScript(pkg.scripts),
-    scriptsBootstrap: ensureScript(pkg.scripts, 'bootstrap', BOOTSTRAP_COMMAND),
+    scriptsBootstrap: ensureScript(pkg.scripts, 'bootstrap'),
   };
   const mutated = Object.values(outcomes).some((v) =>
     PACKAGE_JSON_MUTATIONS.has(v),
