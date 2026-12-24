@@ -1,116 +1,113 @@
 ---
 description: >-
   Helper — not a slash command. The shared core the three QA workflows
-  (/qa-run, /qa-explore, /qa-assist) consume: contract resolution + loud
-  failure, the session & ledger contract, redact-first, the QaLedgerItem shape,
-  the triage procedure (classify → route → disposition → promote), and the HITL
-  write gate. Each workflow states only its mode-specific phases plus a short
-  Constraints delta and points here for everything else.
+  (/qa-run, /qa-explore, /qa-assist) consume: starting a session, recording a
+  finding, triaging the ledger into a plan seed, and the HITL write gate. Each
+  workflow states only its mode-specific phases and points here for the rest.
 caller: qa-run.md, qa-explore.md, qa-assist.md
 ---
 
 # helpers/qa-core — shared QA harness core
 
-> **Not a slash command.** This file lives in `helpers/` and is not projected
-> into the plugin command tree. It is consumed by reference from
-> [`/qa-run`](../qa-run.md), [`/qa-explore`](../qa-explore.md), and
-> [`/qa-assist`](../qa-assist.md) — it states each shared block **once** so the
-> three workflows keep only their mode-specific phases and a Constraints delta.
+> **Not a slash command.** Consumed by reference from [`/qa-run`](../qa-run.md),
+> [`/qa-explore`](../qa-explore.md), and [`/qa-assist`](../qa-assist.md).
 
-All three QA workflows are **prose workflows**, not Node orchestrators: the
-host LLM executes the procedure; deterministic Node helpers under
-`.agents/scripts/lib/qa/` (contract, session, redaction, coverage, missing-test)
-and `.agents/scripts/lib/findings/` (classification, dedup/route, cluster/size/
-promote) own every decision. The agent never invents those decisions in prose.
+One command, `node .agents/scripts/qa-ledger.js`, owns every deterministic
+step: contract, session, environment, scenario selection, redaction, ids,
+validation, dedup and the plan seed. It has three verbs, prints JSON on stdout,
+and never files, plans or labels anything on GitHub. Run it with `--help` for
+its flags. You own the judgment: what to look at, what a finding means, and
+what to ask the operator.
 
-## Contract resolution (fail loudly when absent)
+## Start the session
 
-Resolve the consumer's `qa` contract block **before any QA work**, through the
-single seam [`resolve-qa-contract.js`](../../scripts/lib/qa/resolve-qa-contract.js):
+Run this once, up front, before any QA work, with the mode of your workflow
+(`run`, `explore` or `assist`):
 
-```js
-import { resolveQaContract } from '../scripts/lib/qa/resolve-qa-contract.js';
-const contract = resolveQaContract(config); // throws loudly if unbound
+```bash
+node .agents/scripts/qa-ledger.js start --mode explore --env local
 ```
 
-`resolveQaContract` **throws** — there is no silent fallback to auto-detection
-— when the `qa` block is absent (no `qa` key, or an empty `qa: {}`), malformed
-(wrong-typed or unknown field, e.g. `qa.featureRoot must be a string`), or
-missing a required field (it names the first one). The absent-block message
-reads: _"qa: this project has not bound the QA harness — add a `qa` block to
-.agentrc.json (featureRoot, fixturesManifest, environments, personas) before
-invoking the QA harness."_
+It writes nothing. The envelope carries:
 
-When the resolver throws, **STOP immediately**: relay its verbatim message to
-the operator as terminal output and do not proceed. Do not invent a
-`featureRoot`, guess a sign-in seam, or fall back to any retired headless BDD
-runner. The loud failure is the contract — a consumer that has not bound the
-harness has not opted into it.
+- **`sessionId`**, **`ledgerPath`** (always under `temp/qa/`, one item per
+  line, never committed) and **`resumed`**. Pass `--session-id <id>` to resume a
+  session, and pass the printed id to every later call.
+- **`backlog`** — the items still open from earlier runs. Tell the operator
+  what is on it.
+- **`environment`** — `name`, `baseUrl`, `signInSeam`, `allowWrites` and
+  `database`. `isDefault: true` means nobody chose it: when **`environments`**
+  lists more than one, show them as `name → baseUrl` and ask before going on.
+- **`personas`**, **`fixturesManifest`** and **`designTokens`**, `null` or
+  empty when the project declares none.
+- For a sweep, **`scenarios`**, or **`selectable`** when no selector was given.
 
-The normalized contract exposes `featureRoot`, `fixturesManifest`,
-`environments` (each keyed to `{ baseUrl, signInSeam, allowWrites? }`, resolved
-to one target via [`resolveQaEnvironment`](../../scripts/lib/qa/resolve-qa-contract.js)),
-`defaultEnvironment`, `personas` (canonical name-keyed map; a name-only persona
-resolves to an empty record), `consoleAllowlist` (default `[]`), and
-`designTokens` (default `null`).
-
-## Session & ledger (temp/qa/)
+**A failure is loud, and it ends the run.** Relay the message verbatim and stop.
+There is no auto-detection: never invent an environment, a feature folder or a
+sign-in seam. Exploring and assisting need only `qa.environments`. A sweep also
+needs `personas`, `fixturesManifest` and feature folders: `qa.featureRoot` when
+set, otherwise the `featureRoots` of every app under `qa.gherkinLint.scopes`.
 
 Title the session `node .agents/scripts/session-title.js --event qa --summary "<surface>"` when it starts and `--event qa-done` with the same summary at the `/mandrel-plan` hand-off ([runbook](../../docs/runbooks/session-titles.md#applying-a-title): load the deferred rename tool before renaming).
 
-Resolve the session and its ledger path **once**, up front, via
-[`qa-session.js`](../../scripts/lib/qa/qa-session.js):
+## Record a finding
 
-```js
-import { resolveQaSession } from '../scripts/lib/qa/qa-session.js';
-const { sessionId, ledgerPath, reused, untriaged } = resolveQaSession({ config });
+`add` takes one item, or a JSON array of them, on stdin. Pipe it straight in:
+a file would put unredacted evidence on disk.
+
+```bash
+node .agents/scripts/qa-ledger.js add --session-id <sessionId> <<'JSON'
+{
+  "title": "Save stays disabled on a valid invoice",
+  "class": "product-bug",
+  "severity": "high",
+  "evidence": "Every field is valid and Save is still disabled",
+  "coverage": "/invoices/new",
+  "missingTest": "A unit test that a valid form enables Save",
+  "locus": "src/invoices/form.js:42",
+  "environment": "local",
+  "method": "drive",
+  "notes": "Repro: open New invoice, fill every field, look at Save."
+}
+JSON
 ```
 
-- The ledger is always written under **`temp/qa/<sessionId>.ndjson`**
-  (`<tempRoot>/qa/`, from `project.paths.tempRoot`), one `QaLedgerItem` per line
-  validated against [`qa-ledger.schema.json`](../../schemas/qa-ledger.schema.json).
-  **Never** write it anywhere else, and never commit it — `temp/` is gitignored
-  per [`.agents/instructions.md` § 6](../../instructions.md).
-- When `reused` is `true`, a prior session of the same id exists: **append**,
-  never overwrite, and carry the `untriaged` items forward as the rolling
-  backlog. Pass `--session-id <id>` (or `QA_SESSION_ID`) to resume a named
-  session.
+It redacts every text field, assigns the `id`, validates against
+[`qa-ledger.schema.json`](../../schemas/qa-ledger.schema.json) and appends. One
+bad item rejects the whole call, names the field and writes nothing: fix it and
+send it all again. Redaction before disk is mandatory
+([`security-baseline.md`](../../rules/security-baseline.md) § Data Leakage &
+Logging), so never write to the ledger by hand, and never repeat a secret in
+chat.
 
-## Redact first
+- **`title`** — names the problem. With the surface, the root-cause file and the
+  class it is the item's identity, so the same finding matches again after a
+  regrade. Leave severity and counts out of it.
+- **`class`** — `product-bug`, `environment-setup`, `tooling-dx`, `test-gap` or
+  `enhancement`.
+- **`severity`** — `critical`, `high`, `medium`, `low` or `info`, tentative
+  until triage.
+- **`evidence`** — one line on what was seen. **`coverage`** — the surface, or
+  `unknown`.
+- **`missingTest`** — see [Coverage tiers](#coverage-tiers-and-the-missing-test),
+  or `null`.
+- Optional: **`locus`** (the root cause as `file:line`, only when pinned),
+  **`environment`**, **`method`** (`drive` or `static`), **`notes`** (repro,
+  analysis, options), **`relates`** (ids of related items).
 
-Before any evidence string touches disk or GitHub, scrub it through
-[`redact-evidence.js`](../../scripts/lib/qa/redact-evidence.js):
+**A captured console log** goes in whole, as a JSON array of
+`{ "level", "text" }`. Each error the contract's `consoleAllowlist` does not
+match becomes one item, `product-bug` and `medium` unless `--class` or
+`--severity` says otherwise; other levels are ignored.
 
-```js
-import { redactEvidence } from '../scripts/lib/qa/redact-evidence.js';
-const evidence = redactEvidence(rawObservation);
+```bash
+node .agents/scripts/qa-ledger.js add --session-id <sessionId> --console --surface /invoices --environment local <<'JSON'
+[{ "level": "error", "text": "TypeError: total is undefined" }]
+JSON
 ```
 
-This is mandatory per [`security-baseline.md`](../../rules/security-baseline.md)
-(§ Data Leakage & Logging, § Secrets Management) — bearer tokens, session
-cookies, `Authorization` headers, and emails are masked. The pass is
-idempotent, so redact eagerly; captured console and network evidence is
-untrusted until scrubbed. Secrets are never echoed into chat, findings, or the
-ledger.
-
-## The QaLedgerItem shape
-
-Each observation/finding is recorded as one `QaLedgerItem` on the session
-ledger, conforming to [`qa-ledger.schema.json`](../../schemas/qa-ledger.schema.json):
-
-- **`id`** — stable `L1`, `L2`, … in append order (after any carried backlog).
-- **`evidence`** — the **redacted** symptom / observation string.
-- **`coverage`** — the surface label the item points at (or `unknown`).
-- **`class`** — the ledger class (`product-bug`, `environment-setup`,
-  `tooling-dx`, `test-gap`, `enhancement`, …); resolves to the focus/meta label
-  set Triage applies.
-- **`severity`** — the tentative severity.
-- **`missingTest`** — the lowest absent test tier's description, or `null`.
-- **`disposition`** — left **untriaged** at capture; set only in Triage.
-
-**Append** to the ledger, never overwrite; a re-run appends to the same
-session. This is the single findings channel across all three workflows — there
-is no per-workflow finding schema.
+The allowlist is a noise filter, not a security control: never widen it to
+silence a genuine error.
 
 ## Coverage tiers and the missing test
 
@@ -124,65 +121,43 @@ the lowest tier with no live test (unit → contract → acceptance) and write o
 concrete sentence describing the test that would close it — the item's
 `missingTest` (`null` when every tier is covered).
 
-## Triage — classify → route → disposition → promote
+## Triage the ledger
 
-Route the ledger through the shared classify/route/dedup/promote core. The
-outcome is that **every ledger item carries a class, a route decision, and an
-operator-confirmed disposition**, with each `file` item promoted via
-`promote-finding.js` into `/mandrel-plan` — verified by the cluster's fingerprint
-footer landing in each seed body. For each untriaged item:
+1. **List** the backlog with what GitHub already knows about each item:
 
-1. **Classify** via
-   [`classify-finding.js`](../../scripts/lib/findings/classify-finding.js). The
-   item's `class` resolves to the focus/meta label set (`tooling-dx` carries
-   `meta::framework-gap`; `enhancement` carries `meta::consumer-improvement`).
-   The helper **throws** on an absent/unknown class — fix the item's class
-   rather than defaulting.
-2. **Dedup / route** against existing GitHub Issues (open **and** closed) via
-   [`route-finding.js`](../../scripts/lib/findings/route-finding.js) — the
-   **single** dedup implementation shared with `audit-to-stories`:
-
-   ```js
-   import { routeFinding, fingerprintFooter } from '../scripts/lib/findings/route-finding.js';
-   const { decision, matchedIssue, fingerprint } =
-     await routeFinding(finding, { searchIssues });
+   ```bash
+   node .agents/scripts/qa-ledger.js triage --session-id <sessionId>
    ```
 
-   `decision` is one of `new` / `update-existing` / `duplicate` /
-   `regression-of-closed`. Wire `searchIssues` to the GitHub provider and stamp
-   the `fingerprintFooter(sha)` marker into any Issue body so future runs dedup
-   against it.
-3. **Decide the disposition** with the operator (`file` / `defer` / `dismiss`)
-   and record it back onto the ledger item.
-4. **Promote the `file`-dispositioned findings through `/mandrel-plan`** via
-   [`promote-finding.js`](../../scripts/lib/findings/promote-finding.js) — the
-   same cluster/size/route/file path `audit-to-stories` consumes. Never
-   hand-roll the clustering, sizing, or promotion in prose:
+   `github.decision` is `new`, `update-existing`, `duplicate` or
+   `regression-of-closed`, with the matched `issue`. `github.checked: false`
+   means the lookup failed and says why: tell the operator the item is
+   **unchecked**. It is not new, and it can still be decided.
+2. **Decide** each item with the operator: `file`, `defer` or `dismiss`. An item
+   an open Story already tracks is linked (step 4), not filed. Then record it:
 
-   ```js
-   import { promoteFindings } from '../scripts/lib/findings/promote-finding.js';
-   const { promotions } = await promoteFindings(ledgerItems, {
-     searchIssues, // GitHub provider, open + closed
-     createStory, // tight cluster (≤2 surfaces): seed → /mandrel-plan --seed-file
-     createPlanSeed, // broad cluster (>2 surfaces): same /mandrel-plan --seed-file path (may N>1)
-   });
+   ```bash
+   node .agents/scripts/qa-ledger.js triage --session-id <sessionId> --decide L1=file,L2=defer,L3=dismiss
    ```
 
-   `promoteFindings` runs `clusterLedgerItems` + `targetForCluster`: a cluster
-   spanning **≤2** distinct coverage surfaces routes to `createStory`, **>2** to
-   `createPlanSeed` — neither opens an Epic; both render a **redacted** plan
-   seed (redaction already ran at capture), **stamp the cluster's
-   `fingerprintFooter(sha)` verbatim into the seed body**, and chain
-   `/mandrel-plan --seed-file <seed>`. Prefer one Story; split only under the
-   default-single policy. A `file` disposition **never** opens a raw GitHub
-   Issue; only `defer` and `dismiss` skip the `/mandrel-plan` handoff.
+   `seedPath` is one redacted plan seed for the items to file, each with its own
+   dedup footer. Leave the footers alone: they are how the next session
+   recognises the Story.
+3. **Plan.** Once the operator confirms, run the printed `nextCommand`
+   (`/mandrel-plan --seed-file <seedPath>`). Never open a raw issue instead.
+4. **Link** each filed item to the Story it became:
+
+   ```bash
+   node .agents/scripts/qa-ledger.js triage --session-id <sessionId> --link L1=4712
+   ```
+
+A deferred item stays in the backlog, and so does a filed one until it is
+linked. A dismissed item does not come back.
 
 ## The HITL write gate
 
-Capture stays read-only precisely so every state change lands in Triage,
-deliberately and confirmed. Any ticket-filing, seed write, `/mandrel-plan` invocation,
-or label mutation is a **write** — present the artifact, confirm each one with
-the operator, and wait before it happens. The agent never files tickets,
-promotes findings, or mutates a label autonomously. The plan→deliver hard stop
-is preserved: each `/mandrel-plan` chain pauses at its own HITL gates and never
-auto-delivers.
+Capture is read-only so that every state change lands in triage, confirmed. A
+recorded decision, a `/mandrel-plan` run and a label change are each a
+**write**: present what will happen, ask, and wait. Never file, promote or label
+on your own. The plan→deliver hard stop is preserved: `/mandrel-plan` pauses at
+its own gates and never delivers by itself.

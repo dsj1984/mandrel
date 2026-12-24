@@ -70,6 +70,7 @@ const FRAMEWORK_SCRIPT_BASENAMES = Object.freeze([
   'plan-run-epilogue.js',
   'pr-watch-with-update.js',
   'prune-plan-run-labels.js',
+  'qa-ledger.js',
   'quality-preview.js',
   'resolve-doc-tiers.js',
   'resolve-stories.js',

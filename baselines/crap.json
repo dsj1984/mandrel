@@ -3847,30 +3847,6 @@
       "parseAuditFindingRecords": 4,
       "parseRecordPayload": 8
     },
-    ".agents/scripts/lib/findings/classify-finding.js": {
-      "<anon resolveSecuritySignal/haystack.map(s)#0>": 1,
-      "<anon resolveSecuritySignal/normalized.some(value)#0/SECURITY_TOKENS.some(token)#0>": 1,
-      "<anon resolveSecuritySignal/normalized.some(value)#0>": 1,
-      "classifyFinding": 1,
-      "resolveClass": 6,
-      "resolveSecuritySignal": 5,
-      "resolveSeverity": 1
-    },
-    ".agents/scripts/lib/findings/promote-finding.js": {
-      "<anon clusterLedgerItems/clusterItems.map(i)#0>": 1,
-      "<anon highestSeverity/items.map(item)#0>": 1,
-      "<anon promoteFindings/cluster.items.map(i)#0>": 1,
-      "<anon promoteFindings/ledgerItems.filter(i)#0>": 2,
-      "<anon promoteFindings/promotions.reduce(sum,p)#0>": 1,
-      "clusterKeyFor": 1,
-      "clusterLedgerItems": 5,
-      "clusterToFinding": 1,
-      "highestSeverity": 1,
-      "isPromotable": 7,
-      "promoteFindings": 8,
-      "routedToLink": 3,
-      "targetForCluster": 3
-    },
     ".agents/scripts/lib/findings/provenance-field.js": {
       "normalizeList": 7,
       "normalizeOwnedProvenance": 6,

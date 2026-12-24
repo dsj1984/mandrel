@@ -5,9 +5,9 @@ description:
   reference behind both `/qa-run` (the known-scenario sweep through a real
   browser) and `/qa-explore` (agent-led exploratory driving). Use when
   instrumenting a live surface — covers navigation-first execution,
-  per-surface console and network capture, design-token visual checks, the
-  `F#` finding shape, per-environment resolution, and static driving as the
-  documented interim. The run procedures live in `.agents/workflows/qa-run.md`
+  per-surface console and network capture, design-token visual checks,
+  recording findings on the session ledger, per-environment resolution, and
+  static driving as the documented interim. The run procedures live in `.agents/workflows/qa-run.md`
   and `.agents/workflows/qa-explore.md`; this skill is the conventions
   reference they lean on.
 ---
@@ -17,16 +17,16 @@ description:
 ## Policy Capsule
 
 - Driving rules (navigation-first, semantic `Then`, mandatory redaction, sequential-only) live in one prose home — [`qa-run-scenario.md`](../../../../workflows/helpers/qa-run-scenario.md); apply them, do not restate them.
-- Resolve the `qa` contract first and fail loudly when it is absent or malformed; there is no auto-detection fallback and no headless degrade.
-- Resolve the target **environment** before driving (via `resolveQaEnvironment`); each environment keys its own `baseUrl`, `signInSeam`, and `allowWrites`, and its name is recorded on the ledger.
+- Start with `node .agents/scripts/qa-ledger.js start`: it resolves the `qa` contract, the session and the target **environment** (`baseUrl`, `signInSeam`, `allowWrites`) and fails loudly; there is no auto-detection fallback and no headless degrade.
+- Record the environment's name and the driving method on every item.
 - Sign in only through the resolved `signInSeam` (`{ urlTemplate }` dev impersonation or `{ skill }`, a consumer sign-in skill reading a persona's stored `credentialRef`). **Never** type real credentials inline and never fabricate a session.
 - Hold the read-only capture invariant absolutely: no source edits, no product mutations — the only write is appending to the `temp/qa/<sessionId>` ledger.
-- Scrub captured console, network, and headers of tokens, session cookies, and PII before any finding reaches disk or GitHub; findings are posted to GitHub at approval time.
-- Capture console and network per surface; turn each non-allowlisted console error and each failed/error-status request into one structured `F#` finding.
-- Filter console through `qa.consoleAllowlist` via `filterConsoleMessages`; treat the allowlist as a benign-noise filter, never as a security control to silence genuine errors.
+- Record findings only through `qa-ledger.js add`, which scrubs tokens, session cookies, and PII before anything reaches disk; never write captured output to a file yourself.
+- Capture console and network per surface; each console error outside `qa.consoleAllowlist` and each failed/error-status request becomes one ledger item.
+- Treat the allowlist as a benign-noise filter, never as a security control to silence genuine errors.
 - Spot-check surfaces against `qa.designTokens` when set; flag gross token violations (off-palette colors, off-scale spacing/typography) as findings.
 - Choose **static driving** only at Plan time and only where no seam resolves — the documented interim, never a silent fallback — and record the partial coverage.
-- Record findings as `QaLedgerItem`s and route them through the shared classify/route/promote core ([`qa-core.md`](../../../../workflows/helpers/qa-core.md)); the harness never files tickets autonomously, and every phase transition is HITL-gated.
+- Triage the ledger per the shared core ([`qa-core.md`](../../../../workflows/helpers/qa-core.md)); the harness never files tickets autonomously, and every phase transition is HITL-gated.
 
 Guidance for driving a live surface through a real browser (the chrome-devtools
 MCP surface). Two workflows lean on this one skill: the **known-scenario
@@ -74,25 +74,24 @@ not a soft preference.
   as the finding and stop — do not cross it.
 - **The only write is the ledger.** The single permitted side effect is
   appending finding lines under `temp/qa/<sessionId>`.
-- **Scrub before persisting.** Strip tokens, session cookies, `Authorization`
-  headers, and PII from captured console and network evidence via the shared
-  redaction path **before** any finding reaches disk or GitHub. Captured
-  evidence is untrusted until scrubbed.
+- **Scrub before persisting.** `qa-ledger.js add` strips tokens, session
+  cookies, `Authorization` headers, and PII **before** any finding reaches disk.
+  Pipe evidence straight into it; captured evidence is untrusted until scrubbed.
 - **HITL gates every write outward.** Phase transitions and GitHub writes
   (ticket creation, promotion) happen only behind an operator confirmation
   gate; the agent never files or promotes findings autonomously.
 
 ## 3. Contract, Environment & Sign-In
 
-- **Resolve the `qa` contract first.** Before any browser work, resolve the
-  contract via `resolveQaContract(config)`. When the block is absent,
-  malformed, or missing a required field, the resolver **throws** — relay its
-  verbatim message and STOP. There is no auto-detection fallback.
-- **Resolve the environment.** `resolveQaEnvironment` keys each deployment
-  target to `{ name, baseUrl, signInSeam, allowWrites }`. Where the operator's
-  input does not pin an unambiguous target and the contract declares more than
-  one environment, prompt (or accept `defaultEnvironment`) — never silently
-  pick one. Record the resolved name on the ledger.
+- **Start first.** Before any browser work, run `qa-ledger.js start` with the
+  workflow's mode ([`qa-core.md`](../../../../workflows/helpers/qa-core.md#start-the-session)).
+  When the `qa` block is absent, malformed, or missing a field the mode needs, it
+  **fails** — relay its verbatim message and STOP. There is no auto-detection
+  fallback.
+- **Settle the environment.** `start` prints the target as
+  `{ name, baseUrl, signInSeam, allowWrites }`. Where the operator's input does
+  not pin an unambiguous target and the project declares more than one, prompt —
+  never silently pick one. Record the resolved name on every item.
 - **Sign in through the seam, never inline.** `signInSeam` is one of two
   shapes (`qa.environments.<name>.signInSeam` in the config schema):
   - **`{ urlTemplate }` (dev impersonation).** Substitute the persona **name**
@@ -122,14 +121,10 @@ for any failure.
 ### 4.1 Console
 
 1. Capture with `list_console_messages` on the current surface.
-2. Filter through the contract's `consoleAllowlist` using
-   [`filterConsoleMessages`](../../../../scripts/lib/qa/console-allowlist.js).
-   The filter is the pure decision layer: it escalates only messages at level
-   `error` / `severe`, suppresses any message matched by an allowlist
-   substring pattern, and returns one structured finding per surviving error in
-   capture order (`F1`, `F2`, …).
-3. Each surviving console error becomes one `F#` finding. Non-error levels
-   (`log`, `info`, `debug`, `warning`) are never escalated.
+2. Pipe the log into `qa-ledger.js add --console`. It keeps only messages at
+   level `error` / `severe`, drops any an allowlist substring matches, and
+   records one item per remaining error, in capture order.
+3. Non-error levels (`log`, `info`, `debug`, `warning`) are never escalated.
 
 The allowlist is a **benign-noise filter, not a security control.** It exists
 to suppress known, expected, harmless console chatter (a third-party widget's
@@ -142,8 +137,8 @@ rather than matching everything.
 ### 4.2 Network
 
 Capture with `list_network_requests` on the surface. Failed requests and
-error-status responses (4xx / 5xx) become findings alongside the
-console-derived set, sharing the same `F#` numbering across the surface.
+error-status responses (4xx / 5xx) each become an item, on the same ledger as
+the console-derived ones.
 
 ### 4.3 Design-token visual check
 
@@ -162,44 +157,21 @@ A gross violation is one a designer would call a regression on sight; subtle
 sub-pixel differences are not harness findings. When `designTokens` is `null`,
 skip this check entirely — do not invent a token source.
 
-### 4.4 The `F#` finding shape
+### 4.4 Writing the item
 
-Every captured problem is normalized into the structured `F#` shape so the
-sweep can record it onto the shared ledger (each `F#` finding becomes one
-`QaLedgerItem` — see [`qa-core.md`](../../../../workflows/helpers/qa-core.md))
-and the schema validates:
+The fields are in
+[`qa-core.md`](../../../../workflows/helpers/qa-core.md#record-a-finding).
 
-```jsonc
-{
-  "id": "F1",                       // 1-based, assigned per surface across console+network
-  "classification": "console-error", // console-error | network-error | visual-token | ...
-  "surface": "/invoices",           // the user-reachable surface, not a deep link
-  "symptom": "...",                 // one-line user-visible / captured symptom
-  "likelyRootCause": null,          // null unless the cause is evidenced, not guessed
-  "disposition": null,              // null at capture; Triage sets file | defer | dismiss
-  "acceptance": null,               // AC this folds into, when known
-  "evidence": {
-    "console": [{ "level": "error", "text": "..." }],
-    "network": []
-  }
-}
-```
-
-- **Determinism is load-bearing.** Re-running the same selector over the same
-  captured console with the same allowlist yields the same findings in the same
-  order. Do not reorder or renumber findings between sweeps.
-- **Capture leaves `disposition` unset.** It is a Triage output, one of the
-  ledger schema's `file` / `defer` / `dismiss` (with `null`, `pending` or
-  `untriaged` while untriaged). A finding that breaks the scenario's
+- **The title is the identity.** Name the problem the same way each time, so a
+  re-run matches the Story already filed for it.
+- **Triage decides, capture does not.** A finding that breaks the scenario's
   user-visible outcome or exposes an authorization gap is the case for `file`;
   noise that does not break the journey is usually `defer` or `dismiss`.
 - **Symptom over diagnosis.** When unsure of the root cause, record the precise
-  symptom and leave `likelyRootCause: null`. A wrong guess is worse than an
-  honest "unknown" the operator can triage.
-- **Record once, let dedup collapse.** When the same error fires on many
-  surfaces, record it once rather than filing N copies; the shared
-  classify/route/dedup core collapses duplicates at triage against the
-  fingerprint footer.
+  symptom and leave `locus` out. A wrong guess is worse than an honest "unknown"
+  the operator can triage.
+- **Record once.** When the same error fires on many surfaces, record it once and
+  name the other surfaces in `notes` rather than recording N copies.
 
 ## 5. Mode — Exploratory Driving (`/qa-explore`)
 
@@ -237,21 +209,19 @@ boundary.
 
 ## 6. Record onto the Ledger & Triage (Never File Autonomously)
 
-Record each finding as a `QaLedgerItem` on the shared session ledger under
-`temp/qa/`, then route the ledger through the shared classify → route →
-disposition → promote core — both stated once in
-[`qa-core.md`](../../../../workflows/helpers/qa-core.md). The harness **MUST
-NOT** create tickets autonomously: findings are promoted through
-`/mandrel-plan` only after the operator confirms each disposition at the HITL
-write gate. That gate is the safety boundary against spurious filing.
+Record each finding on the session ledger under `temp/qa/`, then triage it —
+both stated once in [`qa-core.md`](../../../../workflows/helpers/qa-core.md).
+The harness **MUST NOT** create tickets autonomously: findings become Stories
+through `/mandrel-plan` only after the operator confirms each disposition at the
+HITL write gate. That gate is the safety boundary against spurious filing.
 
 ## 7. Cross-References
 
 - Sweep procedure (SSOT): [`qa-run.md`](../../../../workflows/qa-run.md).
 - Exploration procedure (SSOT): [`qa-explore.md`](../../../../workflows/qa-explore.md).
 - Driving rules (one prose home): [`qa-run-scenario.md`](../../../../workflows/helpers/qa-run-scenario.md).
-- Shared QA core (contract/session/redaction/ledger/triage/HITL): [`qa-core.md`](../../../../workflows/helpers/qa-core.md).
-- Console filter module: [`console-allowlist.js`](../../../../scripts/lib/qa/console-allowlist.js).
+- Shared QA core (start/record/triage/HITL): [`qa-core.md`](../../../../workflows/helpers/qa-core.md).
+- The command: `node .agents/scripts/qa-ledger.js --help`.
 - Assertion-tier rules: [`testing-standards.md`](../../../../rules/testing-standards.md).
 - Scenario prose: [`gherkin-authoring`](../gherkin-authoring/SKILL.md).
 - Browser-locator discipline: [`playwright`](../playwright/SKILL.md).

@@ -633,7 +633,7 @@ export const QA_SCHEMA = {
       ...SAFE_STRING,
       minLength: 1,
       description:
-        'Directory holding the Gherkin feature files the QA sweep drives.',
+        'Directory holding the Gherkin feature files the QA sweep drives. Unset, the sweep reads the `featureRoots` of every scope under `gherkinLint.scopes`. Exploring and assisting need no feature folder.',
       default: 'tests/features',
     },
     fixturesManifest: {

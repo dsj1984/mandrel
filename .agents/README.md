@@ -839,8 +839,7 @@ diverge are documented in
 
 Mandrel ships **three** complementary QA loops, all adopting the `qa-engineer`
 persona and all reading the same `qa.*` project contract from `.agentrc.json`
-through the single seam
-[`resolve-qa-contract.js`](scripts/lib/qa/resolve-qa-contract.js) (a consumer
+through one command, [`qa-ledger.js`](scripts/qa-ledger.js) (a consumer
 that has not bound a `qa` block gets a loud, actionable failure — there is no
 auto-detection fallback):
 
@@ -851,8 +850,7 @@ auto-detection fallback):
   Enrich → Record loop writing the same ledger contract. SSOT:
   [`workflows/qa-assist.md`](workflows/qa-assist.md).
 - **`/qa-run <selector>`** — the **automated complement**: steps a known set of
-  Gherkin `.feature` scenarios through the `chrome-devtools` browser MCP into
-  structured `F#` findings. SSOT: [`workflows/qa-run.md`](workflows/qa-run.md);
+  Gherkin `.feature` scenarios through the `chrome-devtools` browser MCP. SSOT: [`workflows/qa-run.md`](workflows/qa-run.md);
   instrumentation conventions in
   [`skills/stack/qa/qa-harness`](skills/stack/qa/qa-harness/SKILL.md).
 
@@ -860,15 +858,16 @@ All three record observations as a `QaLedgerItem`
 ([`qa-ledger.schema.json`](schemas/qa-ledger.schema.json)) on a session ledger
 under **`temp/qa/<sessionId>.ndjson`** (gitignored scratch under
 `project.paths.tempRoot`), then triage each item into a `file` / `defer` /
-`dismiss` disposition; every phase transition and ticket-filing write is
+`dismiss` disposition. `qa-ledger.js` redacts and validates each item, checks it
+against GitHub, and writes one plan seed for the items to file; every phase transition and ticket-filing write is
 operator-gated. Binding the QA contract is **opt-in** — a consumer adopts the
 surface in three concrete steps.
 
 ### 1. Bind the `qa` block in `.agentrc.json`
 
 Add a top-level `qa` block. It is optional in the schema (so config validation
-never breaks a non-QA consumer), but the four core fields are required at run
-time by `resolveQaContract`. Copy the reference shape from
+never breaks a non-QA consumer), and each workflow asks at run time only for the
+fields it uses. Copy the reference shape from
 [`agentrc-reference.json`](docs/agentrc-reference.json) and adapt the paths:
 
 ```jsonc
@@ -893,8 +892,10 @@ time by `resolveQaContract`. Copy the reference shape from
 }
 ```
 
-`featureRoot`, `fixturesManifest`, `environments`, and `personas` are mandatory;
-omitting any one makes the resolver throw a field-named error. Within an
+`/qa-explore` and `/qa-assist` need only `environments`. `/qa-run` also needs
+`personas`, `fixturesManifest` and feature folders: `featureRoot`, or, when it is
+unset, the `featureRoots` of every app under `qa.gherkinLint.scopes`. A missing
+field is an error naming it. Within an
 environment only `baseUrl` is required — `signInSeam` is optional (see step 3).
 `consoleAllowlist` and `designTokens` default to `[]` and `null`.
 
@@ -963,10 +964,10 @@ there survives every upgrade. It is held to the same bar as a shipped skill —
 which must stay byte-identical to the package payload).
 
 A seam naming an id that resolves under neither root is rejected by
-`resolveQaEnvironment` when the contract is resolved — not silently carried
+`qa-ledger.js start` — not silently carried
 until a sweep reaches its sign-in step.
 
-Once these three `qa.*` keys are in place, `/qa-explore <surface>`, `/qa-assist`,
+Once the `qa.*` keys a workflow needs are in place, `/qa-explore <surface>`, `/qa-assist`,
 and `/qa-run <selector>` all resolve the contract and operate against the bound
 surface. For `/qa-run`, the `chrome-devtools` MCP surface is a host-provided
 runtime dependency; when unavailable the harness degrades with a clear error

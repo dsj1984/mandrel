@@ -357,10 +357,6 @@
     },
     {
       "file": ".agents/scripts/lib/config-settings-schema.js",
-      "symbol": "QA_SCHEMA"
-    },
-    {
-      "file": ".agents/scripts/lib/config-settings-schema.js",
       "symbol": "WEBHOOK_EVENT_NAMES"
     },
     {
@@ -554,14 +550,6 @@
     {
       "file": ".agents/scripts/lib/feedback-loop/retro-proposals-graduator.js",
       "symbol": "isAutoFileEnabled"
-    },
-    {
-      "file": ".agents/scripts/lib/findings/classify-finding.js",
-      "symbol": "*"
-    },
-    {
-      "file": ".agents/scripts/lib/findings/promote-finding.js",
-      "symbol": "*"
     },
     {
       "file": ".agents/scripts/lib/findings/route-finding.js",
@@ -1193,23 +1181,35 @@
     },
     {
       "file": ".agents/scripts/lib/qa/console-allowlist.js",
-      "symbol": "*"
+      "symbol": "isAllowlisted"
     },
     {
       "file": ".agents/scripts/lib/qa/qa-session.js",
-      "symbol": "*"
+      "symbol": "isBacklog"
+    },
+    {
+      "file": ".agents/scripts/lib/qa/qa-session.js",
+      "symbol": "ledgerPathFor"
+    },
+    {
+      "file": ".agents/scripts/lib/qa/qa-session.js",
+      "symbol": "readLedger"
+    },
+    {
+      "file": ".agents/scripts/lib/qa/qa-session.js",
+      "symbol": "resolveSessionId"
     },
     {
       "file": ".agents/scripts/lib/qa/redact-evidence.js",
-      "symbol": "*"
+      "symbol": "REDACTION_PLACEHOLDERS"
     },
     {
       "file": ".agents/scripts/lib/qa/resolve-qa-contract.js",
-      "symbol": "*"
+      "symbol": "QA_CONTRACT_DEFAULTS"
     },
     {
       "file": ".agents/scripts/lib/qa/resolve-selection.js",
-      "symbol": "*"
+      "symbol": "parseTagExpression"
     },
     {
       "file": ".agents/scripts/lib/runtime-deps/ensure-installed.js",
@@ -1282,14 +1282,6 @@
     {
       "file": ".agents/scripts/lib/single-story-sweep/sweep-lock.js",
       "symbol": "readLockMtime"
-    },
-    {
-      "file": ".agents/scripts/lib/skills/walk-skill-files.js",
-      "symbol": "resolveSkillFile"
-    },
-    {
-      "file": ".agents/scripts/lib/skills/walk-skill-files.js",
-      "symbol": "SKILL_SEARCH_ROOTS"
     },
     {
       "file": ".agents/scripts/lib/supervised-suite.js",

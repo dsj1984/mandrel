@@ -1,9 +1,7 @@
 /**
- * QA exploratory-session resume helper. A resumed run with the same
- * session-id reads the on-disk NDJSON ledger, carries forward un-triaged items
- * as the rolling backlog, and appends — never overwrites. Items round-trip
- * untouched so optional fields (e.g. `routedTo`) survive. Evidence must be
- * redacted before it reaches the ledger; this module only reads.
+ * QA session resolution and ledger reads. A resumed session-id reads its
+ * NDJSON ledger and carries the open items forward as the backlog. This
+ * module only reads; `ledger-store.js` writes.
  */
 
 import crypto from 'node:crypto';
@@ -15,17 +13,14 @@ import { tempRootFrom } from '../config/temp-paths.js';
 const QA_LEDGER_DIRNAME = 'qa';
 
 /**
- * Mirrors the `disposition` enum in `qa-ledger.schema.json`; anything else
- * (absent, null, unrecognized) is still backlog.
+ * Only two outcomes close an item: dismissed, or filed with its Story
+ * recorded. Everything else is offered again, a deferred item included.
+ *
+ * @param {{ disposition?: unknown, routedTo?: unknown }} item
  */
-export const TRIAGED_DISPOSITIONS = Object.freeze(['file', 'defer', 'dismiss']);
-
-/**
- * @param {{ disposition?: unknown }} item
- */
-export function isUntriaged(item) {
-  const disposition = item?.disposition;
-  return !TRIAGED_DISPOSITIONS.includes(disposition);
+export function isBacklog(item) {
+  if (item?.disposition === 'dismiss') return false;
+  return !(item?.disposition === 'file' && item.routedTo);
 }
 
 /**
@@ -69,13 +64,17 @@ export function ledgerPathFor(sessionId, config) {
 }
 
 /**
- * Malformed lines are skipped so a crashed run's partial ledger still resumes.
+ * `null` for a line that holds no item, so a crashed run's partial ledger
+ * still resumes.
+ *
+ * @returns {object|null}
  */
-function parseLine(line) {
-  const trimmed = line.trim();
-  if (trimmed.length === 0) return null;
+export function parseLedgerLine(line) {
   try {
-    return JSON.parse(trimmed);
+    const value = JSON.parse(line);
+    return value && typeof value === 'object' && !Array.isArray(value)
+      ? value
+      : null;
   } catch {
     return null;
   }
@@ -83,16 +82,22 @@ function parseLine(line) {
 
 /**
  * @param {{ fsImpl?: typeof fs }} [opts]
- * @returns {{ exists: boolean, items: object[], untriaged: object[] }}
+ * @returns {{ exists: boolean, items: object[], backlog: object[], unreadableLines: number }}
  */
 export function readLedger(ledgerPath, opts = {}) {
   const fsImpl = opts.fsImpl ?? fs;
   if (!fsImpl.existsSync(ledgerPath)) {
-    return { exists: false, items: [], untriaged: [] };
+    return { exists: false, items: [], backlog: [], unreadableLines: 0 };
   }
   const raw = fsImpl.readFileSync(ledgerPath, 'utf8');
-  const items = raw.split('\n').map(parseLine).filter(Boolean);
-  return { exists: true, items, untriaged: items.filter(isUntriaged) };
+  const lines = raw.split('\n').filter((line) => line.trim().length > 0);
+  const items = lines.map(parseLedgerLine).filter(Boolean);
+  return {
+    exists: true,
+    items,
+    backlog: items.filter(isBacklog),
+    unreadableLines: lines.length - items.length,
+  };
 }
 
 /**
@@ -109,7 +114,8 @@ export function readLedger(ledgerPath, opts = {}) {
  *   ledgerPath: string,
  *   reused: boolean,
  *   items: object[],
- *   untriaged: object[],
+ *   backlog: object[],
+ *   unreadableLines: number,
  * }}
  */
 export function resolveQaSession(opts = {}) {
@@ -118,8 +124,8 @@ export function resolveQaSession(opts = {}) {
     env: opts.env,
   });
   const ledgerPath = ledgerPathFor(sessionId, opts.config);
-  const { exists, items, untriaged } = readLedger(ledgerPath, {
+  const { exists, ...ledger } = readLedger(ledgerPath, {
     fsImpl: opts.fsImpl,
   });
-  return { sessionId, ledgerPath, reused: exists, items, untriaged };
+  return { sessionId, ledgerPath, reused: exists, ...ledger };
 }

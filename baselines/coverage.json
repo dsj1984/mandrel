@@ -1695,18 +1695,6 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/lib/findings/classify-finding.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/findings/promote-finding.js",
-      "lines": 100,
-      "branches": 90.16,
-      "functions": 100
-    },
-    {
       "path": ".agents/scripts/lib/findings/provenance-field.js",
       "lines": 100,
       "branches": 93.94,

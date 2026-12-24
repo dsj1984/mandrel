@@ -203,13 +203,13 @@ describe('qa-explore workflow contract', () => {
     );
   });
 
-  it('resolves the target environment via resolveQaEnvironment at Plan time', () => {
+  it('settles the target environment at Plan time', () => {
     const planSection =
       source.match(/##\s+Phase 1 — Plan([\s\S]*?)(?:\r?\n---\r?\n)/)?.[1] ?? '';
     assertDocMentions(
       planSection,
-      /resolveQaEnvironment/,
-      'Plan phase must resolve the target environment via resolveQaEnvironment',
+      /start again with `--env/,
+      'Plan phase must resolve the target environment through the command',
     );
     assertDocMentions(
       planSection,
@@ -248,11 +248,8 @@ describe('qa-explore workflow contract', () => {
     );
   });
 
-  it('references the resolve-qa-contract environment resolver by path', () => {
-    assert.ok(
-      source.includes('scripts/lib/qa/resolve-qa-contract.js'),
-      'qa-explore.md must reference resolve-qa-contract.js (resolveQaEnvironment home)',
-    );
+  it('starts its session with the command, in explore mode', () => {
+    assertDocMentions(source, /qa-ledger\.js start --mode explore/);
   });
 
   it('gates every phase transition on explicit operator confirmation (HITL)', () => {
@@ -273,14 +270,10 @@ describe('qa-explore workflow contract', () => {
     );
   });
 
-  it('references the qa-harness skill, every wired helper, schema, and rule by path', () => {
+  it('references the qa-harness skill, the command, schema, and rule by path', () => {
     const referencedPaths = [
       '.agents/skills/stack/qa/qa-harness/SKILL.md',
-      '.agents/scripts/lib/findings/route-finding.js',
-      '.agents/scripts/lib/findings/classify-finding.js',
-      '.agents/scripts/lib/qa/redact-evidence.js',
-      '.agents/scripts/lib/qa/qa-session.js',
-      '.agents/scripts/lib/qa/resolve-qa-contract.js',
+      '.agents/scripts/qa-ledger.js',
       '.agents/schemas/qa-ledger.schema.json',
       '.agents/rules/testing-standards.md',
     ];
