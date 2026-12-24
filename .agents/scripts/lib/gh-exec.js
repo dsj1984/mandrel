@@ -22,6 +22,7 @@ import {
   TRANSPORT_FAILURE_PATTERN,
   TRANSPORT_REMEDY,
 } from './gh-transport.js';
+import { countGhCall, countGhRun } from './observability/gh-usage.js';
 
 let _spawnCount = 0;
 
@@ -55,7 +56,9 @@ export function runGh(args, opts = {}, runner) {
   const { env, failure } = tryGhEnv(spawnOpts.env);
   if (failure) return failure;
   const send = (argv, extra) =>
-    spawnChild('gh', argv, { ...spawnOpts, ...extra, env, run: runner });
+    countGhRun(argv, () =>
+      spawnChild('gh', argv, { ...spawnOpts, ...extra, env, run: runner }),
+    );
   const resource = resourceOfArgs(args);
   if (!resource) return send(args);
   return runWithinLimit({ args, resource, limiter, send });
@@ -486,8 +489,9 @@ function spawnGh({ args, input, timeoutMs, spawnImpl }) {
 
   return new Promise((resolve, reject) => {
     let child;
+    // Counted before the call so an immediate-throw spawn still counts.
+    const settleCount = countGhCall(args);
     try {
-      // Counted before the call so an immediate-throw spawn still counts.
       _spawnCount += 1;
       child = spawnImpl('gh', args, spawnOpts);
     } catch (err) {
@@ -518,6 +522,7 @@ function spawnGh({ args, input, timeoutMs, spawnImpl }) {
       settled = true;
 
       const details = { args, stdout, stderr, code };
+      settleCount(details);
       // Node sets `signal` to `SIGTERM` when the spawn `timeout` fires.
       const timedOut =
         spawnOpts.timeout !== undefined &&

@@ -171,6 +171,10 @@
       "mi": 90.422
     },
     {
+      "path": ".agents/scripts/gh-usage-report.js",
+      "mi": 108.329
+    },
+    {
       "path": ".agents/scripts/lib/audit-baselines/engine.js",
       "mi": 104.891
     },
@@ -1336,7 +1340,7 @@
     },
     {
       "path": ".agents/scripts/lib/gh-conditional-read.js",
-      "mi": 104.455
+      "mi": 106.884
     },
     {
       "path": ".agents/scripts/lib/gh-env.js",
@@ -1479,8 +1483,24 @@
       "mi": 97.291
     },
     {
+      "path": ".agents/scripts/lib/observability/gh-request-shape.js",
+      "mi": 97.636
+    },
+    {
+      "path": ".agents/scripts/lib/observability/gh-usage-summary.js",
+      "mi": 119.639
+    },
+    {
+      "path": ".agents/scripts/lib/observability/gh-usage.js",
+      "mi": 107.148
+    },
+    {
       "path": ".agents/scripts/lib/observability/handoff-telemetry.js",
       "mi": 108.775
+    },
+    {
+      "path": ".agents/scripts/lib/observability/ledger-read.js",
+      "mi": 121.126
     },
     {
       "path": ".agents/scripts/lib/observability/metrics-ledger.js",
@@ -3140,7 +3160,7 @@
     },
     {
       "path": ".agents/scripts/single-story-close.js",
-      "mi": 104.557
+      "mi": 106.818
     },
     {
       "path": ".agents/scripts/single-story-confirm-merge.js",

@@ -14,6 +14,7 @@ import {
   earlierCriticals,
   readReviewHistory,
 } from '../orchestration/review-history.js';
+import { readLedger } from './ledger-read.js';
 import { MAX_LEDGER_BYTES, rotateIfNeeded } from './metrics-ledger.js';
 
 export const DISPOSITIONS = [
@@ -93,22 +94,6 @@ function deriveDispositions(history) {
   }));
 }
 
-async function readLedgerFile(filePath) {
-  let text;
-  try {
-    text = await fs.readFile(filePath, 'utf8');
-  } catch {
-    return [];
-  }
-  return text.split('\n').flatMap((line) => {
-    try {
-      return line ? [JSON.parse(line)] : [];
-    } catch {
-      return [];
-    }
-  });
-}
-
 /**
  * Every record in the ledger and its rotated generation.
  *
@@ -116,12 +101,7 @@ async function readLedgerFile(filePath) {
  *   records whose `ts` is on or after that ISO date.
  */
 export async function readDispositions({ config, since = null } = {}) {
-  const file = ledgerPath(config);
-  const records = [
-    ...(await readLedgerFile(`${file}.1`)),
-    ...(await readLedgerFile(file)),
-  ];
-  return since ? records.filter((r) => String(r.ts) >= since) : records;
+  return readLedger(ledgerPath(config), since);
 }
 
 /**

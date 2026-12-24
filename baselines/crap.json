@@ -700,6 +700,17 @@
       "renderWorkflowsDoc": 2,
       "resolveTargets": 2
     },
+    ".agents/scripts/gh-usage-report.js": {
+      "<anon atLeast(requests,multi)#0>": 2,
+      "<anon main/write(text)#0>": 1,
+      "<anon render/GROUPS.map(label,key)#0>": 1,
+      "<anon renderGroup/rows.map(row)#0>": 1,
+      "main": 1,
+      "render": 1,
+      "renderGroup": 1,
+      "renderPerStory": 2,
+      "runGhUsageReport": 5
+    },
     ".agents/scripts/lib/audit-baselines/engine.js": {
       "<anon runEngine/ALL_KINDS.flatMap(kind)#0>": 1,
       "<anon runEngine/pathFor(kind)#0>": 1,
@@ -4340,6 +4351,7 @@
       "<anon spawnToEnd/Promise(resolve)#0/child.stdout.on:data(chunk)#0>": 1.000066629814621,
       "<anon spawnToEnd/Promise(resolve)#0/finish(result)#0>": 3,
       "<anon spawnToEnd/Promise(resolve)#0/setTimeout()#0>": 1.000066629814621,
+      "<anon spawnToEnd/Promise(resolve)#0/settleCount()#0>": 1,
       "<anon spawnToEnd/Promise(resolve)#0>": 3.0005996683315894,
       "childFailed": 3,
       "createFollowUpIssue": 3,
@@ -4608,6 +4620,7 @@
     ".agents/scripts/lib/gh-conditional-read.js": {
       "<anon createConditionalRead/(endpoint)#0>": 4,
       "createConditionalRead": 1,
+      "headerBlockOf": 1,
       "isNotModified": 2,
       "splitHeaders": 3
     },
@@ -4652,6 +4665,7 @@
       "<anon exec/send()#0>": 1,
       "<anon readRateLimits/finally()#0>": 1,
       "<anon readRateLimits/then()#0>": 1,
+      "<anon runGh/send(argv,extra)#0/countGhRun()#0>": 1,
       "<anon runGh/send(argv,extra)#0>": 1,
       "<anon runWithinLimit/readLimits()#0>": 1,
       "<anon runWithinLimit/refusalHold(stderr)#0>": 2,
@@ -5095,6 +5109,80 @@
       "tallyHandoff": 3,
       "tallyStoryTelemetry": 3
     },
+    ".agents/scripts/lib/observability/gh-request-shape.js": {
+      "<anon coverage/path.findIndex(segment,i)#0>": 2,
+      "<anon map(route)#0>": 1,
+      "<anon methodOf/BODY_FLAGS.some(flag)#0>": 1,
+      "<anon readFlag/findIndex(letter)#0>": 1,
+      "<anon REPO_ROUTES.map(route)#0>": 1,
+      "apiOfPorcelain": 3,
+      "coverage": 2,
+      "describeApi": 2,
+      "describeGhCall": 2,
+      "methodOf": 4,
+      "readApiArgs": 5,
+      "readFlag": 6,
+      "shapeOfEndpoint": 4,
+      "shapeOfPorcelain": 6
+    },
+    ".agents/scripts/lib/observability/gh-usage-summary.js": {
+      "<anon byLargest(a,b)#0>": 4,
+      "<anon endpointOf(call)#0>": 1,
+      "<anon perStory/named.flatMap(r)#0>": 1,
+      "<anon perStory/named.map(r)#0>": 1,
+      "<anon perStory/records.filter(r)#0>": 1,
+      "<anon readGhUsage/records.filter(r)#0>": 1,
+      "<anon rowsOf/filter(row)#0>": 1,
+      "<anon rowsOf/Map.groupBy(name)#0>": 1,
+      "<anon rowsOf/map(name,group)#0/group.map(call)#0>": 1,
+      "<anon rowsOf/map(name,group)#0>": 1,
+      "<anon summarizeGhUsage/named(_r,call)#0>": 1,
+      "<anon summarizeGhUsage/named(nameOf)#0/records.flatMap(r)#0/r.calls.map(call)#0>": 1,
+      "<anon summarizeGhUsage/named(nameOf)#0/records.flatMap(r)#0>": 1,
+      "<anon summarizeGhUsage/named(nameOf)#0>": 1,
+      "<anon summarizeGhUsage/named(r)#0>": 1,
+      "<anon summarizeGhUsage/named(r)#1>": 1,
+      "<anon summarizeGhUsage/named(r)#2>": 1,
+      "<anon summarizeGhUsage/records.flatMap(r)#0>": 1,
+      "perStory": 2,
+      "readGhUsage": 1,
+      "rowsOf": 1,
+      "summarizeGhUsage": 1
+    },
+    ".agents/scripts/lib/observability/gh-usage.js": {
+      "<anon charged(call)#0>": 1,
+      "<anon countGhCall/(outcome)#0>": 1,
+      "<anon countGhRun/result.then(err)#0>": 1,
+      "<anon isFree(api,shape)#0>": 2,
+      "<anon noteLimits/noteLimitHeaders(name)#0>": 1,
+      "<anon openLedger/process.prependOnceListener:exit()#0>": 1.010973936899863,
+      "<anon storyIdOf/argv.findIndex(arg)#0>": 1,
+      "<anon sum(calls,value)#0/calls.reduce(n,call)#0>": 1,
+      "<anon sum(calls,value)#0>": 1,
+      "<anon tallyCalls/calls.filter(call)#0>": 1,
+      "<anon tallyCalls/metered.filter(call)#0>": 1,
+      "<anon tallyCalls/metered.some(call)#0>": 1,
+      "<anon tallyCalls/sum(call)#0>": 1,
+      "<anon tallyCalls/sum(call)#1>": 1,
+      "appendUsageLine": 1,
+      "asFailure": 1,
+      "commandName": 3.0416666666666665,
+      "countGhCall": 2,
+      "countGhRun": 2,
+      "failed": 5,
+      "ghUsageLedgerPath": 1,
+      "noteLimit": 4,
+      "noteLimitHeaders": 1,
+      "noteLimits": 4,
+      "noteLimitsBody": 1,
+      "openLedger": 1.010973936899863,
+      "printOwnUsage": 1,
+      "resultOf": 4,
+      "rotateSync": 2,
+      "storyIdOf": 2,
+      "tallyCalls": 1,
+      "usageRecord": 2
+    },
     ".agents/scripts/lib/observability/handoff-telemetry.js": {
       "<anon carryField(carry)#0>": 2,
       "<anon nextHandoffAttempt/readFn(record)#0>": 2,
@@ -5112,6 +5200,12 @@
       "recordDetails": 4,
       "stepDurations": 2
     },
+    ".agents/scripts/lib/observability/ledger-read.js": {
+      "<anon readLedger/records.filter(r)#0>": 1,
+      "parseLine": 2,
+      "readGeneration": 1,
+      "readLedger": 2
+    },
     ".agents/scripts/lib/observability/metrics-ledger.js": {
       "appendLedgerRecord": 1,
       "planMetricsPath": 3,
@@ -5124,8 +5218,6 @@
       "<anon deriveDispositions/map(id,entry)#0>": 1,
       "<anon groupTally/map(k,rs)#0>": 1,
       "<anon groupTally/sort(a,b)#0>": 1,
-      "<anon readDispositions/records.filter(r)#0>": 1,
-      "<anon readLedgerFile/flatMap(line)#0>": 2,
       "<anon recordStoryDispositions/existing.some(r)#0>": 1,
       "<anon recordStoryDispositions/map(d)#0>": 3,
       "<anon resolvedOr(id,resolved,fallback)#0>": 1,
@@ -5141,7 +5233,6 @@
       "groupTally": 1,
       "ledgerPath": 1,
       "readDispositions": 2,
-      "readLedgerFile": 1,
       "recordStoryDispositions": 3,
       "summarizeDispositions": 1,
       "tally": 2
@@ -10627,6 +10718,7 @@
       "subIssueNodeToTicket": 3
     },
     ".agents/scripts/providers/github/projects-v2-graphql.js": {
+      "<anon callGithub/noteLimitHeaders(name)#0>": 1,
       "<anon ensureProjectFields/map(option)#0>": 1,
       "<anon ensureProjectFields/project.fields.nodes.map(field)#0>": 1,
       "<anon ensureStatusField/find(field)#0>": 1.0020476150483708,
@@ -10640,7 +10732,6 @@
       "<anon errorTextMatches(err,re)#0>": 3,
       "<anon gql/run()#0/readLimits()#0>": 1,
       "<anon gql/run()#0>": 3.0059176460918877,
-      "<anon gql/send()#0/catch()#0>": 1.008,
       "<anon gql/send()#0>": 3.072,
       "<anon graphqlError/seconds(name)#0>": 2,
       "<anon isInsufficientScopes(err)#0>": 1,
@@ -10648,6 +10739,8 @@
       "<anon opt(name,id)#0>": 2,
       "<anon Q_OWNER_ID(scope)#0>": 1,
       "<anon Q_PROJ(scope,fields)#0>": 1,
+      "<anon readGraphqlData/catch()#0>": 1.0202854996243427,
+      "<anon readLimits/callGithub(response)#0>": 1.015625,
       "addItemToProject": 3,
       "callGithub": 1,
       "ensureProjectFields": 5,
@@ -10655,6 +10748,7 @@
       "gql": 2.0016257684296095,
       "graphqlError": 1,
       "lookupProject": 8,
+      "readGraphqlData": 3.182569496619083,
       "readLimits": 1.0233236151603498,
       "resolveOrCreateProject": 9.82608236288505,
       "resolveOwnerId": 4.096168294515402
@@ -10859,6 +10953,7 @@
       "trimToWords": 4
     },
     ".agents/scripts/single-story-close.js": {
+      "<anon runAsCli()#0>": 1,
       "crashConfig": 1.0233236151603498,
       "main": 2,
       "runSingleStoryClose": 1
