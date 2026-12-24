@@ -8554,16 +8554,13 @@
     },
     ".agents/scripts/lib/qa/console-allowlist.js": {
       "<anon isAllowlisted/allowlist.some(pattern)#0>": 3,
-      "buildFinding": 1,
       "filterConsoleMessages": 4,
       "isAllowlisted": 3,
       "normaliseMessage": 4.074074074074074
     },
     ".agents/scripts/lib/qa/qa-session.js": {
       "deriveSessionId": 1,
-      "isUntriaged": 1,
       "ledgerPathFor": 1,
-      "parseLine": 2,
       "readLedger": 2,
       "resolveQaSession": 1,
       "resolveSessionId": 5,
@@ -8583,8 +8580,6 @@
       "redactEvidence": 2
     },
     ".agents/scripts/lib/qa/resolve-qa-contract.js": {
-      "<anon resolveQaContract/QA_REQUIRED_FIELDS.filter(key)#0>": 1,
-      "<anon resolveQaContract/QA_REQUIRED_FIELDS.filter(key)#1>": 1,
       "<anon resolveQaEnvironment/known.find(envName)#0>": 1.000888996358671,
       "<anon resolveQaEnvironment/known.map(name)#0>": 1.000888996358671,
       "<anon resolveSignInSeam/SKILL_SEARCH_ROOTS.map(r)#0>": 1,
@@ -8604,13 +8599,6 @@
       "<anon parseTagExpression/parseFactor/(tags)#1>": 1.0012299562682216,
       "<anon parseTagExpression/parseTerm/left(tags)#0>": 2,
       "<anon parseTagExpression/peek()#0>": 1,
-      "<anon resolveDomain/all.filter(s)#0>": 1.003641329085116,
-      "<anon resolveDomain/scenarios.map(s)#0>": 1.003641329085116,
-      "<anon resolveFeature/all.filter(s)#0>": 1.0214334705075445,
-      "<anon resolveFeature/files.filter(file)#0>": 2.0857338820301785,
-      "<anon resolveFeature/matched.map(f)#0>": 1.0214334705075445,
-      "<anon resolveTag/all.filter(s)#0>": 1,
-      "<anon resolveTag/scenarios.map(s)#0>": 1,
       "<anon sortScenarios/sort(a,b)#0>": 3,
       "<anon tagSetOf/map(t)#0>": 1,
       "classifyToken": 7.3919999999999995,
@@ -8618,13 +8606,8 @@
       "parseTagExpression/parseExpr": 3,
       "parseTagExpression/parseFactor": 7.060267857142857,
       "parseTagExpression/parseTerm": 3,
-      "relFromRoot": 1,
-      "resolveDomain": 4.058261265361857,
-      "resolveFeature": 5.535836762688614,
       "resolveSelection": 8,
-      "resolveTag": 1,
       "sortScenarios": 1,
-      "stripFeatureExt": 1,
       "tagSetOf": 1,
       "tokenizeTagExpression": 4.466090122894856
     },
