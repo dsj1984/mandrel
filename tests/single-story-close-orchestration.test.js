@@ -1479,7 +1479,7 @@ describe('runSingleStoryClose orchestration', () => {
     assert.deepEqual(runHandoff.calls, [
       {
         storyId: 8,
-        cwd: '/repo',
+        cwd: path.resolve('/repo'),
         config,
         baseSync: { baselineRef: undefined },
         reviewOverridden: false,
@@ -1585,7 +1585,7 @@ describe('runSingleStoryClose orchestration', () => {
     assert.ok(terminal.failure.reason.includes(detail));
     assert.equal(
       terminal.nextCommand,
-      'node .agents/scripts/story-handoff.js --story 11 --cwd /repo',
+      `node .agents/scripts/story-handoff.js --story 11 --cwd ${path.resolve('/repo')}`,
     );
   });
 
