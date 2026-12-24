@@ -20,6 +20,7 @@ import {
 import { forEachLine } from '../.agents/scripts/lib/observability/signals-writer.js';
 import { failedTerminalFor } from '../.agents/scripts/lib/orchestration/single-story-close/failed-terminal.js';
 import { ensurePullRequestWith } from '../.agents/scripts/lib/orchestration/single-story-close/phases/pull-request.js';
+import { readRun } from '../.agents/scripts/lib/orchestration/story-progress.js';
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
 import { makeFakeGh as makeSharedFakeGh } from './helpers/fake-gh.js';
 import {
@@ -784,6 +785,37 @@ describe('runSingleStoryClose orchestration', () => {
     assert.equal(atMerge.stageStartedAt, atCreate.stageStartedAt);
     assert.ok(atMerge.phaseStartedAt >= atCreate.phaseStartedAt);
     assert.equal(existsSync(`${progressFile}.${process.pid}.tmp`), false);
+  });
+
+  it('is a run in flight to the recovery probe from its first read of the Story on', async (t) => {
+    const seen = [];
+    const provider = makeFakeProvider();
+    const { getTicket } = provider;
+    provider.getTicket = async (...args) => {
+      const run = readRun(1234, fakeConfig());
+      seen.push([run?.stage, run?.phase, run?.live]);
+      return getTicket(...args);
+    };
+    t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
+    t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
+    const { runSingleStoryClose } = await import(`${SUT_URL}?t=progress-init`);
+    await runSingleStoryClose({
+      storyId: 1234,
+      cwd: '/repo',
+      skipValidation: true,
+      skipSync: true,
+      waitForMerge: false,
+      injectedProvider: provider,
+      injectedConfig: fakeConfig(),
+      injectedRunCodeReview: noopReview(),
+      injectedGh: makeFakeGh((args) => {
+        if (args[1] === 'list') return [];
+        return args[1] === 'create'
+          ? 'https://github.com/owner/repo/pull/123\n'
+          : 'ok';
+      }),
+    });
+    assert.deepEqual(seen[0], ['close', 'init', true]);
   });
 
   it('Story #5553 AC-4 — an unwritable progress target leaves the close outcome unchanged', async (t) => {

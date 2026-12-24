@@ -189,6 +189,8 @@ export async function runSingleStoryClose({
       stage: 'close',
       config: deps.config,
     });
+    // On record before the first GitHub read, so a recovery probe sees it.
+    setPhase('init');
     return await runClosePipeline(
       {
         options,
