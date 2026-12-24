@@ -58,7 +58,7 @@ export function collapseText(raw) {
  * Reduce a ticket title to its subject: no Conventional-Commit prefix and no
  * trailing issue reference.
  */
-export function normaliseTicketTitle(raw) {
+function normaliseTicketTitle(raw) {
   if (typeof raw !== 'string') return '';
   return collapseText(raw)
     .replace(/^[a-z]+(\([^)]*\))?!?:\s*/i, '')
@@ -96,30 +96,38 @@ function fit(head, idGroup, summary) {
   return text ? `${lead}${colon} ${text}` : lead;
 }
 
+/** An id event keeps its ids whatever its summary holds. */
+function idsTitle(head, { ids, ticketTitle }) {
+  return fit(head, formatIds(ids), normaliseTicketTitle(ticketTitle));
+}
+
+/** A summary or lens event with no words has nothing to say. */
+function textTitle(head, { text }) {
+  const summary = collapseText(text);
+  return summary ? fit(head, '', summary) : null;
+}
+
+function buildTitle(event, given) {
+  const { glyph, status, input } = TITLE_EVENTS[event];
+  const head = [glyph, status].filter(Boolean).join(' ');
+  if (!input) return head;
+  return input === 'ids' ? idsTitle(head, given) : textTitle(head, given);
+}
+
 /**
  * The title object for one stage. `text` is a summary or lens event's words,
  * `ticketTitle` the raw title of the first id's ticket.
  *
  * @param {object|null|undefined} config
  * @param {keyof typeof TITLE_EVENTS} event
- * @param {{ ids?: Array<number|string>, ticketTitle?: string|null, text?: string }} [input]
+ * @param {{ ids?: Array<number|string>, ticketTitle?: string|null, text?: string }} [given]
  * @returns {{ title: string, apply: true } | null} null when
  *   `delivery.routing.sessionTitles` is false, or a text event has no text
  */
-export function stageTitle(config, event, { ids, ticketTitle, text } = {}) {
+export function stageTitle(config, event, given = {}) {
   if (!getDeliveryRouting(config).sessionTitles) return null;
-  const { glyph, status, input } = TITLE_EVENTS[event];
-  const head = [glyph, status].filter(Boolean).join(' ');
-  if (!input) return { title: head, apply: true };
-  const byIds = input === 'ids';
-  const summary = byIds
-    ? normaliseTicketTitle(ticketTitle)
-    : collapseText(text);
-  if (!byIds && !summary) return null;
-  return {
-    title: fit(head, byIds ? formatIds(ids) : '', summary),
-    apply: true,
-  };
+  const title = buildTitle(event, given);
+  return title && { title, apply: true };
 }
 
 /**

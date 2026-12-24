@@ -7,10 +7,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import test, { describe } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import {
-  normaliseTicketTitle,
-  stageTitle,
-} from '../.agents/scripts/lib/orchestration/run-session-title.js';
+import { stageTitle } from '../.agents/scripts/lib/orchestration/run-session-title.js';
 import { runSessionTitle } from '../.agents/scripts/session-title.js';
 
 const REPO_ROOT = path.resolve(
@@ -123,20 +120,21 @@ describe('session-title — ticket-title summary', () => {
   });
 
   test('normalisation strips a Conventional-Commit prefix and a trailing ref', () => {
-    assert.equal(
-      normaliseTicketTitle('fix(ci)!: Shard the suite (#61)'),
-      'Shard the suite',
-    );
-    assert.equal(
-      normaliseTicketTitle('chore: tidy  up\tthings'),
-      'tidy up things',
-    );
-    assert.equal(normaliseTicketTitle('Plain title (refs #9)'), 'Plain title');
-    assert.equal(
-      normaliseTicketTitle('Dispatch board: serialise launches'),
-      'Dispatch board: serialise launches',
-    );
-    assert.equal(normaliseTicketTitle(undefined), '');
+    for (const [ticketTitle, subject] of [
+      ['fix(ci)!: Shard the suite (#61)', ': Shard the suite'],
+      ['chore: tidy  up\tthings', ': tidy up things'],
+      ['Plain title (refs #9)', ': Plain title'],
+      [
+        'Dispatch board: serialise launches',
+        ': Dispatch board: serialise launches',
+      ],
+      [undefined, ''],
+    ]) {
+      assert.equal(
+        stageTitle({}, 'deliver', { ids: [1], ticketTitle }).title,
+        `◑ #1${subject}`,
+      );
+    }
   });
 });
 
