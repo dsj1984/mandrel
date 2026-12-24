@@ -9814,6 +9814,7 @@
       "<anon buildWebhookSafeTestEnv/filter(k)#0>": 1,
       "buildWebhookSafeTestEnv": 2,
       "ensureTestScratchTempRoot": 6,
+      "isSessionVariable": 3,
       "withCoordinationOff": 1
     },
     ".agents/scripts/lib/test-run-credit.js": {
