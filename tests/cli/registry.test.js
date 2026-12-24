@@ -407,6 +407,8 @@ function seedProject(files) {
   return root;
 }
 
+/** Opens every file Mandrel generates under `.claude/`. */
+const GENERATED = '<!-- AUTO-GENERATED — do not edit. -->\n\n';
 const WORKFLOW = '---\ndescription: normal\n---\n\n# Normal\n';
 const EXCLUDED = '---\ndescription: lens\ncommand: false\n---\n\n# Lens\n';
 const ROLE = '---\nname: worker\nmodel: inherit\n---\n\n# Worker\n';
@@ -440,7 +442,7 @@ describe('commands-in-sync check', () => {
     );
     const result = run(root);
     assertResultShape(result, { expectOk: false });
-    assert.match(result.remedy, /sync:commands/);
+    assert.match(result.remedy, /npx mandrel sync`/);
     assert.match(result.detail, /1 not synced/);
   });
 
@@ -448,11 +450,17 @@ describe('commands-in-sync check', () => {
     const root = synced({ '.agents/workflows/epic-deliver.md': WORKFLOW });
     fs.writeFileSync(
       path.join(root, '.claude', 'commands', 'old-command.md'),
-      '# old\n',
+      `${GENERATED}# old\n`,
     );
     const result = run(root);
     assertResultShape(result, { expectOk: false });
     assert.match(result.detail, /1 stale/);
+  });
+
+  it("passes over the project's own command beside the generated ones", () => {
+    const root = synced({ '.agents/workflows/epic-deliver.md': WORKFLOW });
+    fs.writeFileSync(path.join(root, '.claude/commands/mine.md'), '# mine\n');
+    assertResultShape(run(root), { expectOk: true });
   });
 
   it('returns ok=false when a same-name command holds stale content', () => {
@@ -464,7 +472,7 @@ describe('commands-in-sync check', () => {
     const result = run(root);
     assertResultShape(result, { expectOk: false });
     assert.match(result.detail, /1 stale/);
-    assert.match(result.remedy, /sync:commands/);
+    assert.match(result.remedy, /npx mandrel sync`/);
   });
 
   // Without an explicit projectRoot the check MUST anchor on
@@ -569,7 +577,7 @@ describe('agents-in-sync check', () => {
     assertResultShape(result, { expectOk: false });
     assert.match(result.detail, /3 agent def\(s\) not yet materialized/);
     assert.doesNotMatch(result.detail, /inert/);
-    assert.match(result.remedy, /mandrel sync-agents/);
+    assert.match(result.remedy, /npx mandrel sync`/);
   });
 
   it('stays advisory (ok:true) when sources exist, the dest tree is empty, and roleScopedAgents is false', () => {
@@ -589,7 +597,7 @@ describe('agents-in-sync check', () => {
     fs.writeFileSync(path.join(root, '.agents', 'agents', 'retro.md'), ROLE);
     const result = run(root);
     assertResultShape(result, { expectOk: false });
-    assert.match(result.remedy, /mandrel sync-agents/);
+    assert.match(result.remedy, /npx mandrel sync`/);
     assert.match(result.detail, /1 not synced/);
   });
 
@@ -597,11 +605,17 @@ describe('agents-in-sync check', () => {
     const root = synced({ '.agents/agents/story-worker.md': ROLE });
     fs.writeFileSync(
       path.join(root, '.claude', 'agents', 'old-agent.md'),
-      ROLE,
+      `${GENERATED}${ROLE}`,
     );
     const result = run(root);
     assertResultShape(result, { expectOk: false });
     assert.match(result.detail, /1 stale/);
+  });
+
+  it("passes over the project's own agent beside the generated ones", () => {
+    const root = synced({ '.agents/agents/story-worker.md': ROLE });
+    fs.writeFileSync(path.join(root, '.claude/agents/mine.md'), ROLE);
+    assertResultShape(run(root), { expectOk: true });
   });
 
   it('returns ok=false when a same-name agent holds stale content', () => {
@@ -613,7 +627,7 @@ describe('agents-in-sync check', () => {
     const result = run(root);
     assertResultShape(result, { expectOk: false });
     assert.match(result.detail, /1 stale/);
-    assert.match(result.remedy, /mandrel sync-agents/);
+    assert.match(result.remedy, /npx mandrel sync`/);
   });
 
   it('an agentModels override changes the expected bytes', () => {

@@ -299,9 +299,7 @@ config schema, baseline kind, baseline schema and registry. Neither had a
 consumer: the framework never shipped a writer for `baselines/lint.json`, and
 the lighthouse gate needed a running deployment no surveyed project wired up.
 `npm run lint` still runs as a close gate; only the *baseline ratchet* over lint
-counts is gone. A `.agentrc.json` still naming either gate fails validation
-with an error naming it; `mandrel update` runs the `strip-removed-agentrc-keys`
-migration first, which deletes the block and reports it.
+counts is gone.
 
 The `maintainability` gate is gone too
 ([ADR](decisions/20261224-maintainability-gate-retired.md)): its index is an
@@ -987,7 +985,6 @@ aggregate the floors check, `*` for the whole repo) is **derived** from
 `rows[]` by every reader through the kind module's `rollup(rows)`; freshness is
 the file's git history. With `rows[]` sorted by identity and one object per
 row, two refreshes that touch disjoint, non-adjacent rows merge as plain text.
-`mandrel migrate` (step 2.63.0) rewrites an older baseline to this shape.
 
 The schemas live under [`.agents/schemas/baselines/`](../.agents/schemas/baselines).
 The shared AJV instance is built by `buildBaselineSchemaAjv()` in

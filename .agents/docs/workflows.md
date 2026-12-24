@@ -14,8 +14,8 @@ modules, not runnable commands). The canonical workflow narrative lives in
 compose. This file is only for "which command does X?" lookups.
 
 Every command file lives at `.agents/workflows/<name>.md` and is projected
-into a flat `.claude/commands/` tree by `npm run sync:commands` (kept
-current at install time and on every `mandrel sync`/`update`) so it shows
+into a flat `.claude/commands/` tree by `npx mandrel sync` (which `mandrel
+update` runs, and the `prepare` script repeats at install time) so it shows
 up as a bare `/<name>` slash command (e.g. `/mandrel-deliver`). The projection
 writes only `.claude/commands/<name>.md` — there is no plugin manifest and no
 marketplace listing. The commands load in every Claude Code environment.
@@ -31,7 +31,7 @@ started the delivery: each Codex skill exports `MANDREL_HOST=codex`, so a
 Codex delivery reviews through `codex exec` even when `claude` is also on
 PATH. `mandrel doctor`'s `llm-review-provider` check names the CLI that
 will serve the invoking host.
-`npm run sync:agents` likewise writes the role agents a workflow dispatches
+The same sync writes the role agents a workflow dispatches
 (`subagent_type: <role>`) as Codex custom agents
 `.codex/agents/mandrel-<role>.toml`; Codex loads those only in a trusted
 project. `mandrel doctor` checks both projections
@@ -92,7 +92,7 @@ description, edit the workflow file’s front-matter and regenerate.
 | `/mandrel-leverage` | Evidence-cited leverage review — draft five to twelve bets on how the project could be ~10x more useful, reliable or valuable, refute most of them with two maker-blind skeptics each, write the survivors, downgrades and refutations to temp/leverage/<run-id>/bets.md, and hand each survivor to /mandrel-plan behind a HITL gate. |
 | `/mandrel-orchestrate` | One session that keeps every in-flight delivery moving — sweep the open PRs into exactly one state each, act only within the authority the operator recorded, message each owner once, close out every landed Story, and print the hand-back summary on stop. Reactive only; the host loop paces the sweeps. |
 | `/mandrel-plan` | Unified planning entry point. Interrogate → author → persist. Emits one Story by default; splits into N>1 only under the default-single split policy. |
-| `/mandrel-update` | npm-era upgrade wraparound for a Mandrel consumer. Runs `npx mandrel update` (resolve newest published version → install → re-materialize `.agents/` and migrate → doctor → surface changelog) as the single mechanical step, then walks the operator through the judgment wraparound the CLI deliberately leaves unowned: reconcile `.agentrc.json`, refresh the harness permission allowlist, reconcile the consumer's `AGENTS.md` / runbooks against the surfaced changelog, and stage + commit the dependency bump the CLI's closing report describes. |
+| `/mandrel-update` | Upgrade Mandrel in a consumer project. Runs `npx mandrel update` (install → sync → doctor → changelog), then the three steps that need judgment: update the project's own guidance from the printed changelog, relay new opt-ins, and commit with the `git add` line the updater prints. |
 | `/memory-consolidate` | Attended consolidation pass over this project's agent memory pool — merge duplicates, verify claims against the current tree, prune with operator confirmation, rewrite the index, and stamp the pool with the date and entry count the /mandrel-plan advisory measures its next nudge against. |
 | `/prototype` | Operator-invoked UI prototype pass. Discovers the consumer's design-system SSOT first, then — only after the operator confirms — writes exactly one self-contained HTML file under the gitignored workspace-root temp tree, so a layout can be reviewed before its UI acceptance criteria are authored. |
 | `/qa-assist` | Human-led QA assist loop — set up, then ride a rolling multi-observation intake session. The operator reports observations in any order; the agent enriches each (repro + root-cause file:line + coverage verdict for bugs; analysis + options + recommendation for enhancements), asks clarifying questions only when ambiguous, and appends a redacted ledger item — recording, never planning — to a persistent, resumable session under temp/qa/. Only when the operator says they are done does it review the full ledger and hand off to /mandrel-plan. |

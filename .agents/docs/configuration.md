@@ -1040,12 +1040,11 @@ number of keys.
 | `github.operatorHandle` | Committed as the `@[USERNAME]` placeholder; each contributor overrides it in gitignored `.agentrc.local.json`, or with `GH_OPERATOR_HANDLE` where there is no overlay (cloud sessions) | `@[USERNAME]` | Schema-required, but per-contributor: the committed placeholder resolves to null and the lease guards fail closed until you set your own handle locally (see [Per-machine local overrides](#per-machine-local-overrides)). |
 | `delivery.worktreeIsolation.nodeModulesStrategy`     | `clone`                               | `clone`                                    | Platform default on darwin/linux (clone or copy of donor `node_modules`); Windows dogfood/template use `per-worktree`.     |
 
-When a consumer runs `/mandrel-update`, the
-[`mandrel-sync-config`](../workflows/helpers/mandrel-sync-config.md)
-helper validates the project config against the schema, then adds any
-template-introduced keys the project does not already define. Project-side
-values that validate are preserved unconditionally — including optional keys
-the template does not declare.
+An upgrade never adds keys to a project config: framework defaults are layered
+under it at read time. `mandrel sync`, which `/mandrel-update` runs, moves or
+removes only the keys a version retired and prints one line for each; every
+other value is left alone, including optional keys the template does not
+declare.
 
 > **Editing rule of thumb:** edit `.agents/docs/agentrc-reference.json` when a
 > framework default changes; edit `.agents/starter-agentrc.json` only when
@@ -1084,7 +1083,7 @@ progress reporter and is not committed.
 
 ### Adding a project-specific optional key
 
-The schema-driven sync helper preserves every project-side key that validates,
+An upgrade preserves every project-side key that validates,
 including optional keys absent from the distributed template. To add a
 project-specific knob:
 
@@ -1094,7 +1093,7 @@ project-specific knob:
    `/mandrel-update`.
 2. Set the key in `.agentrc.json`. Don't add it to the template unless it
    should ship to all consumers.
-3. Run `/mandrel-update` to confirm the helper preserves the key on round-trip.
+3. Run `node .agents/scripts/sync-agentrc.js` to confirm the config validates.
 
 ### Extending list-valued keys without losing template defaults
 
@@ -1183,8 +1182,8 @@ When several developers run Mandrel against one repo, keep the committed
 }
 ```
 
-Both the runtime resolver and `node .agents/scripts/sync-agentrc.js` (the
-`/mandrel-update` Step 3 check) validate the **merged** config, so a key
+Both the runtime resolver and `node .agents/scripts/sync-agentrc.js` (a
+read-only report of keys that repeat a default) validate the **merged** config, so a key
 supplied only by the overlay satisfies the schema on your machine.
 
 **Keep the placeholder committed.** CI runners and fresh clones have no
@@ -1257,8 +1256,6 @@ This is a framework-level change, not a project-level one. The path is:
    file's key table are regenerated — never hand-edited.
 4. Add tests under `tests/lib/config-*.test.js` and confirm
    `tests/config-schema-mirror-drift.test.js` (generator fidelity) passes.
-5. Update `mandrel-sync-config.md` only if the merge semantics differ from
-   the default (project-wins) rule.
 
 ---
 
@@ -1380,7 +1377,7 @@ allowlists drift project-to-project.
 Run `/fewer-permission-prompts` **once per `/mandrel-update`
 invocation**, immediately after the package upgrade re-materializes
 `.agents/` and before the bump commit lands. The cadence is codified in
-[`/mandrel-update` Step 3.6](../workflows/mandrel-update.md). The
+[`/mandrel-update`](../workflows/mandrel-update.md#permission-allowlist). The
 operator who just bumped `.agents/` has the freshest transcript context
 in the active session, which is exactly what the skill scans, so this
 is the cheapest time to surface new high-frequency calls.
@@ -1452,8 +1449,8 @@ Run `mandrel --help` for the live list.
   [`.agents/schemas/agentrc.schema.json`](../schemas/agentrc.schema.json)
 - Resolver entry point —
   [`config-resolver.js`](../scripts/lib/config-resolver.js)
-- Sync helper —
-  [`mandrel-sync-config.md`](../workflows/helpers/mandrel-sync-config.md)
+- Redundant-key report —
+  [`sync-agentrc.js`](../scripts/sync-agentrc.js)
 - Bootstrap script —
   [`bootstrap.js`](../scripts/bootstrap.js)
 - Quality gates runbook (CRAP onboarding, cyclomatic ratchet, lint ratchet) —

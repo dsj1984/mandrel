@@ -3,7 +3,7 @@
 /**
  * Project the role agents into Codex custom agents under `.codex/agents/`.
  * `sync-claude-agents.js` runs the same projection after the Claude one, so
- * `mandrel sync-agents` and `npm run sync:agents` cover both hosts; this
+ * `mandrel sync` and `npm run sync:agents` cover both hosts; this
  * entry point refreshes the Codex half alone.
  */
 
