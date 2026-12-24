@@ -23,30 +23,30 @@ function withTypeMarker(type, body) {
 }
 
 /**
- * The newest comment of `type`, read afresh: another process may have added
- * one since the last read. An unreadable ticket answers null, because a
- * repeated note beats a lost one.
+ * The ticket's comments of `type`, oldest first, read afresh: another process
+ * may have added one since the last read. An unreadable ticket answers none,
+ * because a repeated note beats a lost one.
  */
-async function readNewest(provider, ticketId, type) {
-  forgetStructuredComment(provider, ticketId, type);
+async function readLog(provider, ticketId, type) {
+  const marker = structuredCommentMarker(type);
   try {
-    return await findStructuredComment(provider, ticketId, type);
+    const comments = (await provider.getTicketComments(ticketId)) ?? [];
+    return comments.filter((c) => c.body?.includes(marker));
   } catch (err) {
     Logger.warn(
       `[Ticketing] Could not read prior ${type} comments on #${ticketId}: ${err?.message ?? err}`,
     );
-    return null;
+    return [];
   }
 }
 
-/** The newest log comment when it already holds `annotated`, else null. */
-async function newestIfSame(provider, ticketId, type, annotated) {
-  const newest = await readNewest(provider, ticketId, type);
-  if (!newest) return null;
+/** The log comment that makes posting `annotated` a repeat, if there is one. */
+async function repeatOf(provider, ticketId, type, annotated, once) {
+  const log = await readLog(provider, ticketId, type);
+  const marker = structuredCommentMarker(type);
   // A comment read from GitHub starts with the visible badge.
-  const start = newest.body.indexOf(structuredCommentMarker(type));
-  const text = newest.body.slice(start);
-  return text.trim() === annotated.trim() ? newest : null;
+  const text = (c) => c.body.slice(c.body.indexOf(marker)).trim();
+  return (once ? log : log.slice(-1)).find((c) => text(c) === annotated.trim());
 }
 
 /**
@@ -56,14 +56,24 @@ async function newestIfSame(provider, ticketId, type, annotated) {
  * @param {import('../../ITicketingProvider.js').ITicketingProvider} provider
  * @param {string} type A registered structured-comment type.
  * @param {string} payload
+ * @param {{ once?: boolean }} [opts] `once` is for a log note that does not
+ *   say why the ticket is blocked: any earlier comment with this text counts,
+ *   not only the newest. Without it, a run that adds such a note and then
+ *   stops on a block would repeat both when it is re-run.
  * @returns {Promise<unknown>} The provider's `postComment` result (may be
  *   `undefined`; treat any id as best-effort).
  */
-export async function postStructuredComment(provider, ticketId, type, payload) {
+export async function postStructuredComment(
+  provider,
+  ticketId,
+  type,
+  payload,
+  { once = false } = {},
+) {
   assertValidStructuredCommentType(type);
   const body = withTypeMarker(type, payload);
   if (type === LOG_COMMENT_TYPE) {
-    const same = await newestIfSame(provider, ticketId, type, body);
+    const same = await repeatOf(provider, ticketId, type, body, once);
     if (same) return { commentId: same.id };
   }
   const posted = await provider.postComment(ticketId, { type, body });

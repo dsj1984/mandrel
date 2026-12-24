@@ -11,10 +11,7 @@ import {
 } from '../../../observability/runtime-friction.js';
 import { recordOverriddenIds } from '../../review-history.js';
 import { findingId } from '../../review-providers/finding-identity.js';
-import {
-  postStructuredComment,
-  upsertStructuredComment,
-} from '../../ticketing.js';
+import { postStructuredComment } from '../../ticketing.js';
 
 const REASON_SIGNAL_LIMIT = 500;
 
@@ -124,7 +121,10 @@ export async function handleOverriddenReviewBlock({
       `PR ${prUrl} — OVERRIDDEN by operator: ${reason}`,
   );
   await postAuditRecord({
-    post: () => upsertStructuredComment(provider, storyId, 'friction', body),
+    post: () =>
+      postStructuredComment(provider, storyId, 'friction', body, {
+        once: true,
+      }),
     surface: `Story #${storyId}`,
   });
   if (Number.isInteger(prNumber)) {

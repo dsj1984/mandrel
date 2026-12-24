@@ -76,6 +76,26 @@ const upsertPlan = (body, on = provider) =>
   upsertStructuredComment(on, STORY, 'story-plan-state', body);
 const upsertFriction = (body, on = provider) =>
   upsertStructuredComment(on, STORY, 'friction', body);
+const overrideReview = (on) =>
+  handleOverriddenReviewBlock({
+    provider: on,
+    storyId: STORY,
+    prUrl: 'https://github.com/o/r/pull/9',
+    criticalCount: 1,
+    reason: 'false positive',
+    emitFrictionFn: async () => {},
+  });
+const blockOnSync = (on) =>
+  handleSyncFailure({
+    provider: on,
+    storyId: STORY,
+    syncCwd: '/nowhere',
+    baseBranch: 'main',
+    storyBranch: `story-${STORY}`,
+    result: { kind: 'conflict', conflictFiles: ['a.js'] },
+    handBack: true,
+    progress: () => {},
+  });
 
 describe('upsertStructuredComment — edit in place', () => {
   it('sends one edit, no delete and no create, and the comment keeps its id', async () => {
@@ -200,6 +220,38 @@ describe('friction comments are a log', () => {
     );
   });
 
+  it('a re-run that reports disjoint dirt and then stops on the same sync block adds nothing', async () => {
+    const close = async () => {
+      const on = repo.connect();
+      await runWrongTreeGuardPhase({
+        cwd: '/repo',
+        worktreePath: '/repo/.worktrees/story-1795',
+        storyId: STORY,
+        provider: on,
+        progress: () => {},
+        // Only the main checkout is dirty, on a path outside the Story diff.
+        gitSpawn: (cwd, verb) => {
+          if (verb !== 'status') return { status: 0, stdout: 'src/a.js\n' };
+          return { status: 0, stdout: cwd === '/repo' ? ' M other.js\n' : '' };
+        },
+      });
+      await blockOnSync(on);
+    };
+    await close();
+    const before = repo.bodies();
+    assert.equal(before.length, 2);
+    await close();
+    assert.deepEqual(repo.bodies(), before);
+  });
+
+  it('a re-run that repeats an override and then the same block adds nothing', async () => {
+    for (const on of [repo.connect(), repo.connect()]) {
+      await overrideReview(on);
+      await blockOnSync(on);
+    }
+    assert.equal(repo.comments.length, 2);
+  });
+
   it('still posts the note when the earlier ones cannot be read', async () => {
     repo.failOn.GET = refused;
     await upsertFriction('one');
@@ -207,25 +259,9 @@ describe('friction comments are a log', () => {
   });
 
   it("an operator's review override is still there after a later base-sync block", async () => {
-    await handleOverriddenReviewBlock({
-      provider,
-      storyId: STORY,
-      prUrl: 'https://github.com/o/r/pull/9',
-      criticalCount: 1,
-      reason: 'false positive',
-      emitFrictionFn: async () => {},
-    });
+    await overrideReview(provider);
     const [override] = repo.bodies();
-    await handleSyncFailure({
-      provider,
-      storyId: STORY,
-      syncCwd: '/nowhere',
-      baseBranch: 'main',
-      storyBranch: `story-${STORY}`,
-      result: { kind: 'conflict', conflictFiles: ['a.js'] },
-      handBack: true,
-      progress: () => {},
-    });
+    await blockOnSync(provider);
     assert.equal(repo.comments.length, 2);
     assert.equal(repo.comments[0].body, override);
     assert.match(override, /false positive/);

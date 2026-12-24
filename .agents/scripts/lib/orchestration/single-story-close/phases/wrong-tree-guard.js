@@ -243,7 +243,9 @@ async function reportDisjointDirt({
     worktreePath,
   });
   try {
-    await postStructuredComment(provider, storyId, 'friction', body);
+    await postStructuredComment(provider, storyId, 'friction', body, {
+      once: true,
+    });
     progress(
       'WRONG-TREE',
       `⚠️ Main-checkout dirt disjoint from Story diff (${strayFiles.length} stray file(s) belong to another session). Close proceeds; posted telemetry friction comment to Story #${storyId}.`,

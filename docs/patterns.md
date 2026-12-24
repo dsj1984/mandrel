@@ -390,7 +390,10 @@ comment and none is edited or deleted by a later one, whichever command
 writes it, so the newest friction comment says why a Story is blocked and
 the earlier ones stay as history. A write whose text the newest friction
 comment already holds adds nothing and returns that comment's id, so a
-re-run that stops on the same block does not repeat it. The rule lives in the
+re-run that stops on the same block does not repeat it. A friction note that
+is not a blocker (the disjoint-dirt report, an operator's review override)
+passes `once`, which looks for its text in the whole log, so a re-run repeats
+neither it nor the block that follows. The rule lives in the
 shared writer (`upsertStructuredComment` and `postStructuredComment`), not in
 the callers.
 
