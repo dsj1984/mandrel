@@ -4,9 +4,6 @@
  *
  *   - AC-1: audit-seo carries the framework metadata-detection matrix
  *           (`generateMetadata`) and opens with the indexability gate.
- *   - AC-2: audit-rules filePatterns cover framework surfaces, so a JSX/TSX
- *           route diff selects the seo lens (and a component/css diff the ux-ui
- *           lens) through the real selector.
  *   - AC-3: audit-ux-ui mandates the design-system SSOT discovery Step 0
  *           (style-guide) and the mechanical detector battery.
  *   - AC-4: audit-navigability instructs running + triaging nav-registry-diff.js.
@@ -21,11 +18,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-
-import { matchLocalLenses } from '../../.agents/scripts/lib/audit-suite/index.js';
-
-const selectLocalLenses = ({ changedFiles }) =>
-  matchLocalLenses({ footprint: changedFiles }).map((l) => `audit-${l}`);
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const WORKFLOWS = path.resolve(HERE, '..', '..', '.agents', 'workflows');
@@ -122,45 +114,5 @@ describe('audit-navigability — deterministic diff + exemptions (AC-4/5/6)', ()
       0,
       'lens must not attribute config to delivery.quality.navigability',
     );
-  });
-});
-
-describe('selector routes web lenses on framework surfaces (AC-2)', () => {
-  it('selects audit-seo on a Next app-router JSX/TSX route diff', () => {
-    for (const file of [
-      'app/blog/[slug]/page.tsx',
-      'pages/about.jsx',
-      'src/routes/dashboard.tsx',
-      'app/sitemap.ts',
-    ]) {
-      const selected = selectLocalLenses({ changedFiles: [file] });
-      assert.ok(
-        selected.includes('audit-seo'),
-        `audit-seo must select on ${file}, got ${JSON.stringify(selected)}`,
-      );
-    }
-  });
-
-  it('selects audit-ux-ui on a component / design-token diff', () => {
-    for (const file of [
-      'src/components/ui/Button.tsx',
-      'src/styles/base.css',
-      'tailwind.config.ts',
-      'design-system/tokens.css',
-    ]) {
-      const selected = selectLocalLenses({ changedFiles: [file] });
-      assert.ok(
-        selected.includes('audit-ux-ui'),
-        `audit-ux-ui must select on ${file}, got ${JSON.stringify(selected)}`,
-      );
-    }
-  });
-
-  it('does not select the web lenses on a backend-only diff', () => {
-    const selected = selectLocalLenses({
-      changedFiles: ['.agents/scripts/lib/orchestration/close-pipeline.js'],
-    });
-    assert.ok(!selected.includes('audit-seo'));
-    assert.ok(!selected.includes('audit-ux-ui'));
   });
 });

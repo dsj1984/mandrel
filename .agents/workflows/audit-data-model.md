@@ -1,5 +1,5 @@
 ---
-description: Audit the persistence layer as a first-class artifact — model↔migration↔seed drift, constraint completeness, migration hygiene, type fidelity, access-pattern fit, and dead schema — with an opt-in read-only live-schema pass; gated by a persistence-layer applicability probe so DB-less repos skip cleanly.
+description: Audit the persistence layer as a first-class artifact — model↔migration↔seed drift, constraint completeness, migration hygiene, type fidelity, access-pattern fit, and dead schema — with an opt-in read-only live-schema pass; a project with no persistence layer gets a not-applicable report.
 claude-description: Audit the database schema, migrations, seeds and constraints for drift.
 ---
 
@@ -25,21 +25,16 @@ This lens is **only applicable to a project that has a persistence layer.** A
 repository with no ORM dependency, no migrations directory, and no tracked
 `.prisma` / `.sql` schema files has nothing for this lens to read: resolve
 **not applicable** and emit the explicit not-applicable report (below) rather
-than empty findings. The applicability probe (`hasPersistenceLayer` in
-[`lib/audit-suite/selector.js`](../scripts/lib/audit-suite/selector.js), gated
-by `target: "data-model"` in
-[`schemas/audit-rules.json`](../schemas/audit-rules.json)) makes this decision
-automatically in `/mandrel-deliver` and plan-run modes; in a manual invocation you MUST
-make the same determination yourself before reading anything else.
+than empty findings. You MUST make this determination yourself before reading
+anything else. A migrations directory counts only when it holds database
+migrations, and an unreadable manifest counts as a yes.
 
 ## Scope
 
 Interpret this lens's change-set fence per the core's Scope interpretation. In
 scoped mode, restrict analysis to the changed models and migrations plus their
 **direct dependents** — a model related to a changed model, a migration ordered
-after a changed one. A Story that adds a destructive migration is the canonical
-routed case: the change set names the migration and the models it rewrites, and
-this lens inspects exactly that surface.
+after a changed one.
 
 ```text
 {{changedFiles}}
@@ -131,10 +126,8 @@ target resolution and the skip-never-fake rule. Scaffold steps 2 (route
 sampling) and 4 (median-of-3) do not apply: schema introspection is
 deterministic and has no routes.
 
-**When it runs.** Only on a manual invocation — when the `{{changedFiles}}`
-fence above is the literal token. A populated fence (a `/mandrel-deliver` close
-lens or a plan-run audit) always reports `skipped — change-set scoped run`; a
-database connection never enters the close gate.
+**When it runs.** Only when the `{{changedFiles}}` fence above is the literal
+token. A populated fence always reports `skipped — change-set scoped run`.
 
 **The target.** The resolved environment's `qa.environments.<env>.database`
 block names the environment variable holding the connection string

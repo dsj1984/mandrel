@@ -1,6 +1,5 @@
 /**
- * Contract tests for the `audit-agent-text` lens: registration and routing,
- * the Text Inventory, the claim classes, the keep bar and its guards, the
+ * Contract tests for the `audit-agent-text` lens: its label, the Text Inventory, the claim classes, the keep bar and its guards, the
  * open-count rung, the boundaries, and a report in the lens template.
  */
 
@@ -9,8 +8,6 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { resolveLensTier } from '../../.agents/scripts/lib/audit-suite/index.js';
-import { selectAudits } from '../../.agents/scripts/lib/audit-suite/selector.js';
 import {
   isCanonicalLens,
   lensFromSourceReport,
@@ -27,7 +24,6 @@ const read = (rel) => readFileSync(path.join(REPO_ROOT, rel), 'utf8');
 
 const LENS = 'audit-agent-text';
 const lens = read(`.agents/workflows/${LENS}.md`);
-const rules = JSON.parse(read('.agents/schemas/audit-rules.json'));
 
 const DIMENSIONS = [
   'Restates Code',
@@ -40,53 +36,12 @@ const DIMENSIONS = [
 ];
 const CLASSES = [...DIMENSIONS.slice(0, 6), 'Judgment'];
 
-test('audit-rules.json registers the lens as a cumulative gate1/gate3 lens with no target', () => {
-  const entry = rules.audits[LENS];
-  assert.ok(entry, `${LENS} is not registered`);
-  assert.equal(entry.scope, 'cumulative');
-  assert.equal(entry.target, undefined);
-  assert.deepEqual(entry.triggers.gates, ['gate1', 'gate3']);
-  assert.ok(!entry.triggers.filePatterns.includes('**/*'));
-  assert.equal(resolveLensTier(LENS), 'cumulative');
-});
-
-test('every keyword is specific: multi-word or a named entry doc', () => {
-  for (const keyword of rules.audits[LENS].triggers.keywords) {
-    assert.ok(
-      /\s/.test(keyword) || /\.md$/.test(keyword),
-      `keyword "${keyword}" would match ordinary ticket prose`,
-    );
-  }
-});
-
 test('the report basename labels findings audit::agent-text', () => {
   assert.ok(isCanonicalLens('agent-text'));
   assert.equal(
     lensFromSourceReport('temp/audits/audit-agent-text-results.md'),
     'agent-text',
   );
-});
-
-test('the selector routes the lens for agent-text files and not for a source-only change', async () => {
-  const provider = {
-    getTicket: async () => ({
-      title: 'Speed up the checkout rule engine',
-      body: 'Refactor the skill matcher and update the docs.',
-    }),
-  };
-  const route = async (changedFiles) =>
-    (await selectAudits({ ticketId: 1, gate: 'gate1', provider, changedFiles }))
-      .selectedAudits;
-
-  for (const file of [
-    'AGENTS.md',
-    'packages/tools/skills/deploy/SKILL.md',
-    '.agents/rules/git-conventions.md',
-    '.cursor/rules/style.mdc',
-  ]) {
-    assert.ok((await route([file])).includes(LENS), `${file} did not route`);
-  }
-  assert.ok(!(await route(['src/orders/checkout.js'])).includes(LENS));
 });
 
 test('lens: declares itself static and read-only, delegates to the core and names its report', () => {

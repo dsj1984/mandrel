@@ -24,11 +24,13 @@ section.
 
 ## Applicability
 
-**Web targets only.** Registered with `target: "web"` in
-[`audit-rules.json`](../schemas/audit-rules.json): the selector skips this lens
-on a project with no rendered frontend, since there are no components, templates,
-or routes to hold to WCAG. See the `target` key's schema description for how
-applicability is probed from the consumer's checkout.
+**Web targets only.** Before anything else, check that the project has a
+rendered frontend, by the core's
+[web-target check](helpers/audit-lens-core.md#web-target): route globs in
+`.agentrc.json`, a web framework dependency, or a tracked web asset. With none
+of the three there are no components, templates or routes to hold to WCAG:
+write the core's
+[not-applicable report](helpers/audit-lens-core.md#not-applicable) and stop.
 
 ## Boundaries with the neighbouring web lenses
 

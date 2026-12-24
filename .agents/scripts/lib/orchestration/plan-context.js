@@ -345,7 +345,7 @@ function uiSurfaceReason({
 }) {
   if (!detected) {
     return webSurface
-      ? 'no predicted path matches a web lens filePattern — nothing to prototype'
+      ? 'no predicted path matches a web-surface pattern — nothing to prototype'
       : 'project has no rendered web surface — nothing to prototype';
   }
   if (indeterminate) {
@@ -358,7 +358,7 @@ function uiSurfaceReason({
 }
 
 /**
- * Advisory: web-capable project AND a predicted path matches a web lens glob.
+ * Advisory: web-capable project AND a predicted path matches a web-surface glob.
  * The planner may mention `/prototype`, never invoke it. Never throws.
  *
  * @param {{

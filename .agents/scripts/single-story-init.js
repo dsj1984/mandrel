@@ -12,7 +12,6 @@
 
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { buildStoryChecklist } from './lib/audit-suite/index.js';
 import { parseSprintArgs } from './lib/cli-args.js';
 import { runAsCli } from './lib/cli-utils.js';
 import { resolveDeliveryHost } from './lib/config/delivery-host.js';
@@ -709,7 +708,6 @@ export async function runSingleStoryInit({
   injectedMaterialize = materializeBaseBranch,
   injectedSeedBranch = seedStoryBranch,
   injectedProvisionWorktree = provisionWorktree,
-  injectedBuildChecklist = buildStoryChecklist,
   injectedCoordination = {},
   injectedReviewProbe = probeReviewReadiness,
   reviewerInput = {},
@@ -854,11 +852,6 @@ export async function runSingleStoryInit({
     });
   }
 
-  // Every path gets the checklist; `buildStoryChecklist` never throws.
-  const checklistPath = dryRun
-    ? null
-    : injectedBuildChecklist({ storyId, body: story.body, config, progress })
-        .checklistPath;
   return {
     success: true,
     result: emitInitResult({
@@ -873,7 +866,6 @@ export async function runSingleStoryInit({
         worktreeSweep,
         dryRun,
         remote,
-        checklistPath,
         boardSync,
         coordination,
       }),

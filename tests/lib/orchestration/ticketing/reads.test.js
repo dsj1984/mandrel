@@ -86,6 +86,7 @@ describe('ticketing/reads — constants and validators', () => {
       'story-run-progress',
       'story-perf-summary',
       'epic-perf-report',
+      'plan-run-audit-roster',
     ]) {
       assert.equal(
         STRUCTURED_COMMENT_TYPES.includes(t),

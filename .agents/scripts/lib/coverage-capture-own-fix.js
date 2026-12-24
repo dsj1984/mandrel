@@ -19,7 +19,7 @@ import { globMatcher } from './util/glob-match.js';
 const TEST_FILE_RE = /\.(test|spec)\.[cm]?[jt]sx?$/;
 const TEST_DIR_RE = /(^|\/)(tests?|__tests__|spec|e2e)\//;
 
-/** Mirrors the audit-suite selector's test-file predicate. */
+/** A `.test`/`.spec` name or a test directory. */
 function isTestPath(file) {
   return TEST_FILE_RE.test(file) || TEST_DIR_RE.test(file);
 }

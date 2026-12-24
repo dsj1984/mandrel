@@ -18,13 +18,13 @@ section.
 
 ## Applicability
 
-**Web targets only.** This lens is registered with `target: "web"` in
-[`audit-rules.json`](../schemas/audit-rules.json), so the selector skips it
-entirely on a project with no web surface — however well its keyword triggers
-match the ticket prose. Applicability is derived from the consumer's own
-checkout (configured navigability `routeGlobs`, a declared web-framework
-dependency, or a tracked `.html` / `.css` / `.jsx` / `.tsx` source file), not
-from an `.agentrc` key, and the probe fails open when indeterminate.
+**Web targets only.** Before anything else, check that the project has a
+rendered frontend, by the core's
+[web-target check](helpers/audit-lens-core.md#web-target): route globs in
+`.agentrc.json`, a web framework dependency, or a tracked web asset. With none
+of the three there is nothing to index:
+write the core's
+[not-applicable report](helpers/audit-lens-core.md#not-applicable) and stop.
 
 ## Scope
 

@@ -20,7 +20,7 @@ export function parseAppCheck(argv) {
 
 function reasonFor(match) {
   if (!match.webSurface) return 'project has no rendered web surface';
-  if (!match.detected) return 'no changed path matches a web lens filePattern';
+  if (!match.detected) return 'no changed path matches a web-surface pattern';
   return match.indeterminate
     ? 'web-capable project and the change set or UI-path manifest could not be read'
     : `the change touches ${match.matchedPaths.length} UI path(s)`;

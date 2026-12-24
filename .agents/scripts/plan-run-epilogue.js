@@ -24,8 +24,6 @@ import { expandIdList } from './lib/util/parse-id-list.js';
 const CLI_OPTIONS = {
   stories: { type: 'string' },
   cwd: { type: 'string' },
-  /** Opt-in; see `run-epilogue.js` RUN_EPILOGUE_STEP_KINDS. */
-  'audit-roster': { type: 'boolean', default: false },
 };
 
 /**
@@ -73,9 +71,7 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
     provider,
     config,
     cwd,
-    auditRoster: values['audit-roster'] === true,
   });
-  warnOnUnresolvedBase(result, logger);
   warnOnEmptyRollup(result, logger);
   logger.info(JSON.stringify(result));
   if (result.errors?.length) {
@@ -83,27 +79,6 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
     process.exitCode = 1;
   }
   return result;
-}
-
-/**
- * Warn (not fatal) when the combined landed diff is unresolvable under
- * `--audit-roster`: silence would read as "nothing changed" and the lens walk
- * would look complete while covering nothing.
- *
- * @param {{ warn: Function }} [logger]
- */
-function warnOnUnresolvedBase(result, logger = Logger) {
-  const roster = (result?.results ?? []).find(
-    (r) => r?.kind === 'audit-roster',
-  );
-  const base = roster?.baseResolution;
-  if (base?.resolved !== false) return;
-  logger.warn(
-    `⚠️  Combined landed diff unavailable — the pre-run base sha could not be ` +
-      `resolved against \`${base.baseRef}\`: ${base.reason}\n` +
-      `    changedFiles is null (NOT an empty set). Determine the run diff by ` +
-      `hand before walking the selected lenses.`,
-  );
 }
 
 /**
@@ -136,7 +111,7 @@ function warnOnEmptyRollup(result, logger = Logger) {
 await runAsCli(import.meta.url, main, {
   usage: {
     invocation:
-      'node .agents/scripts/plan-run-epilogue.js --stories <id,id,...> [--cwd <path>] [--audit-roster]',
+      'node .agents/scripts/plan-run-epilogue.js --stories <id,id,...> [--cwd <path>]',
     summary:
       'Close out a delivery run: roll up the delivered Stories’ signals and report the run’s loop health.',
     flags: [
@@ -145,13 +120,9 @@ await runAsCli(import.meta.url, main, {
         'Comma-separated delivered Story ids, singles or A-B ranges (required).',
       ],
       ['--cwd <path>', 'Repository root (default: process cwd).'],
-      [
-        '--audit-roster',
-        'Also select the cross-Story audit lens roster and post plan-run-audit-roster (off by default; the host then walks every listed lens).',
-      ],
     ],
     notes: [
-      'Steps, in order: follow-up-rollup rolls up friction follow-ups across every Story in the run (filing issues when auto-file is on; posts follow-ups); epic-close reports, read-only, which of the run’s container Epics their land tails left closed and which are still open. With --audit-roster the lens roster is selected over the combined landed tip and posted on the primary Story; without it no roster comment is posted and no auditor is spawned.',
+      'Steps, in order: follow-up-rollup rolls up friction follow-ups across every Story in the run (filing issues when auto-file is on; posts follow-ups); epic-close reports, read-only, which of the run’s container Epics their land tails left closed and which are still open.',
     ],
   },
 });

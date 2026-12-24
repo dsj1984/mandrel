@@ -203,7 +203,7 @@ describe('lens composition contract (Story #4665)', () => {
       it('keeps its own {{changedFiles}} substitution fence', () => {
         assert.ok(
           md.includes('{{changedFiles}}'),
-          `audit-${lens} dropped its {{changedFiles}} fence — the substitution anchor consumed by lib/audit-suite/ must stay per-file`,
+          `audit-${lens} dropped its {{changedFiles}} fence — the anchor a caller fills with its change set must stay per-file`,
         );
       });
 
@@ -231,6 +231,46 @@ describe('lens composition contract (Story #4665)', () => {
       });
     });
   }
+});
+
+describe('each project-specific lens decides its own applicability', () => {
+  /** Lens → how the auditor decides the project is out of scope. */
+  const APPLICABILITY = Object.freeze({
+    accessibility:
+      /\[web-target check\]\(helpers\/audit-lens-core\.md#web-target\)/,
+    mobile: /\[web-target check\]\(helpers\/audit-lens-core\.md#web-target\)/,
+    seo: /\[web-target check\]\(helpers\/audit-lens-core\.md#web-target\)/,
+    'ux-ui': /\[web-target check\]\(helpers\/audit-lens-core\.md#web-target\)/,
+    navigability: /neither `routeGlobs` nor `navRegistry` set/,
+    'data-model': /no ORM dependency, no migrations directory/,
+    policies: /When it is empty the lens does not apply/,
+    resilience: /declares an integration SDK or HTTP-client dependency/,
+    adrs: /Neither `<docsRoot>\/decisions\.md` nor `<docsRoot>\/decisions\/` exists/,
+  });
+
+  for (const [lens, check] of Object.entries(APPLICABILITY)) {
+    it(`audit-${lens} names its check and ends in a not-applicable report`, () => {
+      const md = readLens(lens).replace(/\s+/g, ' ');
+      assert.match(md, check);
+      assert.match(md, /not-applicable report/);
+    });
+  }
+
+  it('the core states the web-target check and the report shape once', () => {
+    const coreMd = fs.readFileSync(CORE_HELPER, 'utf8');
+    assert.match(coreMd, /### Web-target check \{#web-target\}/);
+    assert.match(coreMd, /### Not-applicable report \{#not-applicable\}/);
+  });
+
+  it('no lens leaves the decision to a selector', () => {
+    for (const lens of NON_RETIRED_LENSES) {
+      assert.doesNotMatch(
+        readLens(lens),
+        /audit-rules\.json|audit-suite\/selector|the selector/,
+        `audit-${lens} still points at the selector`,
+      );
+    }
+  });
 });
 
 describe('ecosystem-detected Step 0 rungs (Story #5583)', () => {

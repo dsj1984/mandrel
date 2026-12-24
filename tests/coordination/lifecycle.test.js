@@ -558,7 +558,6 @@ describe('single-story-init surfaces the inbox', () => {
         worktreeCreated: true,
         installStatus: { status: 'skipped', reason: 'test' },
       }),
-      injectedBuildChecklist: () => ({ checklistPath: null }),
       injectedCoordination: w.overrides,
     };
   }

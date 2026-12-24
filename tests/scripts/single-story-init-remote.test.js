@@ -506,7 +506,6 @@ describe('composeStoryInitResult — board-sync summary (Story #5784)', () => {
       worktreeSweep: null,
       dryRun,
       remote: { remoteVerified: true },
-      checklistPath: null,
       boardSync,
     });
   }
@@ -522,6 +521,12 @@ describe('composeStoryInitResult — board-sync summary (Story #5784)', () => {
       null,
     );
     assert.equal(compose(null, { dryRun: true }).summary.sessionTitle, null);
+  });
+
+  it('names no write-time checklist in either half', () => {
+    const { result, summary } = compose(null);
+    assert.equal('checklistPath' in result, false);
+    assert.equal('checklistPath' in summary, false);
   });
 
   it('names a refused board sync and its reason on the stdout line', () => {

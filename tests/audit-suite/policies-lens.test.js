@@ -5,8 +5,8 @@
  *
  * Four halves are locked here:
  *
- *   - **Registration.** A cumulative gate1/gate3 lens behind the `policies`
- *     target, resolvable through the SDK barrel, labelled `audit::policies`.
+ *   - **Applicability.** The lens itself decides a project has no corpus, and
+ *     its reports are labelled `audit::policies`.
  *   - **Config.** The closed `project.policies` block validates populated,
  *     rejects an unknown key, and is optional.
  *   - **Body contract.** The six dimensions, the four added fields, the
@@ -22,7 +22,6 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { __testing } from '../../.agents/scripts/audit-to-stories.js';
-import { resolveLensTier } from '../../.agents/scripts/lib/audit-suite/index.js';
 import {
   isCanonicalLens,
   lensFromSourceReport,
@@ -40,36 +39,16 @@ const read = (rel) => readFileSync(path.join(REPO_ROOT, rel), 'utf8');
 
 const lens = read('.agents/workflows/audit-policies.md');
 const documentation = read('.agents/workflows/audit-documentation.md');
-const rules = JSON.parse(read('.agents/schemas/audit-rules.json'));
-const rulesSchema = JSON.parse(read('.agents/schemas/audit-rules.schema.json'));
 
 const PROJECT = {
   paths: { agentRoot: '.agents', docsRoot: 'docs', tempRoot: 'temp' },
 };
 
-test('audit-rules.json registers audit-policies as a cumulative lens behind the policies target', () => {
-  const entry = rules.audits['audit-policies'];
-  assert.ok(entry, 'audit-policies is not registered');
-  assert.equal(entry.scope, 'cumulative');
-  assert.equal(entry.target, 'policies');
-  assert.deepEqual(entry.triggers.gates, ['gate1', 'gate3']);
-  for (const keyword of ['privacy policy', 'refund policy', 'consent form']) {
-    assert.ok(
-      entry.triggers.keywords.includes(keyword),
-      `keywords omit '${keyword}'`,
-    );
-  }
-  assert.ok(entry.triggers.filePatterns.includes('**/legal/**'));
-});
-
-test('the audit-rules schema accepts the policies target and names its probe', () => {
-  const target = rulesSchema.definitions.auditEntry.properties.target;
-  assert.ok(target.enum.includes('policies'));
-  assertDocMentions(target.description, /hasPolicyCorpus\(\) for `policies`/);
-});
-
-test('resolveLensTier resolves audit-policies to cumulative through the SDK barrel', () => {
-  assert.equal(resolveLensTier('audit-policies'), 'cumulative');
+test('lens: decides for itself that a project has no corpus', () => {
+  assertDocMentions(
+    lens,
+    /When it is empty the lens does not apply: write the core's \[not-applicable report\]/,
+  );
 });
 
 test('the report basename labels findings audit::policies', () => {
