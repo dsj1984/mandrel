@@ -8,7 +8,7 @@ import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
  * production chain against a real temp consumer:
  *
  *   resolve newest (`npm view`) → install the new version (real `npm install`) →
- *   re-exec `mandrel sync` / `sync-commands` / `migrate` / `doctor` from the
+ *   re-exec `mandrel sync` / `sync-commands` / `sync-agents` / `doctor` from the
  *   **newly-installed** binary →
  *   surface the changelog.
  *
@@ -113,6 +113,26 @@ const UPDATE_TIMEOUT_MS = 180_000;
 
 /** A payload file guaranteed to ship in the `.agents/` tree — proves materialization. */
 const KNOWN_PAYLOAD_FILE = path.join('.agents', 'instructions.md');
+
+/**
+ * A config valid before 2.148.0, which retired both keys, plus the disabled
+ * lint gate, a valid value every migration run must leave alone.
+ */
+const OLD_CONFIG = {
+  project: {
+    paths: { agentRoot: '.agents', docsRoot: 'docs', tempRoot: 'temp' },
+    commands: { lint: null },
+  },
+  delivery: {
+    acceptanceEval: { maxRounds: 3 },
+    routing: { ceremonyProfile: 'strict' },
+  },
+};
+
+const MIGRATED_CONFIG = {
+  project: OLD_CONFIG.project,
+  delivery: { codeReview: { maxRounds: 3 } },
+};
 
 /** The doctor "ready" verdict line (lib/cli/doctor.js). */
 const DOCTOR_READY_RE = /✅\s+Ready \(\d+\/\d+ checks passed\)/;
@@ -405,6 +425,7 @@ describe('mandrel update — real-binary upgrade chain (e2e)', () => {
   before(async () => {
     if (COLD_CACHE_SKIP) return;
     const { dir, binPath } = seedConsumer();
+    writeConfig(dir, OLD_CONFIG);
     registry = await startLocalRegistry({
       tarballPath: newestTarball,
       version: newestVersion,
@@ -438,6 +459,29 @@ describe('mandrel update — real-binary upgrade chain (e2e)', () => {
       fs.rmSync(createdDirs.pop(), { recursive: true, force: true });
     }
   });
+
+  const configPath = (dir) => path.join(dir, '.agentrc.json');
+  const writeConfig = (dir, config) =>
+    fs.writeFileSync(configPath(dir), JSON.stringify(config));
+  const readConfig = (dir) =>
+    JSON.parse(fs.readFileSync(configPath(dir), 'utf8'));
+
+  /** A private copy of the consumer that has been through the upgrade. */
+  function copyUpgraded(prefix) {
+    const dir = mkTempDir(prefix);
+    consumerDirs.push(dir);
+    fs.cpSync(upgraded.dir, dir, { recursive: true, verbatimSymlinks: true });
+    return {
+      dir,
+      binPath: path.join(
+        dir,
+        'node_modules',
+        PACKAGE_NAME,
+        'bin',
+        'mandrel.js',
+      ),
+    };
+  }
 
   /**
    * Hand this `it` its own consumer: a recursive **copy** of the master seed
@@ -527,6 +571,33 @@ describe('mandrel update — real-binary upgrade chain (e2e)', () => {
       DOCTOR_READY_RE,
       `expected a "✅ Ready" doctor verdict in update output${detail}`,
     );
+
+    // 6. The keys the new version retired are gone, in the same run.
+    assert.deepEqual(readConfig(dir), MIGRATED_CONFIG, detail);
+    assert.match(
+      run.stdout,
+      /moved \.agentrc\.json delivery\.acceptanceEval\.maxRounds = 3 to delivery\.codeReview\.maxRounds/,
+    );
+  });
+
+  it('frees a consumer already stuck on a retired key, by `sync` or by `update`', {
+    skip: COLD_CACHE_SKIP,
+  }, async () => {
+    for (const args of [['sync'], ['update', '--install-cmd', INSTALL_CMD]]) {
+      const { dir, binPath } = copyUpgraded('mandrel-e2e-stuck-');
+      writeConfig(dir, OLD_CONFIG);
+      // The old updater recorded no migrated version.
+      fs.rmSync(path.join(dir, '.agents', '.mandrel-migrated-version'));
+
+      const run = await runBinary(binPath, args, {
+        cwd: dir,
+        env: updateEnv(registry.url),
+      });
+      const detail = `\n${args[0]}\n${run.stdout}\n${run.stderr}`;
+      assert.equal(run.status, 0, detail);
+      assert.deepEqual(readConfig(dir), MIGRATED_CONFIG, detail);
+      assert.doesNotMatch(run.stdout, /Already up to date/);
+    }
   });
 
   it('is re-runnable: a second update on the now-current consumer is a no-op (already up to date)', {
@@ -544,16 +615,7 @@ describe('mandrel update — real-binary upgrade chain (e2e)', () => {
       `first update failed:\n${first.stdout}\n${first.stderr}`,
     );
 
-    const dir = mkTempDir('mandrel-e2e-rerun-');
-    consumerDirs.push(dir);
-    fs.cpSync(upgraded.dir, dir, { recursive: true, verbatimSymlinks: true });
-    const binPath = path.join(
-      dir,
-      'node_modules',
-      PACKAGE_NAME,
-      'bin',
-      'mandrel.js',
-    );
+    const { dir, binPath } = copyUpgraded('mandrel-e2e-rerun-');
 
     // Second update: current === newest AND .agents/ matches the payload, so the
     // drift-aware short-circuit reports "Already up to date" and performs no

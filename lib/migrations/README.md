@@ -1,71 +1,77 @@
-# Version-keyed migrations
+# Migrations
 
-The migration runner applies one-time, version-gated transformations to a
-consumer project's on-disk state when they upgrade `mandrel` across a
-version boundary that changed a contract.
+What an upgrade changes in a consumer project beyond `.agents/`. There are two
+kinds, and one runner ([`index.js`](./index.js)) applies both.
 
-The engine lives in [`index.js`](./index.js). It owns ordering, version
-filtering, idempotency enforcement, and the actionable per-step log line. The
-`migrations` array is the single source of truth for which steps exist and in
-what order they run.
+## Retiring a config key
 
-> Story #4531 registered the first real step —
-> [`steps/2.1.0-retire-mi-drop-knobs.js`](./steps/2.1.0-retire-mi-drop-knobs.js),
-> which strips the retired `codingGuardrails.miDropMustRefactor` and
-> `autoRefresh.miDropCap` keys from a consumer's `.agentrc.json`. The
-> machinery itself is still exercised independently by fixture steps in
-> [`__tests__/index.test.js`](./__tests__/index.test.js). Add the next real
-> step here (ascending by version) when the next contract cutover lands.
-
-## Step shape
-
-Each entry in the `migrations` registry is an object:
+Add one entry to [`retired-keys.js`](./retired-keys.js). No step file, no
+registry edit, and no test of its own:
 
 ```js
 {
-  version: '1.4.0',                  // semver the step graduates the tree to
-  description: 'rename foo to bar',  // short, operator-facing summary
-  detect(ctx) { return boolean },    // true ⇒ this step still needs applying
-  apply(ctx) { /* perform the change */ },
+  path: 'delivery.routing.ceremonyProfile',      // a key, or a whole block
+  reason: 'a fresh reviewer now judges every Story',
+  retiredIn: '2.148.0',                          // write the next minor version
+  movedTo: 'delivery.codeReview.maxRounds',      // only when the value has a new home
 }
 ```
 
-| Field         | Type                          | Meaning                                                                 |
-| ------------- | ----------------------------- | ----------------------------------------------------------------------- |
-| `version`     | `string` (semver)             | The version this step graduates the tree **to**. Drives range filtering and ordering. |
-| `description` | `string`                      | Short, operator-facing summary printed in the `migrated …` log line.    |
-| `detect`      | `(ctx) => boolean`            | Returns `true` when the change is **not yet** present (step still needs applying). |
-| `apply`       | `(ctx) => void`               | Performs the change against `ctx`.                                      |
+- Remove the key from the config schema in the same change.
+  `__tests__/retired-keys.test.js` fails when the list names a key the schema
+  still accepts, or a `movedTo` it does not know.
+- Every migration run applies the whole list, whatever the version range: the
+  installed schema refuses every key on it. `retiredIn` is for readers.
+- The list runs after the registered steps, so a step can still read a block
+  that an entry removes. Use that when a value has to be changed on the way.
+- Entries apply in order. To keep one key of a retired block, put the entry
+  that moves it before the entry that removes the block.
+- A move never overwrites a value already set at the new path. Parent blocks
+  left empty go too, except a top-level one.
+- `.agentrc.json` and `.agentrc.local.json` are each cleaned on their own, and
+  a file without a retired key is not rewritten.
+- Each entry that applies prints one line: the file, the key, the old value,
+  and its new path or the `reason`.
 
-Keep the `migrations` array sorted ascending by `version`.
+## Anything else: a registered step
 
-## Version filtering
+A file in `steps/`, added to the `migrations` array (sorted by `version`):
 
-`runMigrations({ fromVersion, toVersion, ctx })` applies only steps whose
-`version` is **strictly greater than `fromVersion`** and **less than or equal
-to `toVersion`**, in ascending version order:
+```js
+{
+  version: '1.4.0',                  // the version the step brings the project to
+  description: 'rename foo to bar',  // printed as `migrated 1.4.0: rename foo to bar`
+  detect(ctx) { return boolean },    // true while the step still needs applying
+  apply(ctx) { /* make the change */ },
+}
+```
 
-- A step at exactly `fromVersion` is already in the tree (the consumer was on
-  that version) and is **skipped**.
-- A step at exactly `toVersion` is the upgrade target and **runs**.
+`ctx` carries `projectRoot`, `fs` and `log`.
 
-Each step that actually applies prints `migrated <version>: <description>`
-through an injected `log` seam (defaults to `console.log`).
+Two rules keep reruns safe, because every `mandrel sync` probes the steps newer
+than 2.97.0 again:
 
-`runMigrations` returns `{ applied, skipped }` — the versions that applied and
-the in-range versions skipped because `detect` returned `false`.
+- **`detect` returns `false` once `apply` has run on the same project.** A step
+  that keeps matching fires on every sync, and `mandrel update` reports it as
+  drift forever.
+- **Match only state the current version rejects or no longer uses, never a
+  value that is still valid.** The 2.91.0 step that drops
+  `project.commands.lint: null` breaks this rule: `null` is now how a project
+  turns the lint gate off. That is why the older steps are never rerun.
 
-## Idempotency contract
+## When migrations run
 
-**`detect(ctx)` MUST return `false` once `apply(ctx)` has run against the same
-context.**
+`mandrel sync` applies what is pending right after it copies `.agents/`, before
+anything reads the config. `mandrel update` runs that `sync` from the new
+version and has no migration phase of its own. `mandrel migrate` does the same
+on demand. npm's postinstall only copies files: it never migrates.
 
-The runner consults `detect` before every `apply`, so a step whose change is
-already present is skipped. This makes a second `runMigrations` pass over the
-same context a no-op — re-running an upgrade, or running it after a partial
-failure, never double-applies a step. A migration whose `detect` keeps
-returning `true` after `apply` is a bug: it will re-fire on every pass.
+The last version whose migrations all succeeded is kept in
+`.agents/.mandrel-migrated-version`. A run starts at that version or at 2.97.0,
+whichever is older, and at 2.97.0 when nothing is known. It has no upper bound,
+since a package only ships steps for its own releases. A step that throws
+leaves the file alone, so the next run tries again.
 
-When authoring a step, write `detect` to probe for the *post-condition* of
-`apply` (the renamed key exists, the moved file is in place, …) and return the
-negation. The unit tests assert this property with fixture steps.
+`mandrel migrate --from <version> --to <version>` instead selects the
+registered steps with `from < version <= to`. A project whose old version was
+never recorded needs it for keys retired in 2.97.0 or earlier.

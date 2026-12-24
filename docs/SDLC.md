@@ -693,7 +693,7 @@ ticket and still refused.
 | Command | Purpose |
 | --- | --- |
 | `npx mandrel init` | Cold-start — install `mandrel` (if absent), `mandrel sync`, then optionally `bootstrap.js` (repo + Projects V2 board, labels, branch protection) and the onboarding tail. |
-| `/mandrel-update` | Upgrade a consumer: newest version → install → re-materialize `.agents/` → migrate → doctor → changelog. |
+| `/mandrel-update` | Upgrade a consumer: newest version → install → re-materialize `.agents/` and migrate → doctor → changelog. |
 | `/mandrel-plan <what you want>` | Plan from prose, a notes file, or issue ids — interrogate → author **one Story by default** → persist at `agent::ready`. |
 | `/mandrel-plan <doneStoryId>` | Amend a delivered Story from a delta envelope. |
 | `/mandrel-leverage [<focus>]` | Draft ~10x bets with evidence, refute them with maker-blind skeptics, and hand survivors to `/mandrel-plan` behind a HITL gate. |

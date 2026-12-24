@@ -500,26 +500,6 @@
       "symbol": "WORKTREE_ISOLATION_DEFAULTS"
     },
     {
-      "file": ".agents/scripts/lib/config-schema-shared.js",
-      "symbol": "BASELINE_ENVELOPE_FILE"
-    },
-    {
-      "file": ".agents/scripts/lib/config-schema-shared.js",
-      "symbol": "BASELINE_KIND_SCHEMA_FILES"
-    },
-    {
-      "file": ".agents/scripts/lib/config-schema-shared.js",
-      "symbol": "BASELINE_SCHEMA_FILES"
-    },
-    {
-      "file": ".agents/scripts/lib/config-schema-shared.js",
-      "symbol": "BASELINE_SCHEMAS_DIR"
-    },
-    {
-      "file": ".agents/scripts/lib/config-schema-shared.js",
-      "symbol": "buildBaselineSchemaAjv"
-    },
-    {
       "file": ".agents/scripts/lib/config-settings-schema.js",
       "symbol": "COMMENT_EVENT_NAMES"
     },

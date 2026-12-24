@@ -12,7 +12,7 @@ import {
   BASELINE_SCHEMA_FILES,
   BASELINE_SCHEMAS_DIR,
   buildBaselineSchemaAjv,
-} from '../.agents/scripts/lib/config-schema-shared.js';
+} from '../.agents/scripts/lib/baseline-schema-registry.js';
 import { AGENTRC_SCHEMA } from '../.agents/scripts/lib/config-settings-schema.js';
 import { createAjv, createAjv2020 } from '../.agents/scripts/lib/util/ajv.js';
 
@@ -316,7 +316,7 @@ describe('generated mirror — cross-dialect agreement with the runtime AJV sche
 // ---------------------------------------------------------------------------
 // Baseline schema registry drift test.
 //
-// The shared registry in config-schema-shared.js lists every baseline schema
+// The shared registry in baseline-schema-registry.js lists every baseline schema
 // that AJV consumers should be able to compile. The on-disk directory under
 // .agents/schemas/baselines/ is the second source of truth. Whenever a new
 // per-kind schema lands on disk without an entry in BASELINE_KIND_SCHEMA_FILES,
@@ -345,7 +345,7 @@ describe('baseline schema registry — drift vs .agents/schemas/baselines/', () 
       registered,
       'Baseline schema directory drifted from BASELINE_SCHEMA_FILES. ' +
         'When a new schema lands under .agents/schemas/baselines/, add it ' +
-        'to BASELINE_KIND_SCHEMA_FILES in config-schema-shared.js.',
+        'to BASELINE_KIND_SCHEMA_FILES in baseline-schema-registry.js.',
     );
   });
 });

@@ -4935,6 +4935,12 @@
       "functions": 100
     },
     {
+      "path": "lib/cli/doctor-checks/config-valid.js",
+      "lines": 100,
+      "branches": 95.83,
+      "functions": 100
+    },
+    {
       "path": "lib/cli/doctor-checks/coverage-new-file-minimum.js",
       "lines": 100,
       "branches": 100,
@@ -5193,6 +5199,18 @@
       "functions": 100
     },
     {
+      "path": "lib/migrations/pending.js",
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    {
+      "path": "lib/migrations/retired-keys.js",
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    {
       "path": "lib/migrations/steps/2.1.0-retire-mi-drop-knobs.js",
       "lines": 100,
       "branches": 100,
@@ -5208,18 +5226,6 @@
       "path": "lib/migrations/steps/2.11.0-retire-max-seed-words.js",
       "lines": 100,
       "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": "lib/migrations/steps/2.136.0-retire-code-review-autofix-severity.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": "lib/migrations/steps/2.148.0-retire-acceptance-self-eval.js",
-      "lines": 100,
-      "branches": 91.67,
       "functions": 100
     },
     {

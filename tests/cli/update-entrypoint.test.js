@@ -23,7 +23,8 @@ import run from '../../lib/cli/update.js';
 const CURRENT_VERSION = '1.43.0';
 const TARGET_VERSION = '1.44.0';
 const CACHE_PATH = '/virtual/temp/version-check.json';
-const CHANGELOG_PATH = '/virtual/docs/CHANGELOG.md';
+const PACKAGE_ROOT = '/virtual/package';
+const CHANGELOG_PATH = path.join(PACKAGE_ROOT, 'docs', 'CHANGELOG.md');
 
 const CHANGELOG_CONTENT = `# Changelog
 
@@ -106,7 +107,7 @@ function makeDeps(fsFake, cap, { onNpmView, onNpmInstall } = {}) {
     deps: {
       currentVersion: CURRENT_VERSION,
       cachePath: CACHE_PATH,
-      changelogPath: CHANGELOG_PATH,
+      resolvePackageRoot: () => PACKAGE_ROOT,
       fs: fsFake,
       now: new Date('2026-06-03T00:00:00.000Z'),
       versionRunner: () => {
@@ -144,14 +145,7 @@ function makeDeps(fsFake, cap, { onNpmView, onNpmInstall } = {}) {
       // is the resolved bin script), and the stub's first arg is
       // `process.execPath`.
       spawnFn: (_nodeExec, argv) => {
-        const phase = argv[1];
-        if (phase === 'migrate') {
-          const from = argv[argv.indexOf('--from') + 1];
-          const to = argv[argv.indexOf('--to') + 1];
-          calls.push(`migrate:${from}->${to}`);
-        } else {
-          calls.push(`spawn:${phase}`);
-        }
+        calls.push(`spawn:${argv[1]}`);
         return { status: 0, stdout: '', stderr: '' };
       },
       write: cap.write,
@@ -183,7 +177,6 @@ describe('mandrel update entrypoint — production wiring', () => {
       'spawn:sync',
       'spawn:sync-commands',
       'spawn:sync-agents',
-      `migrate:${CURRENT_VERSION}->${TARGET_VERSION}`,
       'spawn:doctor',
     ]);
     // The stubbed probe
@@ -283,7 +276,6 @@ describe('mandrel update entrypoint — resolves current from the consumer pin',
       'spawn:sync',
       'spawn:sync-commands',
       'spawn:sync-agents',
-      'migrate:1.43.0->1.44.0',
       'spawn:doctor',
     ]);
     const joined = cap.out.join('');
@@ -322,7 +314,7 @@ describe('mandrel update entrypoint — --dry-run', () => {
   it('never installs and prints the step plan (A1b, A1c)', async () => {
     // The cache is bypassed even on dry-run — the version is
     // resolved fresh from the registry to show the real available version in
-    // the plan. However, no npm install, no sync, no migrate, and no doctor
+    // the plan. However, no npm install, no sync and no doctor
     // run — those effectful seams never fire.
     const freshCache = `${JSON.stringify(
       { latestVersion: TARGET_VERSION, checkedAt: '2026-06-02T23:30:00.000Z' },
@@ -345,10 +337,6 @@ describe('mandrel update entrypoint — --dry-run', () => {
     assert.ok(
       !calls.some((c) => c.startsWith('spawn:')),
       'dry-run must not spawn any post-install phase',
-    );
-    assert.ok(
-      !calls.some((c) => c.startsWith('migrate:')),
-      'dry-run must not run migrations',
     );
 
     const joined = cap.out.join('');

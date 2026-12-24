@@ -51,8 +51,8 @@ describe('registry', () => {
     assert.ok(Array.isArray(registry), 'registry must be an array');
   });
 
-  it('contains exactly 24 checks', () => {
-    assert.equal(registry.length, 24);
+  it('contains exactly 25 checks', () => {
+    assert.equal(registry.length, 25);
   });
 
   it('every entry has a string name and a run function', () => {
@@ -81,6 +81,7 @@ describe('registry', () => {
       'codex-agents-in-sync',
       'codex-instructions',
       'runtime-deps',
+      'config-valid',
       'agents-materialized',
       'agents-drift',
       'claude-code-version',
