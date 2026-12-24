@@ -429,8 +429,6 @@
       "runStep": 2
     },
     ".agents/scripts/deliver-light.js": {
-      "<anon buildPredictedChanges/creates.map(path)#0>": 1,
-      "<anon buildPredictedChanges/refactors.map(path)#0>": 1,
       "<anon parseCsvPaths/filter(s)#0>": 1,
       "<anon parseCsvPaths/map(s)#0>": 1,
       "<anon runBackstopMode/provider()#0>": 1,
@@ -4145,7 +4143,6 @@
       "isStoryBranch": 1,
       "moduleRetryRunners": 1,
       "parseStoryBranch": 3,
-      "pathExistsAtBase": 1,
       "runGitSpawn": 1,
       "runGitSync": 1
     },
@@ -5084,7 +5081,6 @@
       "buildRiskShape": 1,
       "decide": 1,
       "deriveStoryShape": 5,
-      "extractPredictedPaths": 5,
       "firstRiskViolation": 2,
       "inlineDispatch": 1,
       "multiStoryDispatch": 1,
@@ -5699,7 +5695,6 @@
       "<anon resolveNavConfig/toList(v)#0/filter(s)#0>": 2,
       "<anon resolveNavConfig/toList(v)#0/map(s)#0>": 1,
       "<anon resolveNavConfig/toList(v)#0>": 3,
-      "extractStoryPaths": 5,
       "resolveNavConfig": 1
     },
     ".agents/scripts/lib/orchestration/plan-persist/acceptance-handle-repair.js": {
@@ -5752,22 +5747,11 @@
       "withAuditLabels": 1
     },
     ".agents/scripts/lib/orchestration/plan-persist/changes-repair.js": {
-      "<anon repairSerializedBody/SECTION_REPAIRERS.find(r)#0>": 1,
-      "<anon repairTicket/repairList(item)#0>": 1,
-      "<anon repairTicket/repairList(item)#1>": 1,
-      "deriveReferenceItem": 9,
-      "deriveReferenceLine": 6,
-      "probeAssumption": 2,
       "renderChangeRepair": 2,
-      "renderDerivedRead": 1,
-      "renderPathRepair": 3,
       "repairChangeEntries": 3,
       "repairList": 4,
-      "repairSectionLine": 12,
       "repairSerializedBody": 7,
-      "repairStructuredItem": 11,
       "repairTicket": 3,
-      "salvagePath": 1,
       "stripParenthetical": 1,
       "structuredList": 5
     },
@@ -5819,16 +5803,7 @@
       "rejectionReason": 5
     },
     ".agents/scripts/lib/orchestration/plan-persist/persist-helpers.js": {
-      "<anon makeExistsAtBase/()#0>": 1,
-      "<anon makeExistsAtBase/(path)#0>": 1,
-      "<anon resolveProbeRef/candidates.find(ref)#0>": 1,
-      "defineHidden": 1,
-      "makeExistsAtBase": 2,
-      "probeSkipWarnings": 2,
-      "refResolves": 1,
-      "repairTickets": 1,
       "resolveBaseBranchRef": 1,
-      "resolveProbeRef": 1,
       "validateTickets": 1
     },
     ".agents/scripts/lib/orchestration/plan-persist/plan-context-source.js": {
@@ -5837,8 +5812,6 @@
     },
     ".agents/scripts/lib/orchestration/plan-persist/run-plan-persist.js": {
       "<anon collectTextHygieneWarnings/findings.map(finding)#0>": 1,
-      "<anon enforceTicketValidation/errors.map(error)#0>": 1,
-      "<anon enforceTicketValidation/map(repair)#0>": 2,
       "<anon logPersistEpilogue/adopted.map(s2)#0>": 1,
       "<anon logPersistEpilogue/created.filter(story)#0>": 1,
       "<anon logPersistEpilogue/created.map(s2)#0>": 1,
@@ -5852,7 +5825,6 @@
       "cleanupPlanDirs": 7.4559999999999995,
       "collectTextHygieneWarnings": 1,
       "enforceReachability": 3,
-      "enforceTicketValidation": 2,
       "logPersistEpilogue": 3,
       "logRunEpilogue": 2,
       "logWarnings": 2,
@@ -5860,7 +5832,6 @@
       "plannedNextActions": 4,
       "plannedTitle": 3,
       "reapStalePlanDirs": 2,
-      "resolveRewrite": 1,
       "runPlanPersist": 3,
       "runSupersedePhase": 1.4961660879629628
     },
@@ -6009,11 +5980,7 @@
       "predictWaveSerialisation": 7
     },
     ".agents/scripts/lib/orchestration/plan-reachability.js": {
-      "<anon evaluateDraftReachability/navRegistry.map(t)#0>": 1,
-      "<anon evaluateDraftReachability/s.routePaths.filter(p)#0>": 1,
-      "<anon evaluateDraftReachability/stories.map(story)#0/registryTokens.some(tok)#0>": 1,
       "<anon evaluateDraftReachability/stories.map(story)#0>": 2,
-      "<anon renderReachabilityOrphans/result.orphans.map(o)#0>": 1,
       "evaluateDraftReachability": 10,
       "renderReachabilityOrphans": 1
     },
@@ -7829,18 +7796,11 @@
       "computeStoryReachability": 6
     },
     ".agents/scripts/lib/orchestration/task-body-validator.js": {
-      "<anon collectChangesErrors/changes.every(c)#0>": 1,
-      "<anon collectChangesErrors/namesPath(c)#0>": 1,
       "<anon validateTaskBodies/errs.map(e)#0>": 1,
-      "bareObjectPath": 2,
-      "bareReferencePath": 4,
       "collectAcceptanceErrors": 3,
       "collectChangesErrors": 7,
       "collectReferencesErrors": 5,
       "collectTaskBodyErrors": 2,
-      "isMalformedObjectPathEntry": 4,
-      "isObjectPathEntry": 6,
-      "isValidReferenceEntry": 2,
       "resolveContractFieldsFromTopLevel": 5,
       "resolveStructuredBody": 3.628332994097293,
       "shouldSkipTicket": 6,
@@ -7878,30 +7838,16 @@
       "<anon collectMissingVerifyWarnings/filter(s)#0>": 2,
       "<anon collectMissingVerifyWarnings/map(s)#0>": 1,
       "<anon indexTicketsBySlug/filter(d)#0>": 1,
-      "<anon validateAcFreshness/filter(t)#0>": 1,
-      "<anon validateAcFreshness/misses.map(m)#0>": 1,
-      "<anon validateAndNormalizeTickets/assumptionErrors.map(e)#0>": 1,
       "assertAcyclic": 2,
       "assertAllTicketsAreStories": 3,
       "assertEveryStoryHasInlineContract": 2,
       "assertNoUnknownDeps": 4,
       "assertStoryProvenanceShape": 2,
       "assertVerifyKeepsExitStatus": 2,
-      "attachReport": 1,
-      "collectBacktickedPaths": 4,
-      "collectChangesItem": 4,
       "collectMissingVerifyWarnings": 1,
-      "collectPathsFromText": 4,
-      "collectTaskChangesPaths": 3,
-      "collectTaskPathReferences": 7,
       "discardsExitStatus": 3,
       "hasInlineAcceptance": 4,
       "indexTicketsBySlug": 4,
-      "makeMemoizedGitRunner": 1,
-      "makeMemoizedGitRunner/memoizedGitRunner": 2,
-      "renderMissLine": 2,
-      "resolveChangesSource": 5,
-      "validateAcFreshness": 6,
       "validateAndNormalizeTickets": 4
     },
     ".agents/scripts/lib/orchestration/ticketing/comments.js": {
@@ -8443,7 +8389,6 @@
       "<anon parseGoalSection/lines.map(l)#0>": 1,
       "<anon parseTextBlockSection/lines.map(line)#0>": 1,
       "<anon parseTextListSection/map(l)#0>": 1,
-      "<anon pathEntryList(raw,warnings)#0>": 2,
       "<anon render(acceptance)#0/acceptance.map(a,i)#0>": 1,
       "<anon render(acceptance)#0>": 3,
       "<anon render(changes)#0/changes.map(c)#0>": 1,
@@ -8480,7 +8425,6 @@
       "pathEntryFromHumanized": 4,
       "pathEntryFromInlineJson": 4,
       "pathEntryFromObject": 4,
-      "readAssumption": 3,
       "serialize": 4,
       "serializeFooter": 4,
       "serializePathEntry": 2,
