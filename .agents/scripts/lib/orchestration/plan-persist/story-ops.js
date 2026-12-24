@@ -25,17 +25,13 @@ import { attributeSeedProvenance } from './audit-attribution.js';
 import { isExternalDependencyRef } from './external-deps.js';
 import { rewriteSourceTicket } from './source-rewrite.js';
 import {
-  ensurePersistLabel,
   findOpenStoryByPlanFingerprint,
   indexExistingStories,
   mirrorNativeDependencyEdges,
   warnOnDivergentSameTitleStory,
 } from './story-github.js';
 import {
-  derivePlanRunId,
-  PLAN_RUN_LABEL_COLOR,
   PLAN_RUN_LABEL_PREFIX,
-  planRunLabel,
   planStoryFingerprint,
 } from './story-identity.js';
 import {
@@ -48,17 +44,11 @@ import {
   resolveSupersedePartition,
 } from './supersede-ops.js';
 
-export {
-  derivePlanRunId,
-  normalizePlanRunId,
-  PLAN_RUN_LABEL_PREFIX,
-  planRunLabel,
-  planStoryFingerprint,
-} from './story-identity.js';
+export { planStoryFingerprint } from './story-identity.js';
 
 /**
- * Label axes the runtime owns (lifecycle, type, cohort) or has retired
- * (persona, route); authored entries on them are dropped.
+ * Label axes the runtime owns (lifecycle, type) or has retired (persona,
+ * plan-run, route); authored entries on them are dropped.
  */
 const FORBIDDEN_LABEL_PREFIXES = Object.freeze([
   'agent::',
@@ -373,8 +363,8 @@ function orderStoriesByDependencies(stories) {
 
 /**
  * Label mutations for a rewritten source: the Story's labels on, and every
- * `agent::*` plus any earlier run's cohort label off — the source now belongs
- * to this run and is not deliverable until the terminal ready flip.
+ * `agent::*` plus any leftover `plan-run::` label off — the source is not
+ * deliverable until the terminal ready flip.
  *
  * @returns {{ add: string[], remove: string[] }}
  */
@@ -466,7 +456,7 @@ async function createOneStory({
 /**
  * Create Story issues resumably, adopting any open Story whose fingerprint
  * matches. Stories are born without `agent::ready`; `markStoriesReady` flips
- * it last, once every plan comment is on the ticket.
+ * it last, once every Story and dependency edge exists.
  *
  * With `opts.rewriteTarget` (a one-for-one plan), the single Story is written
  * over that source ticket instead of POSTed; its entry carries
@@ -484,8 +474,6 @@ async function createOneStory({
  * @returns {Promise<{
  *   created: Array<{ slug: string, id: number, url?: string, title: string, adopted: boolean, rewritten?: boolean }>,
  *   dependencyEdges: { edgesAdded: number, edgesSkipped: number, edgesFailed: number, storiesProcessed: number }|null,
- *   planRunLabel: string,
- *   planRunLabelApplied: boolean,
  * }>}
  */
 export async function createStoryIssues({ provider, stories, opts = {} }) {
@@ -498,32 +486,16 @@ export async function createStoryIssues({ provider, stories, opts = {} }) {
   const list = Array.isArray(stories) ? stories : [];
   const rewriting = list.length === 1 ? (opts.rewriteTarget ?? null) : null;
 
-  const cohortLabel = planRunLabel(
-    derivePlanRunId(list.map((story) => story.fingerprint)),
-  );
-
   if (opts.dryRun) {
     return {
       created: dryRunEntries(list, rewriting),
       dependencyEdges: null,
-      planRunLabel: cohortLabel,
-      planRunLabelApplied: false,
     };
   }
 
-  const applyCohortLabel = await ensurePersistLabel({
-    provider,
-    label: cohortLabel,
-    color: PLAN_RUN_LABEL_COLOR,
-    description:
-      'Groups the Stories one /mandrel-plan persist run authored — ' +
-      'metadata only, never a deliver input.',
-    role: 'cohort',
-  });
   const { byFingerprint, idsByTitle } = await indexExistingStories(provider);
   const created = [];
   const idBySlug = new Map();
-  const cohortLabels = applyCohortLabel ? [cohortLabel] : [];
 
   // Already dependency-ordered; re-sorting would disagree on the primary.
   for (const story of list) {
@@ -542,7 +514,7 @@ export async function createStoryIssues({ provider, stories, opts = {} }) {
     const args = {
       provider,
       story,
-      labels: [...story.labels, ...cohortLabels],
+      labels: story.labels,
       idBySlug,
     };
     const entry = rewriting
@@ -552,25 +524,19 @@ export async function createStoryIssues({ provider, stories, opts = {} }) {
     idBySlug.set(story.slug, entry.id);
   }
 
-  // Includes adopted ids, so a resume mirrors the whole cohort (idempotent).
+  // Includes adopted ids, so a resume mirrors the whole plan (idempotent).
   const dependencyEdges = await mirrorNativeDependencyEdges({
     provider,
     stories: list,
     idBySlug,
   });
 
-  return {
-    created,
-    dependencyEdges,
-    // Check the flag before advertising a `label:` filter that may match nothing.
-    planRunLabel: cohortLabel,
-    planRunLabelApplied: applyCohortLabel,
-  };
+  return { created, dependencyEdges };
 }
 
 /**
  * Terminal step: flip every created Story to `agent::ready`, so the label
- * means "fully persisted". Fails closed, but attempts every Story first — the
+ * means "the whole plan is on GitHub". Fails closed, but attempts every Story first — the
  * mapper absorbs its own rejection so the error names the complete set of ids
  * still needing the label.
  *
@@ -609,8 +575,8 @@ export async function markStoriesReady({ provider, created }) {
     .map((outcome) => outcome.failure);
   if (failed.length > 0) {
     throw new Error(
-      `[plan-persist] ${failed.length} Story(ies) were created with their ` +
-        'plan comments but could not be flipped to agent::ready:\n' +
+      `[plan-persist] ${failed.length} Story(ies) were created but could ` +
+        'not be flipped to agent::ready:\n' +
         `${failed.map((f) => `  - ${f}`).join('\n')}\n` +
         'They are invisible to /mandrel-deliver until the label lands. Re-run persist ' +
         '(it resumes rather than duplicating) or add the label by hand.',

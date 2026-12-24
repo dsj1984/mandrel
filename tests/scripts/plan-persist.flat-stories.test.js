@@ -16,11 +16,11 @@ import {
   GhExecError,
   GhRateLimitError,
 } from '../../.agents/scripts/lib/gh-exec.js';
+import { Logger } from '../../.agents/scripts/lib/Logger.js';
 import {
   AGENT_LABELS,
   TYPE_LABELS,
 } from '../../.agents/scripts/lib/label-constants.js';
-import { appendPlanMetric } from '../../.agents/scripts/lib/orchestration/plan-metrics.js';
 import {
   resolveBaseBranchRef,
   validateTickets,
@@ -270,7 +270,6 @@ describe('base-branch resolution (Story #4541)', () => {
       {},
       { cwd: clone },
     );
-    assert.equal(viaOrigin.probeRef, 'origin/main');
     assert.deepEqual(viaOrigin.errors, []);
     assert.deepEqual(viaOrigin.warnings, []);
     assert.equal(viaOrigin.repairs[0].assumption, 'refactors-existing');
@@ -281,7 +280,6 @@ describe('base-branch resolution (Story #4541)', () => {
       {},
       { cwd: upstream },
     );
-    assert.equal(viaLocal.probeRef, 'main');
     assert.deepEqual(viaLocal.warnings, []);
 
     // Neither resolves (a shallow checkout, or a misconfigured branch):
@@ -292,7 +290,6 @@ describe('base-branch resolution (Story #4541)', () => {
       { project: { baseBranch: 'nope' } },
       { cwd: clone },
     );
-    assert.equal(skipped.probeRef, null);
     assert.deepEqual(skipped.errors, []);
     assert.equal(skipped.repairs[0].assumption, 'refactors-existing');
     assert.equal(skipped.warnings.length, 1);
@@ -312,7 +309,6 @@ describe('base-branch resolution (Story #4541)', () => {
     assert.deepEqual(validated.errors, []);
     // A branch that resolves nowhere skips the probes and names
     // the configured branch in the one warning it leaves.
-    assert.equal(validated.probeRef, null);
     assert.ok(
       validated.warnings.some((w) =>
         /a-branch-that-does-not-exist does not resolve/.test(w),
@@ -323,7 +319,7 @@ describe('base-branch resolution (Story #4541)', () => {
 });
 
 describe('runPlanPersist — flat Story ops', () => {
-  it('creates one Story by default with agent::ready and its plan summary', async () => {
+  it('creates one Story by default with agent::ready, no grouping label and no comment', async () => {
     const provider = fakeProvider();
     const result = await runPlanPersist({
       provider,
@@ -337,31 +333,11 @@ describe('runPlanPersist — flat Story ops', () => {
 
     assert.equal(result.stories.length, 1);
     assert.equal(result.primaryStoryId, result.stories[0].id);
-    // The cohort grouping label is applied for N=1 too, and the
-    // envelope carries it.
-    assert.match(result.planRunLabel, /^plan-run::[0-9a-f]{8}$/);
 
     const issue = provider.issues.get(result.primaryStoryId);
-    assert.ok(issue.labels.includes(TYPE_LABELS.STORY));
-    assert.ok(issue.labels.includes(AGENT_LABELS.READY));
-    assert.ok(issue.labels.includes(result.planRunLabel));
+    assert.deepEqual(issue.labels, [TYPE_LABELS.STORY, AGENT_LABELS.READY]);
     assert.match(issue.body, /## Spec/);
-
-    // ONE comment per Story. A second `plan-summary`
-    // marker is a regression, not a belt-and-braces.
-    assert.equal(provider.comments.length, 1);
-    const [comment] = provider.comments;
-    assert.match(comment.body, /story-plan-state/);
-    assert.match(comment.body, /Plan Summary/);
-    assert.match(comment.body, /\/mandrel-deliver/);
-    assert.doesNotMatch(comment.body, /type="plan-summary"/);
-    // The comment carries the operator's summary and nothing
-    // machine-readable. The fenced checkpoint it used to lead with had no
-    // production reader; a fence reappearing here is that payload growing back.
-    assert.doesNotMatch(comment.body, /```json/);
-    // Persist writes no risk artifact at all — neither the
-    // per-Story `risk-verdict` comment nor a risk line on the summary.
-    assert.doesNotMatch(comment.body, /risk-verdict/);
+    assert.deepEqual(provider.comments, []);
   });
 
   it('carries the planned title over the created Stories, null on a dry run or when off', async () => {
@@ -425,113 +401,32 @@ describe('runPlanPersist — flat Story ops', () => {
     });
   });
 
-  it('omits the cohort-filter epilogue line when the label ensure was refused', async () => {
-    const refusal = new GhExecError('gh-exec: gh exited with code 1', {
-      args: ['label', 'create'],
-      stderr:
-        'HTTP 422: Validation Failed (https://api.github.com/repos/o/r/labels)\n' +
-        'description is too long (maximum is 100 characters)',
-    });
-    const provider = fakeProvider();
-    provider.ensureLabels = async () => {
-      throw refusal;
-    };
-
-    const lines = [];
-    const { log, error, warn } = console;
-    // Logger fans out across all three sinks (`info` → log, `warn` → warn,
-    // and `routeAllOutputToStderr` → error), so capture every one or the
-    // assertion depends on which sink a level happens to use today.
-    console.log = (msg) => lines.push(String(msg));
-    console.error = (msg) => lines.push(String(msg));
-    console.warn = (msg) => lines.push(String(msg));
-    let result;
-    try {
-      result = await runPlanPersist({
-        provider,
-        artifacts: { stories: [ticket('solo')] },
-        config: {},
-        opts: { skipCleanup: true },
-      });
-    } finally {
-      console.log = log;
-      console.error = error;
-      console.warn = warn;
-    }
-
-    const output = lines.join('\n');
-    assert.doesNotMatch(
-      output,
-      /Cohort grouping label:/,
-      'a refused label must not be advertised as a filter',
-    );
-    assert.match(
-      output,
-      /description is too long \(maximum is 100 characters\)/,
-      "the degrade warning carries gh's own reason, not just the exit status",
-    );
-    // The derived id survives in the envelope either way — a resumed persist
-    // re-derives the identical label, so callers still need to see it.
-    assert.match(result.planRunLabel, /^plan-run::[0-9a-f]{8}$/);
-    assert.equal(result.stories.length, 1, 'the Stories are still created');
-  });
-
-  it('prints the cohort-filter epilogue line when the ensure succeeded', async () => {
-    // The other half of the gate: a label that really exists is still
-    // advertised, so the fix suppresses a false claim rather than the
-    // affordance.
-    const provider = fakeProvider();
-    provider.ensureLabels = async (defs) => ({
-      created: defs.map((d) => d.name),
-      skipped: [],
-      missing: [],
-    });
-
-    const lines = [];
-    const { log, error, warn } = console;
-    // Logger fans out across all three sinks (`info` → log, `warn` → warn,
-    // and `routeAllOutputToStderr` → error), so capture every one or the
-    // assertion depends on which sink a level happens to use today.
-    console.log = (msg) => lines.push(String(msg));
-    console.error = (msg) => lines.push(String(msg));
-    console.warn = (msg) => lines.push(String(msg));
-    let result;
-    try {
-      result = await runPlanPersist({
-        provider,
-        artifacts: { stories: [ticket('solo')] },
-        config: {},
-        opts: { skipCleanup: true },
-      });
-    } finally {
-      console.log = log;
-      console.error = error;
-      console.warn = warn;
-    }
-
-    assert.match(
-      lines.join('\n'),
-      new RegExp(`Cohort grouping label: ${result.planRunLabel}`),
-    );
-  });
-
-  it('creates Stories WITHOUT agent::ready and flips them only after the checkpoints land', async () => {
-    // Ready must mean fully persisted.
-    //
-    // Run ABOVE the fan-out bound; only a run wider than the bound can
-    // expose a ready flip that overlaps a still-pending checkpoint.
+  it('creates Stories WITHOUT agent::ready and flips them only after the last Story and edge exist', async () => {
+    // Ready must mean the whole plan is on GitHub. Run ABOVE the fan-out
+    // bound; only a run wider than the bound can expose an early flip.
+    const order = [];
     const labelsAtCreate = [];
     const provider = fakeProvider({
-      createHook: ({ labels }) => labelsAtCreate.push([...labels]),
+      createHook: ({ labels }) => {
+        order.push('create');
+        labelsAtCreate.push([...labels]);
+      },
     });
-
-    const order = [];
-    const { postComment } = provider;
-    provider.postComment = async (issueNumber, payload) => {
-      const body = typeof payload === 'string' ? payload : payload.body;
-      if (body.includes('story-plan-state')) order.push('checkpoint');
-      return postComment(issueNumber, payload);
-    };
+    provider.getDependencyWriteContext = () => ({
+      owner: 'o',
+      repo: 'r',
+      gh: {
+        api: async ({ method = 'GET' }) => {
+          if (method === 'POST') order.push('edge');
+          return { stdout: '[]' };
+        },
+      },
+    });
+    const { getTicket } = provider;
+    provider.getTicket = async (id) => ({
+      ...(await getTicket(id)),
+      internalId: id * 10,
+    });
     const { updateTicket } = provider;
     provider.updateTicket = async (id, mutations) => {
       if (mutations.labels?.add?.includes(AGENT_LABELS.READY)) {
@@ -540,9 +435,10 @@ describe('runPlanPersist — flat Story ops', () => {
       return updateTicket(id, mutations);
     };
 
-    const stories = Array.from({ length: ABOVE_FANOUT_BOUND }, (_, i) =>
-      ticket(`story-${i}`),
-    );
+    const stories = Array.from({ length: ABOVE_FANOUT_BOUND }, (_, i) => ({
+      ...ticket(`story-${i}`),
+      depends_on: i === 0 ? [] : ['story-0'],
+    }));
     const result = await runPlanPersist({
       provider,
       artifacts: { stories },
@@ -550,36 +446,20 @@ describe('runPlanPersist — flat Story ops', () => {
       opts: { skipCleanup: true },
     });
 
-    assert.equal(labelsAtCreate.length, ABOVE_FANOUT_BOUND);
-    for (const labels of labelsAtCreate) {
-      assert.ok(
-        labels.includes(TYPE_LABELS.STORY),
-        'the creating POST carries type::story',
-      );
-      assert.ok(
-        !labels.includes(AGENT_LABELS.READY),
-        'the creating POST must not carry agent::ready',
-      );
-      assert.deepEqual(
-        labels.filter((l) => l.startsWith('plan-run::')),
-        [result.planRunLabel],
-        'the creating POST carries the cohort grouping label (Story #4692)',
-      );
+    assert.deepEqual(
+      labelsAtCreate,
+      stories.map(() => [TYPE_LABELS.STORY]),
+      'the creating POST carries type::story alone',
+    );
+    const edges = ABOVE_FANOUT_BOUND - 1;
+    assert.deepEqual(order, [
+      ...Array(ABOVE_FANOUT_BOUND).fill('create'),
+      ...Array(edges).fill('edge'),
+      ...Array(ABOVE_FANOUT_BOUND).fill('ready'),
+    ]);
+    for (const { id } of result.stories) {
+      assert.ok(provider.issues.get(id).labels.includes(AGENT_LABELS.READY));
     }
-    assert.equal(
-      order.filter((e) => e === 'checkpoint').length,
-      ABOVE_FANOUT_BOUND,
-    );
-    assert.equal(order.filter((e) => e === 'ready').length, ABOVE_FANOUT_BOUND);
-    assert.ok(
-      order.lastIndexOf('checkpoint') < order.indexOf('ready'),
-      `every checkpoint must land before the first ready flip (${order.join(',')})`,
-    );
-    assert.ok(
-      provider.issues
-        .get(result.primaryStoryId)
-        .labels.includes(AGENT_LABELS.READY),
-    );
   });
 
   it('resumes a cohort after a mid-creation failure instead of duplicating', async () => {
@@ -635,45 +515,24 @@ describe('runPlanPersist — flat Story ops', () => {
     }
   });
 
-  it('re-persisting the same plan leaves one plan comment per Story (#5367)', async () => {
-    // The `story-plan-state` marker outlived the machine payload precisely
-    // because it is what makes the comment an upsert: a second persist over
-    // the same artifacts must replace the comment, never append a rival copy
-    // the operator has to date-sort.
+  it('re-persisting the same plan adopts its Stories and posts no comment', async () => {
     const provider = fakeProvider();
-    const artifacts = { stories: [ticket('alpha'), ticket('beta')] };
-    const opts = { skipCleanup: true };
-
-    const first = await runPlanPersist({
-      provider,
-      artifacts,
-      config: {},
-      opts,
-    });
-    const second = await runPlanPersist({
-      provider,
-      artifacts,
-      config: {},
-      opts,
-    });
+    const persist = () =>
+      runPlanPersist({
+        provider,
+        artifacts: { stories: [ticket('alpha'), ticket('beta')] },
+        config: {},
+        opts: { skipCleanup: true },
+      });
+    const first = await persist();
+    const second = await persist();
 
     assert.deepEqual(
-      second.stories.map((s) => s.id).sort(),
-      first.stories.map((s) => s.id).sort(),
+      second.stories.map((s) => s.id),
+      first.stories.map((s) => s.id),
       'the re-persist must adopt the same Stories, not create new ones',
     );
-    for (const story of second.stories) {
-      const live = provider.comments.filter(
-        (c) =>
-          c.issueNumber === story.id && c.body.includes('story-plan-state'),
-      );
-      assert.equal(
-        live.length,
-        1,
-        `Story #${story.id} carries ${live.length} plan comment(s)`,
-      );
-      assert.match(live[0].body, /Plan Summary/);
-    }
+    assert.deepEqual(provider.comments, []);
   });
 
   it('does not adopt a same-named Story whose authored content drifted', async () => {
@@ -760,66 +619,6 @@ describe('runPlanPersist — flat Story ops', () => {
     assert.ok(!labels.includes(''));
   });
 
-  it('renders the plan-metrics line in the summary, scoped to this run', async () => {
-    // An ABSOLUTE per-test tempRoot keeps this off the real checkout's
-    // shared standalone ledger (which would both poison it and make the
-    // assertion depend on the host's plan history).
-    const workRoot = makeTempDir('plan-metrics-');
-    try {
-      const config = { project: { paths: { tempRoot: workRoot } } };
-      // A pre-existing record from a *previous* plan run: the scoped
-      // summary must not count it.
-      await appendPlanMetric(
-        {
-          cli: 'plan-persist',
-          mode: 'persist',
-          startedAt: '2020-01-01T00:00:00.000Z',
-          endedAt: '2020-01-01T00:00:01.000Z',
-          ok: true,
-        },
-        config,
-      );
-
-      const provider = fakeProvider();
-      await runPlanPersist({
-        provider,
-        artifacts: { stories: [ticket('metrics')] },
-        config,
-        opts: { skipCleanup: true },
-      });
-
-      const summary = provider.comments.find((c) =>
-        c.body.includes('Plan Summary'),
-      );
-      const line = summary.body
-        .split('\n')
-        .find((l) => l.includes('critic skip'));
-      assert.ok(
-        line,
-        `plan-metrics line missing from summary:\n${summary.body}`,
-      );
-      // This run's own critic skips ARE counted — the line describes work
-      // that just happened, which is the point. Reachability is the only
-      // skip persist still records.
-      assert.match(line, /1 critic skip/);
-      assert.match(line, /reachability ×1/);
-      // The run being summarized counts itself. `recordPlanInvocation`
-      // appends its record in a `finally` that fires only once runPlanPersist
-      // resolves — long after this comment body is composed — so reading the
-      // ledger alone summarized every run *except* this one and reported
-      // "0 invocation(s)" onto the very comment reporting it. The in-flight
-      // record is folded in to close that ordering gap.
-      assert.match(line, /1 invocation\(s\)/);
-      assert.match(line, /plan-persist ×1/);
-      // ...and the 2020 invocation from a previous plan run is still NOT
-      // counted: without the `since` filter this would read "2 invocation(s)",
-      // attributing someone else's plan to this one.
-      assert.doesNotMatch(line, /2 invocation\(s\)/);
-    } finally {
-      rmSync(workRoot, { recursive: true, force: true });
-    }
-  });
-
   it('lists both text-hygiene lints and the handle repair on one warning list', async () => {
     // The warning list renders each finding kind by its own
     // label, and the acceptance-handle strip is reported beside the
@@ -871,10 +670,9 @@ describe('runPlanPersist — flat Story ops', () => {
     assert.doesNotMatch(created.body, /AC-1: AC-1:/);
   });
 
-  it('reports a footprint probe the base branch disagreed with as stale, not clean (Story #5312)', async () => {
-    // A `creates` on a path that exists at base is a
-    // warning the persist proceeds past — and the summary counts it as stale
-    // rather than asserting a clean result it has the least evidence for.
+  it('warns on a footprint probe the base branch disagreed with, and persists (Story #5312)', async () => {
+    // A `creates` on a path that exists at base is a warning the persist
+    // proceeds past.
     const mismatched = ticket('drifted');
     mismatched.body = serialize({
       goal: 'Goal of drifted.',
@@ -900,106 +698,60 @@ describe('runPlanPersist — flat Story ops', () => {
       opts: { skipCleanup: true },
     });
 
-    assert.deepEqual(result.freshness, { stale: 1, ambiguous: 0 });
     assert.equal(result.stories.length, 1, 'the persist proceeded');
     assert.ok(
       result.warnings.some((w) => /already exists at the base branch/.test(w)),
       JSON.stringify(result.warnings),
     );
-    const summary = provider.comments.find((c) =>
-      c.body.includes('Plan Summary'),
-    );
-    const line = summary.body
-      .split('\n')
-      .find((l) => l.includes('Spec freshness'));
-    assert.match(line, /1 stale \/ 0 ambiguous/);
-    assert.doesNotMatch(line, /clean/);
   });
 
-  it('reports references as ambiguous, not stale, when no base ref resolves', async () => {
-    // A checkout with no readable base skips the probes, so the
-    // summary must not claim the references were checked and found stale.
-    const provider = fakeProvider();
+  it('says the paths went unchecked when no base ref resolves', async () => {
     const result = await runPlanPersist({
-      provider,
+      provider: fakeProvider(),
       artifacts: { stories: [ticket('shallow')] },
       config: { project: { baseBranch: 'a-branch-that-does-not-exist' } },
       opts: { skipCleanup: true },
     });
-
-    assert.deepEqual(result.freshness, { stale: 0, ambiguous: 1 });
-    const summary = provider.comments.find((c) =>
-      c.body.includes('Plan Summary'),
+    assert.equal(result.warnings.length, 1);
+    assert.match(
+      result.warnings[0],
+      /does not resolve in this checkout.*nothing checked the paths/,
     );
-    assert.match(summary.body, /0 stale \/ 1 ambiguous/);
   });
 
-  it('reports freshness clean when the gate ran and found nothing', async () => {
-    const provider = fakeProvider();
+  it('lists no warning when the gate ran and found nothing', async () => {
     const result = await runPlanPersist({
-      provider,
+      provider: fakeProvider(),
       artifacts: { stories: [ticket('tidy')] },
       config: {},
       opts: { skipCleanup: true },
     });
-
-    assert.deepEqual(result.freshness, { stale: 0, ambiguous: 0 });
-    const summary = provider.comments.find((c) =>
-      c.body.includes('Plan Summary'),
-    );
-    assert.match(summary.body, /Spec freshness: clean/);
+    assert.deepEqual(result.warnings, []);
   });
 
-  it('applies exactly one shared plan-run cohort label to N>1 Stories (Story #4692)', async () => {
-    // The label groups the Stories one persist run authored — metadata only,
-    // for filtering/traceability. It is NOT a delivery input: /mandrel-deliver takes
-    // ids and resolves the graph from live state, and ordering lives in the
-    // blocked-by footers.
-    const provider = fakeProvider();
-    const result = await runPlanPersist({
-      provider,
-      artifacts: {
-        stories: [ticket('one'), ticket('two')],
-      },
-      opts: { skipCleanup: true },
-    });
-    assert.equal(result.stories.length, 2);
-    assert.match(result.planRunLabel, /^plan-run::[0-9a-f]{8}$/);
-    for (const s of result.stories) {
-      const issue = provider.issues.get(s.id);
-      assert.deepEqual(
-        issue.labels.filter((l) => l.startsWith('plan-run::')),
-        [result.planRunLabel],
-        'every Story carries the one shared cohort label',
-      );
-      const storyComments = provider.comments
-        .filter((comment) => comment.issueNumber === s.id)
-        .map((comment) => comment.body)
-        .join('\n');
-      assert.doesNotMatch(storyComments, /risk-verdict/);
-      assert.match(storyComments, /story-plan-state/);
-    }
-  });
-
-  it('drops an author-supplied plan-run:: label — the runtime owns that axis (Story #4692)', async () => {
+  it('drops an author-supplied plan-run:: label with a warning, and applies none itself', async (t) => {
     const provider = fakeProvider();
     const authored = ticket('owned');
     authored.labels = ['type::story', 'plan-run::hand-authored', 'area::x'];
+    const warned = t.mock.method(Logger, 'warn', () => {});
     const result = await runPlanPersist({
       provider,
       artifacts: { stories: [authored] },
       opts: { skipCleanup: true },
     });
     const { labels } = provider.issues.get(result.primaryStoryId);
-    assert.ok(labels.includes('area::x'), 'benign authored label survives');
-    assert.ok(
-      !labels.includes('plan-run::hand-authored'),
-      'the hand-authored plan-run label is dropped',
-    );
-    assert.deepEqual(
-      labels.filter((l) => l.startsWith('plan-run::')),
-      [result.planRunLabel],
-      'only the runtime-derived cohort label is present',
+    assert.deepEqual(labels, [
+      TYPE_LABELS.STORY,
+      'area::x',
+      AGENT_LABELS.READY,
+    ]);
+    assert.equal(
+      warned.mock.calls.filter((c) =>
+        /dropped 1 authored label\(s\).*plan-run::hand-authored/.test(
+          c.arguments[0],
+        ),
+      ).length,
+      1,
     );
   });
 });
@@ -1648,71 +1400,6 @@ describe('createStoryIssues — deliberately serial (Story #4952 AC-3)', () => {
     assert.match(leafBody, new RegExp(`#${idBySlug.get('middle')}`));
     assert.doesNotMatch(middleBody, /#undefined/);
     assert.doesNotMatch(leafBody, /#undefined/);
-  });
-});
-
-describe('persist write loops — concurrent, ordering preserved (Story #4952)', () => {
-  it('fans the checkpoints out but lands every one before the first ready flip', async () => {
-    // agent::ready still means
-    // "fully persisted", so no phase may overlap the next. Sized above the
-    // bound so the checkpoint phase cannot be dispatched in a
-    // single window — a leaked ready flip has somewhere to interleave.
-    const provider = fakeProvider();
-    const order = [];
-    let checkpointsInFlight = 0;
-    let checkpointPeak = 0;
-
-    const { postComment } = provider;
-    provider.postComment = async (issueNumber, payload) => {
-      const body = typeof payload === 'string' ? payload : payload.body;
-      if (body.includes('story-plan-state')) {
-        checkpointsInFlight += 1;
-        checkpointPeak = Math.max(checkpointPeak, checkpointsInFlight);
-        await new Promise((resolve) => setTimeout(resolve, 5));
-        checkpointsInFlight -= 1;
-        order.push('checkpoint');
-      }
-      return postComment(issueNumber, payload);
-    };
-    const { updateTicket } = provider;
-    provider.updateTicket = async (id, mutations) => {
-      if (mutations.labels?.add?.includes(AGENT_LABELS.READY)) {
-        order.push('ready');
-      }
-      return updateTicket(id, mutations);
-    };
-
-    const result = await runPlanPersist({
-      provider,
-      artifacts: {
-        stories: Array.from({ length: ABOVE_FANOUT_BOUND }, (_, i) =>
-          ticket(`story-${i}`),
-        ),
-      },
-      config: {},
-      opts: { skipCleanup: true },
-    });
-
-    assert.equal(result.stories.length, ABOVE_FANOUT_BOUND);
-    assert.ok(
-      checkpointPeak > 1,
-      `expected the checkpoint writes to overlap, peak=${checkpointPeak}`,
-    );
-    assert.ok(
-      checkpointPeak <= FANOUT_CONCURRENCY,
-      `expected a bounded fan-out, peak=${checkpointPeak}`,
-    );
-    const lastCheckpoint = order.lastIndexOf('checkpoint');
-    const firstReady = order.indexOf('ready');
-    assert.equal(
-      order.filter((e) => e === 'checkpoint').length,
-      ABOVE_FANOUT_BOUND,
-    );
-    assert.equal(order.filter((e) => e === 'ready').length, ABOVE_FANOUT_BOUND);
-    assert.ok(
-      lastCheckpoint < firstReady,
-      `every checkpoint must land before the first ready flip (${order.join(',')})`,
-    );
   });
 });
 

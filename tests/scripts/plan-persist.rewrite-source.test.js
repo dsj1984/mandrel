@@ -140,7 +140,12 @@ describe('runPlanPersist — one-for-one rewrite in place (Story #5604)', () => 
     assert.ok(source.labels.includes(TYPE_LABELS.STORY));
     assert.ok(source.labels.includes('bug'), 'operator labels survive');
     assert.ok(source.labels.includes(AGENT_LABELS.READY));
-    assert.ok(source.labels.some((l) => l.startsWith('plan-run::')));
+    assert.ok(!source.labels.some((l) => l.startsWith('plan-run::')));
+    assert.deepEqual(
+      provider.comments.map((c) => /type="([^"]+)"/.exec(c.body)?.[1]),
+      ['plan-rewrite'],
+      'the preserved original is the only comment',
+    );
 
     assert.equal(result.primaryStoryId, SOURCE_ID);
     assert.equal(result.stories[0].rewritten, true);
@@ -169,7 +174,7 @@ describe('runPlanPersist — one-for-one rewrite in place (Story #5604)', () => 
     );
   });
 
-  it('strips agent::* in the rewriting PATCH and flips ready only after the plan comment', async () => {
+  it('strips agent::* in the rewriting PATCH and an old plan-run:: label, and flips ready last', async () => {
     const provider = recordingProvider({
       labels: [AGENT_LABELS.READY, 'plan-run::0ldc0h0r'],
     });
@@ -182,17 +187,23 @@ describe('runPlanPersist — one-for-one rewrite in place (Story #5604)', () => 
     assert.ok(remove.includes(AGENT_LABELS.READY));
     assert.ok(remove.includes('plan-run::0ldc0h0r'));
 
-    const planCommentIdx = provider.events.findIndex(
-      (e) => e.kind === 'comment' && e.body.includes('story-plan-state'),
-    );
     const readyIdx = provider.events.findIndex(
       (e) =>
         e.kind === 'update' &&
         e.mutations.labels?.add?.includes(AGENT_LABELS.READY) &&
         e.mutations.title === undefined,
     );
-    assert.ok(rewriteIdx < planCommentIdx, 'rewrite precedes the plan comment');
-    assert.ok(planCommentIdx < readyIdx, 'ready is the terminal flip');
+    assert.ok(rewriteIdx < readyIdx, 'the rewrite precedes the ready flip');
+    assert.equal(
+      readyIdx,
+      provider.events.length - 1,
+      'ready is the terminal flip',
+    );
+    assert.ok(
+      !provider.issues
+        .get(SOURCE_ID)
+        .labels.some((l) => l.startsWith('plan-run::')),
+    );
   });
 
   for (const [label, opts] of [

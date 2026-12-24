@@ -177,7 +177,7 @@ describe('resolveSupersedePartition', () => {
     // `assemblePlanStories` hands this list over already sorted by
     // `orderStoriesByDependencies`, which is the order the create loop files
     // the Stories in, so stories[0] is the same Story the checkpoint and the
-    // plan summary call primary.
+    // persist output call primary.
     const stories = [story('blocker'), story('consumer')];
     const warnings = resolveSupersedePartition(stories, [7]);
     assert.deepEqual(stories[0].supersedes, [{ id: 7, note: null }]);

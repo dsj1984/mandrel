@@ -1,10 +1,12 @@
 /**
- * Flat Story persist. Hard gates refuse; everything else is a warning the
- * dry-run lists. Order: validate → reachability → wave-collision gate →
- * create (without `agent::ready`) — or, for a one-for-one `--tickets` plan,
- * rewrite the source in place → plan comment on every Story → flip to
- * `agent::ready` last, so `ready` implies "plan comments written" → close
- * superseded sources (never fails the run) → temp cleanup.
+ * Flat Story persist, in one pass. Hard gates refuse; everything else is a
+ * warning. Every check that can refuse runs before the first write: validate →
+ * reachability → outward references → supersede partition → wave-collision
+ * gate → (a dry run stops here) → create without `agent::ready`, or rewrite a
+ * one-for-one `--tickets` source in place → mirror dependency edges → flip to
+ * `agent::ready` last, so `ready` implies "the whole plan is on GitHub" →
+ * container Epic → close superseded sources (never fails the run) → temp
+ * cleanup.
  *
  * @module lib/orchestration/plan-persist/run-plan-persist
  */
@@ -14,26 +16,11 @@ import { PROJECT_ROOT } from '../../config-resolver.js';
 import { Logger } from '../../Logger.js';
 import { sweepTempRetention } from '../../temp-retention.js';
 import {
-  concurrentMap,
-  FANOUT_CONCURRENCY,
-} from '../../util/concurrent-map.js';
-import {
-  appendCriticSkip,
-  readPlanMetrics,
-  renderPlanMetricsSummaryLine,
-  summarizePlanMetrics,
-} from '../plan-metrics.js';
-import {
   evaluateDraftReachability,
   renderReachabilityOrphans,
 } from '../plan-reachability.js';
 import { evaluateTextHygiene } from '../plan-text-hygiene.js';
 import { stageTitle } from '../run-session-title.js';
-import {
-  computeAssembledConflictFindings,
-  conflictFindingKey,
-} from '../ticket-validator-conflicts.js';
-import { upsertStructuredComment } from '../ticketing.js';
 import { renderRepair } from './acceptance-handle-repair.js';
 import { resolveSeedProvenance, withAuditLabels } from './audit-provenance.js';
 import {
@@ -41,39 +28,19 @@ import {
   resolveCrossPlanLinks,
 } from './cross-plan-links.js';
 import { validateTickets } from './persist-helpers.js';
-import { surfaceSoftConflictFindings } from './soft-findings.js';
 import { resolveRewriteTarget } from './source-rewrite.js';
 import {
   assemblePlanStories,
   createStoryIssues,
   markStoriesReady,
 } from './story-ops.js';
-import { buildPlanSummaryCommentBody, buildWaveTable } from './summary.js';
 import { closeSupersededTickets } from './supersede-ops.js';
 import { renderVerifyFlagRepair } from './verify-flag-repair.js';
 import { assertNoWaveCollisions } from './wave-collision-gate.js';
-
-/** Marker that makes a re-persist upsert the comment in place. */
-const STORY_PLAN_STATE_TYPE = 'story-plan-state';
+import { buildWaveTable } from './wave-serialisation.js';
 
 /**
- * The one comment persist posts per Story, carrying the plan summary.
- */
-export async function writePlanSummaryComment(provider, storyId, summary) {
-  if (!Number.isInteger(storyId)) {
-    throw new TypeError('writePlanSummaryComment requires a numeric storyId');
-  }
-  const body = summary?.trim();
-  if (!body) {
-    throw new TypeError(
-      'writePlanSummaryComment requires a non-empty plan summary',
-    );
-  }
-  await upsertStructuredComment(provider, storyId, STORY_PLAN_STATE_TYPE, body);
-}
-
-/**
- * @returns {{ warnings: string[], freshness: { stale: number, ambiguous: number } }}
+ * @returns {string[]} The rendered repairs, then the validator's warnings.
  */
 function enforceTicketValidation(validated) {
   const errors = validated.errors ?? [];
@@ -83,7 +50,7 @@ function enforceTicketValidation(validated) {
         `hard error(s):\n${errors.map((error) => `  - ${error}`).join('\n')}`,
     );
   }
-  const warnings = [
+  return [
     ...(validated.repairs ?? []).map((repair) =>
       repair.kind === 'verify-flag'
         ? renderVerifyFlagRepair(repair)
@@ -91,21 +58,6 @@ function enforceTicketValidation(validated) {
     ),
     ...(validated.warnings ?? []),
   ];
-  return {
-    warnings,
-    freshness: freshnessCounts(validated.probeRef, validated.warnings ?? []),
-  };
-}
-
-/**
- * Every validator warning counts `stale` when a base ref was read, else
- * `ambiguous` (the probes were skipped, nothing was verified).
- *
- * @returns {{ stale: number, ambiguous: number }}
- */
-function freshnessCounts(probeRef, warnings) {
-  if (probeRef === null) return { stale: 0, ambiguous: warnings.length };
-  return { stale: warnings.length, ambiguous: 0 };
 }
 
 const TEXT_HYGIENE_LABELS = {
@@ -167,69 +119,6 @@ async function runSupersedePhase(args) {
 }
 
 /**
- * Plan-metrics line for the posted summary, scoped to this invocation. The
- * run's own ledger record is appended by the wrapper's `finally` (which must
- * stay there so a throwing persist is still recorded) only after this
- * resolves, so fold in a synthetic in-flight record; it cannot double-count.
- * `ok: true` holds because this runs only on the success path.
- *
- * @param {{ config: object, since: string, startedAt: string, mode: string }} args
- * @returns {Promise<string|null>}
- */
-async function renderRunScopedPlanMetricsLine({
-  config,
-  since,
-  startedAt,
-  mode,
-}) {
-  try {
-    const ledger = await readPlanMetrics(null, config);
-    const endedAt = new Date().toISOString();
-    const inFlight = {
-      v: 1,
-      cli: 'plan-persist',
-      mode,
-      epicId: null,
-      startedAt,
-      endedAt,
-      durationMs: Math.max(0, Date.parse(endedAt) - Date.parse(startedAt)) || 0,
-      ok: true,
-    };
-    const summary = summarizePlanMetrics(
-      { ...ledger, entries: [...(ledger.entries ?? []), inFlight] },
-      { since },
-    );
-    return renderPlanMetricsSummaryLine(summary);
-  } catch (err) {
-    Logger.warn(`[plan-persist] plan-metrics summary skipped: ${err.message}`);
-    return null;
-  }
-}
-
-/**
- * Re-run the conflict passes over the assembled bodies — the artifact persist
- * actually writes (the body-scanning passes are inert on the raw payload).
- * Only findings the raw pass did not already report are surfaced; all are
- * advisory.
- *
- * @param {{ stories: object[], rawFindings: object[] }} args
- * @returns {object[]}
- */
-function analyzeAssembledStories({ stories, rawFindings }) {
-  const findings = computeAssembledConflictFindings({ stories });
-  const alreadyReported = new Set(
-    (rawFindings ?? []).map((finding) => conflictFindingKey(finding)),
-  );
-  surfaceSoftConflictFindings(
-    findings.filter(
-      (finding) => !alreadyReported.has(conflictFindingKey(finding)),
-    ),
-    'plan-persist/assembled',
-  );
-  return findings;
-}
-
-/**
  * Reap abandoned `plan-*` directories (failed, abandoned, or dry-run plans)
  * via the shared temp-retention staleness floor, excluding this run's.
  * Best-effort hygiene.
@@ -262,12 +151,10 @@ function assertPersistablePlan(rawStories) {
 }
 
 /**
- * Orphans throw; a skip is ledgered.
- *
  * @param {{ status: string, reasons: string[], orphans?: object[] }} reachability
  * @throws {Error} `PLAN_REACHABILITY_ORPHANS` when the draft orphans a Story.
  */
-async function enforceReachability(reachability, config) {
+function enforceReachability(reachability) {
   if (reachability.status === 'orphans') {
     const err = new Error(renderReachabilityOrphans(reachability));
     err.code = 'PLAN_REACHABILITY_ORPHANS';
@@ -275,31 +162,6 @@ async function enforceReachability(reachability, config) {
     throw err;
   }
   Logger.info(`[plan-persist] reachability: ${reachability.reasons[0]}`);
-  if (reachability.status === 'skipped') {
-    await appendCriticSkip(
-      {
-        critic: 'reachability',
-        reasons: reachability.reasons,
-        cli: 'plan-persist',
-      },
-      config,
-    );
-  }
-}
-
-/**
- * Plan comments fan out concurrently, but the whole fan-out is awaited before
- * the first `agent::ready` flip, so `ready` always means "fully persisted".
- * Never overlap the two phases.
- */
-async function persistStoryArtifacts({ provider, created, summaryFor }) {
-  await concurrentMap(
-    created,
-    (story) =>
-      writePlanSummaryComment(provider, story.id, summaryFor(story.id)),
-    { concurrency: FANOUT_CONCURRENCY },
-  );
-  await markStoriesReady({ provider, created });
 }
 
 /**
@@ -345,19 +207,13 @@ function persistHeadline(created, primary) {
 }
 
 /**
- * @param {{
- *   created: object[],
- *   primary: object,
- *   planRunLabel: string,
- *   planRunLabelApplied: boolean,
- * }} args
+ * Names every created or adopted id in delivery order beside the deliver
+ * command: for a plan with no container Epic, this is how its Stories are
+ * found again.
+ *
+ * @param {{ created: object[], primary: object }} args
  */
-function logPersistEpilogue({
-  created,
-  primary,
-  planRunLabel,
-  planRunLabelApplied,
-}) {
+function logPersistEpilogue({ created, primary }) {
   const adopted = created.filter((story) => story.adopted);
   if (adopted.length > 0) {
     Logger.info(
@@ -367,15 +223,12 @@ function logPersistEpilogue({
   }
   Logger.info(persistHeadline(created, primary));
   Logger.info(
+    '[plan-persist] Delivery order: ' +
+      `${created.map((s2) => `#${s2.id} (${s2.slug})`).join(', ')}.`,
+  );
+  Logger.info(
     `[plan-persist] Deliver with: /mandrel-deliver ${created.map((s2) => s2.id).join(' ')}`,
   );
-  // Never advertise a filter for a label the ensure failed to create.
-  if (planRunLabelApplied) {
-    Logger.info(
-      `[plan-persist] Cohort grouping label: ${planRunLabel} — filter with ` +
-        `label:${planRunLabel}`,
-    );
-  }
 }
 
 /**
@@ -406,7 +259,6 @@ function logRunEpilogue({ dryRun, ...epilogue }) {
  *   },
  *   config?: object,
  *   opts?: {
- *     forceReview?: boolean,
  *     skipCleanup?: boolean,
  *     dryRun?: boolean,
  *     planDir?: string,
@@ -431,7 +283,6 @@ export async function runPlanPersist({
     planContextEnvelope = null,
   } = artifacts ?? {};
   const {
-    forceReview = false,
     skipCleanup = false,
     dryRun = false,
     planDir = null,
@@ -446,9 +297,6 @@ export async function runPlanPersist({
     epic = null,
   } = opts;
 
-  // Scopes the plan-metrics summary to this run's ledger entries.
-  const runStartedAt = opts.metricsSince ?? new Date().toISOString();
-
   assertPersistablePlan(rawStories);
   // Before any write: a truncated seed that lost its footers refuses here.
   const seedProvenance = resolveSeedProvenance(planContextEnvelope);
@@ -457,11 +305,8 @@ export async function runPlanPersist({
     `[plan-persist] Running cross-validation on ${rawStories.length} Story ticket(s)...`,
   );
   const validated = validateTickets(rawStories, config, { cwd, gitRunner });
-  surfaceSoftConflictFindings(validated.findings, 'plan-persist');
-  const { warnings: validationWarnings, freshness } =
-    enforceTicketValidation(validated);
   const warnings = [
-    ...validationWarnings,
+    ...enforceTicketValidation(validated),
     ...collectTextHygieneWarnings(rawStories),
   ];
   logWarnings(warnings);
@@ -470,7 +315,7 @@ export async function runPlanPersist({
     tickets: rawStories,
     config,
   });
-  await enforceReachability(reachability, config);
+  enforceReachability(reachability);
 
   // Outward references (`--epic <id>`, `#<id>` blockers) resolve before the
   // first create, dry run included.
@@ -498,13 +343,6 @@ export async function runPlanPersist({
   // Story invisible to an indexed sweep. Labels follow the stamped findings.
   const stories = withAuditLabels(assembled, seedProvenance);
 
-  const assembledConflicts = analyzeAssembledStories({
-    stories,
-    rawFindings: validated.findings,
-  });
-
-  // The split gate runs before the first create; the same values feed the
-  // summary so the refusal and the receipt cannot disagree.
   const waveTable = buildWaveTable(
     stories.map((s) => ({
       slug: s.slug,
@@ -515,7 +353,7 @@ export async function runPlanPersist({
 
   // The dispatcher's own predicate over the assembled bodies, so a draft it
   // would serialize is refused here rather than promised as parallel.
-  const waveCollisions = assertNoWaveCollisions(waveTable, stories);
+  assertNoWaveCollisions(waveTable, stories);
 
   const rewrite = await resolveRewrite(
     {
@@ -528,39 +366,16 @@ export async function runPlanPersist({
     warnings,
   );
 
-  const { created, planRunLabel, planRunLabelApplied } =
-    await createStoryIssues({
-      provider,
-      stories,
-      opts: { dryRun, rewriteTarget: rewrite.target },
-    });
+  // The first write. A check that can refuse belongs above this line.
+  const { created } = await createStoryIssues({
+    provider,
+    stories,
+    opts: { dryRun, rewriteTarget: rewrite.target },
+  });
 
   const primary = created[0];
 
-  const planMetricsLine = await renderRunScopedPlanMetricsLine({
-    config,
-    since: runStartedAt,
-    startedAt: runStartedAt,
-    mode: dryRun ? 'dry-run' : 'persist',
-  });
-
-  const summaryFor = (storyId) =>
-    buildPlanSummaryCommentBody({
-      storyId,
-      ticketCount: created.length,
-      forceReview,
-      freshness,
-      healthcheck: { skipped: true },
-      waveTable,
-      planMetricsLine,
-      stories: created,
-      conflictFindings: assembledConflicts,
-      waveCollisions,
-    });
-
-  if (!dryRun) {
-    await persistStoryArtifacts({ provider, created, summaryFor });
-  }
+  if (!dryRun) await markStoriesReady({ provider, created });
 
   // Last among the writes: the Epic needs the children's numbers and database
   // ids. Never load-bearing — a failure degrades to "no container".
@@ -586,26 +401,16 @@ export async function runPlanPersist({
   supersede.sourceTicketOrigin = sourceTicketOrigin;
 
   await cleanupPlanDirs({ config, planDir, skipCleanup });
-  logRunEpilogue({
-    created,
-    primary,
-    planRunLabel,
-    planRunLabelApplied,
-    dryRun,
-  });
+  logRunEpilogue({ created, primary, dryRun });
 
   return {
     stories: created,
     primaryStoryId: primary.id,
-    planRunLabel,
-    forceReview,
     reachability,
-    freshness,
     warnings,
     repairs: validated.repairs ?? [],
     waveTable,
     assumptionNormalizations: validated.normalizations ?? [],
-    waveCollisions,
     supersede,
     rewrite: {
       ticket: rewrite.ticketId,

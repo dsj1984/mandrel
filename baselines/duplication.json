@@ -189,12 +189,6 @@
       "percentage": 3.57
     },
     {
-      "path": ".agents/scripts/prune-plan-run-labels.js",
-      "duplicatedLines": 9,
-      "totalLines": 184,
-      "percentage": 4.89
-    },
-    {
       "path": ".agents/scripts/review-dispositions-report.js",
       "duplicatedLines": 8,
       "totalLines": 129,
@@ -286,9 +280,9 @@
     },
     {
       "path": "scripts/prune-baseline-orphans.js",
-      "duplicatedLines": 25,
+      "duplicatedLines": 23,
       "totalLines": 159,
-      "percentage": 15.72
+      "percentage": 14.47
     }
   ]
 }

@@ -54,7 +54,6 @@ describe('ticketing/reads — constants and validators', () => {
       'progress',
       'friction',
       'notification',
-      'story-plan-state',
       'verification-results',
       'story-outcome',
     ]) {
@@ -63,7 +62,7 @@ describe('ticketing/reads — constants and validators', () => {
   });
 
   it('STRUCTURED_COMMENT_TYPES excludes the reader-less types (Story #5367)', () => {
-    for (const t of ['story-init', 'model-attribution']) {
+    for (const t of ['story-init', 'model-attribution', 'story-plan-state']) {
       assert.equal(
         STRUCTURED_COMMENT_TYPES.includes(t),
         false,
