@@ -157,7 +157,6 @@ function classifyAgainstRefresh({ mod, headRows, refreshRows, tolerance }) {
  * @returns {Set<string>}
  */
 function keysAcceptedByScan({ headBaseline, refreshCommits, cmp, tolerance }) {
-  if (refreshCommits.length === 0) return new Set();
   const verdict = classifyAgainstRefresh({
     mod: cmp.kindModule,
     headRows: headBaseline.rows,

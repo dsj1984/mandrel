@@ -330,6 +330,22 @@ describe('duplication gate — what the verdict depends on', () => {
     assert.equal((await check(root)).exitCode, 0);
   });
 
+  it('scans the whole tree for the folder `.`, without installed packages', async () => {
+    const root = repo(
+      { ...TRIO, '.gitignore': 'node_modules/\n' },
+      { targetDirs: ['.'] },
+    );
+    const installed = path.join(root, 'node_modules/dep/index.js');
+    fs.mkdirSync(path.dirname(installed), { recursive: true });
+    fs.writeFileSync(installed, TRIO['src/b.js']);
+    const { exitCode, gate } = await check(root);
+    assert.equal(exitCode, 0);
+    assert.deepEqual(
+      gate.unchanged.map((r) => r.key),
+      ['src/a.js', 'src/b.js', 'src/c.js'],
+    );
+  });
+
   it('scans the default folder when the gate names none, and an appended one', async () => {
     for (const [targetDirs, folder] of [
       [undefined, 'src'],

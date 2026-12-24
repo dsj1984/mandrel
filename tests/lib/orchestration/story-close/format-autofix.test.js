@@ -114,6 +114,40 @@ describe('runScopedFormatAutofix — captures larger than 1 MiB (Story #5739)', 
   });
 });
 
+describe('runScopedFormatAutofix — a git or formatter that fails', () => {
+  const run = (respond) => {
+    const logger = silentLogger();
+    const call = () =>
+      runScopedFormatAutofix({
+        cwd: '/repo',
+        storyId: 1,
+        baseBranch: 'main',
+        storyBranch: 'story-1',
+        logger,
+        spawnSync: respond,
+      });
+    return { logger, call };
+  };
+
+  it('fails on a diff git could not run, with or without a status', () => {
+    for (const extra of [{}, { status: 128, stderr: 'fatal: bad revision' }]) {
+      const { call } = run(() => {
+        throw Object.assign(new Error('spawn git ENOENT'), extra);
+      });
+      assert.throws(call, /bad revision|ENOENT/);
+    }
+  });
+
+  it('names an unknown exit when the formatter could not start', () => {
+    const { logger, call } = run((file, args) => {
+      if (file !== 'git') throw new Error('spawn npx ENOENT');
+      return args[0] === 'diff' ? 'a.json\n' : '';
+    });
+    assert.deepEqual(call(), { ran: true, committed: false });
+    assert.match(logger.warns[0], /exited non-zero \(unknown\)/);
+  });
+});
+
 describe('format-autofix git plumbing scoping', () => {
   it('listDirtyPaths stays whole-tree when no paths are given', () => {
     const seen = [];
