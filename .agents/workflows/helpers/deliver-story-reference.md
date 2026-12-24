@@ -319,8 +319,9 @@ commit — then resume the land with the envelope's `nextCommand`.
 
 To watch the checks on the red path, drive `pr-watch-with-update.js` — the
 **single CI-watch mechanism**. It polls the required checks to a
-terminal state and auto-recovers from `mergeStateStatus: BEHIND`; do **not**
-fall back to a bare `gh pr checks` watch invocation:
+terminal state and auto-recovers from `mergeStateStatus: BEHIND`, over
+repo-scoped REST where the session refuses GraphQL (Claude Code cloud); do
+**not** fall back to a bare `gh pr checks` watch invocation:
 
 ```bash
 node <agentRoot>/scripts/pr-watch-with-update.js --pr <prNumber> --story <storyId>
@@ -343,7 +344,9 @@ When the watch exits, branch on the exit code:
   confirmation (§ Step 5) within the same turn** — green CI is the _start_ of
   the merge-confirm sequence, not a terminal state.
 - **Exit 1 (a check genuinely failed, the green was a forbidden re-run, or the
-  PR itself could not be read)** —
+  PR or its checks could not be read)** — a `readFault` in the envelope is the
+  last case: it names the refusal, says nothing about CI, and the fix is access,
+  not a commit. Otherwise
   diagnose, fix at source, and push a new commit on `story-<storyId>`, then
   re-watch: the watcher disarmed auto-merge on the red and re-arms it only for
   a green on a **new head SHA**. The Story stays at `agent::closing`
@@ -356,7 +359,8 @@ When the watch exits, branch on the exit code:
   [`ci-remediation.md`](../../rules/ci-remediation.md) § Verifier.
 - **Exit 2 (slow, not red)** — one of three slow conditions, **never** a
   failure and never a green. Hand the wait off to the host's interval loop
-  rather than ending your turn: `/loop 5m` polling `gh pr checks` until the
+  rather than ending your turn: `/loop 5m` running the poll command the watcher
+  prints (`gh pr checks`, or the watcher itself without GraphQL) until the
   checks settle. The envelope names which:
   - **still-running** — the poll cap fired with checks still pending and the
     watcher exhausted its resume budget with nothing red.

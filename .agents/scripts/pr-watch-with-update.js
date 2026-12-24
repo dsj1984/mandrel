@@ -2,7 +2,8 @@
 /**
  * pr-watch-with-update.js — the single CI-watch CLI for Story delivery.
  * Polls the PR's required checks to a terminal state via `watchPrToTerminal`,
- * recovering from `BEHIND` with bounded `gh pr update-branch` calls.
+ * recovering from `BEHIND` with bounded branch updates. Reads and updates go
+ * over repo-scoped REST where the session refuses GraphQL.
  *
  * No-rerun enforcement (`rules/ci-remediation.md` § Verifier) acts on the
  * FIRST red, because native auto-merge fires server-side and races any
@@ -19,7 +20,7 @@ import { parseArgs } from 'node:util';
 import { runAsCli } from './lib/cli-utils.js';
 import { tempRootFrom } from './lib/config/temp-paths.js';
 import { resolveConfig } from './lib/config-resolver.js';
-import { gh as defaultGh } from './lib/gh-exec.js';
+import { gh as defaultGh, prSurfaceUsesRest } from './lib/gh-exec.js';
 import { Logger } from './lib/Logger.js';
 import { recordRequiredRed } from './lib/orchestration/ci-red-handling.js';
 import {
@@ -33,11 +34,15 @@ import {
   retireCiDigest,
   writeCiDigest,
 } from './lib/orchestration/ci-rerun-guard.js';
-import { watchPrToTerminal } from './lib/orchestration/pr-watch.js';
+import {
+  createWatchPorts,
+  watchPrToTerminal,
+} from './lib/orchestration/pr-watch.js';
 import {
   disarmAutoMerge,
   enableAutoMergeWith,
 } from './lib/orchestration/single-story-close/phases/auto-merge.js';
+import { NEXT_COMMANDS } from './lib/orchestration/story-deliver-terminal.js';
 import { sleep as defaultSleep } from './lib/util/poll-loop.js';
 
 export const STILL_RUNNING_EXIT_CODE = 2;
@@ -135,7 +140,8 @@ function mergeStateProbeFromView(ghPrViewFn) {
  * (names resolve once per call, so a late context needs a fresh call) until
  * the attach window is spent. `probePrResolvable` separates CI-not-started
  * (PR reads back) from a `gh` fault (it does not) structurally — never from
- * stderr prose.
+ * stderr prose. A read that provably got no answer (`readFault`) is neither:
+ * a refused one ends the watch, any other is retried as what it is.
  *
  * @returns {Promise<object>} the watch result plus `attachRetries`, and
  *   `prResolvable` whenever the required set stayed empty.
@@ -160,12 +166,11 @@ async function watchWithAttachWindow({
   let prResolvable;
   while (result.requiredChecksEmpty) {
     prResolvable = await probePrResolvable();
-    if (!prResolvable) break;
+    if (!prResolvable || result.readFault?.kind === 'refused') break;
     if (retries >= maxRetries || nowMsFn() >= deadline) break;
     retries += 1;
     logger?.warn?.(
-      `[pr-watch] no required context has attached yet (${result.error}) — the pull request reads ` +
-        'back fine, so this is CI that has not started; re-resolving the required set within the ' +
+      `[pr-watch] ${describeEmptyRead(result)}; re-resolving the required set within the ` +
         `${Math.round(attachWindowMs / 1000)}s attach window (attempt ${retries}).`,
     );
     await sleepFn(retryIntervalMs);
@@ -178,6 +183,12 @@ async function watchWithAttachWindow({
       ? { prResolvable: Boolean(prResolvable) }
       : {}),
   };
+}
+
+function describeEmptyRead({ readFault, error }) {
+  return readFault
+    ? `the required checks could not be read (${readFault.detail}) — whether CI has started is unknown`
+    : `no required context has attached yet (${error}) — the pull request reads back fine, so this is CI that has not started`;
 }
 
 function parsePositiveInt(raw, fallback) {
@@ -367,6 +378,7 @@ function buildWatchArgs({
   logger,
 }) {
   return {
+    ports: createWatchPorts({ sleepFn }),
     prUrl: prRef,
     repo,
     cwd,
@@ -383,20 +395,36 @@ function buildWatchArgs({
   };
 }
 
+/** `gh pr checks` needs GraphQL, so a REST session waits by watching again. */
+function pollCommand({ prNumber, storyId }) {
+  return prSurfaceUsesRest() && storyId
+    ? NEXT_COMMANDS.watchCi(storyId, prNumber)
+    : 'gh pr checks <pr> --watch';
+}
+
+/** What an exit-1 empty set is: a refused or failed read, never slow CI. */
+function describeUnresolved({ readFault, error }) {
+  return readFault
+    ? `${error} — the required-check read was ${readFault.kind === 'refused' ? 'refused' : 'not answered'} (${readFault.detail}). ` +
+        'This is a `gh` / access fault: it says nothing about whether CI has started or passed.'
+    : `${error} — the pull request itself could not be read, so this is a \`gh\` / access fault rather than CI that has not started.`;
+}
+
 /**
- * No required check attached (slow, exit 2) vs. unreadable PR (`gh` fault,
- * exit 1).
+ * No required check attached (slow, exit 2) vs. unreadable checks or PR (`gh`
+ * fault, exit 1).
  */
 function reportUnattachedOrError({
   result,
   envelope,
   prNumber,
+  storyId,
   knobs,
   logger,
   print,
 }) {
   const notYetStarted = Boolean(
-    result.requiredChecksEmpty && result.prResolvable,
+    result.requiredChecksEmpty && result.prResolvable && !result.readFault,
   );
   print(
     JSON.stringify({
@@ -410,14 +438,13 @@ function reportUnattachedOrError({
       `[pr-watch] no required check has attached to PR #${prNumber} within the ` +
         `${Math.round(knobs.attachWindowMs / 1000)}s attach window (${result.attachRetries} re-resolutions), ` +
         'and the pull request still reads back fine — this is CI that has not started, NOT a red check. ' +
-        'Keep polling natively:',
+        'Keep polling:',
     );
-    logger.warn?.('[pr-watch]   gh pr checks <pr> --watch');
+    logger.warn?.(`[pr-watch]   ${pollCommand({ prNumber, storyId })}`);
     return STILL_RUNNING_EXIT_CODE;
   }
   logger.error?.(
-    `[pr-watch] could not resolve required checks: ${result.error} — the pull request itself could ` +
-      'not be read, so this is a `gh` / access fault rather than CI that has not started.',
+    `[pr-watch] could not resolve required checks: ${describeUnresolved(result)}`,
   );
   return 1;
 }
@@ -476,16 +503,23 @@ async function settleGreenWatch({
 }
 
 /** Poll cap and resume budget exhausted, none red: hand off, exit 2. */
-function reportStillRunning({ result, envelope, logger, print }) {
+function reportStillRunning({
+  result,
+  envelope,
+  prNumber,
+  storyId,
+  logger,
+  print,
+}) {
   print(JSON.stringify(envelope));
   const stillPending = Object.entries(result.outcomes)
     .filter(([, v]) => v === 'still-running')
     .map(([k]) => k)
     .join(', ');
   logger.warn?.(
-    `[pr-watch] required check(s) still running after ${result.polls} polls + ${result.resumesApplied} resumes: ${stillPending}. Keep polling natively:`,
+    `[pr-watch] required check(s) still running after ${result.polls} polls + ${result.resumesApplied} resumes: ${stillPending}. Keep polling:`,
   );
-  logger.warn?.('[pr-watch]   gh pr checks <pr> --watch');
+  logger.warn?.(`[pr-watch]   ${pollCommand({ prNumber, storyId })}`);
   return STILL_RUNNING_EXIT_CODE;
 }
 
@@ -562,7 +596,7 @@ async function settleRedWatch({
 
 /**
  * Run the watch and resolve to the exit code: 0 green (guard cleared);
- * 1 red, forbidden same-SHA re-run, or unreadable PR; 2 slow-but-not-red
+ * 1 red, forbidden same-SHA re-run, or unreadable checks or PR; 2 slow-but-not-red
  * (still running, unreconcilable green, or no context attached in the window).
  *
  * @param {(line: string) => void} [opts.print]
@@ -651,6 +685,7 @@ export async function runPrWatch({
     stillRunning: result.stillRunning,
     ...(result.attachRetries ? { attachRetries: result.attachRetries } : {}),
     ...(result.error ? { error: result.error } : {}),
+    ...(result.readFault ? { readFault: result.readFault } : {}),
   };
 
   if (result.requiredChecksEmpty || result.error) {
@@ -658,6 +693,7 @@ export async function runPrWatch({
       result,
       envelope,
       prNumber,
+      storyId,
       knobs,
       logger,
       print,
@@ -685,7 +721,14 @@ export async function runPrWatch({
   }
 
   if (result.stillRunning) {
-    return reportStillRunning({ result, envelope, logger, print });
+    return reportStillRunning({
+      result,
+      envelope,
+      prNumber,
+      storyId,
+      logger,
+      print,
+    });
   }
 
   return await settleRedWatch({
@@ -716,6 +759,16 @@ function safeResolveConfig(logger) {
   }
 }
 
+/**
+ * `gh api` reads the checkout's repo unless `GH_REPO` names one; without it the
+ * guard's REST calls would act on the same-numbered PR of the wrong repo.
+ */
+async function targetRepoOverRest(repo) {
+  if (repo && (await defaultGh.prTransport()) === 'rest') {
+    process.env.GH_REPO = repo;
+  }
+}
+
 async function main() {
   const { values } = parseArgs({
     options: {
@@ -730,6 +783,7 @@ async function main() {
     },
     strict: false,
   });
+  await targetRepoOverRest(values.repo);
   return runPrWatch({
     prNumber: Number.parseInt(values.pr ?? '', 10),
     repo: values.repo ?? null,
