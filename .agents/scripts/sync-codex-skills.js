@@ -3,7 +3,7 @@
 /**
  * Project the workflow set into Codex skills under `.agents/skills/workflows/`.
  * `sync-claude-commands.js` runs the same projection after the Claude one, so
- * `mandrel sync-commands` and `npm run sync:commands` cover both hosts; this
+ * `mandrel sync` and `npm run sync:commands` cover both hosts; this
  * entry point refreshes the Codex half alone.
  */
 

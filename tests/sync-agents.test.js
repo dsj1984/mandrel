@@ -86,7 +86,10 @@ describe('agents-projection — injectable module', () => {
     fs.writeFileSync(path.join(payloadSrc, 'story-worker.md'), ROLE('inherit'));
     fs.writeFileSync(path.join(localSrc, 'story-worker.md'), ROLE('opus'));
     fs.writeFileSync(path.join(localSrc, 'mine.md'), ROLE('inherit'));
-    fs.writeFileSync(path.join(destDir, 'gone.md'), '# orphan\n');
+    fs.writeFileSync(
+      path.join(destDir, 'gone.md'),
+      '<!-- AUTO-GENERATED — do not edit. -->\n',
+    );
     const warnings = [];
 
     const result = syncClaudeAgents({
