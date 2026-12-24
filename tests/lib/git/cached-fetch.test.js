@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   cachedGitFetch,
-  cachedGitFetchSync,
   FetchCache,
 } from '../../../.agents/scripts/lib/git/cached-fetch.js';
 
@@ -90,60 +89,5 @@ test('cachedGitFetch: non-zero fetch does NOT populate the cache', async () => {
   };
   await cachedGitFetch('/repo', 'origin', { cache, fetchFn });
   await cachedGitFetch('/repo', 'origin', { cache, fetchFn });
-  assert.equal(calls, 2);
-});
-
-test('cachedGitFetchSync: shared cache with the async wrapper', async () => {
-  // The MI projection fetch should be a no-op when story-init has already
-  // fetched the same ref inside the window.
-  const cache = new FetchCache({ now: () => 0 });
-  let asyncCalls = 0;
-  let syncCalls = 0;
-  const fetchFn = async () => {
-    asyncCalls += 1;
-    return { status: 0, stdout: '', stderr: '', attempts: 1 };
-  };
-  const gitSpawn = () => {
-    syncCalls += 1;
-    return { status: 0, stdout: '', stderr: '' };
-  };
-  await cachedGitFetch('/repo', 'epic/42', { cache, fetchFn });
-  const out = cachedGitFetchSync('/repo', 'epic/42', { gitSpawn, cache });
-  assert.equal(asyncCalls, 1);
-  assert.equal(syncCalls, 0);
-  assert.equal(out.cached, true);
-});
-
-test('cachedGitFetchSync: invokes gitSpawn when no cache hit', () => {
-  const cache = new FetchCache({ now: () => 0 });
-  const captured = [];
-  const gitSpawn = (cwd, ...args) => {
-    captured.push({ cwd, args });
-    return { status: 0, stdout: '', stderr: '' };
-  };
-  const out = cachedGitFetchSync('/repo', 'epic/42', { gitSpawn, cache });
-  assert.equal(captured.length, 1);
-  assert.equal(captured[0].cwd, '/repo');
-  assert.deepEqual(captured[0].args, ['fetch', 'origin', 'epic/42']);
-  assert.equal(out.cached, false);
-  assert.equal(out.status, 0);
-});
-
-test('cachedGitFetchSync: requires gitSpawn injection', () => {
-  assert.throws(
-    () => cachedGitFetchSync('/repo', 'epic/42', {}),
-    /opts\.gitSpawn is required/,
-  );
-});
-
-test('cachedGitFetchSync: non-zero status does not populate cache', () => {
-  const cache = new FetchCache({ now: () => 0 });
-  let calls = 0;
-  const gitSpawn = () => {
-    calls += 1;
-    return { status: 128, stdout: '', stderr: 'fatal' };
-  };
-  cachedGitFetchSync('/repo', 'epic/42', { gitSpawn, cache });
-  cachedGitFetchSync('/repo', 'epic/42', { gitSpawn, cache });
   assert.equal(calls, 2);
 });

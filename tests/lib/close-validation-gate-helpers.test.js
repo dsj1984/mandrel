@@ -219,7 +219,6 @@ describe('the close `test` gate is bounded (Story #5377)', () => {
         seen.push(opts);
         return { status: 0 };
       },
-      runProjections: async () => {},
     });
     const test = seen.find((o) => o.gateName === 'test');
     const lint = seen.find((o) => o.gateName === 'lint');
@@ -259,7 +258,6 @@ describe('the close `test` gate is bounded (Story #5377)', () => {
         seen.push(opts);
         return { status: 0 };
       },
-      runProjections: async () => {},
     });
     assert.equal(seen[0].timeoutMs, 1_800_000);
     assert.equal(

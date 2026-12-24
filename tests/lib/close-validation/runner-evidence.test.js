@@ -7,10 +7,12 @@
  */
 
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { afterEach, describe, it } from 'node:test';
 import { runEvidenceGate } from '../../../.agents/scripts/evidence-gate.js';
 import { runCloseValidation } from '../../../.agents/scripts/lib/close-validation/runner.js';
 import { closeTestGate } from '../../../.agents/scripts/lib/close-validation/skip-branch-test.js';
+import { __setGitRunners } from '../../../.agents/scripts/lib/git-utils.js';
 import { hashCommandConfig } from '../../../.agents/scripts/lib/validation-evidence.js';
 
 const TREE = `tree:${'a'.repeat(40)}`;
@@ -370,4 +372,66 @@ describe('the skip-branch scoped deposit credits close at the same HEAD (Story #
       'close must not spawn a suite the deposit credited',
     );
   });
+});
+
+describe('the HEAD sha the evidence is keyed on', () => {
+  afterEach(() => __setGitRunners(execFileSync, spawnSync));
+
+  /** One close gate over the default HEAD reader, with git's answer faked. */
+  async function closeOver(gitAnswer) {
+    const seen = { git: [], probed: [], recorded: [], spawns: 0 };
+    __setGitRunners(execFileSync, (_cmd, args, { cwd }) => {
+      seen.git.push({ cwd, args });
+      return gitAnswer();
+    });
+    const result = await runCloseValidation({
+      cwd: '/repo',
+      worktreePath: '/worktree',
+      gates: [{ name: 'lint', cmd: 'npm', args: ['run', 'lint'] }],
+      storyId: 1,
+      standalone: true,
+      runner: async () => {
+        seen.spawns += 1;
+        return { status: 0 };
+      },
+      getTreeFingerprint: () => TREE,
+      shouldSkip: (input) => {
+        seen.probed.push(input.currentSha);
+        return { skip: false };
+      },
+      recordPass: (record) => seen.recorded.push(record.sha),
+    });
+    assert.equal(result.ok, true);
+    return seen;
+  }
+
+  it("is the worktree's trimmed `git rev-parse HEAD`", async () => {
+    const seen = await closeOver(() => ({ status: 0, stdout: 'abc1234\n' }));
+    assert.deepEqual(seen.git, [
+      { cwd: '/worktree', args: ['rev-parse', 'HEAD'] },
+    ]);
+    assert.deepEqual(seen.probed, ['abc1234']);
+    assert.deepEqual(seen.recorded, ['abc1234']);
+  });
+
+  for (const [name, gitAnswer] of [
+    ['git exits non-zero', () => ({ status: 128, stdout: 'abc1234' })],
+    ['stdout is empty', () => ({ status: 0, stdout: '' })],
+    ['stdout is whitespace', () => ({ status: 0, stdout: '   \n' })],
+    ['stdout is undefined', () => ({ status: 0, stdout: undefined })],
+    [
+      'the spawn throws',
+      () => {
+        throw new Error('spawn ENOENT');
+      },
+    ],
+  ]) {
+    it(`runs the gate without touching the store when ${name}`, async () => {
+      const { spawns, probed, recorded } = await closeOver(gitAnswer);
+      assert.deepEqual(
+        { spawns, probed, recorded },
+        { spawns: 1, probed: [], recorded: [] },
+      );
+    });
+  }
 });

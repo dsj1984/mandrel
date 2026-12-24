@@ -102,7 +102,6 @@ const ALLOWLIST = new Set([
   '.agents/scripts/lib/bootstrap/project-bootstrap.js',
   '.agents/scripts/lib/bootstrap/prompt.js',
   '.agents/scripts/lib/bootstrap/quality-bootstrap.js',
-  '.agents/scripts/lib/checks/state.js',
   '.agents/scripts/lib/close-validation/process.js',
   '.agents/scripts/lib/feedback-loop/graduator-gh.js',
   '.agents/scripts/lib/format-generated-json.js',
@@ -166,10 +165,6 @@ const RAW_CAPTURE_SITES = {
   '.agents/scripts/lib/bootstrap/quality-bootstrap.js': {
     reason: SEAM_REASON,
     sites: { 'spawnSync (seam)': 1 },
-  },
-  '.agents/scripts/lib/checks/state.js': {
-    reason: GIT_PROBE_REASON,
-    sites: { spawnSync: 1 },
   },
   '.agents/scripts/lib/baselines/duplication-scan-fork.js': {
     reason:

@@ -74,7 +74,7 @@
           ]
         },
         "maintainability": {
-          "floors": { "*": { "min": 81.546 } },
+          "floors": { "*": { "min": 82.857 } },
           "targetDirs": [".agents/scripts", "bin", "lib", "scripts"],
           "tolerance": { "kind": "absolute", "value": 0.5 },
           "ignoreGlobs": [

@@ -135,9 +135,6 @@ export async function runCloseValidationPhase({
       // Anchors the evidence cache on the Story id, so a re-close at an
       // unchanged HEAD skips already-passed gates.
       standalone: true,
-      // Needed for the advisory baseline projections; absent, they're skipped.
-      baseBranch,
-      storyBranch,
       config,
     },
   });

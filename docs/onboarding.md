@@ -197,8 +197,8 @@ It is idempotent, and a no-op in a project with no hooks configured.
 `npm run test:profile` runs the full suite with the TAP reporter, writes
 `temp/test-profile.tap` (raw machine output) and `temp/test-profile.summary.txt`
 (human-readable top-20 slow tests and suites). Both paths are gitignored under
-`temp/`. The command skips npm-test preflight (`SKIP_PREFLIGHT=1`) so timings
-reflect the test runner; export `SKIP_PREFLIGHT=0` to include preflight.
+`temp/`. The command starts `node --test` directly, so no tier preflight runs
+and the timings reflect the test runner alone.
 
 Read the summary file to spot regressions: **suite** rows are parent `describe`
 blocks (often whole files), **test** rows are leaf cases. Compare reports from

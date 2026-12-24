@@ -3052,7 +3052,6 @@ describe('story-handoff — close-identity deposits and post-capture scoring (St
       getHeadSha: () => SEATED_HEAD,
       getTreeFingerprint: () => null,
       runner: () => assert.fail('close must not re-run a carried gate'),
-      runProjections: async () => {},
     });
     assert.deepEqual(
       close.skipped.map((x) => [x.gate.name, x.reason]),
@@ -5216,7 +5215,6 @@ describe('story-handoff — the re-score overlaps preflight under admitted lanes
       getTreeFingerprint: () => null,
       runner: (cmd, args) =>
         assert.fail(`close re-ran ${cmd} ${args.join(' ')}`),
-      runProjections: async () => {},
     });
     return close.skipped.map((x) => [x.gate.name, x.reason]);
   };

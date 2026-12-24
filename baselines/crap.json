@@ -504,20 +504,6 @@
       "runDeliverRunBeat": 8,
       "writeLedger": 1
     },
-    ".agents/scripts/diagnose.js": {
-      "<anon renderTable/findings.map(f)#0>": 1,
-      "<anon renderTable/formatRow(cells)#0/cells.map(c,i)#0>": 1,
-      "<anon renderTable/formatRow(cells)#0>": 1,
-      "<anon renderTable/headers.map(h,i)#0/rows.map(r)#0>": 1,
-      "<anon renderTable/headers.map(h,i)#0>": 1,
-      "<anon renderTable/widths.map(w)#0>": 1,
-      "<anon runDiagnose/findings.some(f)#0>": 1,
-      "main": 12,
-      "parseArgs": 9.009402069035563,
-      "renderTable": 2,
-      "runDiagnose": 5,
-      "validateDiagnoseArgs": 4
-    },
     ".agents/scripts/dispatch.js": {
       "<anon decideLaunch(ctx,input)#0>": 1,
       "<anon gatherVerdictInput/environments.some(e)#0>": 1,
@@ -2533,62 +2519,6 @@
       "stagedFilesAgainst": 5,
       "trimmedName": 2
     },
-    ".agents/scripts/lib/checks/index.js": {
-      "<anon getCheck/registry.find(c)#0>": 1,
-      "<anon runChecks/checks.filter(c)#0>": 2,
-      "<anon runChecks/filtered.map(check)#0>": 1,
-      "clearRegistryCache": 1,
-      "getCheck": 1,
-      "isValidCheck": 12.99514091350826,
-      "loadRegistry": 6.395061728395062,
-      "runChecks": 10
-    },
-    ".agents/scripts/lib/checks/loop-health.js": {
-      "<anon detectLoopHealth/unfiledProposals.map(title)#0>": 1,
-      "<anon findSignalStreams/isFile(p)#0>": 1,
-      "<anon sampleStreamInvalidCount/map(l)#0>": 1,
-      "<anon scanRetroMirror/flush()#0>": 3,
-      "detectLoopHealth": 6,
-      "findSignalStreams": 4,
-      "resolveEpicTempTree": 6.009667349199423,
-      "sampleStreamInvalidCount": 2,
-      "scanRetroMirror": 9
-    },
-    ".agents/scripts/lib/checks/state.js": {
-      "<anon coreBare(cwd,git)#0>": 1,
-      "<anon headRef(cwd,git)#0>": 1,
-      "<anon localBranches(cwd,git)#0>": 1,
-      "<anon parseBranchList/map(s)#0>": 1,
-      "assembleState": 5,
-      "clearStateCache": 1,
-      "defaultEnvProbe": 2,
-      "defaultFsProbe": 1,
-      "defaultGitProbe": 3,
-      "getScopeKeys": 1,
-      "parseBranchList": 3,
-      "probeCoreBare": 2,
-      "probeEnv": 2,
-      "probeFs": 5,
-      "probeGit": 3,
-      "probeHeadRef": 2,
-      "probeLocalBranches": 1
-    },
-    ".agents/scripts/lib/checks/story-init-not-backgrounded.js": {
-      "<anon offences.map(o)#0>": 1,
-      "scanFile": 8,
-      "walkSources": 7
-    },
-    ".agents/scripts/lib/checks/subagent-agent-tool-required.js": {
-      "<anon listWorkflowFiles/entries.filter(e)#0>": 2,
-      "<anon listWorkflowFiles/map(e)#0>": 1,
-      "<anon offences.map(o)#0>": 1.0001006200711886,
-      "findAgentToolDeclaration": 11.28347168570724,
-      "isSubAgentWorkflow": 1,
-      "listWorkflowFiles": 1,
-      "parseDeclaredDepth": 3,
-      "resolveCeiling": 3,
-      "splitFrontmatter": 4
-    },
     ".agents/scripts/lib/child-detached.js": {
       "<anon detachChild/Promise(resolve,reject)#0/child.once:error(err)#0>": 1,
       "<anon detachChild/Promise(resolve,reject)#0/child.once:spawn()#0>": 1,
@@ -2899,50 +2829,6 @@
       "spawnGate": 1.000512,
       "spawnGateChild": 1,
       "timedOutStatus": 1
-    },
-    ".agents/scripts/lib/close-validation/projections/advisories.js": {
-      "<anon runProjectionAdvisories/run()#0>": 1,
-      "<anon runProjectionAdvisories/run()#1>": 1,
-      "isEnabled": 1,
-      "resolveBaselinePath": 4,
-      "runOne": 4,
-      "runProjectionAdvisories": 3.000250438266967
-    },
-    ".agents/scripts/lib/close-validation/projections/crap.js": {
-      "<anon createCrapScorer/(files)#0>": 7.175925925925925,
-      "<anon diffScorableFiles/files.filter(f)#0>": 1,
-      "<anon loadCrapBaselineRows/rows.map(row)#0>": 2,
-      "<anon projectCrapBreaches/skip(reason,detail)#0>": 2,
-      "behindDetail": 1,
-      "createCrapScorer": 1.1984953703703702,
-      "diffScorableFiles": 1,
-      "formatBreach": 2,
-      "formatCrapProjection": 4,
-      "inputsSkip": 2,
-      "loadCrapBaselineRows": 6,
-      "normaliseSkipReason": 2,
-      "projectCrapBreaches": 11,
-      "refreshBaseRef": 4,
-      "semanticsMismatch": 5
-    },
-    ".agents/scripts/lib/close-validation/projections/head-sha.js": {
-      "defaultGetHeadSha": 2,
-      "parseHeadSha": 3
-    },
-    ".agents/scripts/lib/close-validation/projections/inputs.js": {
-      "validateProjectionInputs": 8
-    },
-    ".agents/scripts/lib/close-validation/projections/maintainability.js": {
-      "bucketOf": 2,
-      "collectRegressions": 4,
-      "diffChangedFiles": 1.0046296296296295,
-      "formatMaintainabilityProjection": 4,
-      "normaliseSkipReason": 2,
-      "projectMaintainabilityRegressions": 4.03125,
-      "refreshEpicRef": 4,
-      "scoreFile": 5,
-      "scoreHeadSource": 2,
-      "toUnscorableEntry": 1
     },
     ".agents/scripts/lib/close-validation/runner.js": {
       "<anon runCloseValidation/dispatchGate(gate,signal,configHash)#0/skipIfSatisfied()#0>": 2,
@@ -9303,20 +9189,6 @@
     },
     ".agents/scripts/lib/path-security.js": {
       "assertPathContainment": 5
-    },
-    ".agents/scripts/lib/preflight-runner.js": {
-      "<anon error(msg)#0>": 1,
-      "<anon info(msg)#0>": 1,
-      "<anon pick/(msg)#0>": 1.0046296296296295,
-      "<anon pick/(msg)#1>": 1.0046296296296295,
-      "<anon runPreflight/findings.filter(f)#0>": 1.0054956238550783,
-      "<anon runPreflight/findings.filter(f)#1>": 1.0054956238550783,
-      "<anon warn(msg)#0>": 1,
-      "logBlockers": 3.0236172044774285,
-      "logFixes": 2,
-      "logNonBlockers": 6,
-      "pick": 3.0416666666666665,
-      "runPreflight": 7.26928556889884
     },
     ".agents/scripts/lib/process-group.js": {
       "<anon startForwarding/detachForwarding()#0>": 1,

@@ -106,7 +106,7 @@ function skipVanishedDir(err) {
 
 /**
  * Recursively collect scorable source files, using the shared extension set
- * so the walk, coverage freshness and CRAP projection cannot drift apart.
+ * so the walk and coverage freshness cannot drift apart.
  *
  * @param {{ ignoreGlobs?: string[], cwd?: string }} [opts]
  */

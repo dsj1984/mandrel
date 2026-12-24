@@ -135,10 +135,6 @@
       "mi": 83.252
     },
     {
-      "path": ".agents/scripts/diagnose.js",
-      "mi": 98.829
-    },
-    {
       "path": ".agents/scripts/dispatch.js",
       "mi": 91.076
     },
@@ -739,30 +735,6 @@
       "mi": 101.447
     },
     {
-      "path": ".agents/scripts/lib/checks/core-bare-clean.js",
-      "mi": 97.089
-    },
-    {
-      "path": ".agents/scripts/lib/checks/index.js",
-      "mi": 94.711
-    },
-    {
-      "path": ".agents/scripts/lib/checks/loop-health.js",
-      "mi": 84.905
-    },
-    {
-      "path": ".agents/scripts/lib/checks/state.js",
-      "mi": 105.21
-    },
-    {
-      "path": ".agents/scripts/lib/checks/story-init-not-backgrounded.js",
-      "mi": 81.546
-    },
-    {
-      "path": ".agents/scripts/lib/checks/subagent-agent-tool-required.js",
-      "mi": 92.389
-    },
-    {
       "path": ".agents/scripts/lib/child-detached.js",
       "mi": 113.33
     },
@@ -833,26 +805,6 @@
     {
       "path": ".agents/scripts/lib/close-validation/process.js",
       "mi": 113.101
-    },
-    {
-      "path": ".agents/scripts/lib/close-validation/projections/advisories.js",
-      "mi": 98.797
-    },
-    {
-      "path": ".agents/scripts/lib/close-validation/projections/crap.js",
-      "mi": 97.303
-    },
-    {
-      "path": ".agents/scripts/lib/close-validation/projections/head-sha.js",
-      "mi": 121.809
-    },
-    {
-      "path": ".agents/scripts/lib/close-validation/projections/inputs.js",
-      "mi": 91.412
-    },
-    {
-      "path": ".agents/scripts/lib/close-validation/projections/maintainability.js",
-      "mi": 94.768
     },
     {
       "path": ".agents/scripts/lib/close-validation/runner.js",
@@ -2591,10 +2543,6 @@
       "mi": 116.813
     },
     {
-      "path": ".agents/scripts/lib/preflight-runner.js",
-      "mi": 106.958
-    },
-    {
       "path": ".agents/scripts/lib/process-group.js",
       "mi": 110.407
     },
@@ -3233,10 +3181,6 @@
     {
       "path": ".agents/scripts/sync-codex-skills.js",
       "mi": 118.919
-    },
-    {
-      "path": ".agents/scripts/test-wrapper.js",
-      "mi": 115.673
     },
     {
       "path": ".agents/scripts/update-bundle-size-baseline.js",

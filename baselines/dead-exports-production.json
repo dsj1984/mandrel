@@ -368,42 +368,6 @@
       "symbol": "getStagedFiles"
     },
     {
-      "file": ".agents/scripts/lib/checks/core-bare-clean.js",
-      "symbol": "*"
-    },
-    {
-      "file": ".agents/scripts/lib/checks/index.js",
-      "symbol": "clearRegistryCache"
-    },
-    {
-      "file": ".agents/scripts/lib/checks/index.js",
-      "symbol": "getCheck"
-    },
-    {
-      "file": ".agents/scripts/lib/checks/index.js",
-      "symbol": "loadRegistry"
-    },
-    {
-      "file": ".agents/scripts/lib/checks/loop-health.js",
-      "symbol": "*"
-    },
-    {
-      "file": ".agents/scripts/lib/checks/state.js",
-      "symbol": "clearStateCache"
-    },
-    {
-      "file": ".agents/scripts/lib/checks/state.js",
-      "symbol": "getScopeKeys"
-    },
-    {
-      "file": ".agents/scripts/lib/checks/story-init-not-backgrounded.js",
-      "symbol": "*"
-    },
-    {
-      "file": ".agents/scripts/lib/checks/subagent-agent-tool-required.js",
-      "symbol": "*"
-    },
-    {
       "file": ".agents/scripts/lib/cli-usage.js",
       "symbol": "formatUsage"
     },
@@ -430,18 +394,6 @@
     {
       "file": ".agents/scripts/lib/close-validation/process.js",
       "symbol": "gateExitCode"
-    },
-    {
-      "file": ".agents/scripts/lib/close-validation/projections/crap.js",
-      "symbol": "DEFAULT_CRAP_TOLERANCE"
-    },
-    {
-      "file": ".agents/scripts/lib/close-validation/projections/crap.js",
-      "symbol": "DEFAULT_NEW_METHOD_CEILING"
-    },
-    {
-      "file": ".agents/scripts/lib/close-validation/projections/maintainability.js",
-      "symbol": "DEFAULT_MI_TOLERANCE"
     },
     {
       "file": ".agents/scripts/lib/config-resolver.js",

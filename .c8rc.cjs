@@ -77,8 +77,6 @@ module.exports = {
     // Test-tier driver: spawns `node --test`; the tier logic it delegates
     // to lives in `lib/test-tiers.js` and is unit-tested there.
     '.agents/scripts/run-tests.js',
-    // Test harness wrapper — spawns the runner, no logic of its own.
-    '.agents/scripts/test-wrapper.js',
 
     // --- lib/* carve-outs: data-as-code and process glue ----
     // Data-as-code JSON Schema literals — no branches to cover.

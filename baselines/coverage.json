@@ -177,12 +177,6 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/diagnose.js",
-      "lines": 91.94,
-      "branches": 82.5,
-      "functions": 71.43
-    },
-    {
       "path": ".agents/scripts/dispatch.js",
       "lines": 100,
       "branches": 95.5,
@@ -1083,42 +1077,6 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/lib/checks/core-bare-clean.js",
-      "lines": 100,
-      "branches": 80,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/checks/index.js",
-      "lines": 93.97,
-      "branches": 71.15,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/checks/loop-health.js",
-      "lines": 99.36,
-      "branches": 81.82,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/checks/state.js",
-      "lines": 100,
-      "branches": 96.77,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/checks/story-init-not-backgrounded.js",
-      "lines": 100,
-      "branches": 97.73,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/checks/subagent-agent-tool-required.js",
-      "lines": 94.92,
-      "branches": 81.4,
-      "functions": 100
-    },
-    {
       "path": ".agents/scripts/lib/child-detached.js",
       "lines": 100,
       "branches": 88.89,
@@ -1225,36 +1183,6 @@
       "lines": 93.81,
       "branches": 92.86,
       "functions": 87.5
-    },
-    {
-      "path": ".agents/scripts/lib/close-validation/projections/advisories.js",
-      "lines": 98.74,
-      "branches": 80,
-      "functions": 85.71
-    },
-    {
-      "path": ".agents/scripts/lib/close-validation/projections/crap.js",
-      "lines": 89.96,
-      "branches": 85.94,
-      "functions": 91.67
-    },
-    {
-      "path": ".agents/scripts/lib/close-validation/projections/head-sha.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/close-validation/projections/inputs.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/close-validation/projections/maintainability.js",
-      "lines": 96.48,
-      "branches": 81.82,
-      "functions": 100
     },
     {
       "path": ".agents/scripts/lib/close-validation/runner.js",
@@ -3907,12 +3835,6 @@
       "lines": 100,
       "branches": 100,
       "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/preflight-runner.js",
-      "lines": 80.74,
-      "branches": 53.33,
-      "functions": 37.5
     },
     {
       "path": ".agents/scripts/lib/process-group.js",

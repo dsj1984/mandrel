@@ -113,7 +113,6 @@ async function runTail({ status, deferOnOverBudget }) {
     getTreeFingerprint: () => 'tree',
     shouldSkip: () => ({ skip: false }),
     recordPass: (record) => recorded.push(record.gateName),
-    runProjections: async () => ({}),
   });
   return { validation, spawned, recorded, lines };
 }
@@ -186,7 +185,6 @@ describe('runCloseValidation — a `test` gate exit 76 (Story #5961)', () => {
       getTreeFingerprint: () => 'tree',
       shouldSkip: () => ({ skip: false }),
       recordPass: (record) => recorded.push(record.gateName),
-      runProjections: async () => ({}),
     });
     return { validation, lines, recorded };
   }
@@ -397,7 +395,6 @@ describe('suiteOfRecord: "ci" (Story #5955)', () => {
           spawned.push([cmd, ...args]);
           return { status: 0 };
         },
-        runProjections: async () => ({}),
       });
       assert.deepEqual(spawned, []);
       if (ciRatchetCheck) {
@@ -434,7 +431,6 @@ describe('suiteOfRecord: "ci" (Story #5955)', () => {
         spawned.push(args[0]);
         return { status: 0 };
       },
-      runProjections: async () => ({}),
     });
     return { validation, spawned };
   }
@@ -499,7 +495,6 @@ describe('ciDeferred after a conflict-free base merge (Story #6050)', () => {
       getTreeFingerprint: () => 'tree',
       shouldSkip: () => ({ skip: false }),
       recordPass: (record) => recorded.push(record.gateName),
-      runProjections: async () => ({}),
     });
     return { validation, spawned, recorded, lines };
   }

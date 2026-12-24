@@ -1,10 +1,8 @@
 /**
  * the scorable-source extension set is a single source of truth.
  *
- * Three surfaces select "the files the CRAP scanner scores" and used to carry
- * three different literals: the coverage-freshness check (`js|mjs` only), the
- * close-validation CRAP projection (no `.mts`/`.cts`), and the scanner's own
- * directory walk. A selector narrower than the scanner's walk makes the gate
+ * Several surfaces select "the files the CRAP scanner scores", among them the
+ * coverage-freshness check and the scanner's own directory walk. A selector narrower than the scanner's walk makes the gate
  * green while measuring nothing — that is the defect these tests pin shut.
  *
  * The agreement test below is deliberately behavioural: it exercises each
@@ -145,7 +143,8 @@ describe('the scorable-source selectors agree', () => {
    *
    * - the maintainability/CRAP directory walk (`scanDirectory`),
    * - the coverage-freshness digest filter (`computeContentDigest`),
-   * - the close-validation CRAP projection's changed-file filter.
+   * - the refresh scope predicate (`fileFilterFor`),
+   * - native review (`analyzeChangedFiles`).
    *
    * `scanDirectory` is imported lazily so this file's cheap cases do not pay
    * for the scoring engines' module graph.
@@ -197,38 +196,6 @@ describe('the scorable-source selectors agree', () => {
     );
   });
 
-  it('the close-validation CRAP projection filters to exactly the shared set', async () => {
-    const { projectCrapBreaches } = await import(
-      '../../.agents/scripts/lib/close-validation/projections/crap.js'
-    );
-    const all = [...EXPECTED, ...NOT_SCORABLE].map(sampleFor);
-    let scored = null;
-    await projectCrapBreaches({
-      cwd: '/repo',
-      baseBranch: 'main',
-      storyBranch: 'story-1',
-      baselinePath: '/repo/baselines/crap.json',
-      git: {
-        gitSpawn: (_cwd, ...args) => ({
-          status: 0,
-          stdout: args[0] === 'diff' ? all.join('\n') : '',
-          stderr: '',
-        }),
-      },
-      loadBaseline: () => [
-        { file: 'src/sample.js', method: 'wide', startLine: 10, crap: 12 },
-      ],
-      scoreFiles: (files) => {
-        scored = files;
-        return [];
-      },
-    });
-    assert.deepEqual(
-      (scored ?? []).map((f) => path.extname(f)).sort(),
-      [...EXPECTED].sort(),
-    );
-  });
-
   it('the refresh scope predicate accepts exactly the shared set for every scored kind', async () => {
     const { fileFilterFor } = await import(
       '../../.agents/scripts/lib/baselines/refresh-service.js'
@@ -239,44 +206,6 @@ describe('the scorable-source selectors agree', () => {
       );
       assert.deepEqual(accepted, EXPECTED, kind);
     }
-  });
-
-  it('the close-validation MI projection scores exactly the shared set (AC-3)', async () => {
-    const { projectMaintainabilityRegressions } = await import(
-      '../../.agents/scripts/lib/close-validation/projections/maintainability.js'
-    );
-    const all = [...EXPECTED, ...NOT_SCORABLE].map(sampleFor);
-    const scored = [];
-    const result = projectMaintainabilityRegressions({
-      cwd: '/repo',
-      baseBranch: 'main',
-      storyBranch: 'story-1',
-      baselinePath: '/repo/baselines/maintainability.json',
-      git: {
-        gitSpawn: (_cwd, ...args) => {
-          if (args[0] === 'diff') {
-            return { status: 0, stdout: all.join('\n'), stderr: '' };
-          }
-          if (args[0] === 'show') {
-            return { status: 0, stdout: args[1], stderr: '' };
-          }
-          return { status: 0, stdout: '', stderr: '' };
-        },
-      },
-      loadBaseline: () => Object.fromEntries(all.map((f) => [f, 90])),
-      scoreSource: (source) => {
-        scored.push(source.slice('story-1:'.length));
-        return 10;
-      },
-    });
-    assert.deepEqual(
-      scored.map((f) => path.extname(f)).sort(),
-      [...EXPECTED].sort(),
-    );
-    assert.ok(
-      result.regressions.some((r) => r.file === 'src/sample.tsx'),
-      'a .tsx regression is projected',
-    );
   });
 
   it('native review scores exactly the shared set (AC-3)', async () => {

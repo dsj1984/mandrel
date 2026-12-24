@@ -151,7 +151,7 @@ injects for a consumer whose declared gate omits the `'*'` component key; the
 | Coverage — `lines` | ≥ 90 % | ≥ 97.7 % |
 | Coverage — `branches` | ≥ 85 % | ≥ 90 % |
 | Coverage — `functions` | ≥ 90 % | ≥ 93.5 % |
-| Maintainability — `min` | ≥ 70 | ≥ 81.546 |
+| Maintainability — `min` | ≥ 70 | ≥ 82.857 |
 | CRAP — `max` | ≤ 30 | — |
 | CRAP — `p95` | ≤ 20 | — |
 | CRAP — `methodsAbove20` | ≤ 50 | ≤ 0 |
@@ -703,33 +703,9 @@ baseline.
 ## Keeping a baseline fresh (Story #4776)
 
 Populating a baseline correctly is only half the loop. The other half is
-keeping it correct as the tree grows, and that half has two distinct holes —
-one at close time, one over the long run. Both are **advisory**:
-`check-baselines` already fails closed on a real regression, and duplicating
-that would double-gate the same defect.
-
-### Pre-merge projections — the refresh nudge at close time
-
-Close-validation projects, after its gates pass, which committed baseline rows
-the post-merge tree would breach, and names the exact remedy while the operator
-still has the branch in hand:
-
-- `lib/close-validation/projections/maintainability.js` — per-file MI.
-- `lib/close-validation/projections/crap.js` — per-method CRAP, against each
-  method's baseline row or, for methods with no row, `newMethodCeiling`.
-
-Both are wired through `projections/advisories.js`, which
-`close-validation/runner.js` calls once. Each self-skips — logging the reason,
-never erroring — when its gate is disabled, when no baseline exists, when the
-diff has no scorable files, or when the CRAP scorer finds no coverage
-artifact. A projected breach never changes the close verdict.
-
-> The maintainability projection shipped in v1 fully written and fully
-> unit-tested, and the v2 Epic-tier collapse removed its only caller. It sat
-> importable-but-unimported for the whole of v2, so its advisory never fired
-> once. `tests/lib/close-validation/runner-projections.test.js` now walks the
-> import graph and fails if **any** module under `projections/` is reachable
-> from nothing in production — the orphaning itself is the regression.
+keeping it correct as the tree grows: `check-baselines` fails closed on a real
+regression, and the tools below keep the committed rows describing the tree it
+judges.
 
 ### Close-time write-backs for the by-hand baselines (Story #5626)
 

@@ -434,9 +434,6 @@ by `node .agents/scripts/story-handoff.js --help`.
 - **Close stays authoritative.** Its `quality-preview-crap` gate scores a
   fresh capture after `coverage-capture`; a preflight pass never skips it,
   and close does not run the standalone ratchets — CI stays their backstop.
-- **Ad-hoc read of the checks registry.** `node .agents/scripts/diagnose.js
-  --scope all` runs the `lib/checks/` registry read-only and prints its
-  findings, outside any run.
 
 ## Credited run (situational) {#credited-run}
 
