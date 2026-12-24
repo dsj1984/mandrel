@@ -6,9 +6,9 @@
 import fs from 'node:fs';
 import { glob } from 'node:fs/promises';
 import path from 'node:path';
-import process from 'node:process';
-import { SEVERITY_RANK } from '../findings/severity.js';
+import { SEVERITY_RANK, tallyBySeverity } from '../findings/severity.js';
 import { Logger } from '../Logger.js';
+import { customLensWarnings } from './audit-lenses.js';
 import {
   answerFindings,
   classifyGroups,
@@ -17,16 +17,12 @@ import {
 import { withFingerprints } from './finding-adapter.js';
 import { groupFindings } from './group-findings.js';
 import { loadIssuesFile } from './issues-file.js';
-import { parseAuditReports } from './parse-audit-md.js';
 import { loadProviderOrNull } from './provider-adapter.js';
-import {
-  auditReportFailures,
-  customLensWarnings,
-  tallyBySeverity,
-} from './report-cross-check.js';
+import { findingsOfReport, readReport } from './read-report.js';
 
-export const DEFAULT_GLOB = 'temp/audits/audit-results/audit-*-results.md';
-const FAN_OUT_REPORT = 'audit-fan-out-results.md';
+export const DEFAULT_GLOB =
+  'temp/audits/audit-results/audit-*-results.{json,md}';
+const IGNORED_REPORT = /^audit-fan-out-results\.(?:json|md)$/;
 
 /** The rank of a severity floor; no floor ranks below every level. */
 function floorRank(threshold) {
@@ -35,8 +31,8 @@ function floorRank(threshold) {
 }
 
 /**
- * Does `finding` clear the `threshold` floor? An unparsed severity ranks below
- * every real floor.
+ * Does `finding` clear the `threshold` floor? An unknown severity in a saved
+ * plan ranks below every real floor.
  *
  * @param {{ severity?: string }} finding
  * @param {string} [threshold] — a canonical level, `'all'`, or falsy for no floor.
@@ -46,20 +42,81 @@ export function meetsSeverity(finding, threshold) {
   return (SEVERITY_RANK[finding.severity] ?? -1) >= floorRank(threshold);
 }
 
-export async function collectReportPaths(pattern) {
-  const matches = [];
-  for await (const entry of glob(pattern)) {
-    if (path.basename(entry) === FAN_OUT_REPORT) continue;
-    matches.push(entry);
-  }
-  return matches.sort();
+/** A pattern for the views also finds a report whose view was never rendered. */
+function reportPatterns(pattern) {
+  if (!pattern.endsWith('-results.md')) return pattern;
+  return [pattern, pattern.replace(/\.md$/, '.json')];
 }
 
-function readReports(paths) {
-  return paths.map((p) => ({
-    sourceReport: p,
-    markdown: fs.readFileSync(p, 'utf8'),
-  }));
+/** A matched `.md` file is a rendered view: it stands for its JSON. */
+function reportOf(file) {
+  return file.replace(/\.md$/, '.json');
+}
+
+function isViewAlone(file) {
+  return file.endsWith('.md') && !fs.existsSync(reportOf(file));
+}
+
+/** One line without a stack: the message is the whole answer. */
+function markdownOnlyError(views) {
+  const error = new Error(
+    `${views.sort().join(', ')}: a markdown report with no JSON of the same name beside it holds no findings to read; re-run the lens.`,
+  );
+  error.stack = undefined;
+  return error;
+}
+
+/**
+ * The JSON reports `pattern` names, by themselves or through their views.
+ *
+ * @param {string} pattern
+ * @returns {Promise<string[]>} sorted, each report once.
+ * @throws {Error} naming every matched `.md` file with no JSON beside it.
+ */
+export async function collectReportPaths(pattern) {
+  const matched = await Array.fromAsync(glob(reportPatterns(pattern)));
+  const files = matched.filter((f) => !IGNORED_REPORT.test(path.basename(f)));
+  const views = files.filter(isViewAlone);
+  if (views.length > 0) throw markdownOnlyError(views);
+  return [...new Set(files.map(reportOf))].sort();
+}
+
+/**
+ * @param {string[]} reportPaths
+ * @returns {{ findings: Array<object>, failures: Array<{ sourceReport: string,
+ *   kind: 'invalid-report', problems: string[] }> }}
+ */
+function readReports(reportPaths) {
+  const findings = [];
+  const failures = [];
+  for (const sourceReport of reportPaths) {
+    const { report, problems } = readReport(sourceReport);
+    if (report) findings.push(...findingsOfReport(report, sourceReport));
+    else failures.push({ sourceReport, kind: 'invalid-report', problems });
+  }
+  return { findings, failures };
+}
+
+function invalidReportsMessage(failures) {
+  return [
+    `${failures.length} audit report(s) are invalid, so none of their findings were read:`,
+    ...failures.flatMap(({ sourceReport, problems }) => [
+      `  - ${sourceReport}`,
+      ...problems.map((problem) => `      ${problem}`),
+    ]),
+    'Re-run the lens, or fix the file and check it with `node .agents/scripts/audit-report.js <file>`.',
+  ].join('\n');
+}
+
+/**
+ * Warn about invalid reports, and throw under `failOnReportFailures`
+ * (`--auto`) BEFORE any GitHub request; `--scan` carries them on the plan.
+ */
+function surfaceFailures(failures, { failOnReportFailures, logger }) {
+  if (failures.length === 0) return;
+  const message = invalidReportsMessage(failures);
+  if (failOnReportFailures) throw new Error(`nothing was filed. ${message}`);
+  logger.warn(message);
 }
 
 /**
@@ -211,17 +268,16 @@ export function narrowPlan(plan, severity = plan.severityThreshold) {
   }
   const kept = findings.filter((f) => meetsSeverity(f, severity));
   const { summary, ...body } = groupAndClassify(kept);
-  // At an unchanged floor the saved counts stand: they include findings whose
-  // severity did not resolve, which a plan tallies but does not hold.
-  const counts =
-    floorRank(severity) === floorRank(saved)
-      ? {}
-      : { filtered: kept.length, tally: tallyBySeverity(kept) };
   return {
     ...plan,
     ...body,
     severityThreshold: severity ?? 'all',
-    summary: { ...plan.summary, ...counts, ...summary },
+    summary: {
+      ...plan.summary,
+      filtered: kept.length,
+      tally: tallyBySeverity(kept),
+      ...summary,
+    },
   };
 }
 
@@ -253,7 +309,6 @@ function emptyPlan(severity) {
  *   issuesFile?: string }} params
  * @param {{
  *   collectReportPathsImpl?: typeof collectReportPaths,
- *   readReportsImpl?: typeof readReports,
  *   loadProviderImpl?: typeof loadProviderOrNull,
  *   answerFindingsImpl?: typeof answerFindings,
  *   loadIssuesFileImpl?: typeof loadIssuesFile,
@@ -262,19 +317,11 @@ function emptyPlan(severity) {
  * @returns {Promise<object>} the plan envelope.
  */
 export async function buildPlan(
-  {
-    glob: pattern,
-    severity,
-    useProvider,
-    issuesFile,
-    allowMissingTally,
-    failOnReportFailures,
-  },
+  { glob: pattern, severity, useProvider, issuesFile, failOnReportFailures },
   deps = {},
 ) {
   const {
     collectReportPathsImpl = collectReportPaths,
-    readReportsImpl = readReports,
     loadProviderImpl = loadProviderOrNull,
     answerFindingsImpl = answerFindings,
     loadIssuesFileImpl = loadIssuesFile,
@@ -285,24 +332,20 @@ export async function buildPlan(
   const reportPaths = await collectReportPathsImpl(pattern ?? DEFAULT_GLOB);
   if (reportPaths.length === 0) return emptyPlan(severity);
 
-  const reports = readReportsImpl(reportPaths);
-  const allFindings = parseAuditReports(reports, { repoRoot: process.cwd() });
-  const reportFailures = auditReportFailures({
-    reports,
-    findings: allFindings,
-    allowMissingTally,
-    failOnReportFailures,
-    logger,
-  });
+  const { findings: allFindings, failures } = readReports(reportPaths);
+  surfaceFailures(failures, { failOnReportFailures, logger });
   const filtered = allFindings.filter((f) => meetsSeverity(f, severity));
-  // An unresolved severity is a report defect (tallied, never grouped).
-  const stamped = withFingerprints(filtered.filter((f) => Boolean(f.severity)));
   const dedup = await runDedupPhase(
-    { findings: stamped, corpusFindings: allFindings, useProvider, issues },
+    {
+      findings: withFingerprints(filtered),
+      corpusFindings: allFindings,
+      useProvider,
+      issues,
+    },
     { loadProviderImpl, answerFindingsImpl, logger },
   );
   const { summary, ...body } = groupAndClassify(dedup.findings);
-  for (const warning of customLensWarnings(reports)) logger.warn(warning);
+  for (const warning of customLensWarnings(reportPaths)) logger.warn(warning);
 
   return {
     generatedAt: new Date().toISOString(),
@@ -313,7 +356,7 @@ export async function buildPlan(
       totalFindings: allFindings.length,
       filtered: filtered.length,
       tally: tallyBySeverity(filtered),
-      reportFailures,
+      reportFailures: failures,
       ...dedup.summary,
       ...summary,
     },

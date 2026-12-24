@@ -1,0 +1,66 @@
+{
+  "lens": "policies",
+  "summary": "Two published commitments diverge from the implementation; one practice is undisclosed.\n\nThis audit checks consistency between published text and implementation, not legal adequacy, and is not legal advice.\n\nDirection split: text 0 / code 1 / undecided 2",
+  "findings": [
+    {
+      "title": "Erasure promised within 35 days while the purge job runs in dry-run",
+      "severity": "high",
+      "dimension": "Unbacked Promise",
+      "files": ["site/legal/privacy-policy.md", "src/jobs/purge.js"],
+      "location": "site/legal/privacy-policy.md:42",
+      "currentState": "The policy commits to confirmed erasure within 35 days; `src/jobs/purge.js` never deletes while `dryRun` is on.",
+      "recommendation": "Decide whether to change the code to honor the text (arm the purge job) or change the text to describe the code; this lens drafts no wording.",
+      "acceptance": "A recorded operator decision on the Direction, then either the purge job's live run or the revised policy sentence.",
+      "extra": {
+        "Policy": "`site/legal/privacy-policy.md` — \"We confirm erasure of your data within 35 days of your request.\"",
+        "Implementation": "`src/jobs/purge.js:14` — the purge job defaults to `dryRun: true`",
+        "Backing": "none",
+        "Direction": "undecided"
+      }
+    },
+    {
+      "title": "Shipping provider receives family data no policy discloses",
+      "severity": "medium",
+      "dimension": "Undisclosed Practice",
+      "files": ["site/legal/privacy-policy.md", "src/shipping/client.js"],
+      "location": "src/shipping/client.js:8",
+      "currentState": "The code sends personal data to a recipient the recipients list omits.",
+      "recommendation": "Decide whether to stop the transfer or disclose the recipient; this lens drafts no wording.",
+      "acceptance": "A recorded operator decision on the Direction.",
+      "extra": {
+        "Policy": "`site/legal/privacy-policy.md` — \"We share your data only with the payment processor.\"",
+        "Implementation": "`src/shipping/client.js:8` — posts name and address to the shipping provider",
+        "Backing": "none",
+        "Direction": "undecided"
+      }
+    },
+    {
+      "title": "Fee described as one-time here and annual in the terms",
+      "severity": "low",
+      "dimension": "Internal Inconsistency",
+      "files": ["site/legal/refund-policy.md"],
+      "location": "site/legal/refund-policy.md:9",
+      "currentState": "Two policies disagree on the fee cadence, and the code matches neither one consistently.",
+      "recommendation": "Decide which cadence is intended and align the other policy; this lens drafts no wording.",
+      "acceptance": "A recorded operator decision on the Direction.",
+      "extra": {
+        "Policy": "`site/legal/refund-policy.md` — \"The registration fee is a one-time charge.\"",
+        "Implementation": "`src/billing/fees.js:21` — charges the fee every season",
+        "Backing": "none",
+        "Direction": "code"
+      }
+    }
+  ],
+  "dropped": [
+    {
+      "title": "Privacy policy names a retired subprocessor",
+      "reason": "listed in the accepted divergences and not past its review date"
+    }
+  ],
+  "sections": [
+    {
+      "heading": "Claims Coverage",
+      "body": "| Policy | Claims extracted | Verified | Backed | Accepted | Findings |\n| --- | --- | --- | --- | --- | --- |\n| `site/legal/privacy-policy.md` | 12 | 9 | 1 | 0 | 2 |\n| `site/legal/refund-policy.md` | 4 | 3 | 0 | 0 | 1 |"
+    }
+  ]
+}

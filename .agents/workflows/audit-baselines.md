@@ -13,15 +13,15 @@ the loop that burns the measured debt **down** and tightens the floors behind
 it, so a repo can hold a floor it cleared years ago and never notice. This lens
 is that loop's read-only entry point. The shared lens machinery lives in
 [`helpers/audit-lens-core.md`](helpers/audit-lens-core.md). Write the report to
-`{{auditResultsDir}}/audit-baselines-results.md`. Dimension values:
-`Dead Instrument | Staleness | Hotspot Cluster | Trend Drift | Tightening Headroom`.
+`{{auditResultsDir}}/audit-baselines-results.json` and run
+`node .agents/scripts/audit-report.js` on it before you return.
 
 > **Value-free titles (mandatory).** A finding title MUST NOT embed a measured
-> number — write ``### `baselines/crap.json` — crap floor holds unused slack``,
-> not ``… — crap floor 13 vs measured 8``. Every re-run re-measures, so a title
+> number — write `crap floor holds unused slack`, not `crap floor 13 vs
+> measured 8`. Every re-run re-measures, so a title
 > carrying the reading changes each pass, its fingerprint changes with it, and
 > `/audit-to-stories` files a duplicate instead of deduping against the open
-> Story. Numbers belong in Current State, never in the title.
+> Story. Numbers belong in `currentState`, never in the title.
 
 ## Scope
 
@@ -133,7 +133,7 @@ Two envelope-level reads come **before** any finding:
    stale beyond roughly a month or `surfaceStale` **Medium**, a `null` stamp
    **Medium**, an unenforced kind **Low** or **Info**.
 
-   **Regeneration is the remediation, never an in-run step.** The Recommendation
+   **Regeneration is the remediation, never an in-run step.** The `recommendation`
    names the matching script and its one-shot acknowledgment:
 
    | Kind | Regeneration script | Acknowledgment |
@@ -201,7 +201,7 @@ Two envelope-level reads come **before** any finding:
 
 ## Step 2: Hotspot budget and the dropped log
 
-Cap the Detailed Findings at the **top 8 hotspot clusters by `rank`**. The
+Cap the findings at the **top 8 hotspot clusters by `rank`**. The
 engine emits up to `--hotspot-limit` clusters, and the point of the lens is a
 ranked actionable batch, not an exhaustive dump nobody schedules.
 
@@ -209,16 +209,15 @@ A silent truncation reads as full coverage, so the report MUST carry a
 **Dropped Hotspots** section naming every cluster the cap excluded with its
 cluster key, `rank`, and `gateKinds`. Write `_None dropped._` when the cap did
 not bite; the section's absence is itself a defect. This budget log is separate
-from — and additional to — the core's self-cross-check `kept / dropped` line,
-which counts evidence-bar drops rather than budget drops. State the cap in the
-Executive Summary and change it only on an explicit operator instruction.
+from — and additional to — the report's `dropped[]`, which holds
+evidence-bar drops rather than budget drops. State the cap in `summary` and change it only on an explicit operator instruction.
 
 ## Step 3: The floor-tightening contract (mandatory)
 
 A remediation Story that only burns debt down leaves the floor where it was,
 and the reclaimed slack is silently re-spent by the next change — the loop
 runs and the ratchet never moves. So **every Hotspot Cluster and Tightening
-Headroom finding's Recommendation MUST** end the remediation with the ratchet
+Headroom finding's `recommendation` MUST** end the remediation with the ratchet
 tightened and gate-enforced:
 
 1. For a `gate` kind (its `surface` in `gateSurface[]`), lower the floor
@@ -241,7 +240,7 @@ tightened and gate-enforced:
    | `dead-exports` | `node .agents/scripts/check-dead-exports.js` |
    | `dead-exports-production` | `node .agents/scripts/check-dead-exports.js --production` |
 
-Use these two Recommendation templates verbatim, substituting the envelope's own
+Use these two `recommendation` templates verbatim, substituting the envelope's own
 values for the angle-bracketed slots (`<checker>` is item 2's command per kind):
 
 - **Hotspot Cluster template:**
@@ -266,12 +265,11 @@ convenience. Nothing here self-triggers.
 
 ## Step 5: Hand off to `/audit-to-stories`
 
-The report is the deliverable. Hand it to the converter, which parses the
-shared finding skeleton, fingerprints each finding for dedupe, and groups the
-batch:
+The report is the deliverable. Hand it to the converter, which fingerprints
+each finding for dedupe and groups the batch:
 
 ```bash
-node .agents/scripts/audit-to-stories.js --scan --glob temp/audits/audit-results/audit-baselines-results.md --out temp/audits/audit-to-stories-plan.json
+node .agents/scripts/audit-to-stories.js --scan --glob temp/audits/audit-results/audit-baselines-results.json --out temp/audits/audit-to-stories-plan.json
 ```
 
 Report the plan path and the group count; the converter owns everything
@@ -279,28 +277,24 @@ downstream, including whether a finding becomes a Story at all.
 
 ## Report additions
 
-Beyond the shared skeleton (Executive Summary + Detailed Findings from the
-core), this report carries its own title, a Gate Surface Health table, a
-Tightening Ledger, and the Dropped Hotspots budget log:
+`dimension`: `Dead Instrument | Staleness | Hotspot Cluster | Trend Drift | Tightening Headroom`
 
-```markdown
-# Baseline & Ratchet Audit Report
+`sections`:
 
-## Gate Surface Health
+### Gate Surface Health
 
 | Kind | Surface | Configured | Rows | Measured | Stale (days) | Stale (commits) | Verdict |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [kind] | [gate / ratchet] | [yes / no] | [rowCount] | [measured.value measured.unit] | [staleDays or `null`] | [staleCommits or `null`] | [Live / Stub / Unenforced / Unreadable] |
 
-## Tightening Ledger
+### Tightening Ledger
 
 | Kind | Axis | Floor | Measured | Headroom | Trend | Proposed floor |
 | --- | --- | --- | --- | --- | --- | --- |
 | [kind] | [axis] | [floor] | [measured] | [headroom] | [improving / flat / worsening] | [value] |
 
-## Dropped Hotspots
+### Dropped Hotspots
 
 | Cluster key | Rank | Gates |
 | --- | --- | --- |
 | [key] | [rank] | [gateKinds] |
-```

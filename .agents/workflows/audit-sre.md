@@ -9,10 +9,8 @@ You are a Senior SRE & Lead Developer running an operational-readiness audit for
 a production release candidate — rollback & recovery paths, observability &
 instrumentation, graceful shutdown, and runbooks & operational docs. The shared lens machinery lives in
 [`helpers/audit-lens-core.md`](helpers/audit-lens-core.md). Write the report to
-`{{auditResultsDir}}/audit-sre-results.md`. Each finding carries a **Category:**
-(`Rollback & Recovery | Observability | Resilience | Runbooks`); the report adds
-a **Release Readiness Checklist** table (per-category ✅ Clear / ⚠️ Issues
-Found).
+`{{auditResultsDir}}/audit-sre-results.json` and run
+`node .agents/scripts/audit-report.js` on it before you return.
 
 ## Scope
 
@@ -94,22 +92,11 @@ Evaluate the release candidate against these **production-readiness** criteria.
 
 ## Report additions
 
-Beyond the core's shared skeleton, this lens adds its title, the `Category`
-finding field and the readiness checklist:
+`dimension`: `Rollback & Recovery | Observability | Resilience | Runbooks`
 
-```markdown
-# Release Readiness Audit Report
+`sections`:
 
-## Detailed Findings
-
-### `path/to/primary-file.ext` — [Short title of the issue]
-
-- **Category:** [Rollback & Recovery | Observability | Resilience | Runbooks]
-- **Severity:** [Critical | High | Medium | Low | Info]
-- [Location, Current State, Recommendation & Rationale, Acceptance signal —
-  per the core skeleton]
-
-## Release Readiness Checklist
+### Release Readiness Checklist
 
 | Category | Status |
 | --- | --- |
@@ -117,4 +104,3 @@ finding field and the readiness checklist:
 | Observability | [✅ Clear / ⚠️ Issues Found] |
 | Resilience | [✅ Clear / ⚠️ Issues Found] |
 | Runbooks | [✅ Clear / ⚠️ Issues Found] |
-```

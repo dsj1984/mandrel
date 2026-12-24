@@ -1,0 +1,49 @@
+{
+  "lens": "security",
+  "summary": "Two High-severity issues and one Medium were identified during the review.",
+  "findings": [
+    {
+      "title": "Unparameterised SQL query in login handler",
+      "severity": "high",
+      "dimension": "Injection",
+      "files": ["src/routes/auth/login.js"],
+      "location": "src/routes/auth/login.js",
+      "currentState": "`src/routes/auth/login.js` concatenates `req.body.email` directly into a query string passed to `db.query()`.",
+      "recommendation": "Replace the raw template with a parameterised query using the project's prepared-statement API. Add a regression contract test that asserts the handler rejects an input containing a SQL comment marker.",
+      "acceptance": "A contract test asserts the login handler rejects an input containing a SQL comment marker.",
+      "extra": {
+        "CWE ID": "CWE-89"
+      }
+    },
+    {
+      "title": "Session cookie missing httpOnly flag",
+      "severity": "high",
+      "dimension": "Security Misconfiguration",
+      "files": ["src/routes/auth/login.js"],
+      "location": "src/routes/auth/login.js",
+      "currentState": "`src/routes/auth/login.js` sets the session cookie via `res.cookie('sid', token, { sameSite: 'lax' })` — no `httpOnly` flag, no `secure` flag.",
+      "recommendation": "Pass `{ httpOnly: true, secure: true, sameSite: 'lax' }` to every `res.cookie('sid', ...)` invocation. Audit other cookie writes in the same file.",
+      "acceptance": "A contract test asserts the `sid` cookie is written with `httpOnly` and `secure`.",
+      "extra": {
+        "CWE ID": "CWE-1004"
+      }
+    },
+    {
+      "title": "Verbose error responses leak stack traces",
+      "severity": "medium",
+      "dimension": "Information Disclosure",
+      "files": ["src/middleware/error-handler.js"],
+      "location": "src/middleware/error-handler.js",
+      "currentState": "`src/middleware/error-handler.js` JSON-stringifies `err.stack` into the response body in non-prod environments only, but `NODE_ENV` is unset in CI.",
+      "recommendation": "Default to the sanitised production branch when `NODE_ENV` is not exactly `development`; route stack traces to logs only.",
+      "acceptance": "With `NODE_ENV` unset, an error response body carries no stack trace."
+    }
+  ],
+  "dropped": [],
+  "sections": [
+    {
+      "heading": "Defensive Recommendations",
+      "body": "- Add `Content-Security-Policy` header to the global response chain.\n- Configure HSTS with a one-year max-age in `src/server.js`."
+    }
+  ]
+}

@@ -8,8 +8,8 @@ claude-description: Audit test coverage gaps, flaky tests, weak assertions and t
 Audit the repository's tests, and in Story-scoped mode whether they prove the
 Story. The shared lens machinery lives in
 [`helpers/audit-lens-core.md`](helpers/audit-lens-core.md). Write the report to
-`{{auditResultsDir}}/audit-quality-results.md`. Each finding adds
-**Category:**; the report adds **Test Strategy Assessment**.
+`{{auditResultsDir}}/audit-quality-results.json` and run
+`node .agents/scripts/audit-report.js` on it before you return.
 
 ## Scope
 
@@ -69,7 +69,7 @@ Read an existing `.coverage` / `coverage.xml` / `htmlcov/`; never run
 
 **Rank churn × coverage gap** (`git log --format= --name-only -n 200 | sort |
 uniq -c | sort -rn` against low coverage / high CRAP). Lead the report with the
-top hotspots and cap the Detailed Findings there.
+top hotspots and cap the findings there.
 
 Measure findings against
 [`rules/testing-standards.md`](../rules/testing-standards.md) (pyramid tiers,
@@ -124,7 +124,7 @@ assertion placement, mocking/isolation) and cite the rule the test violates.
      protects an irreversible write → **High**; any other invariant-bearing
      module → **Medium**; toolchain absent with no High/Medium candidate →
      **one Low** roll-up finding, not one per module.
-   - Category: file under `Coverage`. A property test whose seed is neither
+   - `dimension`: file under `Coverage`. A property test whose seed is neither
      pinned nor printed on failure goes under `Flakiness`.
    - **Vacuous property tests.** A generator that cannot reach the inputs the
      invariant constrains, or an assertion any implementation satisfies, is a
@@ -175,7 +175,7 @@ assertion placement, mocking/isolation) and cite the rule the test violates.
      decides a gate or guard → **High**; returns a wrong value or throws on a
      reachable input → **Medium**; wrong message or cosmetic rendering →
      **Low**.
-   - Category: file under `Coverage`. Rank by Step 0, cite the `baselines/`
+   - `dimension`: file under `Coverage`. Rank by Step 0, cite the `baselines/`
      coverage row where one exists, cap the batch at the top eight and roll the
      remainder into one finding per catalogue row.
    - Not a finding: a defensive check on an input no producer supplies, or an
@@ -195,21 +195,11 @@ that writes nothing outside the workspace `temp/` tree.
 
 ## Report additions
 
-Added to the core's skeleton:
+`dimension`: `Flakiness | Coverage | Performance | Mocking | Test Plans`
 
-```markdown
-# Testing & Quality Assurance Audit
+`sections`:
 
-## Detailed Findings
-
-### `path/to/primary-file.ext` — [Short title of the issue]
-
-- **Category:** [Flakiness | Coverage | Performance | Mocking | Test Plans]
-- **Severity:** [Critical | High | Medium | Low | Info]
-- [Location, Current State, Recommendation & Rationale, Acceptance signal —
-  per the core skeleton]
-
-## Test Strategy Assessment
+### Test Strategy Assessment
 
 | Layer | Status | Notes |
 | --- | --- | --- |
@@ -218,7 +208,6 @@ Added to the core's skeleton:
 | E2E Testing | [Healthy / Needs Work / Missing] | [Brief reason] |
 | Test Plans | [Healthy / Needs Work / Missing] | [Brief reason] |
 | Property-Based Testing | [Healthy / Needs Work / Missing / N/A] | [Brief reason] |
-```
 
 `Property-Based Testing` reads `N/A` when the repo has no candidate module
 (dimension 8).

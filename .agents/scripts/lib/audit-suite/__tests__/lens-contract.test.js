@@ -2,26 +2,22 @@
  * The suite-wide findings contract conformance gate.
  *
  * Every non-retired audit lens report must be machine-visible to the
- * `audit-to-stories` pipeline. The shared finding-block
- * skeleton, severity scale, self-cross-check, and execution strategy are
- * single-sourced into `helpers/audit-lens-core.md`, and each lens carries only
- * its own frontmatter, preamble, `{{changedFiles}}` fence, and lens-specific
+ * `audit-to-stories` pipeline. The report format, severity scale,
+ * self-cross-check, and execution strategy are single-sourced into
+ * `helpers/audit-lens-core.md`, and each lens carries only its own
+ * frontmatter, preamble, `{{changedFiles}}` fence, and lens-specific
  * dimensions. This gate therefore asserts a **composition** contract rather
- * than per-lens template byte-identity:
+ * than per-lens byte-identity:
  *
- *   - the shared core exposes a `## Detailed Findings` finding-block skeleton
- *     that renders — through the real `parseAuditReport` — to a finding with a
- *     recognized severity, a recognized dimension key, and a harvested
- *     `Location:` into `files[]`;
+ *   - the shared core's example is a valid report;
  *   - the three absorbed helpers (severity-scale / self-check / dual-path) are
  *     gone and no lens references them;
  *   - each lens references the core, keeps its own `{{changedFiles}}` fence,
- *     names its canonical `{{auditResultsDir}}/audit-<lens>-results.md` path,
- *     and states subagent dispatch as its execution path.
- *
- * The parsed report contract consumed by `audit-to-stories` is unchanged: the
- * `parseAuditReport` findings-contract units at the bottom still pin the exact
- * field normalisation the pipeline relies on.
+ *     names its canonical `{{auditResultsDir}}/audit-<lens>-results.json` path
+ *     and the check command, and states subagent dispatch as its execution
+ *     path;
+ *   - no lens, nor the core, nor the auditor role carries a markdown finding
+ *     skeleton or a tally rule.
  */
 
 import assert from 'node:assert/strict';
@@ -30,10 +26,8 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { AUDIT_LENSES } from '../../audit-to-stories/audit-lenses.js';
-import {
-  __testing,
-  parseAuditReport,
-} from '../../audit-to-stories/parse-audit-md.js';
+import { readReport } from '../../audit-to-stories/read-report.js';
+import { makeTempDir } from '../../test-temp.js';
 
 const RETIRED_LENSES = Object.freeze(['lighthouse']);
 const isRetiredLens = (lens) => RETIRED_LENSES.includes(lens);
@@ -58,45 +52,16 @@ const ABSORBED_HELPERS = Object.freeze([
   'audit-dual-path.md',
 ]);
 
-const RECOGNIZED_SEVERITIES = new Set(['critical', 'high', 'medium', 'low']);
-const DIMENSION_KEYS = ['dimension', 'category', 'area', 'type'];
-
 const NON_RETIRED_LENSES = AUDIT_LENSES.filter((lens) => !isRetiredLens(lens));
 
 function readLens(lens) {
   return fs.readFileSync(path.join(WORKFLOWS_DIR, `audit-${lens}.md`), 'utf8');
 }
 
-/**
- * Extract the fenced ```markdown report-template block that contains the
- * `## Detailed Findings` section — the exact finding-block skeleton the core
- * mandates and every lens composes onto.
- */
-function extractReportTemplate(md) {
-  const lines = md.split(/\r?\n/);
-  let inFence = false;
-  let buf = null;
-  for (const line of lines) {
-    if (!inFence && /^```markdown\s*$/.test(line)) {
-      inFence = true;
-      buf = [];
-      continue;
-    }
-    if (inFence && /^```\s*$/.test(line)) {
-      const body = buf.join('\n');
-      if (body.includes('## Detailed Findings')) return body;
-      inFence = false;
-      buf = null;
-      continue;
-    }
-    if (inFence) buf.push(line);
-  }
-  return null;
-}
+const CHECK_COMMAND = 'node .agents/scripts/audit-report.js';
 
 describe('audit-lens-core shared contract (Story #4665)', () => {
   const coreMd = fs.readFileSync(CORE_HELPER, 'utf8');
-  const coreTemplate = extractReportTemplate(coreMd);
 
   it('single-sources the core helper and deletes the three absorbed helpers', () => {
     assert.ok(
@@ -111,68 +76,24 @@ describe('audit-lens-core shared contract (Story #4665)', () => {
     }
   });
 
-  it('exposes a Detailed Findings finding-block skeleton', () => {
-    assert.ok(
-      coreTemplate,
-      'audit-lens-core.md has no ```markdown skeleton containing "## Detailed Findings"',
+  it('shows a complete example that is a valid report', () => {
+    const example = /^```json\n([\s\S]*?)^```$/m.exec(coreMd)[1];
+    const { lens } = JSON.parse(example);
+    const file = path.join(
+      makeTempDir('audit-core-example-'),
+      `audit-${lens}-results.json`,
     );
+    fs.writeFileSync(file, example);
+    const { report, problems } = readReport(file);
+    assert.deepEqual(problems, []);
+    for (const part of ['findings', 'dropped', 'sections']) {
+      assert.equal(report[part].length, 1, `the example shows no ${part}`);
+    }
   });
 
-  it('the skeleton parses to a finding with a recognized severity and dimension', () => {
-    const findings = parseAuditReport({
-      markdown: coreTemplate,
-      sourceReport: 'temp/audits/audit-security-results.md',
-    });
-    assert.ok(findings.length >= 1, 'core skeleton parsed to zero findings');
-    const [first] = findings;
-    assert.ok(
-      RECOGNIZED_SEVERITIES.has(first.severity),
-      `core skeleton severity "${first.severity}" is not on the Critical|High|Medium|Low scale`,
-    );
-    const hasDimensionKey = DIMENSION_KEYS.some((k) =>
-      Object.hasOwn(first.rawFields, k),
-    );
-    assert.ok(
-      hasDimensionKey,
-      'core skeleton finding carries no dimension/category/area/type field',
-    );
-  });
-
-  it('harvests the mandated Location bullet into files[]', () => {
-    const [first] = parseAuditReport({
-      markdown: coreTemplate,
-      sourceReport: 'temp/audits/audit-security-results.md',
-    });
-    assert.ok(
-      first.files.length >= 1,
-      'core skeleton Location bullet was not harvested into files[]',
-    );
-  });
-
-  it('documents the severity scale, self-cross-check, severity order and the Acceptance signal field', () => {
-    // All five canonical levels: without `info`, a lens had no sanctioned way to grade a
-    // below-Low finding and improvised words the parser resolves to no
-    // severity — dropping the finding from every severity-filtered run.
-    assert.match(
-      coreTemplate,
-      /\*\*Severity:\*\*\s*\[Critical \| High \| Medium \| Low \| Info\]/,
-      'core skeleton does not offer the full canonical Critical|High|Medium|Low|Info scale',
-    );
-    assert.ok(
-      coreTemplate.includes('**Acceptance signal:**'),
-      'core skeleton has no Acceptance signal field',
-    );
-    // The per-finding Agent Prompt was retired — nothing read it
-    // that the Recommendation did not already carry.
-    assert.ok(
-      !coreTemplate.includes('Agent Prompt'),
-      'core skeleton still carries the retired Agent Prompt field',
-    );
-    assert.match(
-      coreMd,
-      /descending severity order/,
-      'audit-lens-core.md does not require Detailed Findings in severity order',
-    );
+  it('documents the severity scale, the self-cross-check and that the file must be valid JSON', () => {
+    assert.match(coreMd, /The file must be valid JSON/);
+    assert.ok(coreMd.includes(CHECK_COMMAND));
     assert.ok(
       /##\s+Severity scale/.test(coreMd),
       'audit-lens-core.md has no Severity scale section',
@@ -186,6 +107,24 @@ describe('audit-lens-core shared contract (Story #4665)', () => {
       'audit-lens-core.md does not name the subagent_type: auditor dispatch',
     );
   });
+});
+
+describe('no instruction describes a markdown report', () => {
+  const surfaces = [
+    CORE_HELPER,
+    path.join(WORKFLOWS_DIR, '..', 'agents', 'auditor.md'),
+    ...AUDIT_LENSES.map((lens) => path.join(WORKFLOWS_DIR, `audit-${lens}.md`)),
+  ];
+  for (const surface of surfaces) {
+    it(`${path.basename(surface)} names the check command, no skeleton and no tally`, () => {
+      const md = fs.readFileSync(surface, 'utf8');
+      assert.ok(md.includes(CHECK_COMMAND));
+      assert.doesNotMatch(
+        md,
+        /Severity tally|## Detailed Findings|\*\*(?:Severity|Location|Current State|Acceptance signal):\*\*/,
+      );
+    });
+  }
 });
 
 describe('lens composition contract (Story #4665)', () => {
@@ -209,7 +148,7 @@ describe('lens composition contract (Story #4665)', () => {
 
       it('names its canonical audit output path', () => {
         assert.ok(
-          md.includes(`{{auditResultsDir}}/audit-${lens}-results.md`),
+          md.includes(`{{auditResultsDir}}/audit-${lens}-results.json`),
           `audit-${lens} does not name its canonical output path`,
         );
       });
@@ -444,47 +383,5 @@ describe('audit-performance lens rework (Story #4631)', () => {
       /median-of-3/i.test(md) && /per-route/i.test(md),
       'performance lens web branch does not carry the per-route / median-of-3 CWV protocol',
     );
-  });
-});
-
-describe('parseAuditReport findings-contract units (Story #4625)', () => {
-  const wrap = (block) => `# Report\n\n## Detailed Findings\n\n${block}\n`;
-
-  it('recognizes the Critical severity level', () => {
-    const [f] = parseAuditReport({
-      markdown: wrap(
-        '### `src/a.js` — leak\n\n- **Dimension:** Injection\n- **Severity:** Critical\n- **Location:** `src/a.js:5`\n',
-      ),
-      sourceReport: 'audit-security-results.md',
-    });
-    assert.equal(f.severity, 'critical');
-  });
-
-  it('derives a per-finding dimension from a Dimension: label (no report-name fallback)', () => {
-    const [f] = parseAuditReport({
-      markdown: wrap(
-        '### `src/log.js` — leaky log\n\n- **Dimension:** Leaky Log\n- **Impact:** High\n- **Location:** `src/log.js:9`\n',
-      ),
-      sourceReport: 'temp/audits/audit-privacy-results.md',
-    });
-    assert.equal(f.dimension, 'leaky log');
-    assert.notEqual(f.dimension, 'privacy');
-  });
-
-  it('accepts the legacy Type: label via the dimension alias list', () => {
-    const [f] = parseAuditReport({
-      markdown: wrap(
-        '### `src/log.js` — over-collection\n\n- **Type:** Data Over-collection\n- **Impact:** Medium\n- **Location:** `src/log.js:3`\n',
-      ),
-      sourceReport: 'temp/audits/audit-privacy-results.md',
-    });
-    assert.equal(f.dimension, 'data over-collection');
-  });
-
-  it('harvests Location into files[] ahead of prose scraping', () => {
-    const files = __testing.deriveLocationFiles({
-      location: '`src/deep/x.js:42`',
-    });
-    assert.deepEqual(files, ['src/deep/x.js']);
   });
 });

@@ -189,8 +189,8 @@ describe('audit-adrs is pinned to the documentation-and-adrs contract', () => {
   it('the lens mandates the not-applicable report rather than empty findings', () => {
     const lens = read(LENS_PATH);
     assert.ok(
-      lens.includes('Not applicable'),
-      `${LENS_PATH} must carry the explicit not-applicable report so a repo ` +
+      lens.includes('(helpers/audit-lens-core.md#not-applicable)'),
+      `${LENS_PATH} must point at the explicit not-applicable report so a repo ` +
         'with no decisions log reads as skipped, never as clean.',
     );
   });
@@ -232,8 +232,8 @@ describe('audit-adrs keeps the shared lens contract', () => {
   it('names its own report path so audit-to-stories can glob it', () => {
     const lens = read(LENS_PATH);
     assert.ok(
-      lens.includes('{{auditResultsDir}}/audit-adrs-results.md'),
-      `${LENS_PATH} must name {{auditResultsDir}}/audit-adrs-results.md`,
+      lens.includes('{{auditResultsDir}}/audit-adrs-results.json'),
+      `${LENS_PATH} must name {{auditResultsDir}}/audit-adrs-results.json`,
     );
   });
 

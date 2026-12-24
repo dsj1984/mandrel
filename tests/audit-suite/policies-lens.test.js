@@ -12,8 +12,8 @@
  *   - **Body contract.** The six dimensions, the four added fields, the
  *     severity anchors, the never-edit invariant and the not-legal-advice
  *     line, asserted wrap-independently since the prose is the prompt.
- *   - **Report shape.** A fixture report in the lens's template parses with
- *     no report failures and attributes its findings to the lens.
+ *   - **Report shape.** A fixture report is valid and its findings are
+ *     attributed to the lens.
  */
 
 import assert from 'node:assert/strict';
@@ -21,12 +21,14 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { __testing } from '../../.agents/scripts/audit-to-stories.js';
 import {
   isCanonicalLens,
   lensFromSourceReport,
 } from '../../.agents/scripts/lib/audit-to-stories/audit-lenses.js';
-import { parseAuditReport } from '../../.agents/scripts/lib/audit-to-stories/parse-audit-md.js';
+import {
+  findingsOfReport,
+  readReport,
+} from '../../.agents/scripts/lib/audit-to-stories/read-report.js';
 import { getAgentrcValidator } from '../../.agents/scripts/lib/config-settings-schema.js';
 import { assertDocMentions } from '../helpers/doc-assert.js';
 
@@ -54,7 +56,9 @@ test('lens: decides for itself that a project has no corpus', () => {
 test('the report basename labels findings audit::policies', () => {
   assert.ok(isCanonicalLens('policies'));
   assert.equal(
-    lensFromSourceReport('temp/audits/audit-results/audit-policies-results.md'),
+    lensFromSourceReport(
+      'temp/audits/audit-results/audit-policies-results.json',
+    ),
     'policies',
   );
 });
@@ -108,15 +112,15 @@ test('lens: names its six dimensions as bold-lead bullets', () => {
   }
 });
 
-test('lens: skeleton adds the four lens fields with Direction defaulting to undecided', () => {
+test('lens: the report adds the four lens fields with Direction defaulting to undecided', () => {
   for (const field of ['Policy', 'Implementation', 'Backing', 'Direction']) {
     assert.ok(
       lens.includes(`- **${field}:**`),
-      `skeleton omits the ${field} field`,
+      `report omits the ${field} field`,
     );
   }
   assertDocMentions(lens, /\[text \| code \| undecided — default undecided\]/);
-  assertDocMentions(lens, /## Claims Coverage/);
+  assert.ok(lens.includes('\n### Claims Coverage\n'));
   assertDocMentions(
     lens,
     /Direction split: text <n> \/ code <n> \/ undecided <n>/,
@@ -184,33 +188,25 @@ test('lens and documentation lens state the corpus boundary both ways', () => {
   );
 });
 
-test('a fixture report in the lens template parses with no report failures', () => {
-  const sourceReport =
-    'tests/fixtures/audit-policies/audit-policies-results.md';
-  const markdown = read(sourceReport);
-  const findings = parseAuditReport({
-    markdown,
-    sourceReport,
-    repoRoot: REPO_ROOT,
-  });
-  assert.equal(findings.length, 3);
-  for (const finding of findings) {
-    for (const field of ['policy', 'implementation', 'backing', 'direction']) {
-      assert.ok(
-        finding.rawFields[field],
-        `${finding.title} lost its ${field} field`,
-      );
-    }
-  }
+test('a fixture report is valid and its findings keep the lens fields', () => {
+  const file = path.join(
+    REPO_ROOT,
+    'tests/fixtures/audit-policies/audit-policies-results.json',
+  );
+  const { report, problems } = readReport(file);
+  assert.deepEqual(problems, []);
+  const findings = findingsOfReport(report, file);
   assert.deepEqual(
     findings.map((f) => f.dimension),
     ['unbacked promise', 'undisclosed practice', 'internal inconsistency'],
   );
-  assert.equal(lensFromSourceReport(sourceReport), 'policies');
-
-  const { failures } = __testing.crossCheckReports({
-    reports: [{ sourceReport, markdown }],
-    findings,
-  });
-  assert.deepEqual(failures, []);
+  for (const { extra, sourceReport } of findings) {
+    assert.deepEqual(Object.keys(extra), [
+      'Policy',
+      'Implementation',
+      'Backing',
+      'Direction',
+    ]);
+    assert.equal(lensFromSourceReport(sourceReport), 'policies');
+  }
 });

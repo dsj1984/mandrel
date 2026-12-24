@@ -328,8 +328,8 @@ names or defaults.
   `instancePath`. `auditOutputDir` and `auditResultsDir` are **derived, not
   configurable**: `auditOutputDir` resolves to `${tempRoot}/audits` (the
   audit working area — audit-to-stories plans and measurement artifacts) and `auditResultsDir` to
-  `${tempRoot}/audits/audit-results` (every `audit-*-results.md` report and
-  nothing else). Override `tempRoot` to relocate both.
+  `${tempRoot}/audits/audit-results` (every `audit-*-results.json` report
+  with its rendered `.md` view, and nothing else). Override `tempRoot` to relocate both.
 - **`commands`.** Each string must be non-empty and pass the shell-injection
   guard (`safeString` — disallows `;`, `&`, `|`, backtick, `$`, `<`, `>`).
   `typecheck` is nullable; an explicit `null` is the canonical "not

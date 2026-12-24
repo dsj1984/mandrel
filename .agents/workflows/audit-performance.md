@@ -14,9 +14,8 @@ only the dimensions that apply, declaring the rest inapplicable); and
 **interleaving correctness is a performance concern** (races have been the most
 expensive defects this repo shipped). The shared lens machinery lives in
 [`helpers/audit-lens-core.md`](helpers/audit-lens-core.md). Write the report to
-`{{auditResultsDir}}/audit-performance-results.md`. Extra finding field:
-**Evidence:** [a Step 0 repro command (or quoted code path) + a `measured` or
-`estimated` tag]. The report adds a **Low-Hanging Fruit** section.
+`{{auditResultsDir}}/audit-performance-results.json` and run
+`node .agents/scripts/audit-report.js` on it before you return.
 
 ## Scope
 
@@ -40,7 +39,7 @@ Execution strategy.
 
 ## Step 0: Measure before you judge (mandatory)
 
-Produce evidence first; every finding in the report carries an **Evidence** field
+Produce evidence first; every finding in the report carries an `Evidence` field
 that cites a repro command and tags itself `measured` or `estimated`. Run the
 measurements that apply to the repo (Step 1 tells you which), preferring the
 repo's own scripts over invented ones.
@@ -114,7 +113,7 @@ bundle bytes where applicable, and the hot-frame list). On every run:
   summary line, not re-litigated as a fresh finding. New or regressed metrics
   are what the run surfaces.
 - Record the baseline path and the trend verdict (`first-run` /
-  `improved` / `unchanged` / `regressed`) in the Executive Summary.
+  `improved` / `unchanged` / `regressed`) in `summary`.
 
 ## Step 1: Repo profile & active dimensions
 
@@ -203,24 +202,15 @@ shared-state path.
 
 ## Report additions
 
-Beyond the shared skeleton (Executive Summary + Detailed Findings from the
-core), this lens's report carries its own title, the `Evidence` finding field
-and a Low-Hanging Fruit section:
+`dimension`: the Step 2 dimension.
 
-```markdown
-# Performance Audit Report
+`extra`:
 
-## Detailed Findings
+- **Evidence:** the Step 0 repro command or quoted code path, then `measured`
+  or `estimated`.
 
-### `path/to/primary-file.ext` — [Short title of the issue]
+`sections`:
 
-- **Dimension:** [the Step 2 dimension]
-- **Severity:** [Critical | High | Medium | Low | Info]
-- **Evidence:** [the Step 0 repro command or quoted code path — measured | estimated]
-- [Location, Current State, Recommendation & Rationale, Acceptance signal —
-  per the core skeleton]
+### Low-Hanging Fruit
 
-## Low-Hanging Fruit
-
-- [List 3 quick changes that provide immediate performance gains.]
-```
+Three quick changes that provide immediate performance gains.

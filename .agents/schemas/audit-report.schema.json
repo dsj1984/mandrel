@@ -1,0 +1,100 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "audit-report.schema.json",
+  "title": "Audit report",
+  "description": "What one audit lens found: audit-<lens>-results.json. Check a file, and render its markdown view, with `node .agents/scripts/audit-report.js <file>`.",
+  "type": "object",
+  "required": ["lens", "summary", "findings", "dropped", "sections"],
+  "additionalProperties": false,
+  "properties": {
+    "lens": {
+      "$ref": "#/definitions/line",
+      "description": "The same name as in the file name."
+    },
+    "summary": { "$ref": "#/definitions/text" },
+    "findings": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/finding" }
+    },
+    "dropped": {
+      "type": "array",
+      "description": "Findings the self-cross-check dropped.",
+      "items": {
+        "type": "object",
+        "required": ["title", "reason"],
+        "additionalProperties": false,
+        "properties": {
+          "title": { "$ref": "#/definitions/line" },
+          "reason": { "$ref": "#/definitions/text" }
+        }
+      }
+    },
+    "sections": {
+      "type": "array",
+      "description": "The tables and lists a lens adds to its report.",
+      "items": {
+        "type": "object",
+        "required": ["heading", "body"],
+        "additionalProperties": false,
+        "properties": {
+          "heading": { "$ref": "#/definitions/line" },
+          "body": { "$ref": "#/definitions/text" }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "line": {
+      "type": "string",
+      "pattern": "^\\S(.*\\S)?$",
+      "description": "one line of text with no space at either end"
+    },
+    "text": {
+      "type": "string",
+      "pattern": "\\S",
+      "description": "text that is not blank"
+    },
+    "path": {
+      "type": "string",
+      "pattern": "^(?!/|\\.{1,2}(/|$)|[A-Za-z]:)(?!.*(:\\d+(-\\d+)?|#L\\d+)$)[^\\s\\\\`]([^\\r\\n\\\\`]*[^\\s\\\\`])?$",
+      "description": "a plain path from the repository root, with forward slashes, no leading ./ and no line number"
+    },
+    "finding": {
+      "type": "object",
+      "required": [
+        "title",
+        "severity",
+        "dimension",
+        "files",
+        "location",
+        "currentState",
+        "recommendation",
+        "acceptance"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "$ref": "#/definitions/line",
+          "description": "The issue alone. The primary file is put in front of it."
+        },
+        "severity": { "enum": ["critical", "high", "medium", "low", "info"] },
+        "dimension": { "$ref": "#/definitions/line" },
+        "files": {
+          "type": "array",
+          "description": "Every file the finding is about, the primary one first.",
+          "uniqueItems": true,
+          "items": { "$ref": "#/definitions/path" }
+        },
+        "location": { "$ref": "#/definitions/line" },
+        "currentState": { "$ref": "#/definitions/text" },
+        "recommendation": { "$ref": "#/definitions/text" },
+        "acceptance": { "$ref": "#/definitions/text" },
+        "extra": {
+          "type": "object",
+          "description": "The fields one lens adds, by label, such as \"CWE ID\".",
+          "additionalProperties": { "$ref": "#/definitions/text" }
+        }
+      }
+    }
+  }
+}

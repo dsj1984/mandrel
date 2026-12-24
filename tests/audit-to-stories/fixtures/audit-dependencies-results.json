@@ -1,0 +1,37 @@
+{
+  "lens": "dependencies",
+  "summary": "One vulnerable package and one worth replacing.",
+  "findings": [
+    {
+      "title": "Upgrade `lodash` to 4.17.21",
+      "severity": "high",
+      "dimension": "Security Fix",
+      "files": ["package.json"],
+      "location": "package.json",
+      "currentState": "`package.json` pins `lodash@4.17.15`, vulnerable to CVE-2021-23337 (command injection via template).",
+      "recommendation": "Bump to `lodash@4.17.21`. No breaking changes in the patch range; CI lockfile diff is the only artifact.",
+      "acceptance": "`npm ls lodash` resolves 4.17.21 in the root workspace."
+    },
+    {
+      "title": "Replace `moment` with `date-fns`",
+      "severity": "medium",
+      "dimension": "Major Upgrade",
+      "files": ["src/utils/format-date.js"],
+      "location": "src/utils/format-date.js",
+      "currentState": "`moment@2.29.x` is in maintenance mode and ships ~280 KB to the client bundle via `src/utils/format-date.js`.",
+      "recommendation": "Migrate format-date.js to `date-fns` — tree-shakeable and ~6 KB after gzip. Provide a wrapper to keep call sites stable.",
+      "acceptance": "`grep -rn moment src/utils/format-date.js` returns nothing and `package.json` no longer lists `moment`."
+    }
+  ],
+  "dropped": [],
+  "sections": [
+    {
+      "heading": "Health Summary",
+      "body": "- **Outdated Packages:** 8\n- **Vulnerabilities:** [Critical: 0, High: 1, Mod: 2]"
+    },
+    {
+      "heading": "Recommended Removals/Replacements",
+      "body": "- Replace `request` (deprecated) with `undici` or native `fetch`."
+    }
+  ]
+}

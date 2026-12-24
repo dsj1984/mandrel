@@ -12,14 +12,6 @@
       "symbol": "isCanonicalLens"
     },
     {
-      "file": ".agents/scripts/lib/audit-to-stories/parse-audit-md.js",
-      "symbol": "__testing"
-    },
-    {
-      "file": ".agents/scripts/lib/audit-to-stories/parse-audit-md.js",
-      "symbol": "parseAuditReport"
-    },
-    {
       "file": ".agents/scripts/lib/baseline-schema-registry.js",
       "symbol": "BASELINE_ENVELOPE_FILE"
     },

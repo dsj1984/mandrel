@@ -1,28 +1,26 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import url from 'node:url';
 import { groupFindings } from '../../.agents/scripts/lib/audit-to-stories/group-findings.js';
-import { parseAuditReports } from '../../.agents/scripts/lib/audit-to-stories/parse-audit-md.js';
+import {
+  findingsOfReport,
+  readReport,
+} from '../../.agents/scripts/lib/audit-to-stories/read-report.js';
 
 const __filename = url.fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const FIXTURES = path.join(__dirname, 'fixtures');
 
 function loadAll() {
-  return [
-    'audit-security-results.md',
-    'audit-clean-code-results.md',
-    'audit-dependencies-results.md',
-  ].map((name) => ({
-    sourceReport: path.join(FIXTURES, name),
-    markdown: fs.readFileSync(path.join(FIXTURES, name), 'utf8'),
-  }));
+  return ['security', 'clean-code', 'dependencies'].flatMap((lens) => {
+    const file = path.join(FIXTURES, `audit-${lens}-results.json`);
+    return findingsOfReport(readReport(file).report, file);
+  });
 }
 
 test('groupFindings merges cross-audit findings on the same file (Story AC #5)', () => {
-  const findings = parseAuditReports(loadAll());
+  const findings = loadAll();
   const { groups } = groupFindings(findings);
 
   // login.js is hit by both audit-security and audit-clean-code.
@@ -37,7 +35,7 @@ test('groupFindings merges cross-audit findings on the same file (Story AC #5)',
 });
 
 test('groupFindings picks the highest severity across the merge', () => {
-  const findings = parseAuditReports(loadAll());
+  const findings = loadAll();
   const { groups } = groupFindings(findings);
   const loginGroup = groups.find((g) =>
     g.files.includes('src/routes/auth/login.js'),
@@ -46,7 +44,7 @@ test('groupFindings picks the highest severity across the merge', () => {
 });
 
 test('groupFindings keeps findings on different files as separate groups', () => {
-  const findings = parseAuditReports(loadAll());
+  const findings = loadAll();
   const { groups } = groupFindings(findings);
   const loginGroup = groups.find((g) =>
     g.files.includes('src/routes/auth/login.js'),
@@ -59,7 +57,7 @@ test('groupFindings keeps findings on different files as separate groups', () =>
 });
 
 test('groupFindings synthesises a title naming the shared file when merging', () => {
-  const findings = parseAuditReports(loadAll());
+  const findings = loadAll();
   const { groups } = groupFindings(findings);
   const loginGroup = groups.find((g) =>
     g.files.includes('src/routes/auth/login.js'),
@@ -68,14 +66,17 @@ test('groupFindings synthesises a title naming the shared file when merging', ()
 });
 
 test('groupFindings keeps a single-finding group atomic', () => {
-  const findings = parseAuditReports(loadAll());
+  const findings = loadAll();
   const { groups } = groupFindings(findings);
   const lodashGroup = groups.find((g) =>
     g.findings.some((f) => f.title.includes('lodash')),
   );
   assert.ok(lodashGroup);
   assert.equal(lodashGroup.findings.length, 1);
-  assert.equal(lodashGroup.title, 'Upgrade `lodash` to 4.17.21');
+  assert.equal(
+    lodashGroup.title,
+    '`package.json` — Upgrade `lodash` to 4.17.21',
+  );
 });
 
 test('groupFindings returns an empty result for an empty input', () => {
