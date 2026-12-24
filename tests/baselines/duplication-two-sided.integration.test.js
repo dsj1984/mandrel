@@ -349,13 +349,16 @@ describe('duplication gate — what the verdict depends on', () => {
     );
   });
 
-  it('applies an absolute folder and ignore glob to both sides, also through a symlink', () => {
+  it('applies an absolute folder and ignore glob to both sides, whatever names them', () => {
     const real = repo(TRIO);
-    const root = path.join(makeTempDir('dup-link-'), 'repo');
-    fs.symlinkSync(real, root, 'junction');
+    const links = makeTempDir('dup-link-');
+    const [root, second, third] = ['a', 'b', 'c'].map((n) => {
+      fs.symlinkSync(real, path.join(links, n), 'junction');
+      return path.join(links, n);
+    });
     const gate = {
-      targetDirs: [path.join(fs.realpathSync(real), 'src')],
-      ignoreGlobs: [`${root.split(path.sep).join('/')}/src/a.js`],
+      targetDirs: [path.join(second, 'src')],
+      ignoreGlobs: [`${third.split(path.sep).join('/')}/src/{a,z}.js`],
     };
     const headRows = scanCheckout(gate, root);
     const base = scanCommit(gate, { commit: 'main', cwd: root, headRows });

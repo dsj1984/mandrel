@@ -131,6 +131,30 @@ describe('scanDuplication — cwd differs from process.cwd() (Story #5636)', () 
     }
   });
 
+  it('an absolute glob matches through any other name of the folder', () => {
+    // The third spelling a Windows runner has: neither cwd nor its real path.
+    const links = makeTempDir('mandrel-dup-names-');
+    const [cwd, named] = ['one', 'two'].map((name) => path.join(links, name));
+    symlinkSync(scanTree, cwd, 'junction');
+    symlinkSync(scanTree, named, 'junction');
+    for (const glob of [
+      'src/__tests__/**',
+      'src/**/t.js',
+      'src/__tests__/t.js',
+    ]) {
+      const rows = scanDuplication({
+        targetDirs: ['src'],
+        cwd,
+        ignoreGlobs: [`${toPosix(named)}/${glob}`],
+      });
+      assert.deepEqual(
+        rows.map((r) => r.path),
+        ['src/a.js', 'src/b.js'],
+        glob,
+      );
+    }
+  });
+
   it('scans nothing without a folder, rather than the working directory', () => {
     assert.deepEqual(scanDuplication({ targetDirs: [], cwd: scanTree }), []);
   });
@@ -237,6 +261,8 @@ describe('scanDuplication — what jscpd 5 is asked, and its report', () => {
   it('names a Windows extended-length report path from cwd, on any host', () => {
     const { rows } = scanWith({
       cwd: 'C:\\Users\\ci\\Temp\\repo',
+      // The folder exists on no host, so its name is taken as it is.
+      canon: (p) => p,
       countLines: () => 100,
       duplicates: [
         {

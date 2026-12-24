@@ -1,16 +1,11 @@
-import {
-  mkdtempSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { resolveDependencyVersion } from '../dependency-version.js';
 import { jscpdFormatsFor } from '../source-extensions.js';
 import { toPosix } from '../util/paths.js';
+import { canonicalPath } from '../worktree/canonical-path.js';
 
 const MIN_TOKENS = 50;
 
@@ -93,15 +88,6 @@ function detectClones(runJscpd, { targetDirs, cwd, formats, ignore, canon }) {
   }
 }
 
-/** Real path with 8.3 short names expanded; the input when unresolvable. */
-function canonicalPath(target) {
-  try {
-    return realpathSync.native(target);
-  } catch {
-    return target;
-  }
-}
-
 const EXTENDED_LENGTH_PREFIX = /^(?:\/\/|\\\\)\?[/\\]/;
 
 const WINDOWS_DRIVE_PATH = /^[A-Za-z]:[/\\]/;
@@ -116,21 +102,32 @@ function relativeToRoot(target, root) {
 /**
  * `paths` (or globs) with each absolute one below `cwd` made relative to it:
  * jscpd runs under the canonical name of a folder, which one spelled through a
- * symlink or an 8.3 short name would never match. One outside `cwd` stays.
+ * symlink or an 8.3 short name would never match. Both sides are compared by
+ * canonical name, whatever the spelling; of a glob, that resolves the folders
+ * before its first pattern. One outside `cwd` stays.
  *
  * @param {string[]} paths
  * @param {string} cwd
  * @param {(target: string) => string} [canon]
  */
 export function relativeToCwd(paths, cwd, canon = canonicalPath) {
-  const roots = [cwd, canon(cwd)];
+  const root = canon(cwd);
   return paths.map((given) => {
     const bare = given.replace(EXTENDED_LENGTH_PREFIX, '');
     if (!path.isAbsolute(bare) && !WINDOWS_DRIVE_PATH.test(bare)) return given;
-    return (
-      roots.map((root) => relativeToRoot(bare, root)).find(isBelowRoot) ?? given
-    );
+    const relative = relativeToRoot(canonicalGlob(bare, canon), root);
+    return isBelowRoot(relative) ? relative : given;
   });
+}
+
+/** `glob` with the folders before its first pattern under their real names. */
+function canonicalGlob(glob, canon) {
+  // Elsewhere a backslash escapes the character after it.
+  const segments = glob.split(WINDOWS_DRIVE_PATH.test(glob) ? /[/\\]/ : '/');
+  const at = segments.findIndex((segment) => /[*?[\]{}]/.test(segment));
+  if (at === -1) return canon(glob);
+  const folder = `${segments.slice(0, at).join('/')}/`;
+  return [canon(folder), ...segments.slice(at)].join('/');
 }
 
 /** Not a climb out of the root, nor the other drive win32 answers with. */
