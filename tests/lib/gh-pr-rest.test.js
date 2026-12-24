@@ -14,6 +14,14 @@ import {
 } from '../../.agents/scripts/lib/gh-pr-rest.js';
 import { readMergeQueueState } from '../../.agents/scripts/lib/orchestration/merge-queue.js';
 import { readProbeRunEvidence } from '../../.agents/scripts/lib/orchestration/required-checks.js';
+import { readingRulesOnce } from '../../.agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-queue.js';
+import {
+  makeClock,
+  makeLimitedSpawn,
+  makeProcess,
+  NOW_MS,
+  REST_REFUSAL,
+} from '../helpers/limited-gh.js';
 
 const PULL = Object.freeze({
   number: 7,
@@ -528,5 +536,148 @@ describe('REST readers built on the facade', () => {
     });
     assert.equal(evidence.attribution, 'github');
     assert.equal(evidence.requiredRunFailed, false, 'nothing is required');
+  });
+});
+
+describe('createRestPr — conditional reads', () => {
+  const FIELDS = ['title', 'mergeStateStatus'];
+  const answered = (etag, body) =>
+    `HTTP/2.0 200 OK\nContent-Type: application/json\r\n${etag ? `Etag: ${etag}\r\n` : ''}\r\n${JSON.stringify(body)}`;
+  const NOT_MODIFIED = {
+    code: 1,
+    stdout: 'HTTP/2.0 304 Not Modified\nEtag: "a"\r\n\r\n',
+    stderr: 'gh: HTTP 304\n',
+  };
+
+  /** A real `exec` over a fake spawn that gives the answers in turn. */
+  function spawning(t, answers, usedUp) {
+    t.after(() => setGraphqlAvailability(null));
+    setGraphqlAvailability({ verdict: 'unavailable' });
+    const clock = makeClock();
+    const sent = [];
+    const github = makeLimitedSpawn({
+      now: clock.now,
+      usedUp,
+      answer: (args) => {
+        sent.push(args.find((a) => a.startsWith('If-None-Match')) ?? null);
+        return answers.shift();
+      },
+    });
+    return { ...makeProcess({ github, clock }), github, sent };
+  }
+
+  it('serves a 304 from the stored answer, uncharged, whatever the exit code', async (t) => {
+    const { gh, github, sent } = spawning(t, [
+      answered('W/"a"', PULL),
+      NOT_MODIFIED,
+      { ...NOT_MODIFIED, code: 0 },
+      { ...NOT_MODIFIED, stdout: '' },
+    ]);
+    const first = await gh.pr.view(7, FIELDS);
+    assert.deepEqual(first, { title: PULL.title, mergeStateStatus: 'CLEAN' });
+    for (let i = 0; i < 3; i += 1) {
+      assert.deepEqual(await gh.pr.view(7, FIELDS), first);
+    }
+    const conditional = 'If-None-Match: W/"a"';
+    assert.deepEqual(sent, [null, conditional, conditional, conditional]);
+    assert.equal(github.charged.length, 1);
+  });
+
+  it('replaces the stored answer on a change, and reads plainly once ETags stop', async (t) => {
+    const titled = (title) => ({ ...PULL, title });
+    const { gh, sent } = spawning(t, [
+      answered('"a"', titled('one')),
+      answered('"b"', titled('two')),
+      answered(null, titled('three')),
+      JSON.stringify(titled('four')),
+      answered('"e"', titled('five')),
+    ]);
+    const titles = [];
+    for (let i = 0; i < 5; i += 1) {
+      titles.push((await gh.pr.view(7, FIELDS)).title);
+    }
+    assert.deepEqual(titles, ['one', 'two', 'three', 'four', 'five']);
+    assert.deepEqual(sent, [
+      null,
+      'If-None-Match: "a"',
+      'If-None-Match: "b"',
+      null,
+      null,
+    ]);
+  });
+
+  it('a failure between two reads neither passes for a 304 nor loses the answer', async (t) => {
+    const { gh } = spawning(t, [
+      answered('"a"', PULL),
+      { code: 1, stdout: 'HTTP/2.0 502 Bad\n\r\n', stderr: 'gh: HTTP 502' },
+      NOT_MODIFIED,
+    ]);
+    await gh.pr.view(7, FIELDS);
+    await assert.rejects(gh.pr.view(7, FIELDS), GhExecError);
+    assert.equal((await gh.pr.view(7, FIELDS)).title, PULL.title);
+  });
+
+  it('a refusal by a used-up limit is recorded, its reset read from its own headers', async (t) => {
+    const resetAtMs = NOW_MS + 30 * 60_000;
+    const { gh, github, sent } = spawning(t, [
+      answered('"a"', PULL),
+      {
+        code: 1,
+        stdout: `HTTP/2.0 403 Forbidden\nX-Ratelimit-Reset: ${resetAtMs / 1000}\r\n\r\n{}`,
+        stderr: REST_REFUSAL,
+      },
+    ]);
+    await gh.pr.view(7, FIELDS);
+    for (let i = 0; i < 2; i += 1) {
+      await assert.rejects(gh.pr.view(7, FIELDS), {
+        name: 'GhRateLimitError',
+        kind: 'primary',
+        resetAtMs,
+      });
+    }
+    assert.equal(sent.length, 2, 'the second refusal was not sent');
+    assert.equal(github.limitReads(), 0);
+  });
+});
+
+describe('readingRulesOnce', () => {
+  const RULES = 'GET repos/{owner}/{repo}/rules/branches/main';
+  const read = (gh) => readBranchRules({ api: gh.api, base: 'main' });
+
+  it('reads each base once, a failure included, and passes every other read through', async () => {
+    const rec = recordingApi({
+      [RULES]: [{ type: 'merge_queue' }],
+      'GET repos/{owner}/{repo}/rules/branches/dev': new Error('HTTP 502'),
+      [PULL_ROUTE]: PULL,
+    });
+    const gh = readingRulesOnce({ api: rec.api, pr: {} });
+    const answers = await Promise.all([read(gh), read(gh)]);
+    assert.deepEqual(answers[0], answers[1]);
+    for (let i = 0; i < 2; i += 1) {
+      await assert.rejects(
+        readBranchRules({ api: gh.api, base: 'dev' }),
+        /502/,
+      );
+      await gh.api({ method: 'GET', endpoint: PULL_ROUTE.slice(4) });
+    }
+    const count = (part) =>
+      rec.calls.filter((c) => c.endpoint.includes(part)).length;
+    assert.deepEqual([count('main'), count('dev'), count('pulls')], [1, 1, 2]);
+  });
+
+  it('reads again what a used-up limit refused, and leaves a double without an api alone', async () => {
+    let calls = 0;
+    const gh = readingRulesOnce({
+      api: async () => {
+        calls += 1;
+        if (calls === 1) throw refused(REST_REFUSAL);
+        return { stdout: '[]' };
+      },
+    });
+    await assert.rejects(read(gh), /gh exited/);
+    assert.deepEqual(await read(gh), []);
+    assert.equal(calls, 2);
+    const double = { pr: {} };
+    assert.equal(readingRulesOnce(double), double);
   });
 });

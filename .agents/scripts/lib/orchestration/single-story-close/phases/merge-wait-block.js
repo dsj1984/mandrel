@@ -123,7 +123,7 @@ export async function recordRed(ctx, probe, failures, run = null) {
     disarmAutoMergeFn,
     recordRequiredRedFn,
   } = ctx;
-  const gh = ctx.injectedGh;
+  const gh = ctx.waitGh;
   try {
     const record = await recordRequiredRedFn({
       storyId,

@@ -1335,6 +1335,10 @@
       "mi": 100.286
     },
     {
+      "path": ".agents/scripts/lib/gh-conditional-read.js",
+      "mi": 104.455
+    },
+    {
       "path": ".agents/scripts/lib/gh-env.js",
       "mi": 102.358
     },
@@ -2216,11 +2220,15 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-gh.js",
-      "mi": 105.662
+      "mi": 107.023
     },
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-pause.js",
       "mi": 97.365
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-queue.js",
+      "mi": 100.664
     },
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-recovery.js",

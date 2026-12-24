@@ -356,6 +356,7 @@ describe('gh-exec — PR transport latch (Story #5793)', () => {
         '-X',
         'GET',
         'repos/{owner}/{repo}/pulls?head={owner}:story-1&state=all',
+        '--include',
       ],
     ]);
     assert.equal(await prTransportOf(gh), 'rest');

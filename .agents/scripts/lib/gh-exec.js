@@ -5,6 +5,7 @@
 
 import { spawn as defaultSpawn } from 'node:child_process';
 import { spawnChild } from './child-exec.js';
+import { isNotModified } from './gh-conditional-read.js';
 import { ghEnv, tryGhEnv } from './gh-env.js';
 import { createRestPr } from './gh-pr-rest.js';
 import {
@@ -443,7 +444,8 @@ function closeStdin(stdin, input) {
 
 /** @returns {Error|null} */
 function exitFailure(details, stdinError) {
-  if (details.code !== 0) return classify(details);
+  // `gh` exits 1 on a 304, which answers the conditional read that asked.
+  if (details.code !== 0 && !isNotModified(details)) return classify(details);
   // A clean exit after a failed stdin write may have run on truncated input.
   return stdinError ? stdinWriteError(stdinError, details) : null;
 }
@@ -607,6 +609,8 @@ export function createGh(
     body,
     fields,
     paginate = false,
+    include = false,
+    ifNoneMatch,
     execOpts = {},
   } = {}) {
     if (typeof endpoint !== 'string' || endpoint.length === 0) {
@@ -616,6 +620,8 @@ export function createGh(
     }
     const args = ['api', '-X', method, endpoint];
     if (paginate) args.push('--paginate');
+    if (include) args.push('--include');
+    if (ifNoneMatch) args.push('-H', `If-None-Match: ${ifNoneMatch}`);
     if (Array.isArray(fields) && fields.length > 0) {
       args.push('--jq', fields.map((f) => `.${f}`).join(','));
     }

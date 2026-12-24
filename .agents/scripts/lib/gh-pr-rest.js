@@ -13,6 +13,7 @@
  * without an import cycle.
  */
 
+import { createConditionalRead } from './gh-conditional-read.js';
 import { rethrowPrimaryLimit } from './gh-rate-limit.js';
 
 /** Arm outcome when the CCR auto-merge route refuses: the merge wait merges on green. */
@@ -92,7 +93,10 @@ export function createRestPr({ api, GhExecError }) {
     return new GhExecError(`gh-pr-rest: ${message}`, { args });
   }
 
+  const read = createConditionalRead(api, parseApiJson);
+
   async function call(method, endpoint, body) {
+    if (method === 'GET') return read(endpoint);
     const result = await api({ method, endpoint, body });
     return parseApiJson(result);
   }
@@ -355,6 +359,8 @@ export function parseApiJson(result) {
   return trimmed ? JSON.parse(trimmed) : null;
 }
 
+export const BRANCH_RULES = `${REPO}/rules/branches/`;
+
 /**
  * The active rulesets on `base` (`GET …/rules/branches/{base}`).
  *
@@ -365,7 +371,7 @@ export async function readBranchRules({ api, base, timeoutMs }) {
   const rules = parseApiJson(
     await api({
       method: 'GET',
-      endpoint: `${REPO}/rules/branches/${encodeRef(base)}`,
+      endpoint: `${BRANCH_RULES}${encodeRef(base)}`,
       ...(timeoutMs ? { execOpts: { timeoutMs } } : {}),
     }),
   );

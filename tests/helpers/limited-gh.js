@@ -48,9 +48,10 @@ function resourceOf(args) {
  * @param {{
  *   now: () => number,
  *   usedUp?: Record<string, number>,
- *   answer?: (args: string[]) => string,
+ *   answer?: (args: string[]) => string | { code?: number, stdout?: string, stderr?: string },
  *   limitsReadable?: boolean,
  * }} github `usedUp` maps a resource to its reset; it refuses until then.
+ *   GitHub charges nothing for a 304, so such an answer is not in `charged`.
  */
 export function makeLimitedSpawn({
   now,
@@ -84,13 +85,19 @@ export function makeLimitedSpawn({
         ? { code: 0, stdout: limits() }
         : { code: 1, stderr: 'gh: HTTP 502' };
     }
-    charged.push(args);
     const resource = resourceOf(args);
     if (usedUp[resource] > now()) {
       const stderr = resource === 'graphql' ? GRAPHQL_REFUSAL : REST_REFUSAL;
+      charged.push(args);
       return { code: 1, stderr };
     }
-    return { code: 0, stdout: answer(args) };
+    const answered = answer(args);
+    const reply =
+      typeof answered === 'string'
+        ? { code: 0, stdout: answered }
+        : { code: 0, ...answered };
+    if (!/HTTP 304/.test(reply.stderr ?? '')) charged.push(args);
+    return reply;
   }
 
   const spawnImpl = (_cmd, args) => {

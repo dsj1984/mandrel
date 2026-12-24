@@ -10,9 +10,9 @@ import {
   DEFAULT_MAX_BUDGET_SECONDS,
   decideMergeWaitFailFast,
   isPrMerged,
-  pollIntervalMs,
   probeSettlesAsyncWait,
 } from '../../merge-poll.js';
+import { nextCadence } from './merge-wait-queue.js';
 
 /** Per-invocation bound; fits the host's ~10-min tool ceiling after the gates. */
 export const DEFAULT_MAX_WAIT_SECONDS = 300;
@@ -114,7 +114,8 @@ export function resolveAdvisoryRerunAllowance(config, override) {
  * @param {{ startedAtMs: number, intervalSeconds: number,
  *   pauses?: Array<{ fromMs: number, toMs: number }> }} args
  * @returns {{ startedAtMs: number, polls: number, intervalMs: number,
- *   updatesUsed: number, consecutiveRequiredFailSnapshots: number,
+ *   slowPolls: number, updatesUsed: number,
+ *   consecutiveRequiredFailSnapshots: number,
  *   pauses: Array<{ fromMs: number, toMs: number }> }} `pauses`: the sleeps
  *   through a used-up rate limit.
  */
@@ -127,6 +128,7 @@ export function createMergeWaitState({
     startedAtMs,
     polls: 0,
     intervalMs: intervalSeconds * 1000,
+    slowPolls: 0,
     updatesUsed: 0,
     consecutiveRequiredFailSnapshots: 0,
     pauses,
@@ -197,7 +199,9 @@ function settledVerdictOf(probe) {
  * call sequence.
  *
  * @param {{ state: object, probe: object, nowMs: number,
- *   cumulativeNowMs?: number, limits: object }} args
+ *   cumulativeNowMs?: number, limits: object, slowSpread?: number|null }} args
+ *   `slowSpread`: set (0 to 1, spreading the interval) for a green PR whose
+ *   merge no poll can bring closer.
  * @returns {{ state: object, verdict: string, waitedMs: number,
  *   cumulativeMs: number, elapsedSeconds: number, waitBudget: object,
  *   failFast?: object }}
@@ -208,6 +212,7 @@ export function decideMergeWaitPoll({
   nowMs,
   cumulativeNowMs = nowMs,
   limits,
+  slowSpread = null,
 }) {
   const anchorMs = resolveBudgetAnchorMs({
     createdAt: probe.createdAt,
@@ -216,7 +221,7 @@ export function decideMergeWaitPoll({
     headCommittedAt: probe.headCommittedAt,
     fallbackMs: state.startedAtMs,
   });
-  const { waitedMs, cumulativeMs } = waitTiming({
+  const clock = waitTiming({
     state,
     anchorMs,
     nowMs,
@@ -226,16 +231,16 @@ export function decideMergeWaitPoll({
   const polled = {
     ...state,
     polls: state.polls + 1,
-    intervalMs: pollIntervalMs(probe.checksStatus, limits.intervalSeconds),
+    ...nextCadence({ ...clock, state, probe, limits, slowSpread }),
   };
+  const elapsedSeconds = Math.round(clock.waitedMs / 1000);
   const timing = {
-    waitedMs,
-    cumulativeMs,
-    elapsedSeconds: Math.round(waitedMs / 1000),
+    ...clock,
+    elapsedSeconds,
     waitBudget: {
       maxWaitSeconds: limits.maxWaitSeconds,
-      waitedSeconds: Math.round(waitedMs / 1000),
-      cumulativeSeconds: Math.round(cumulativeMs / 1000),
+      waitedSeconds: elapsedSeconds,
+      cumulativeSeconds: Math.round(clock.cumulativeMs / 1000),
       maxBudgetSeconds: limits.maxBudgetSeconds,
     },
   };
@@ -256,7 +261,7 @@ export function decideMergeWaitPoll({
   return {
     state: next,
     verdict: provisionalVerdict(
-      { ...next, waitedMs, cumulativeMs },
+      { ...next, ...clock },
       limits,
       probe.checksStatus,
     ),
