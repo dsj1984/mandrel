@@ -15,8 +15,9 @@
  */
 
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it, mock } from 'node:test';
 
+import { Logger } from '../../.agents/scripts/lib/Logger.js';
 import {
   emitRuntimeFriction,
   RUNTIME_FRICTION_CATEGORIES,
@@ -39,6 +40,7 @@ import { TRANSIENT_RETRY_DEFAULTS } from '../../.agents/scripts/providers/github
 import { paginateRest } from '../../.agents/scripts/providers/github/request-helpers.js';
 import {
   readNativeEdges,
+  resolveStoriesProvider,
   runResolveStories,
 } from '../../.agents/scripts/resolve-stories.js';
 import { runSessionTitle } from '../../.agents/scripts/session-title.js';
@@ -1030,6 +1032,62 @@ describe('runResolveStories — the injectable CLI flow core (Story #4842)', () 
     );
     const envelope = JSON.parse(out.text());
     assert.deepEqual(envelope.dag.find((n) => n.id === 101).dependsOn, []);
+  });
+});
+
+describe('runResolveStories — what a resolve drops is said on stderr', () => {
+  it('warns once each for a stray Epic child, a cross-repo edge and an unreadable footprint', async (t) => {
+    const warn = mock.method(Logger, 'warn', () => {});
+    t.after(() => warn.mock.restore());
+    const byId = {
+      200: {
+        number: 200,
+        title: 'Epic',
+        labels: ['type::epic'],
+        state: 'open',
+        body: '- [ ] #101\n- [ ] #300\n',
+      },
+      101: issue({ body: '## Changes\n- {broken' }),
+      300: issue({ number: 300, labels: ['type::chore'] }),
+    };
+    const out = [];
+    const code = await runResolveStories(
+      { ids: '200' },
+      {
+        provider: {
+          getTicket: async (id) => byId[id] ?? null,
+          listTicketsByLabel: async () => [],
+          _gh: makeDependenciesGh([
+            {
+              number: 7,
+              repository_url: 'https://api.github.com/repos/other/repo',
+            },
+          ]),
+        },
+        config: { github: { owner: 'dsj1984', repo: 'mandrel' } },
+        stdout: { write: (s) => out.push(s) },
+      },
+    );
+    const lines = warn.mock.calls.map((call) => call.arguments[0]);
+    assert.equal(code, 0);
+    assert.equal(lines.length, 3, lines.join('\n'));
+    assert.match(lines[0], /child #300 is not a type::story/);
+    assert.match(lines[1], /DROPPED for #101 only/);
+    assert.match(lines[2], /#101: .*footprint is unknown/);
+    assert.deepEqual(JSON.parse(out.join('')).dag, [
+      { id: 101, dependsOn: [], files: ['**'] },
+    ]);
+  });
+
+  it('builds the provider from the resolved config', () => {
+    const config = { github: { owner: 'o', repo: 'r' } };
+    assert.deepEqual(
+      resolveStoriesProvider({
+        resolveConfigFn: () => config,
+        createProviderFn: (given) => ({ given }),
+      }),
+      { provider: { given: config }, config },
+    );
   });
 });
 
