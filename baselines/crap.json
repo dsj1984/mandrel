@@ -2742,7 +2742,6 @@
       "<anon sql(s)#0>": 1,
       "citationPatterns": 1,
       "commentLines": 1,
-      "commentRulesSentence": 2,
       "findCitations": 2,
       "hashBlocks": 1,
       "matchesIn": 3,
@@ -3041,10 +3040,7 @@
       "splitArgv": 1
     },
     ".agents/scripts/lib/config/comment-citation-install.js": {
-      "<anon commentCitationInstall/find(c)#0/c.args.some(a)#0>": 1,
-      "<anon commentCitationInstall/find(c)#0>": 1,
       "<anon externalIdArgs/args.forEach(arg,i)#0>": 4,
-      "commentCitationInstall": 2,
       "externalIdArgs": 1
     },
     ".agents/scripts/lib/config/defaults.js": {
@@ -4456,8 +4452,7 @@
       "<anon calculateReport/methods.map(m)#0>": 1,
       "<anon calculateReport/scores.reduce(a,b)#0>": 1,
       "calculateReport": 3,
-      "calculateReportForFile": 3.007774538386783,
-      "classifyReport": 10
+      "calculateReportForFile": 3.007774538386783
     },
     ".agents/scripts/lib/maintainability-utils.js": {
       "<anon ignoreMatcherEntry/ignoreGlobs.filter(g)#0>": 1,
@@ -5226,7 +5221,6 @@
       "<anon instanceFilesChanged/map(i)#0>": 1.0013717421124828,
       "<anon isFirstPass(history)#0>": 1,
       "<anon resolveCriticalByProvider/findings.some(f)#0>": 1,
-      "<anon resolveProviderName/providers.map(p)#0>": 1,
       "<anon settleInRun/again.find(f)#0>": 2,
       "<anon settleInRun/again.some(f)#0>": 1,
       "<anon settleInRun/findings.filter(f)#0>": 1,
@@ -5254,8 +5248,6 @@
       "resolveHalt": 2,
       "resolveHistoryDeps": 3,
       "resolveInjectedChangedFiles": 3,
-      "resolvePromptMessages": 3.0885568513119535,
-      "resolveProviderName": 5,
       "resolveStoryScope": 5.150262960180315,
       "runCodeReview": 1,
       "scoreFindings": 1,
@@ -6630,7 +6622,6 @@
       "unresolvedBaseReviewOutcome": 1
     },
     ".agents/scripts/lib/orchestration/review-deposit.js": {
-      "<anon checkerRunsField(checkerRuns)#0>": 2,
       "<anon identityOf/filter(line)#0>": 1,
       "<anon identityOf/map(line)#0>": 2,
       "<anon reviewedText/sections.filter(s)#0>": 1,
@@ -6658,7 +6649,6 @@
       "<anon adoptSweptId/earlier.find(e)#0/filter(i)#0>": 1,
       "<anon adoptSweptId/earlier.find(e)#0>": 3,
       "<anon appendReviewRun/updateReviewHistory(h)#0>": 1,
-      "<anon checkerRunsField(checkerRuns)#0>": 2,
       "<anon criticalContent(f)#0>": 3,
       "<anon earlierCriticals/forEach(f)#0>": 1,
       "<anon earlierCriticals/forEach(o)#0>": 1,
@@ -6950,7 +6940,6 @@
       "collectProviderDegradations": 2.6244879380974053,
       "degradationEnvelope": 1,
       "fixFor": 2,
-      "mergeChainDegradations": 2.1481481481481484,
       "normalizeDegradations": 10,
       "renderDegradedGatesSection": 2,
       "renderDegradedHeaderLines": 2,
@@ -6976,13 +6965,11 @@
       "<anon formatLocation(i)#0>": 2,
       "<anon isFresh(f)#0>": 3,
       "<anon isRepeat(f)#0>": 2,
-      "<anon ownedByCheckerLine(count)#0>": 2,
       "<anon renderBody/earlier.some(e)#0>": 1,
       "<anon renderEarlier/e.instances.map(i)#0>": 1,
       "<anon renderFindings/SEVERITY_ORDER.map(sev)#0>": 1,
       "<anon renderFindingSections/fresh.filter(f)#0>": 1,
       "<anon renderInstances/instances.map(i)#0>": 1,
-      "<anon renderManualPromptsSection/messages.filter(m)#0>": 2,
       "<anon renderRepeat/map(i)#0>": 1,
       "buildAttribution": 4,
       "countBySeverity": 3,
@@ -6993,7 +6980,6 @@
       "renderFindings": 4,
       "renderFindingSections": 2,
       "renderInstances": 2,
-      "renderManualPromptsSection": 3,
       "renderRepeat": 2,
       "renderRepeatsSection": 2,
       "renderVerificationLine": 2
@@ -7138,8 +7124,6 @@
       "createReviewProvider": 4,
       "entryGate": 2,
       "isScopeApplicable": 3,
-      "listInlineProviders": 1,
-      "listPromptProviders": 1,
       "listRegisteredProviders": 1,
       "resolveChainEntry": 9.001175258629445,
       "skippedDegradations": 1,
@@ -8213,30 +8197,17 @@
       "stepTargets": 1
     },
     ".agents/scripts/lib/orchestration/story-handoff/review-cap.js": {
-      "<anon backedBy(families)#0/(f)#0>": 1,
-      "<anon backedBy(families)#0>": 1,
       "<anon capTrigger(rr)#0>": 6,
       "<anon ceiling(rr)#0>": 1,
-      "<anon checkerRan(record)#0>": 2,
-      "<anon countedIn(families,cleared)#0/(run)#0/counts(f)#0>": 3,
-      "<anon countedIn(families,cleared)#0/(run)#0>": 2,
-      "<anon countedIn(families,cleared)#0>": 1,
-      "<anon criticalRounds/history.runs.filter(run)#0>": 1,
       "<anon hardStop(rr)#0>": 1,
-      "<anon openList(history)#0>": 2,
       "<anon persistence/filter(e)#0>": 1,
       "<anon persistence/open.find(e)#0>": 1,
       "<anon persistence/open.map(e)#0>": 1,
       "<anon persistent(rr,title)#0>": 1,
       "<anon surviving(f)#0>": 3,
-      "<anon verifiedBy(record,families)#0>": 2,
-      "criticalRounds": 1,
       "criticalStop": 3,
       "measureReviewCap": 1,
-      "onlyCheckerBacked": 2,
-      "openCriticalLines": 4,
-      "persistence": 1,
-      "verifiable": 2
+      "persistence": 1
     },
     ".agents/scripts/lib/orchestration/story-handoff/review-first.js": {
       "<anon skippedAfterReviewFirst/filter(step)#0>": 1,
