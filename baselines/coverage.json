@@ -2931,6 +2931,12 @@
       "functions": 100
     },
     {
+      "path": ".agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-green.js",
+      "lines": 100,
+      "branches": 91.18,
+      "functions": 100
+    },
+    {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-pause.js",
       "lines": 100,
       "branches": 88.89,
