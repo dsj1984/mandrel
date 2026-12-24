@@ -549,9 +549,7 @@ read the workflow file itself. Every workflow is a self-contained
 contract.
 
 Every workflow begins with a flat YAML-ish frontmatter block delimited by
-`---` lines. The parser in
-[`frontmatter.js`](scripts/lib/audit-suite/frontmatter.js) reads a flat
-key/value map; nested structures are not supported.
+`---` lines: a flat key/value map, with no nested structures.
 
 ```yaml
 ---
@@ -559,9 +557,7 @@ description: <one-paragraph summary surfaced in the skill index>
 ---
 ```
 
-`description` is recommended. Keep it under roughly 280 characters; the
-audit-suite summary helpers truncate after three sentences. Missing
-frontmatter falls back to the file's first prose paragraph.
+`description` is recommended. Keep it under roughly 280 characters.
 
 `claude-description` is an optional second, shorter description for Claude
 Code only:

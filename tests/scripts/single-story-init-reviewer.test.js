@@ -81,7 +81,6 @@ function initArgs(config, { reviewerInput = {}, ...overrides } = {}) {
       worktreeCreated: false,
       installStatus: { status: 'skipped', reason: 'test' },
     }),
-    injectedBuildChecklist: () => ({ checklistPath: null }),
     ...overrides,
   };
 }

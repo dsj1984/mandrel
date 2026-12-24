@@ -167,9 +167,7 @@ choosing the session effort and model for a command.
 > capping nothing. The ceiling below is the replacement and the only live bound
 > on planner-context size. Separately, the `ContextEnvelope` SDK this section
 > used to credit with limiting hydrated prompt size had no production caller
-> and was deleted in Story #5005; only its `estimateTokens` helper survived,
-> now private to `lib/audit-suite/checklist-threading.js` (Story #5312 deleted
-> `spec-spill.js` with the Spec token budget).
+> and was deleted in Story #5005.
 
 ### Planner-context envelope (`/mandrel-plan`)
 

@@ -6,9 +6,8 @@
  *
  * Two halves are locked here:
  *
- *   - **Registration.** The lens is a global, gate3-only lens with no file
- *     pattern and no target, resolvable through the SDK barrel, and its report
- *     basename labels findings `audit::red-team`.
+ *   - **Scope.** The lens evaluates the whole project, whatever the change-set
+ *     fence holds, and its report basename labels findings `audit::red-team`.
  *   - **Body contract.** The five dimensions, the four added finding fields,
  *     the evidence cap (the load-bearing invariant), the reproduction
  *     carve-out, the Agent Exposure anchor and the sibling-lens boundaries —
@@ -20,7 +19,6 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { resolveLensTier } from '../../.agents/scripts/lib/audit-suite/index.js';
 import {
   isCanonicalLens,
   lensFromSourceReport,
@@ -36,23 +34,11 @@ const read = (rel) => readFileSync(path.join(REPO_ROOT, rel), 'utf8');
 
 const lens = read('.agents/workflows/audit-red-team.md');
 const security = read('.agents/workflows/audit-security.md');
-const rules = JSON.parse(read('.agents/schemas/audit-rules.json'));
 
-test('audit-rules.json registers audit-red-team as a global gate3-only lens', () => {
-  const entry = rules.audits['audit-red-team'];
-  assert.ok(entry, 'audit-red-team is not registered');
-  assert.equal(entry.scope, 'global');
-  assert.deepEqual(entry.triggers.gates, ['gate3']);
-  assert.equal(
-    entry.triggers.filePatterns,
-    undefined,
-    'a global lens must not route on file patterns',
-  );
-  assert.equal(entry.target, undefined, 'the lens applies to any project');
-});
-
-test('resolveLensTier resolves audit-red-team to global through the SDK barrel', () => {
-  assert.equal(resolveLensTier('audit-red-team'), 'global');
+test('lens: evaluates the whole project and reads the fence only as a hint', () => {
+  assertDocMentions(lens, /\*\*always evaluates the whole project\*\*/);
+  assertDocMentions(lens, /it applies to any project/);
+  assertDocMentions(lens, /as a \*\*prioritization hint\*\*/);
 });
 
 test('the report basename labels findings audit::red-team', () => {

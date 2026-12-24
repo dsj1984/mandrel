@@ -26,14 +26,19 @@ inventory row it cites. The report adds four mandatory sections: **Dependency
 Inventory**, **Signal Path**, **Corrections** and **Verified strengths** (see
 Report additions).
 
+## Applicability
+
+**Projects with an external dependency only.** Check it yourself before
+anything else: the lens applies when the project declares an integration SDK
+or HTTP-client dependency, makes an outbound call outside its tests, or tracks
+a platform-binding config (`wrangler.toml`, `serverless.yml`, `Chart.yaml`).
+With none of the three, write the core's
+[not-applicable report](helpers/audit-lens-core.md#not-applicable) and stop.
+
 ## Whole-project scope (global lens)
 
 A barrier and the lane or sink it depends on sit in files no change set names,
-so this lens **always evaluates the whole project**. It declares
-`"scope": "global"` and `"target": "integrations"` in
-[`audit-rules.json`](../schemas/audit-rules.json): the selector skips it on a
-project with no integration SDK, no outbound call outside tests and no
-platform-binding config, per the core's absent-vs-inapplicable rule.
+so this lens **always evaluates the whole project**.
 
 ```text
 {{changedFiles}}

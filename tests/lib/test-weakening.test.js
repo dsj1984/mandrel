@@ -2,10 +2,8 @@ import assert from 'node:assert/strict';
 import { before, describe, it } from 'node:test';
 
 import { checkTestWeakening } from '../../.agents/scripts/check-test-weakening.js';
-import { changeSetLacksSiblingTest } from '../../.agents/scripts/lib/audit-suite/selector.js';
 import {
   formatFindings,
-  isTestFile,
   readDeclaredWeakenings,
   scanTestWeakening,
   testWeakeningPromptClause,
@@ -222,24 +220,20 @@ describe('scanTestWeakening — Test-weakening declarations', () => {
   });
 });
 
-describe('isTestFile — the one test-file predicate', () => {
-  it('recognises test names, test directories and features; the selector reuses it', () => {
-    for (const f of [
+describe('scanTestWeakening — which changed files are tests', () => {
+  it('scans test names, test directories and features, and nothing else', () => {
+    const tests = [
       'a.test.js',
+      'e2e/login.feature',
+      'pkg/__tests__/y.mjs',
       'src/b.spec.ts',
       'tests/x.js',
-      'pkg/__tests__/y.mjs',
-      'e2e/login.feature',
-    ]) {
-      assert.equal(isTestFile(f), true, f);
-    }
-    for (const f of ['src/a.js', 'docs/testing.md', 'src/contest.js']) {
-      assert.equal(isTestFile(f), false, f);
-    }
-    assert.equal(
-      changeSetLacksSiblingTest(['src/a.js', 'tests/a.test.js']),
-      false,
-    );
+    ];
+    const sources = ['src/a.js', 'docs/testing.md', 'src/contest.js'];
+    const root = branchWith({
+      files: Object.fromEntries([...tests, ...sources].map((f) => [f, 'x\n'])),
+    });
+    assert.deepEqual(scan(root).scanned.sort(), tests);
   });
 });
 

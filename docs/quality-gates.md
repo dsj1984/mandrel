@@ -1182,8 +1182,8 @@ Every gate reads through this module — the unified
 [`check-baselines.js`](../.agents/scripts/check-baselines.js) dispatcher
 (whose per-kind gate logic lives in
 [`.agents/scripts/lib/baselines/kinds/`](../.agents/scripts/lib/baselines/kinds)
-— `coverage.js`, `crap.js`, `mutation.js`, etc.), the audit-suite delta emitter, and the
-per-component drift signals. No gate opens
+— `coverage.js`, `crap.js`, `mutation.js`, etc.) and the per-component drift
+signals. No gate opens
 `JSON.parse(readFileSync(...))` of a baseline directly.
 
 `loadFile(absolutePath, { kind? })` is the same contract for ad-hoc

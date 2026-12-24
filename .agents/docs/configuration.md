@@ -335,8 +335,7 @@ names or defaults.
   no code-level fallback, so a missing value is a validation error with a clear
   `instancePath`. `auditOutputDir` and `auditResultsDir` are **derived, not
   configurable**: `auditOutputDir` resolves to `${tempRoot}/audits` (the
-  audit working area — audit-suite prompt artifacts, audit-to-stories plans,
-  measurement artifacts) and `auditResultsDir` to
+  audit working area — audit-to-stories plans and measurement artifacts) and `auditResultsDir` to
   `${tempRoot}/audits/audit-results` (every `audit-*-results.md` report and
   nothing else). Override `tempRoot` to relocate both.
 - **`commands`.** Each string must be non-empty and pass the shell-injection

@@ -48,11 +48,9 @@ for the location.
 ## Whole-log scope (global lens)
 
 This lens **always evaluates the whole decisions log**: a code change elsewhere
-is what invalidates an Accepted ADR. It declares `"scope": "global"` in
-[`audit-rules.json`](../schemas/audit-rules.json) and is exempt from the
-cross-epic-leak guard. **Ignore** the block below as a filter even when it is
-populated; use it only as a prioritization hint (claim-check first the ADRs
-whose subject the change set touches).
+is what invalidates an Accepted ADR. **Ignore** the `{{changedFiles}}` block
+below as a filter even when it is populated; use it only as a prioritization
+hint (claim-check first the ADRs whose subject the change set touches).
 
 ```text
 {{changedFiles}}

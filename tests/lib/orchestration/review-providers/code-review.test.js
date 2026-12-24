@@ -327,6 +327,14 @@ test('AC-1: structured_output with an empty findings list lets close proceed wit
   assert.deepEqual(provider.getDegradations(), []);
 });
 
+test('hasSurvivingCritical reads a finding list, and no count is no halt', () => {
+  assert.equal(hasSurvivingCritical([{ severity: 'critical' }]), true);
+  assert.equal(hasSurvivingCritical([{ severity: 'high' }, null]), false);
+  for (const input of [{ critical: null }, {}, null, undefined]) {
+    assert.equal(hasSurvivingCritical(input), false);
+  }
+});
+
 test('AC-2: prose before a fenced JSON array in the result text is a real verdict', async () => {
   const stdout = JSON.stringify({
     type: 'result',

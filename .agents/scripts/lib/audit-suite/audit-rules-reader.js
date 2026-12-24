@@ -11,7 +11,10 @@ import { getPaths, PROJECT_ROOT, resolveConfig } from '../config-resolver.js';
 let auditRulesCache = null;
 
 /**
- * @returns {{ audits?: Record<string, object> }} Parsed manifest.
+ * @returns {{
+ *   webSurface: { filePatterns: string[] },
+ *   sensitivePaths?: Record<string, { description?: string, filePatterns: string[] }>,
+ * }} Parsed manifest.
  * @throws {Error} When the manifest cannot be read or parsed.
  */
 export function readAuditRulesSync() {

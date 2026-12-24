@@ -34,21 +34,59 @@ expected load. A marker with no trigger, or one whose trigger has fired, is
 
 ## Scope interpretation (Story / plan-run mode) {#scope-interpretation}
 
-Each lens carries its own `{{changedFiles}}` fence — the substitution anchor
-consumed by `.agents/scripts/lib/audit-suite/` — and reads it as follows:
+Each lens carries its own `{{changedFiles}}` fence, filled by whoever
+dispatches the lens, and reads it as follows:
 
-- When this lens is invoked from `/mandrel-deliver` close lenses (or a plan-run audit),
-  the fence is populated with the Story (or plan-run) change-set file list.
+- When the caller gives the lens a change set (an operator auditing a finished
+  Story or run names its changed files), the fence holds that file list.
   **Restrict analysis to those files** (and their direct dependencies when the
   lens explicitly calls for cross-file reasoning).
-- Otherwise — for any manual `/audit-<lens>` invocation — the fence renders the
+- Otherwise — for a plain manual `/audit-<lens>` invocation — the fence renders the
   literal string `{{changedFiles}}`. Treat that as **no scope filter — run the
   lens codebase-wide** exactly as if the block were absent.
 
 A handful of lenses deliberately deviate (documentation intersects the fence
-with its config-driven target set; navigability always evaluates the whole
-route tree regardless of the fence). Those lenses state their deviation in
-their own Scope section; every other lens follows the rule above verbatim.
+with its config-driven target set; the whole-project lenses — adrs,
+navigability, red-team, resilience — read it only as a hint about where to look
+first). Those lenses state their deviation in their own Scope section; every
+other lens follows the rule above verbatim.
+
+## Lens applicability {#applicability}
+
+Some lenses only apply to some projects. No tool decides that before the lens
+runs: the auditor checks it first, by the rule in the lens's own Applicability
+section, and when in doubt the lens applies — a wasted run is recoverable,
+silently dropped coverage is not.
+
+### Web-target check {#web-target}
+
+The project has a rendered frontend when any of these holds:
+
+- `planning.navigation.routeGlobs` in `.agentrc.json` is non-empty.
+- `package.json` declares a web framework (`react`, `next`, `vue`, `svelte`,
+  `astro`, `nuxt`, `remix`, `gatsby`, `@angular/*`), or cannot be parsed.
+- A tracked `.html`, `.css`, `.jsx` or `.tsx` file sits in the project's own
+  source. Skip `.agents/`, dependencies, build output, tests and fixtures.
+
+### Not-applicable report {#not-applicable}
+
+Write this to the lens's report path, then stop. Never write an empty findings
+report instead: it reads as a clean audit.
+
+```text
+# <Lens> Audit Report
+
+## Executive Summary
+
+**Not applicable** — <what the lens needs and what you checked for it>.
+
+Self-cross-check: kept 0 / dropped 0.
+Severity tally: Critical 0 / High 0 / Medium 0 / Low 0
+
+## Detailed Findings
+
+_None — lens not applicable._
+```
 
 ## Ecosystem detection & the absent-vs-inapplicable rule {#ecosystem-detection}
 

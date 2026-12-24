@@ -1268,8 +1268,8 @@ describe('runProbedStoriesWaveTick — threads the probed in-flight records (AC-
   });
 
   it('hands the probed records back beside the envelope (Story #5345)', async () => {
-    // `deliver-run.js` builds each ready Story's dispatch checklist from its
-    // declared `changes[]`, which lives in the body the probe already fetched.
+    // `deliver-run.js` embeds sections of each ready Story's body in its
+    // dispatch prompt, and the probe already fetched that body.
     // The body stays OUT of the envelope — stdout is a list of ids by design —
     // so it travels as a sibling of it rather than a second provider round.
     const { envelope, records } = await tick({

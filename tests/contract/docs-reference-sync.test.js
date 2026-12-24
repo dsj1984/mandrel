@@ -219,9 +219,9 @@ const UNRESOLVED_BY_DESIGN = Object.freeze({
   'check-maintainability.js':
     'per-kind gate CLI, folded into lib/baselines/kinds/',
   'select-audits.js':
-    'audit entry script, folded into lib/audit-suite/index.js',
+    'audit entry script, deleted with the audit roster it selected for',
   'run-audit-suite.js':
-    'audit entry script, folded into lib/audit-suite/index.js',
+    'audit entry script, deleted with the audit roster it ran',
   'loc-delta.js': 'operator CLI removed; the scripts README no longer lists it',
   'update-mutation-baseline.js':
     'operator CLI removed; the scripts README no longer lists it',

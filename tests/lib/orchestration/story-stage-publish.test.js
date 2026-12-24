@@ -294,7 +294,6 @@ describe('AC-1: each entry point publishes its stage', () => {
         worktreeCreated: true,
         installStatus: { status: 'skipped', reason: 'test' },
       }),
-      injectedBuildChecklist: () => ({ checklistPath: null }),
     });
     assert.equal(
       parseDeliveryStage(stageComments(provider)[0].body).stage,

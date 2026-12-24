@@ -57,7 +57,6 @@ const FRAMEWORK_SCRIPT_BASENAMES = Object.freeze([
   'evidence-gate.js',
   'file-ci-gap.js',
   'generate-config-docs.js',
-  'generate-lens-checklists.js',
   'generate-skills-index.js',
   'generate-workflows-doc.js',
   'gh-usage-report.js',

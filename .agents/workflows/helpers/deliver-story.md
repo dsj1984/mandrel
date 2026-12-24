@@ -73,9 +73,8 @@ One branch, one PR to `main`, commits against the inline `acceptance[]` /
 `verify[]` and `## Spec`:
 
 1. Read the Story body; its acceptance criteria are the contract. Docs are
-   digest-first; read a caller-provided `checklistPath` first (reference
-   § Step 1). After a context summary, re-derive progress from `git log` on
-   `story-<id>` before continuing.
+   digest-first (reference § Step 1). After a context summary, re-derive
+   progress from `git log` on `story-<id>` before continuing.
 2. Implement and commit per cohesive step on the Story branch, iterating with quick advisory
    gates (`typecheck`, `lint`, scoped tests) — the full chain runs in Step 3,
    and the **one** full-suite run at Step 2.

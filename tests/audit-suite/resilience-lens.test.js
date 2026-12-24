@@ -1,7 +1,7 @@
 /**
  * Contract tests for the `audit-resilience` lens: a global lens that builds a
  * dependency inventory and follows each failure through its barrier to a
- * human. Registration, the body contract (dimensions, mandatory sections, the
+ * human. Applicability, the body contract (dimensions, mandatory sections, the
  * second-read evidence bar, the assumption-drift pass), the audit-sre hand-off
  * and the report shape are locked here.
  */
@@ -11,7 +11,6 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { resolveLensTier } from '../../.agents/scripts/lib/audit-suite/index.js';
 import {
   isCanonicalLens,
   lensFromSourceReport,
@@ -28,30 +27,16 @@ const read = (rel) => readFileSync(path.join(REPO_ROOT, rel), 'utf8');
 
 const lens = read('.agents/workflows/audit-resilience.md');
 const sre = read('.agents/workflows/audit-sre.md');
-const rules = JSON.parse(read('.agents/schemas/audit-rules.json'));
-const rulesSchema = JSON.parse(read('.agents/schemas/audit-rules.schema.json'));
 
-test('audit-rules.json registers audit-resilience as a global gate1/gate3 lens behind the integrations target', () => {
-  const entry = rules.audits['audit-resilience'];
-  assert.ok(entry, 'audit-resilience is not registered');
-  assert.equal(entry.scope, 'global');
-  assert.equal(entry.target, 'integrations');
-  assert.deepEqual(entry.triggers.gates, ['gate1', 'gate3']);
-  assert.ok(entry.triggers.keywords.includes('resilience'));
-  assert.ok(entry.triggers.filePatterns.includes('**/webhooks/**'));
-});
-
-test('the audit-rules schema accepts the integrations target and names its probe', () => {
-  const target = rulesSchema.definitions.auditEntry.properties.target;
-  assert.ok(target.enum.includes('integrations'));
+test('lens: tells the auditor how to decide the project has no dependency', () => {
   assertDocMentions(
-    target.description,
-    /hasExternalDependencies\(\) for `integrations`/,
+    lens,
+    /declares an integration SDK or HTTP-client dependency, makes an outbound call outside its tests, or tracks a platform-binding config/,
   );
-});
-
-test('resolveLensTier resolves audit-resilience to global through the SDK barrel', () => {
-  assert.equal(resolveLensTier('audit-resilience'), 'global');
+  assertDocMentions(
+    lens,
+    /With none of the three, write the core's \[not-applicable report\]/,
+  );
 });
 
 test('the report basename labels findings audit::resilience', () => {
@@ -116,9 +101,6 @@ test('audit-sre hands its timeout, empty-catch and retry checks to audit-resilie
   assert.ok(!/catch\\s\*/.test(sre), 'audit-sre still greps empty catches');
   assert.ok(!/retr\(y\|ies\)/.test(sre), 'audit-sre still greps retries');
   assertDocMentions(sre, /`audit-resilience`/);
-  assert.ok(
-    !rules.audits['audit-sre'].triggers.keywords.includes('resilience'),
-  );
 });
 
 test('a report in the lens template parses with its findings attributed to the lens', () => {

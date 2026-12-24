@@ -201,12 +201,6 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/generate-lens-checklists.js",
-      "lines": 98.4,
-      "branches": 100,
-      "functions": 85.71
-    },
-    {
       "path": ".agents/scripts/generate-skills-index.js",
       "lines": 92.44,
       "branches": 87.76,
@@ -453,39 +447,9 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/lib/audit-suite/checklist-threading.js",
-      "lines": 95.85,
-      "branches": 92.11,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/audit-suite/dispatch-checklist.js",
-      "lines": 100,
-      "branches": 95.24,
-      "functions": 100
-    },
-    {
       "path": ".agents/scripts/lib/audit-suite/findings.js",
       "lines": 95.42,
       "branches": 73.33,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/audit-suite/frontmatter.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/audit-suite/index.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/audit-suite/lens-checklist.js",
-      "lines": 98.77,
-      "branches": 79.59,
       "functions": 100
     },
     {
@@ -498,12 +462,6 @@
       "path": ".agents/scripts/lib/audit-suite/sensitive-paths.js",
       "lines": 100,
       "branches": 85.71,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/audit-suite/story-checklist.js",
-      "lines": 96.67,
-      "branches": 54.55,
       "functions": 100
     },
     {
@@ -1678,12 +1636,6 @@
     },
     {
       "path": ".agents/scripts/lib/dead-exports-mode.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/degraded-mode.js",
       "lines": 100,
       "branches": 100,
       "functions": 100

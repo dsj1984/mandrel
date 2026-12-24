@@ -36,7 +36,6 @@ export const STRUCTURED_COMMENT_TYPES = Object.freeze([
   'retro',
   'retro-partial',
   'follow-ups',
-  'plan-run-audit-roster',
   'epic-run-state',
   'epic-run-progress',
   'epic-plan-state',

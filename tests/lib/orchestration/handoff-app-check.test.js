@@ -58,7 +58,7 @@ describe('resolveAppCheck', () => {
     assert.match(noMatch.out.reason, /no changed path matches/);
   });
 
-  it('the shared screen test matches a web lens glob only on a web-capable project', () => {
+  it('the shared screen test matches a web-surface glob only on a web-capable project', () => {
     const files = ['src/components/Nav.tsx', 'lib/util.js'];
     const web = matchWebSurface({
       files,

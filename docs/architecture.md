@@ -741,18 +741,12 @@ path under `crap.targetDirs` spends the stamp, and close re-captures.
 `agent::blocked` is the sole runtime pause point, enforced by the workflow
 prose rather than a resident listener.
 
-### Change-set-matched audit lenses
+### Sensitive paths and review depth
 
-During review and audit, `/mandrel-deliver` resolves audit lenses inline with
-the Story review path. `plan-run-epilogue` / the Story close path call the
-audit-suite `selectAudits` SDK: it selects the audit lenses whose file patterns
-or keyword triggers match the change-set. Findings feed a bounded auto-fix loop.
-There is no audit-suite CLI.
-
-Lens selection is **not** risk-routed — there is no risk→lens router. What the
-sensitive-path classes in `audit-rules.json` route is review **depth** (`light`
-/ `standard` / `deep`, via `review-depth.js#deriveChangeLevel`), derived from
-the diff rather than from a planner's self-assessment. Removal notes:
+Delivery selects and runs no audit lens. What the sensitive-path classes in
+`audit-rules.json` route is review **depth** (`light` / `standard` / `deep`,
+via `review-depth.js#deriveChangeLevel`), derived from the diff rather than
+from a planner's self-assessment. Removal notes:
 [Deleted listeners, CLIs and the heartbeat emitter](archive/architecture-2026-08.md#deleted-listeners-clis-and-the-heartbeat-emitter).
 
 ### HITL touchpoints
@@ -1451,8 +1445,6 @@ validation. The surviving ceilings are **fixed framework constants**:
 - **`PLAN_CONTEXT_ENVELOPE_BYTE_CEILING`** (`lib/orchestration/plan-context.js`,
   256,000 bytes) — the `/mandrel-plan` authoring envelope bound; an envelope
   over it is written truncated with a `truncated` note (Story #5312).
-- **Checklist threading budget** (`lib/audit-suite/checklist-threading.js`)
-  — the audit-checklist payload cap, in a private ≈4-chars/token estimate.
   Plan-time Story sizing (`DEFAULT_MODEL_CAPACITY`) and the Spec token budget
   were deleted by Story #5312.
 - **Host runtime:** quota and billing hard stops are the operator's editor /

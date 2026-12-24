@@ -111,7 +111,6 @@ describe('source-extensions module graph (pre-push safety)', () => {
  * the scoring, refresh, projection and review filters used to
  * carry private literals (`/\.(?:m?[jt]sx?)$/`, `Set(['.js', ...])`,
  * `endsWith('.mjs')`) that disagreed about `.jsx`, `.cjs` and TypeScript.
- * The audit-suite selectors classify rather than score and keep their own.
  */
 describe('no module declares a private scorable-extension selector', () => {
   const LIB = path.resolve(HERE, '../../.agents/scripts/lib');
