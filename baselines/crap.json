@@ -2839,6 +2839,7 @@
       "<anon runSerialGates/failGate(gate,status,failureRows,failureRowsDropped)#0>": 1,
       "<anon runSerialGates/recordPass()#0>": 2,
       "applyChangedFileScope": 5.990502911344854,
+      "defaultGetHeadSha": 4,
       "deferOverBudget": 2,
       "fullSuiteGateOptions": 1,
       "fullSuiteLockOptions": 4,
@@ -9762,6 +9763,7 @@
       "writeRecord": 1
     },
     ".agents/scripts/lib/test-runner-contract.js": {
+      "isMarkedBare": 2,
       "resolveTestConcurrency": 1,
       "runTierPreflight": 3
     },
