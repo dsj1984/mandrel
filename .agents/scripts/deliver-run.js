@@ -16,6 +16,7 @@ import { buildStoryChecklist } from './lib/audit-suite/index.js';
 import { runAsCli } from './lib/cli-utils.js';
 import { resolveStoryWorkerModel } from './lib/config/agent-models.js';
 import { getPaths, resolveConfig } from './lib/config-resolver.js';
+import { takeRefusedLimit } from './lib/gh-rate-limit.js';
 import { Logger } from './lib/Logger.js';
 import { ensureDocsDigest } from './lib/orchestration/docs-digest.js';
 import { nextRunTitle } from './lib/orchestration/run-session-title.js';
@@ -428,6 +429,10 @@ export async function runDeliverRunBeat(
       entryDeps,
     ),
   );
+
+  // Before the ledger: a Story recorded by a beat that then fails is withheld.
+  const limit = takeRefusedLimit();
+  if (limit) throw limit;
 
   const exitCode = beatExitCode(tickExitCode, handoffIds);
   ledgerHandout(

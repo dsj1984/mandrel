@@ -614,6 +614,7 @@ function main() {
 
 runAsCli(import.meta.url, main, {
   source: CLI_SOURCE,
+  ownsRateLimit: true,
   propagateExitCode: true,
   usage: {
     invocation:

@@ -6,6 +6,7 @@
 import { spawn as defaultSpawn } from 'node:child_process';
 
 import { ensureGhEnv } from '../gh-env.js';
+import { noteGhRefusal } from '../gh-exec.js';
 import { LABEL_COLORS } from '../label-constants.js';
 
 export const DEFAULT_RUN_CHILD_TIMEOUT_MS = 30000;
@@ -102,8 +103,17 @@ function runWith(gh, cmd, args) {
   });
 }
 
-function runGh(gh, args) {
-  return runWith(gh, gh.ghPath, args);
+/** {@link runChild} for `gh`: a used-up rate limit is recorded. */
+export async function runGhChild(options) {
+  const result = await runChild(options);
+  if (childFailed(result)) {
+    await noteGhRefusal(options.args, result, options.spawnImpl);
+  }
+  return result;
+}
+
+function runGh({ ghPath, spawnImpl, cwd, timeoutMs }, args) {
+  return runGhChild({ cmd: ghPath, args, spawnImpl, cwd, timeoutMs });
 }
 
 function childFailed(res) {

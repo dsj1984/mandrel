@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { anchorTempRoot, tempRootFrom } from './config/temp-paths.js';
 import { readEffectiveAgentrc } from './gh-env.js';
-import { headerResetMsOf } from './gh-rate-limit.js';
+import { headerResetMsOf, noteRefusedLimit } from './gh-rate-limit.js';
 import { writeFileAtomic } from './util/atomic-write.js';
 
 const SHARED_FILENAME = 'github-rate-limit.json';
@@ -85,13 +85,16 @@ export function createRateLimiter({
       retryAtMs: known ? resetAtMs : now() + UNKNOWN_RESET_HOLD_MS,
     };
     holds.set(resource, hold);
+    noteRefusedLimit(hold);
     if (known) share(resource, resetAtMs);
     return hold;
   }
 
   function ownHold(resource) {
     const hold = holds.get(resource);
-    return hold && hold.retryAtMs > now() ? hold : null;
+    if (!hold || hold.retryAtMs <= now()) return null;
+    noteRefusedLimit(hold);
+    return hold;
   }
 
   /** The reset of `resource` once used up, else `null`. */

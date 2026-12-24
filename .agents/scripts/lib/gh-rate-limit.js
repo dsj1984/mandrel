@@ -69,6 +69,32 @@ export function throwIfRateLimited(messages) {
   if (limited) throw new Error(limited);
 }
 
+/** @type {{ resource: string, resetAtMs: number|null }|null} */
+let refusedLimit = null;
+
+/** Their waits belong to the search budget, whose callers have a fallback. */
+const SEARCH_RESOURCES = new Set(['search', 'code_search']);
+
+/**
+ * Remember that this process was refused by a used-up limit, so its exit can
+ * say so even when the code that asked swallowed the refusal.
+ *
+ * @param {{ resource: string, resetAtMs: number|null }} limit
+ */
+export function noteRefusedLimit(limit) {
+  if (SEARCH_RESOURCES.has(limit.resource)) return;
+  if (refusedLimit && limit.resetAtMs === null) return;
+  refusedLimit = limit;
+}
+
+/** The remembered limit as an error, or `null`. Reading it clears it. */
+export function takeRefusedLimit() {
+  if (!refusedLimit) return null;
+  const message = describePrimaryLimit(refusedLimit);
+  refusedLimit = null;
+  return Object.assign(new Error(message), { kind: 'primary' });
+}
+
 /** `Retry-After` in milliseconds, or 0 when the failure does not carry it. */
 export function retryAfterMsOf(failure) {
   if (Number.isFinite(failure?.retryAfterMs)) return failure.retryAfterMs;

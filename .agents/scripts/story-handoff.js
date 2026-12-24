@@ -121,6 +121,7 @@ async function main() {
 
 runAsCli(import.meta.url, main, {
   source: 'story-handoff',
+  ownsRateLimit: true,
   propagateExitCode: true,
   errorPrefix: '[story-handoff] ❌ Fatal error',
   usage: USAGE,

@@ -23,6 +23,7 @@ import {
 } from '../../.agents/scripts/deliver-run.js';
 import { buildStoryChecklist } from '../../.agents/scripts/lib/audit-suite/index.js';
 import { resolveStoryWorkerModel } from '../../.agents/scripts/lib/config/agent-models.js';
+import { noteRefusedLimit } from '../../.agents/scripts/lib/gh-rate-limit.js';
 import {
   emitRuntimeFriction,
   RUNTIME_FRICTION_CATEGORIES,
@@ -139,6 +140,22 @@ describe('deliver-run — one beat, one envelope (AC-1)', () => {
     assert.deepEqual(envelope.stories, [101, 102]);
     assert.strictEqual(envelope.done, false);
     assert.strictEqual(envelope.sessionTitle, null);
+  });
+
+  it('fails on a used-up limit before it records a Story as handed out', async () => {
+    const cwd = makeTempDir('deliver-run-');
+    const nodes = [node(101)];
+    noteRefusedLimit({ resource: 'core', resetAtMs: Date.now() + 60_000 });
+    await assert.rejects(
+      beat({ nodes }, { stories: '101', cwd }),
+      /rate limit exceeded \(core\): it resets at/,
+    );
+
+    const { envelope } = await beat({ nodes }, { stories: '101', cwd });
+    assert.deepEqual(
+      envelope.ready.map((r) => r.id),
+      [101],
+    );
   });
 
   it('reports the run done when every Story is done', async () => {

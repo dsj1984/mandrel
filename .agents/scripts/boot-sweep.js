@@ -378,5 +378,6 @@ async function main() {
 
 runAsCli(import.meta.url, main, {
   source: 'boot-sweep',
+  ownsRateLimit: true,
   usage: HELP,
 });

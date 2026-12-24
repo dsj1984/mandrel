@@ -92,13 +92,9 @@ export {
   stashRefIndex,
 };
 
-async function main() {
-  const { exitCode } = await runCleanup();
-  process.exit(exitCode);
-}
-
-runAsCli(import.meta.url, main, {
+runAsCli(import.meta.url, async () => (await runCleanup()).exitCode, {
   source: 'clean-git',
+  propagateExitCode: true,
   usage: {
     invocation:
       'node .agents/scripts/clean-git.js [--execute] [--yes] [--json] [phase flags] [filters]',

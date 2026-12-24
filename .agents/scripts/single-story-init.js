@@ -859,30 +859,32 @@ export async function runSingleStoryInit({
     ? null
     : injectedBuildChecklist({ storyId, body: story.body, config, progress })
         .checklistPath;
-  const result = emitInitResult({
-    composed: composeStoryInitResult({
+  return {
+    success: true,
+    result: emitInitResult({
+      composed: composeStoryInitResult({
+        storyId,
+        storyBranch,
+        baseBranch,
+        config,
+        story,
+        runtime,
+        ...provisioned,
+        worktreeSweep,
+        dryRun,
+        remote,
+        checklistPath,
+        boardSync,
+        coordination,
+      }),
+      provisioned,
+      reviewer,
       storyId,
       storyBranch,
-      baseBranch,
       config,
-      story,
-      runtime,
-      ...provisioned,
-      worktreeSweep,
       dryRun,
-      remote,
-      checklistPath,
-      boardSync,
-      coordination,
     }),
-    provisioned,
-    reviewer,
-    storyId,
-    storyBranch,
-    config,
-    dryRun,
-  });
-  return { success: true, result };
+  };
 }
 
 /**
@@ -936,6 +938,7 @@ function emitInitResult({
 
 runAsCli(import.meta.url, runSingleStoryInit, {
   source: 'single-story-init',
+  ownsRateLimit: true,
   usage: {
     invocation:
       'node .agents/scripts/single-story-init.js --story <id> [--dry-run] [--steal] [--cwd <main-repo>] [--host <claude|codex>]',

@@ -181,8 +181,11 @@ at least every five minutes, and leaves the pause out of `maxBudgetSeconds`.
 When `maxWaitSeconds` ends before the reset it returns `pending`, naming the
 reset in `pendingReason` and changing no label; the background `--wait`
 resume has the room to sleep through it. No other command sleeps: each prints
-one line naming the reset and exits **79**, except one that ends in a
-terminal envelope, which names the reset there and keeps its exit code.
+one line naming the reset and exits **79**, even when only an optional step
+met the limit, so re-run it after the reset. Close and confirm name the reset
+in their terminal envelope and keep their exit codes. Init, the handoff,
+`boot-sweep.js` and `session-title.js` exit 79 only when the limit stopped
+them, not when an optional step was skipped.
 
 The wait probes the checks every poll: a red required check fails fast as
 `checks-failed` instead of burning the budget — as does a required check
