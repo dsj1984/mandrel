@@ -3,8 +3,15 @@
  * classifier, tolerance.
  */
 
-import { isListedAtRef } from '../../../baselines/base-ref.js';
+import {
+  isListedAtRef,
+  resolveMergeBase,
+} from '../../../baselines/base-ref.js';
 import { decodeEnvelope } from '../../../baselines/codec.js';
+import {
+  onlyDeletes,
+  scanCommit,
+} from '../../../baselines/duplication-two-sided.js';
 import { EXIT_CONFIG } from '../../../baselines/exit-codes.js';
 import {
   readBaseFromGit,
@@ -114,9 +121,43 @@ function assertNewFileMinimumIdsDeclared(kind, gateBlock) {
   throw err;
 }
 
-export async function evaluateCompare({ kind, gateBlock, scope, cwd }) {
+/**
+ * Duplication's base side is a scan of the merge base, whichever ref the run
+ * names, so a base branch that moved on changes no verdict. `scanAt` scans
+ * another commit under the names its files have at `HEAD`.
+ */
+function scannedCompare({ kind, gateBlock, scope, cwd, headRows }) {
+  const mergeBase = resolveMergeBase(scope.ref, { cwd });
+  const scanAt = (commit) => scanCommit(gateBlock, { commit, cwd, headRows });
+  const { rows, renames } = scanAt(mergeBase);
+  const baseRows = rows.map((row) => ({
+    ...row,
+    path: renames.get(row.path) ?? row.path,
+  }));
+  return {
+    baseRef: mergeBase,
+    baseRead: true,
+    basePayload: { rows: baseRows },
+    kindModule: getKindModule(kind),
+    compareOptions: { renames },
+    onlyDeletes: onlyDeletes(gateBlock, { commit: mergeBase, cwd }),
+    scanAt,
+  };
+}
+
+/** @param {{ headRows?: object[] }} args `headRows` is read for duplication. */
+export async function evaluateCompare({
+  kind,
+  gateBlock,
+  scope,
+  cwd,
+  headRows,
+}) {
   assertNewFileMinimumIdsDeclared(kind, gateBlock);
   if (scope.mode !== 'diff' || !scope.ref) return emptyCompareResult(null);
+  if (kind === 'duplication') {
+    return scannedCompare({ kind, gateBlock, scope, cwd, headRows });
+  }
   const basePayload = readBaseBaselinePayload(scope, kind, gateBlock, cwd);
   if (!basePayload) return emptyCompareResult(scope.ref);
   const kindModule = getKindModule(kind);
@@ -210,5 +251,14 @@ export function applyTolerance(compareOutput, tolerance, kindModule) {
     ...compareOutput,
     regressions: kept,
     unchanged: [...compareOutput.unchanged, ...demoted],
+  };
+}
+
+/** Every regression as `unchanged`. */
+export function demoteAll(compareOutput) {
+  return {
+    ...compareOutput,
+    regressions: [],
+    unchanged: [...compareOutput.unchanged, ...compareOutput.regressions],
   };
 }

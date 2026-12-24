@@ -79,7 +79,6 @@ function rekeySameTree(ctx) {
     rekey(state, key, name);
   }
   rekey(state.creditTimings, 'head', 'credited-run');
-  rekey(state.duplicationRescore, 'head', 'duplication-rescore');
   rekey(state.heldLint, 'head', 'lint');
   rekeyCredits(ctx, sameTree, moved);
   if (!moved.from) return null;
@@ -127,7 +126,7 @@ function baselinesOnlySince(ctx, sha) {
 }
 
 /** Lint may read baselines once ratchets ride it or post-seat checks hold it. */
-export function lintReadsBaselines(config) {
+function lintReadsBaselines(config) {
   const { coveredByLint } = getQuality(config).ratchets;
   return coveredByLint.length > 0 || getPostSeatChecks(config).length > 0;
 }

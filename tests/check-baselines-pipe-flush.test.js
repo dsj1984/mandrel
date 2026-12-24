@@ -263,7 +263,6 @@ describe('check-baselines: stdout on a pipe', () => {
   // Mirrors the structural guard `cli-utils.js` carries for the same bug.
   for (const rel of [
     '.agents/scripts/check-baselines.js',
-    'scripts/check-baseline-drift.js',
     'scripts/check-baseline-scope.js',
     'scripts/prune-baseline-orphans.js',
   ]) {

@@ -1,7 +1,6 @@
 /**
  * phases/pre-gate-steps.js — self-heal steps run on the Story branch before
- * the gates: scoped format-autofix, the context-budget write-back, the
- * duplication re-score of the changed files (untagged, both directions), and
+ * the gates: scoped format-autofix, the context-budget write-back, and
  * the dead-export/cyclomatic shrink write-back. Each may commit on
  * `story-<id>` (so the gates score it) and none may ever fail the close — an
  * authoritative gate for each runs right after.
@@ -10,7 +9,6 @@
 import { Logger } from '../../../Logger.js';
 import { refusalMark } from '../../story-close/commit-body.js';
 import { runContextBudgetWriteback as defaultRunContextBudgetWriteback } from '../../story-close/context-budget-writeback.js';
-import { runDuplicationCloseRescore as defaultRunDuplicationCloseRescore } from '../../story-close/duplication-close-rescore.js';
 import { runScopedFormatAutofix as defaultRunScopedFormatAutofix } from '../../story-close/format-autofix.js';
 import { runRatchetShrinkWriteback as defaultRunRatchetShrinkWriteback } from '../../story-close/ratchet-shrink-writeback.js';
 
@@ -99,7 +97,6 @@ async function bestEffort({ tag, label, progress, run }) {
  *   progress: (tag: string, msg: string) => void,
  *   runScopedFormatAutofix?: typeof defaultRunScopedFormatAutofix,
  *   runContextBudgetWriteback?: typeof defaultRunContextBudgetWriteback,
- *   runDuplicationCloseRescore?: typeof defaultRunDuplicationCloseRescore,
  *   runRatchetShrinkWriteback?: typeof defaultRunRatchetShrinkWriteback,
  * }} args
  * @returns {Promise<void>}
@@ -107,7 +104,6 @@ async function bestEffort({ tag, label, progress, run }) {
 export async function runPreGateSteps({
   runScopedFormatAutofix = defaultRunScopedFormatAutofix,
   runContextBudgetWriteback = defaultRunContextBudgetWriteback,
-  runDuplicationCloseRescore = defaultRunDuplicationCloseRescore,
   runRatchetShrinkWriteback = defaultRunRatchetShrinkWriteback,
   ...ctx
 }) {
@@ -117,10 +113,6 @@ export async function runPreGateSteps({
     progress(
       'BUDGET',
       '⏭ Skipped context-budget write-back (no story branch).',
-    );
-    progress(
-      'DUPLICATION',
-      '⏭ Skipped duplication re-score (no story branch).',
     );
     progress(
       'RATCHET',
@@ -145,20 +137,6 @@ export async function runPreGateSteps({
         noun: 'context-budget write-back',
         describe: (w) =>
           `Wrote back lower context-budget totals (${w.tiers?.join(', ')})`,
-      }),
-  });
-  await bestEffort({
-    tag: 'DUPLICATION',
-    label: 'duplication re-score',
-    progress,
-    run: () =>
-      writebackStep(ctx, {
-        tag: 'DUPLICATION',
-        run: (args) =>
-          runDuplicationCloseRescore({ ...args, baselineRef: ctx.baselineRef }),
-        noun: 'duplication re-score commit',
-        describe: (w) =>
-          `Re-scored ${w.movedPaths?.length ?? 0} duplication row(s) (untagged)`,
       }),
   });
   await bestEffort({

@@ -142,7 +142,7 @@ const AGENTRC = JSON.stringify({
           floors: { '*': { score: 1 } },
           tolerance: { kind: 'absolute', value: 0.5 },
         },
-        duplication: { enabled: true },
+        'bundle-size': { enabled: true },
       },
     },
   },
@@ -335,12 +335,12 @@ describe('check-baselines — the base a checkout resolves (integration)', () =>
   it('passes and reports a baseline file the resolved base does not have', async () => {
     const dir = pullRequestCheckout(
       originWithFeature({
-        'baselines/duplication.json': baselineText('duplication', []),
+        'baselines/bundle-size.json': baselineText('bundle-size', []),
       }),
     );
-    const res = await run(dir, {}, '--gate', 'duplication', '--format', 'text');
+    const res = await run(dir, {}, '--gate', 'bundle-size', '--format', 'text');
     assert.equal(res.exitCode, 0);
-    assert.equal(gateOf(res, 'duplication').baseRead, false);
+    assert.equal(gateOf(res, 'bundle-size').baseRead, false);
     assert.match(res.output, /baseRead=false — compare skipped/);
   });
 });

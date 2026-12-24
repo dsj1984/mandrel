@@ -81,10 +81,24 @@ const COMPONENTS_SCHEMA = {
   },
 };
 
+function baselinePathSchema(path) {
+  if (path === null) return {};
+  return {
+    baselinePath: {
+      ...SAFE_STRING,
+      minLength: 1,
+      description:
+        "Repo-root-relative path to the gate's committed baseline artifact.",
+      ...(path === undefined ? {} : { default: path }),
+    },
+  };
+}
+
 /**
- * Shape is shared; each gate supplies its own `default` annotations.
+ * Shape is shared; each gate supplies its own `default` annotations. A
+ * `baselinePath` of `null` leaves that key out, for a gate that commits none.
  *
- * @param {{ enabled?: boolean, baselinePath?: string,
+ * @param {{ enabled?: boolean, baselinePath?: string | null,
  *   tolerance?: object, floors?: object }} [defaults]
  * @returns {object} A fresh fragment.
  */
@@ -96,15 +110,7 @@ export function gateBase(defaults = {}) {
         'When false, the checker exits 0 with a skip line and the gate is reported as `skipped`, never omitted.',
       ...(defaults.enabled === undefined ? {} : { default: defaults.enabled }),
     },
-    baselinePath: {
-      ...SAFE_STRING,
-      minLength: 1,
-      description:
-        "Repo-root-relative path to the gate's committed baseline artifact.",
-      ...(defaults.baselinePath === undefined
-        ? {}
-        : { default: defaults.baselinePath }),
-    },
+    ...baselinePathSchema(defaults.baselinePath),
     tolerance: {
       ...TOLERANCE_SCHEMA,
       ...(defaults.tolerance === undefined

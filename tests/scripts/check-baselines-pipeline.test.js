@@ -256,8 +256,6 @@ describe('check-baselines-pipeline — a gate with no tolerance', () => {
   const at = (file, row) => ({ path: file, ...row });
   const cov = (pct) =>
     at('src/a.js', { lines: pct, branches: pct, functions: pct });
-  const dup = (duplicatedLines) =>
-    at('src/a.js', { duplicatedLines, totalLines: 1000, percentage: 1 });
   const bundle = (kb) => ({ bundle: 'main', rawKb: kb, gzippedKb: 1 });
 
   for (const [name, kind, floor, base, head, exitCode] of [
@@ -278,7 +276,6 @@ describe('check-baselines-pipeline — a gate with no tolerance', () => {
       at('src/a.js', { method: 'f', crap: 5.06 }),
       4,
     ],
-    ['duplication 1', 'duplication', { percentage: 50 }, dup(5), dup(6), 4],
     ['bundle-size 0 percent', 'bundle-size', {}, bundle(100), bundle(101), 4],
     ['an unchanged bundle', 'bundle-size', {}, bundle(100), bundle(100), 0],
   ]) {

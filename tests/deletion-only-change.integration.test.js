@@ -16,8 +16,6 @@ import { pruneStaleCrapRows } from '../.agents/scripts/lib/baselines/crap-prune.
 import { currentKernelVersion } from '../.agents/scripts/lib/baselines/kernel.js';
 import { encodeCrapFiles } from '../.agents/scripts/lib/baselines/kinds/_crap-codec.js';
 import { envelopeExtras } from '../.agents/scripts/lib/baselines/kinds/crap.js';
-import { resolveConfig } from '../.agents/scripts/lib/config-resolver.js';
-import { runDuplicationCloseRescore } from '../.agents/scripts/lib/orchestration/story-close/duplication-close-rescore.js';
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
 import { runGit, seedGitIdentity } from './fixtures/git-fixture.js';
 
@@ -25,7 +23,6 @@ const SCRIPTS = fileURLToPath(new URL('../.agents/scripts/', import.meta.url));
 const CLEAN_ENV = Object.fromEntries(
   Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
 );
-const QUIET = { info: () => {}, warn: () => {}, error: () => {} };
 const REL = 'src/mod.js';
 
 const fn = (name, op) => `export function ${name}(a, b) { return a ${op} b; }`;
@@ -124,10 +121,6 @@ describe('a change that only deletes well-scoring functions', () => {
         rows: [{ path: REL, lines: 100, branches: 100, functions: 100 }],
       }),
     );
-    writeJson(
-      'baselines/duplication.json',
-      envelope('duplication', { rows: [] }),
-    );
     writeJson('baselines/cyclomatic.json', { ceiling: 12, rows: [] });
     runGit(root, 'add', '-A');
     runGit(root, 'commit', '-q', '-m', 'seed');
@@ -140,7 +133,7 @@ describe('a change that only deletes well-scoring functions', () => {
   });
   after(() => fs.rmSync(root, { recursive: true, force: true }));
 
-  it('needs only its CRAP rows pruned, and the duplication re-score commits nothing', async () => {
+  it('needs only its CRAP rows pruned', async () => {
     const { pruned } = await pruneStaleCrapRows({
       writePath: path.join(root, 'baselines/crap.json'),
       baseRef: base,
@@ -148,16 +141,6 @@ describe('a change that only deletes well-scoring functions', () => {
     });
     assert.equal(pruned, 2);
     runGit(root, 'commit', '-q', '-am', 'prune');
-    const rescore = await runDuplicationCloseRescore({
-      cwd: root,
-      storyId: 1,
-      baseBranch: 'main',
-      storyBranch: 'story-1',
-      config: resolveConfig({ cwd: root }),
-      logger: QUIET,
-    });
-    assert.equal(rescore.committed, false, JSON.stringify(rescore));
-    assert.equal(rescore.reason, 'unchanged', JSON.stringify(rescore));
     assert.equal(runGit(root, 'status', '--porcelain'), '');
     assert.deepEqual(
       runGit(root, 'diff', '--name-only', base, 'HEAD').split('\n'),

@@ -645,21 +645,15 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/lib/baselines/duplication-scan-child.js",
-      "lines": 100,
-      "branches": 83.33,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/baselines/duplication-scan-fork.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
       "path": ".agents/scripts/lib/baselines/duplication-scanner.js",
       "lines": 97.89,
       "branches": 83.61,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/baselines/duplication-two-sided.js",
+      "lines": 100,
+      "branches": 100,
       "functions": 100
     },
     {
@@ -2373,12 +2367,6 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/lib/orchestration/handoff-rescore.js",
-      "lines": 95.69,
-      "branches": 83.12,
-      "functions": 93.75
-    },
-    {
       "path": ".agents/scripts/lib/orchestration/handoff-state.js",
       "lines": 100,
       "branches": 100,
@@ -3147,12 +3135,6 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/lib/orchestration/story-close/duplication-close-rescore.js",
-      "lines": 99.49,
-      "branches": 90.27,
-      "functions": 100
-    },
-    {
       "path": ".agents/scripts/lib/orchestration/story-close/format-autofix.js",
       "lines": 100,
       "branches": 94,
@@ -3216,12 +3198,6 @@
       "path": ".agents/scripts/lib/orchestration/story-handoff/credited-run.js",
       "lines": 100,
       "branches": 98.15,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/orchestration/story-handoff/duplication-rescore.js",
-      "lines": 100,
-      "branches": 100,
       "functions": 100
     },
     {
@@ -4335,12 +4311,6 @@
       "functions": 75
     },
     {
-      "path": ".agents/scripts/update-duplication-baseline.js",
-      "lines": 90.32,
-      "branches": 50,
-      "functions": 100
-    },
-    {
       "path": ".agents/scripts/update-ticket-state.js",
       "lines": 100,
       "branches": 100,
@@ -4587,6 +4557,12 @@
       "functions": 100
     },
     {
+      "path": "lib/migrations/helpers/retired-baseline.js",
+      "lines": 100,
+      "branches": 93.33,
+      "functions": 100
+    },
+    {
       "path": "lib/migrations/index.js",
       "lines": 100,
       "branches": 100,
@@ -4713,6 +4689,12 @@
       "functions": 100
     },
     {
+      "path": "lib/migrations/steps/retire-duplication-baseline.js",
+      "lines": 100,
+      "branches": 87.5,
+      "functions": 100
+    },
+    {
       "path": "lib/migrations/steps/retire-maintainability-gate.js",
       "lines": 100,
       "branches": 90.7,
@@ -4765,12 +4747,6 @@
       "lines": 90.69,
       "branches": 85.71,
       "functions": 64.29
-    },
-    {
-      "path": "scripts/check-baseline-drift.js",
-      "lines": 94.79,
-      "branches": 96.97,
-      "functions": 75
     },
     {
       "path": "scripts/check-baseline-scope.js",
@@ -4909,12 +4885,6 @@
       "lines": 98.86,
       "branches": 84.29,
       "functions": 100
-    },
-    {
-      "path": "scripts/lib/baselines/drift-detector.js",
-      "lines": 94.36,
-      "branches": 90.8,
-      "functions": 91.3
     },
     {
       "path": "scripts/lib/baselines/orphan-pruner.js",

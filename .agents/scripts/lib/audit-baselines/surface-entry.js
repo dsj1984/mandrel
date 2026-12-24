@@ -30,9 +30,8 @@ function isStubInstrument({ rowCount, rollup }) {
 }
 
 /**
- * Directory names each gate's own scanner never descends into. Duplication
- * runs jscpd with `gitignore: false` over its `targetDirs`, so it skips
- * nothing. A kind absent here declares no `ignoreGlobs` and skips nothing.
+ * Directory names each gate's own scanner never descends into. A kind absent
+ * here declares no `ignoreGlobs` and skips nothing.
  *
  * @type {Readonly<Record<string, ReadonlySet<string>>>}
  */

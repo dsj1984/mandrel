@@ -15,13 +15,13 @@ describe('BASELINE_EPSILON — the fixed per-kind epsilon', () => {
     assert.equal(BASELINE_EPSILON.mutation, 0.5);
     // KB, the bundle-size row unit.
     assert.equal(BASELINE_EPSILON['bundle-size'], 1);
-    assert.equal(BASELINE_EPSILON.duplication, 0.5);
   });
 
   it('carries no epsilon for the removed kinds', () => {
     assert.equal('lint' in BASELINE_EPSILON, false);
     assert.equal('lighthouse' in BASELINE_EPSILON, false);
     assert.equal('maintainability' in BASELINE_EPSILON, false);
+    assert.equal('duplication' in BASELINE_EPSILON, false);
   });
 });
 

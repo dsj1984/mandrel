@@ -15,7 +15,6 @@ export default {
     // `mandrel init` imports it by a path computed inside the project.
     '.agents/scripts/lib/onboard/init-tail.js!',
     '.agents/scripts/lib/orchestration/single-story-close/runner.js!',
-    '.agents/scripts/lib/baselines/duplication-scan-child.js!',
     'scripts/*.js!',
     'tests/**/*.{js,mjs,cjs}',
     '.agents/scripts/**/__tests__/**/*.test.js',

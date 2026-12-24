@@ -41,7 +41,6 @@ const KIND_FILES = [
   'crap.schema.json',
   'mutation.schema.json',
   'bundle-size.schema.json',
-  'duplication.schema.json',
 ];
 
 const CANONICAL_FIXTURES = {
@@ -65,18 +64,6 @@ const CANONICAL_FIXTURES = {
     kernelVersion: '1.0.0',
     rows: [{ bundle: 'main', rawKb: 250, gzippedKb: 80 }],
   },
-  'duplication.schema.json': {
-    $schema: '.agents/schemas/baselines/duplication.schema.json',
-    kernelVersion: '1.0.0',
-    rows: [
-      {
-        path: 'src/a.js',
-        duplicatedLines: 21,
-        totalLines: 200,
-        percentage: 10.5,
-      },
-    ],
-  },
 };
 
 const RETIRED_KEYS = {
@@ -85,14 +72,18 @@ const RETIRED_KEYS = {
 };
 
 describe('per-kind baseline schemas (Story #1888)', () => {
-  it('exposes all six schema files plus the envelope on disk', () => {
+  it('exposes every schema file plus the envelope on disk', () => {
     const files = readdirSync(SCHEMAS_DIR).filter((f) =>
       f.endsWith('.schema.json'),
     );
     for (const f of [...KIND_FILES, 'baseline-envelope.schema.json']) {
       assert.ok(files.includes(f), `missing schema file: ${f}`);
     }
-    for (const gone of ['lint.schema.json', 'lighthouse.schema.json']) {
+    for (const gone of [
+      'lint.schema.json',
+      'lighthouse.schema.json',
+      'duplication.schema.json',
+    ]) {
       assert.equal(files.includes(gone), false, `${gone} should be deleted`);
     }
   });

@@ -1256,9 +1256,8 @@ and operating systems; its `install (npm / ubuntu-latest)` and
 required checks — read it there rather than restating it here.
 
 Two workflows run on a schedule rather than per change.
-`baseline-drift.yml` is the only automated **full-scope** baseline
-re-score in the repository: every gate in `ci.yml` reads committed
-baseline rows, so none of them can see drift in a file no branch touched.
+`ruleset-drift.yml` compares the required status checks in
+`.github/ruleset.json` with the live `main` rules every night.
 `dependency-audit-cron.yml` is the nightly high-severity npm advisory
 sweep against `main`, which surfaces advisories published between PRs.
 
@@ -1296,22 +1295,13 @@ CI    ▶ │ ci.yml:                               │
         │   audit+secrets → lint+format →       │
         │   test:coverage → baselines job       │
         │   (check-baselines --format text)     │
-        └───────────────────┬───────────────────┘
-                            │
-        ┌───────────────────▼───────────────────┐
-night ▶ │ baseline-drift.yml (05:43 UTC):       │
-        │   check-baseline-drift --gate         │
-        │   duplication                         │
-        │   --require-scored                    │
-        │   (the ONLY full-scope re-score;      │
-        │    files no diff touched)             │
         └───────────────────────────────────────┘
 ```
 
-Every box above `baseline-drift.yml` is **diff-scoped** — it reads the
-committed baseline rows for the files a change touched. The nightly box is
-the only one that re-scores the tree, which is why drift in an untouched file
-is invisible to all of them.
+Coverage and CRAP compare committed baseline rows with the base ref's, so
+their verdict is only as fresh as those rows. Duplication commits none:
+`check-baselines` scans the checkout and the merge base each time
+([how](quality-gates.md#duplication--both-sides-scanned-nothing-committed)).
 
 ### Evidence-aware gate caching
 
