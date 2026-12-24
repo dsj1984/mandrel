@@ -78,7 +78,7 @@ describe('an upgrade of a project that declined the quality gates', () => {
       'utf8',
     );
     const steps = workflow.match(/^## Step .+$/gm);
-    assert.ok(steps.length > 4, 'the steps are still headings');
+    assert.equal(steps.length, 4, 'the steps are still headings');
     assert.deepEqual(
       steps.filter((step) => /quality/i.test(step)),
       [],
