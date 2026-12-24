@@ -61,8 +61,8 @@ nor the exit code.
   (`GET repos/{owner}/{repo}/issues/{number}`); every other segment is a
   placeholder and the query is dropped. Other `gh` commands record only the
   command and subcommand (`pr view`).
-- **What is counted:** each `gh` process Mandrel starts, retries included, and
-  each Projects v2 request sent without `gh`. Not counted: `git`, a request
+- **What is counted:** each `gh` process Mandrel starts, retries included.
+  Not counted: `git`, a request
   held back because its limit is known to be used up (it is never sent), and
   `gh` commands an agent types itself.
 - **Figures are a floor.** One call counts as one, but a paginated call or a

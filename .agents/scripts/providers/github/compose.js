@@ -43,29 +43,17 @@ export function composeGateways(provider) {
   p.issues = new IssuesGateway(ghDeps);
 
   p._ctx = {
-    owner: p.owner,
     repo: p.repo,
     projectOwner: p.projectOwner,
     projectName: p.projectName,
-    operatorHandle: p.operatorHandle,
     get projectNumber() {
       return p.projectNumber;
     },
     set projectNumber(v) {
       p.projectNumber = v;
     },
-    get cache() {
-      return p._cache;
-    },
-    get token() {
-      return p._memoizedToken;
-    },
-    ensureIdentity: () => p._ensureIdentity(),
+    graphql: (query, variables) => p.graphql(query, variables),
     state: { projectId: null },
-    hooks: {
-      getTicket: (id, o) => p.getTicket(id, o),
-      addItemToProject: (id) => projects.addItemToProject(p._ctx, id),
-    },
   };
   p.projectBoard = new ProjectBoardGateway({ ctx: p._ctx });
 }

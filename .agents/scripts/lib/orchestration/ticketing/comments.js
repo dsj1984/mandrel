@@ -46,7 +46,7 @@ async function repeatOf(provider, ticketId, type, annotated, once) {
  * Add a comment carrying its type's marker. A log type posts nothing when its
  * newest comment already has this text, and answers that comment's id.
  *
- * @param {import('../../ITicketingProvider.js').ITicketingProvider} provider
+ * @param {import('../../../providers/github.js').GitHubProvider} provider
  * @param {string} type A registered structured-comment type.
  * @param {string} payload
  * @param {{ once?: boolean }} [opts] `once` is for a log note that does not
@@ -81,7 +81,7 @@ export async function postStructuredComment(
  * several snapshots of one type side by side. A log type is never edited: it
  * goes through `postStructuredComment`.
  *
- * @param {import('../../ITicketingProvider.js').ITicketingProvider} provider
+ * @param {import('../../../providers/github.js').GitHubProvider} provider
  * @param {Record<string, string|number>} [attrs]
  * @returns {Promise<{ commentId: number }>}
  */

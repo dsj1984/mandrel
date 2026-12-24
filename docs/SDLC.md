@@ -62,9 +62,8 @@ re-documenting the steps they own.
   `friction`) are the operator-visible record. Local run
   artifacts under `temp/` are caches and ledgers, never the authority. See
   [§ State stores](#state-stores).
-- **Provider Abstraction.** Orchestration flows through
-  `ITicketingProvider`, an abstract interface with a shipped GitHub
-  implementation.
+- **One GitHub client.** Orchestration talks to GitHub through
+  `GitHubProvider`, which sends every request through the `gh` CLI.
 - **Story-level branching.** All work for a Story lands on its
   `story-<id>` branch, seeded from `project.baseBranch` (`main` by default).
   Each Story reaches the base branch through its own PR (squash + required

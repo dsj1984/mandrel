@@ -1,21 +1,20 @@
 /**
- * Projects V2 GraphQL shim. Token: `auth.js#resolveToken`.
+ * Projects V2 GraphQL shim. Every request goes through `ctx.graphql`, the
+ * provider's own, so through `gh`.
  * Soft-fails on INSUFFICIENT_SCOPES via `{scopesMissing:true}` /
  * `status:'scopes-missing'` / `unavailable:true` envelopes.
  */
-import { sendWithinLimit } from '../../lib/gh-exec.js';
+import { GhNotFoundError } from '../../lib/gh-exec.js';
 import {
-  countGhCall,
-  noteLimitHeaders,
-} from '../../lib/observability/gh-usage.js';
-import { resolveToken } from './auth.js';
-import { withTransientRetry } from './errors.js';
-import { ensureIdentityForQuery } from './identity.js';
+  classifyGithubError,
+  isGraphqlBlocked,
+  withTransientRetry,
+} from './errors.js';
 
 // Resolve an owner node id per-scope. Querying `user` and `organization`
 // together in one request makes GitHub return a NOT_FOUND error for whichever
-// the login is NOT (e.g. `organization` for a personal account), and `gql`
-// throws on any `errors` array — discarding the id that *did* resolve. So we
+// the login is NOT (e.g. `organization` for a personal account), and `gh` exits
+// non-zero on any `errors` array — discarding the id that *did* resolve. So we
 // probe each scope separately and tolerate the per-scope NOT_FOUND.
 const Q_OWNER_ID = (scope) =>
   `query($login:String!){${scope}(login:$login){id}}`;
@@ -50,98 +49,29 @@ export const isInsufficientScopes = (err) => errorTextMatches(err, SCOPES_RE);
 export const isScopesMissingEnvelope = (value) =>
   Boolean(value) && typeof value === 'object' && value.scopesMissing === true;
 
-const API = 'https://api.github.com';
-
-/**
- * One request, counted as the `gh api` call it stands in for.
- *
- * @template T
- * @param {{ method: string, path: string, body?: string }} request
- * @param {(response: Response) => Promise<T>} read throws on a refusal.
- * @returns {Promise<T>}
- */
-async function callGithub(ctx, { method, path, body }, read) {
-  const fetchImpl = ctx.fetchImpl ?? globalThis.fetch;
-  const init = {
-    method,
-    body,
-    headers: {
-      Accept: 'application/json',
-      Authorization: `Bearer ${ctx.token ?? resolveToken()}`,
-      'Content-Type': 'application/json',
-      'User-Agent': 'node.js',
-    },
-  };
-  const settleCount = countGhCall(['api', '-X', method, path]);
-  try {
-    const response = await fetchImpl(`${API}/${path}`, init);
-    noteLimitHeaders((name) => response.headers?.get?.(name));
-    const answer = await read(response);
-    settleCount({ code: 0 });
-    return answer;
-  } catch (err) {
-    settleCount({ code: null, stderr: err?.message });
-    throw err;
-  }
-}
-
-async function readLimits(ctx) {
-  try {
-    const request = { method: 'GET', path: 'rate_limit' };
-    return await callGithub(ctx, request, (response) => response.json());
-  } catch {
-    return null;
-  }
-}
-
-/** The failure, with the two limit headers only this transport can read. */
-function graphqlError(message, response) {
-  const seconds = (name) => {
-    const value = Number(response.headers?.get?.(name) ?? Number.NaN);
-    return Number.isFinite(value) ? value * 1000 : undefined;
-  };
-  return Object.assign(new Error(`[GitHubProvider] GraphQL ${message}`), {
-    retryAfterMs: seconds('retry-after'),
-    resetAtMs: seconds('x-ratelimit-reset'),
-  });
-}
-
-async function readGraphqlData(response) {
-  if (!response.ok) {
-    const text = await response.text().catch(() => '');
-    throw graphqlError(`${response.status}: ${text}`, response);
-  }
-  const json = await response.json();
-  if (json.errors?.length) {
-    throw graphqlError(`errors: ${JSON.stringify(json.errors)}`, response);
-  }
-  return json.data;
-}
+/** A miss names the login or number asked for, which could read as transient. */
+const classifyProjectsFailure = (err) =>
+  err instanceof GhNotFoundError ? 'permanent' : classifyGithubError(err);
 
 async function gql(ctx, query, variables, { retry = false } = {}) {
-  await ensureIdentityForQuery(ctx, query);
-  const body = JSON.stringify({ query, variables });
-  const request = { method: 'POST', path: 'graphql', body };
-  const send = () => callGithub(ctx, request, readGraphqlData);
-  const run = () =>
-    sendWithinLimit({
-      resource: 'graphql',
-      send,
-      readLimits: () => readLimits(ctx),
-      limiter: ctx.limiter,
-    });
-  return retry ? withTransientRetry(run) : run();
+  const send = () => ctx.graphql(query, variables);
+  if (!retry) return send();
+  return withTransientRetry(send, { classify: classifyProjectsFailure });
 }
 
+/** The same answer on every rung: no owner scope can turn it into a hit. */
+const isAccessRefusal = (err) =>
+  isInsufficientScopes(err) || isGraphqlBlocked(err);
+
 /**
- * `strict` rethrows every failure; `scopeStrict` rethrows only a scope
- * refusal (identical on both rungs), leaving an owner miss a soft null.
+ * `strict` rethrows every failure; `accessStrict` rethrows only an access
+ * refusal, leaving an owner miss a soft null.
  */
 async function lookupProject(
   ctx,
   fragment,
   strict = false,
-  { scopeStrict = false } = {},
+  { accessStrict = false } = {},
 ) {
   if (!ctx.projectNumber) return null;
   let lastError = null;
@@ -155,7 +85,7 @@ async function lookupProject(
       );
       if (data?.[scope]?.projectV2) return data[scope].projectV2;
     } catch (err) {
-      if ((strict || scopeStrict) && isInsufficientScopes(err)) throw err;
+      if ((strict || accessStrict) && isAccessRefusal(err)) throw err;
       lastError = err;
     }
   }
@@ -337,9 +267,9 @@ export async function ensureProjectFields(ctx, fieldDefs) {
 
 export async function addItemToProject(ctx, contentNodeId) {
   if (!ctx.state.projectId) {
-    // A scope refusal must reach the caller, not read as "no board".
+    // An access refusal must reach the caller, not read as "no board".
     const project = await lookupProject(ctx, 'id', false, {
-      scopeStrict: true,
+      accessStrict: true,
     });
     if (!project) return;
     ctx.state.projectId = project.id;
