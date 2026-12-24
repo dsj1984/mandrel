@@ -196,9 +196,7 @@ here. Under runner-set `--yes` nothing asks; the run ends on its envelope.
 
 A cloud session's only title is the one it is given at launch. A desktop
 session that starts one names it with the `session-title.js` title for the
-work. `mandrel dispatch` to a `claude-cloud` environment cannot: the routine
-fire request has no title field, so the session carries the routine's
-name.
+work.
 
 ## Allowing the rename without a prompt
 

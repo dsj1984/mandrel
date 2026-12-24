@@ -10,8 +10,6 @@ import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
 import {
   renderCliTable,
   renderCoordinationTables,
-  renderDispatchTables,
-  scanReasons,
   spliceRegion,
 } from '../scripts/generate-reference-tables.js';
 
@@ -22,7 +20,6 @@ const REPO_ROOT = path.resolve(
 const SCRIPT = path.join(REPO_ROOT, 'scripts', 'generate-reference-tables.js');
 const DOCS = [
   '.agents/README.md',
-  '.agents/docs/runbooks/dispatch.md',
   '.agents/docs/runbooks/coordination-channel.md',
 ];
 const SCHEMA = JSON.parse(
@@ -42,34 +39,12 @@ describe('render functions', () => {
   it('renders one CLI row per subcommand with its flags', () => {
     const out = renderCliTable(
       new Map([
-        ['ui', { description: 'serve the board', knownFlags: ['--port'] }],
+        ['sync', { description: 'copy the files', knownFlags: ['--dry-run'] }],
         ['doctor', { description: 'run checks', knownFlags: [] }],
       ]),
     );
-    assert.match(out, /^\| `ui` \| Serve the board\. \| `--port` \|$/m);
+    assert.match(out, /^\| `sync` \| Copy the files\. \| `--dry-run` \|$/m);
     assert.match(out, /^\| `doctor` \| Run checks\. \| — \|$/m);
-  });
-
-  it('scans reason literals from every raising shape', () => {
-    const src = [
-      "refuse(action, 'a-one', 'x'); refuse(\n 'stop',\n 'b-two', d);",
-      "new CloudLaunchError('c-three', `m`); new UsageRefusal('d-four', m);",
-      "return { ok: false, reason: 'e-five' };",
-    ];
-    assert.deepEqual(scanReasons(src), [
-      'a-one',
-      'b-two',
-      'c-three',
-      'd-four',
-      'e-five',
-    ]);
-  });
-
-  it('refuses a dispatch reason the table does not document', () => {
-    assert.throws(
-      () => renderDispatchTables(['brand-new-reason']),
-      /undocumented \[brand-new-reason\]/,
-    );
   });
 
   it('refuses a coordination kind the code does not know', () => {
@@ -127,7 +102,7 @@ describe('drift gate', () => {
   it('fails on a hand-edited table, and regenerating restores it', () => {
     const readme = path.join(root, '.agents/README.md');
     const original = fs.readFileSync(readme, 'utf8');
-    fs.writeFileSync(readme, original.replace('| `ui` |', '| `ux` |'));
+    fs.writeFileSync(readme, original.replace('| `sync` |', '| `sink` |'));
     const stale = run(['--check', '--root', root]);
     assert.notEqual(stale.status, 0);
     assert.match(stale.stderr + stale.stdout, /\.agents\/README\.md/);

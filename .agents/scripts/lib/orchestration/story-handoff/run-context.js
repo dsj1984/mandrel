@@ -13,7 +13,6 @@ import { PROJECT_ROOT } from '../../project-root.js';
 import { handoffStatePath } from '../handoff-state.js';
 import { readStoryContract } from '../story-contract.js';
 import { createStoryProgress } from '../story-progress.js';
-import { publishDeliveryStage } from '../story-stage-publish.js';
 import {
   STATE_LABELS,
   transitionTicketState,
@@ -138,7 +137,7 @@ function evidenceWriters(logDir, storyId) {
  * The shared run context: the Story's identity, the shared I/O, the prior
  * run's state and the fields the stages settle as they run.
  */
-export async function createContext(input, io, deps) {
+export function createContext(input, io, deps) {
   const { storyId, cwd, config, reportAll } = input;
   fs.mkdirSync(io.logDir, { recursive: true });
   const prior = readState(handoffStatePath(io.logDir, storyId), io.progress);
@@ -146,11 +145,6 @@ export async function createContext(input, io, deps) {
     storyId,
     stage: 'handoff',
     config,
-  });
-  await publishDeliveryStage({
-    provider: () => io.createProviderFn(config),
-    storyId,
-    stage: 'handoff',
   });
   const ctx = {
     storyId,

@@ -55,8 +55,7 @@ describe('mandrel CLI — bare invocation prints help', () => {
     assert.match(stdout, /doctor\s/);
     assert.match(stdout, /update\s/);
     assert.match(stdout, /uninstall\s/);
-    assert.match(stdout, /dispatch\s/);
-    assert.match(stdout, /^\s+ui\s+serve the local dispatch board/m);
+    assert.doesNotMatch(stdout, /^\s+(?:dispatch|ui)\s/m);
   });
 });
 
@@ -101,6 +100,17 @@ describe('mandrel CLI — unknown subcommand', () => {
   it('exits 1 for an unrecognised subcommand', () => {
     const { status } = runMandrel(['unknown-sub']);
     assert.equal(status, 1);
+  });
+
+  it('treats the removed `ui` and `dispatch` as unknown', () => {
+    for (const removed of ['ui', 'dispatch']) {
+      const { status, stderr } = runMandrel([removed]);
+      assert.equal(status, 1);
+      assert.match(
+        stderr,
+        new RegExp(`unknown subcommand[^\\n]*${removed}`, 'i'),
+      );
+    }
   });
 
   it('names the bad subcommand in stderr', () => {

@@ -223,8 +223,6 @@ Run `mandrel --help` for a subcommand list. Each subcommand supports
 | `update` | Upgrade mandrel to the newest published version. | `--dry-run`, `--install-cmd` |
 | `migrate` | Apply pending migrations, or the steps of a version range. | `--from`, `--to`, `--dry-run` |
 | `explain` | Print resolved config values and their sources. | `--json` |
-| `dispatch` | Start, resume or stop a Story in a named environment. | `--env`, `--resume`, `--stop`, `--status`, `--json`, `--done-limit`, `--dry-run` |
-| `ui` | Serve the local dispatch board on 127.0.0.1. | `--port` |
 | `uninstall` | Reverse a recorded install using the install ledger. | `--include-github`, `--dry-run` |
 
 <!-- END GENERATED:cli-subcommands -->
@@ -434,7 +432,6 @@ what keeps that footer refused. The execution-model contract is owned by
 | [`scripts/lib/orchestration/`](scripts/lib/orchestration/) | In-process orchestration SDK used by the CLI wrappers. |
 | [`schemas/`](schemas/) | JSON Schema contracts for config, manifests, reports, and persisted runtime artefacts. |
 | [`templates/`](templates/) | Doc stubs `mandrel init` copies for a missing `project.docsContextFiles` entry. |
-| [`mods/`](mods/) | Beta, opt-in Claude Code mods. Inert until a developer loads one; see [`docs/runbooks/mods.md`](docs/runbooks/mods.md). |
 
 ---
 
@@ -458,7 +455,7 @@ what keeps that footer refused. The execution-model contract is owned by
 | Adopt the QA workflows (`/qa-explore`, `/qa-assist`, `/qa-run`) in your project | [§ Adopting the QA harness](#adopting-the-qa-harness) |
 | Coordinate two operators on the same repo (lease model) | [§ Multi-developer coordination](#multi-developer-coordination) |
 | Tell other sessions the base is red, a sibling landed or a design changed | [`docs/runbooks/coordination-channel.md`](docs/runbooks/coordination-channel.md) |
-| Opt into the beta `mandrel-status` band above the prompt | [`docs/runbooks/mods.md`](docs/runbooks/mods.md) |
+| Start a delivery, and see where a Story stands | `/mandrel-deliver <id>` in a local or cloud session; then the Story's `agent::` label, its GitHub Projects column and its PR ([`docs/SDLC.md` § State sync](https://github.com/dsj1984/mandrel/blob/main/docs/SDLC.md#state-sync)) |
 | Operator runbooks (listed at the end of every `mandrel sync` / `init` / `update`) | [`docs/runbooks/`](docs/runbooks/) |
 
 ---

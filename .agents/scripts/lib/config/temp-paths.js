@@ -180,24 +180,6 @@ export function storyProgressPath(sid, config) {
 }
 
 /**
- * `<tempRoot>/dispatch/story-<id>.log`: a dispatched delivery's output.
- */
-export function dispatchLogPath(sid, config) {
-  return path.join(
-    anchorTempRoot(tempRootFrom(config)),
-    'dispatch',
-    `story-${storyId(sid)}.log`,
-  );
-}
-
-/**
- * The dispatch record (`pid`, `argv`, …) beside {@link dispatchLogPath}.
- */
-export function dispatchRecordPath(sid, config) {
-  return dispatchLogPath(sid, config).replace(/\.log$/, '.json');
-}
-
-/**
  * `<tempRoot>/coordination/cursor-<key>.json`: one inbox reader's cursor.
  *
  * @param {string} key `story-<id>` or `all`.

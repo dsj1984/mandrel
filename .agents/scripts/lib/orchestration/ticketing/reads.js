@@ -64,8 +64,6 @@ export const STRUCTURED_COMMENT_TYPES = Object.freeze([
   'plan-rewrite',
   // Opt-in per-Story close outcome record, upserted on every close attempt.
   'story-outcome',
-  // The delivery stage a Story has reached, upserted on each stage entry.
-  'delivery-stage',
   // One typed coordination event; a `kind` attr discriminates the marker.
   'coordination-event',
 ]);
@@ -189,13 +187,6 @@ export function getProviderRawCommentsCache(provider) {
   return map;
 }
 
-export function invalidateRawCommentsCache(provider, ticketId) {
-  if (!provider || typeof provider !== 'object') return;
-  const map = _rawCommentsCache.get(provider);
-  if (!map) return;
-  map.delete(ticketId);
-}
-
 /** Drop both memoised views, so the next lookup reads the ticket again. */
 export function forgetStructuredComment(
   provider,
@@ -206,7 +197,7 @@ export function forgetStructuredComment(
   getProviderCommentCache(provider).delete(
     structuredCommentCacheKey(ticketId, type, attrs),
   );
-  invalidateRawCommentsCache(provider, ticketId);
+  getProviderRawCommentsCache(provider).delete(ticketId);
 }
 
 export function _resetRawCommentsCache(provider) {

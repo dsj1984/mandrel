@@ -11,7 +11,6 @@ export default {
     ),
     'bin/*.js!',
     'lib/cli/*.js!',
-    'lib/cli/ui/board.js!',
     'lib/migrations/index.js!',
     '.agents/scripts/lib/orchestration/single-story-close/runner.js!',
     '.agents/scripts/lib/baselines/duplication-scan-child.js!',

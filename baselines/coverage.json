@@ -171,12 +171,6 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/dispatch.js",
-      "lines": 100,
-      "branches": 95.5,
-      "functions": 96
-    },
-    {
       "path": ".agents/scripts/drain-pending-cleanup.js",
       "lines": 98.74,
       "branches": 97.14,
@@ -1011,12 +1005,6 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/lib/child-detached.js",
-      "lines": 100,
-      "branches": 88.89,
-      "functions": 100
-    },
-    {
       "path": ".agents/scripts/lib/child-exec.js",
       "lines": 100,
       "branches": 100,
@@ -1656,72 +1644,6 @@
       "path": ".agents/scripts/lib/detect-package-manager.js",
       "lines": 100,
       "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/dispatch/environments.js",
-      "lines": 100,
-      "branches": 89.47,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/dispatch/launch-cloud.js",
-      "lines": 96.75,
-      "branches": 82.76,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/dispatch/launch-local.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/dispatch/launch-lock.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/dispatch/launch-options.js",
-      "lines": 100,
-      "branches": 97.8,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/dispatch/liveness.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/dispatch/project-status.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/dispatch/record.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/dispatch/status.js",
-      "lines": 100,
-      "branches": 80,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/dispatch/targets.js",
-      "lines": 100,
-      "branches": 93.1,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/dispatch/verdict.js",
-      "lines": 100,
-      "branches": 89.02,
       "functions": 100
     },
     {
@@ -3639,12 +3561,6 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/lib/orchestration/story-stage-publish.js",
-      "lines": 98.95,
-      "branches": 95.08,
-      "functions": 91.67
-    },
-    {
       "path": ".agents/scripts/lib/orchestration/task-body-validator.js",
       "lines": 95.61,
       "branches": 97.06,
@@ -4731,12 +4647,6 @@
       "functions": 80
     },
     {
-      "path": "lib/cli/dispatch.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
       "path": "lib/cli/doctor-checks/claude-settings.js",
       "lines": 100,
       "branches": 94.83,
@@ -4908,72 +4818,6 @@
       "path": "lib/cli/sync.js",
       "lines": 98.3,
       "branches": 97.8,
-      "functions": 100
-    },
-    {
-      "path": "lib/cli/ui.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": "lib/cli/ui/accounts.js",
-      "lines": 100,
-      "branches": 96.67,
-      "functions": 100
-    },
-    {
-      "path": "lib/cli/ui/board-filter.js",
-      "lines": 100,
-      "branches": 96.36,
-      "functions": 100
-    },
-    {
-      "path": "lib/cli/ui/board-model.js",
-      "lines": 100,
-      "branches": 97.53,
-      "functions": 100
-    },
-    {
-      "path": "lib/cli/ui/log-tail.js",
-      "lines": 100,
-      "branches": 89.47,
-      "functions": 100
-    },
-    {
-      "path": "lib/cli/ui/panel-model.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": "lib/cli/ui/preferences.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": "lib/cli/ui/request-guard.js",
-      "lines": 100,
-      "branches": 98.11,
-      "functions": 100
-    },
-    {
-      "path": "lib/cli/ui/server.js",
-      "lines": 100,
-      "branches": 97.26,
-      "functions": 100
-    },
-    {
-      "path": "lib/cli/ui/sources.js",
-      "lines": 100,
-      "branches": 95,
-      "functions": 100
-    },
-    {
-      "path": "lib/cli/ui/story-detail.js",
-      "lines": 100,
-      "branches": 96.61,
       "functions": 100
     },
     {

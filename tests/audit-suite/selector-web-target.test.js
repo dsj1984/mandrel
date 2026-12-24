@@ -66,10 +66,9 @@ test('paths: an unreadable manifest is indeterminate and fails open', () => {
   }
 });
 
-test('probe: THIS repo has a web surface — the board page', () => {
+test('probe: THIS repo has no web surface', () => {
   _resetWebSurfaceCache();
-  // `mandrel ui` ships a rendered page (lib/cli/ui/board.html and .css).
-  assert.equal(hasWebSurface({ config: null }), true);
+  assert.equal(hasWebSurface({ config: null }), false);
 });
 
 test('probe signal 1: configured planning.navigation routeGlobs mark the project web-capable', () => {
@@ -120,7 +119,7 @@ test('probe: a .css under a test directory is NOT a web surface', () => {
 test('probe: a .tsx in the synced .agents/ payload is NOT a web surface', () => {
   const root = fixtureRoot({
     'package.json': JSON.stringify({ name: 'cli' }),
-    '.agents/mods/mandrel-status/hooks/register.tsx': 'export {};',
+    '.agents/templates/page.tsx': 'export {};',
     'src/index.js': 'export default 1;',
   });
   assert.equal(hasWebSurface({ config: null, projectRoot: root }), false);
