@@ -25,6 +25,7 @@ import {
   LEDGER_RELATIVE_PATH,
   LEDGER_SCHEMA_VERSION,
 } from '../../.agents/scripts/lib/bootstrap/install-ledger.js';
+import { ensureIssueForms } from '../../.agents/scripts/lib/bootstrap/issue-forms-template.js';
 import { buildMutationManifest } from '../../.agents/scripts/lib/bootstrap/manifest.js';
 import {
   GITIGNORE_BLOCKS,
@@ -1467,6 +1468,22 @@ describe('the pre-commit hook', () => {
 });
 
 describe('file shapes', () => {
+  it('leaves files that were empty before it, whatever their form', () => {
+    const files = {
+      '.claude/settings.json': '{}\n',
+      '.gitignore': '',
+      '.gitattributes': '\n',
+      'AGENTS.md': '# Agent Protocols\n',
+      '.husky/pre-commit': '',
+      'package.json': '{}',
+    };
+    for (const [rel, body] of Object.entries(files)) put(rel, body);
+    assert.deepEqual(uninstallHere().rows, []);
+    for (const [rel, body] of Object.entries(files)) {
+      assert.equal(read(rel), body);
+    }
+  });
+
   it('keeps CRLF line ends in a file it edits', () => {
     const crlf = (text) => text.replaceAll('\n', '\r\n');
     put('.gitignore', crlf(`dist/\n${GITIGNORE_BLOCKS.commands.block}`));
@@ -1531,13 +1548,58 @@ describe('links are never followed out of the project', () => {
     });
   }
 
-  it('fails a single file reached through such a link', () => {
-    linkOut('.husky');
-    putOutside('pre-commit', DOWNSTREAM_PRE_COMMIT);
+  it('keeps a whole file of its own reached through such a link', () => {
+    linkOut('.github/ISSUE_TEMPLATE');
+    ensureIssueForms({ projectRoot: tmpRoot });
+    const { code, rows } = uninstallHere();
+    assert.equal(code, 0);
+    const form = rowFor(rows, '.github/ISSUE_TEMPLATE/story.yml');
+    assert.equal(form.kind, 'kept');
+    assert.match(form.detail, /leads out of this project/);
+    assert.deepEqual(fs.readdirSync(outside), ['story.yml']);
+    assert.equal(exists('.github/workflows'), false);
+  });
+
+  it('fails when only applying the row would leave the project', () => {
+    put('.claude/plugins/mandrel/x.md', GENERATED);
+    linkOut('.claude/.claude-plugin');
+    putOutside('marketplace.json', '{}');
     const { code, text } = uninstallHere();
     assert.equal(code, 1);
-    assert.match(text, /\.husky is a link that leads out/);
-    assert.deepEqual(fs.readdirSync(outside), ['pre-commit']);
+    assert.match(text, /\.claude-plugin is a link that leads out/);
+    assert.deepEqual(fs.readdirSync(outside), ['marketplace.json']);
+  });
+
+  it('keeps a file it would edit through such a link, and its target', () => {
+    const files = {
+      'AGENTS.md': `# Shared\n\n${SYSTEM_PROMPT_BLOCK}`,
+      '.gitignore': GITIGNORE_BLOCKS.commands.block,
+      'package.json': JSON.stringify({
+        scripts: { 'sync:commands': SYNC_COMMAND },
+      }),
+    };
+    for (const [name, body] of Object.entries(files)) {
+      putOutside(name, body);
+      fs.symlinkSync(path.join(outside, name), path.join(tmpRoot, name));
+    }
+    const { code, rows } = uninstallHere();
+    assert.equal(code, 0);
+    for (const [name, body] of Object.entries(files)) {
+      assert.equal(rowFor(rows, name).kind, 'kept');
+      assert.match(rowFor(rows, name).detail, /leads out of this project/);
+      assert.equal(fs.readFileSync(path.join(outside, name), 'utf8'), body);
+    }
+  });
+
+  it('says nothing about a linked file that holds nothing of Mandrel', () => {
+    putOutside('AGENTS.md', '# Shared\n');
+    fs.symlinkSync(
+      path.join(outside, 'AGENTS.md'),
+      path.join(tmpRoot, 'AGENTS.md'),
+    );
+    const { code, rows } = uninstallHere();
+    assert.equal(code, 0);
+    assert.deepEqual(rows, []);
   });
 
   it("keeps a linked folder among the generated files as the project's", () => {
