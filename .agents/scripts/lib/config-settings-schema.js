@@ -5,7 +5,6 @@ import process from 'node:process';
 import { COMMANDS_DEFAULTS } from './config/commands.js';
 import {
   BRANCH_PROTECTION_DEFAULTS,
-  COORDINATION_DEFAULTS,
   DEFAULT_REQUIRED_CHECKS,
   MERGE_METHODS_DEFAULTS,
   NOTIFICATIONS_DEFAULTS,
@@ -190,7 +189,6 @@ export const WEBHOOK_EVENT_NAMES = Object.freeze([
   'operator-message',
   'merge.unlanded',
   'merge.flip-failed',
-  'coordination',
 ]);
 
 /**
@@ -231,7 +229,7 @@ const NOTIFICATIONS_SCHEMA = {
       items: { type: 'string', enum: [...WEBHOOK_EVENT_NAMES] },
       uniqueItems: true,
       description:
-        'Events dispatched to the configured webhook. The vocabulary is the allowlist the webhook channel gates on; `merge.unlanded` and `merge.flip-failed` are allowlistable but reach the run ledger rather than `notify()` today. `state-transition` carries the alert for a Story entering `agent::blocked`. `story-closing` fires only when the operator must merge by hand; `story-merged` is the landing ping. `coordination` mirrors each published coordination event except `landed`.',
+        'Events dispatched to the configured webhook. The vocabulary is the allowlist the webhook channel gates on; `merge.unlanded` and `merge.flip-failed` are allowlistable but reach the run ledger rather than `notify()` today. `state-transition` carries the alert for a Story entering `agent::blocked`. `story-closing` fires only when the operator must merge by hand; `story-merged` is the landing ping.',
       default: [...NOTIFICATIONS_DEFAULTS.webhookEvents],
     },
     blockedCommand: {
@@ -244,29 +242,6 @@ const NOTIFICATIONS_SCHEMA = {
       additionalProperties: false,
       description:
         '`{ cmd, args? }` run once each time a `type::story` ticket enters `agent::blocked` from another state, after the label change succeeds; `{story}` in an arg is replaced by the ticket number. It runs beside the webhook and comment channels, needs no event allowlist entry, and suits a host that holds no webhook secret. Run without a shell, awaited and bounded at 30 seconds; a non-zero exit, a timeout or a missing binary logs one warning and never changes the transition. Unset, nothing runs.',
-    },
-  },
-  additionalProperties: false,
-};
-
-const COORDINATION_SCHEMA = {
-  type: 'object',
-  description:
-    'The coordination channel: typed events posted as issue comments, which `coordination.js inbox` filters to the ones pertinent to a Story. Advisory only — nothing gates on it.',
-  properties: {
-    enabled: {
-      type: 'boolean',
-      description:
-        'False makes publish and inbox answer `disabled: true` without a provider call. `MANDREL_COORDINATION_DISABLED=1` in the environment does the same for one process.',
-      default: COORDINATION_DEFAULTS.enabled,
-    },
-    trustedAuthors: {
-      type: 'array',
-      items: { type: 'string', minLength: 1 },
-      uniqueItems: true,
-      description:
-        'GitHub logins (case-insensitive) whose events are read. Empty keeps the default rule: the comment author is an `OWNER`, `MEMBER` or `COLLABORATOR` of the repository. A non-empty list replaces that rule.',
-      default: [...COORDINATION_DEFAULTS.trustedAuthors],
     },
   },
   additionalProperties: false,
@@ -425,7 +400,6 @@ const GITHUB_SCHEMA = {
     branchProtection: BRANCH_PROTECTION_SCHEMA,
     mergeMethods: MERGE_METHODS_SCHEMA,
     notifications: NOTIFICATIONS_SCHEMA,
-    coordination: COORDINATION_SCHEMA,
   },
   additionalProperties: false,
 };

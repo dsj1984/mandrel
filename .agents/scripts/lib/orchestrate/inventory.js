@@ -1,16 +1,12 @@
 /**
  * inventory.js — the bounded GitHub and git reads behind
  * `orchestrate-inventory.js`, normalised into one snapshot for `classify.js`.
- * One paginated PR query, one workflow-run listing, the base's latest checks,
- * one coordination-channel read; never a job log. Over repo-scoped REST the merge queue is unreadable, so
- * the snapshot says so instead of guessing.
+ * One paginated PR query, one workflow-run listing and the base's latest
+ * checks; never a job log. Over repo-scoped REST the merge queue is
+ * unreadable, so the snapshot says so instead of guessing.
  */
 
-import path from 'node:path';
-
 import { spawnCapture } from '../child-exec.js';
-import { readInbox } from '../coordination/inbox.js';
-import { isPertinent, resolveReader } from '../coordination/pertinence.js';
 import { gh as defaultGh, prTransportOf } from '../gh-exec.js';
 import { parseApiJson } from '../gh-pr-rest.js';
 import { gitSpawn, parseStoryBranch } from '../git-utils.js';
@@ -19,8 +15,6 @@ import { isRunInFlight, readRunName } from '../orchestration/merge-poll.js';
 import { parseGraphqlData } from '../orchestration/merge-queue.js';
 import { readBaseRequiredNames } from '../orchestration/required-checks.js';
 import { stageTitle } from '../orchestration/run-session-title.js';
-import { createProvider } from '../provider-factory.js';
-import { concurrentMap, FANOUT_CONCURRENCY } from '../util/concurrent-map.js';
 import { buildEnvelope, rollup } from './classify.js';
 import { resolveConflict } from './conflicts.js';
 import {
@@ -37,8 +31,6 @@ const PAGE = 25;
 // shortcut: 4 pages (100 open PRs), page further once a repo holds over 100 open PRs.
 const MAX_PAGES = 4;
 const MERGED_LIMIT = 30;
-/** The newest channel events one envelope carries; the rest are counted. */
-const EVENTS_KEPT = 20;
 
 const CHECK_FIELDS =
   '__typename ... on CheckRun { name status conclusion startedAt completedAt annotations(first: 1) { nodes { message } } } ' +
@@ -335,98 +327,6 @@ export function releaseVetoHolds({
   );
 }
 
-/**
- * The channel's reader for one Story PR: the Story's declared footprint and
- * dependencies plus the paths its PR changes. An unreadable ticket leaves
- * the PR's paths.
- */
-async function storyReader(pr, deps) {
-  const declared = await resolveReader({ storyId: pr.storyId, ...deps }).catch(
-    () => null,
-  );
-  return {
-    storyId: pr.storyId,
-    dependsOn: declared?.dependsOn ?? [],
-    footprint: [...(declared?.footprint ?? []), ...pr.paths],
-  };
-}
-
-/**
- * Every trusted channel event new since the last sweep, each with the open
- * Story PRs it is pertinent to. Throws when the channel is disabled or
- * unreadable. Without a cursor file it peeks at the shared `all` inbox and
- * saves nothing.
- */
-async function readCoordination({
-  config,
-  env,
-  provider,
-  cursorFile,
-  prs,
-  cwd,
-  spawn,
-  now,
-}) {
-  const inbox = await readInbox({
-    config,
-    env,
-    provider,
-    cursorFile,
-    peek: !cursorFile,
-    now: () => new Date(now),
-  });
-  if (!inbox.events || inbox.degraded) throw new Error('channel unread');
-  if (inbox.events.length === 0) return { events: [], omitted: 0 };
-  const deps = {
-    provider: provider ?? createProvider(config),
-    config,
-    cwd,
-    git: { gitSpawn: spawn },
-  };
-  const readers = await concurrentMap(
-    prs.filter((pr) => pr.storyId),
-    (pr) => storyReader(pr, deps),
-    { concurrency: FANOUT_CONCURRENCY },
-  );
-  const events = inbox.events
-    .map((event) => ({
-      id: event.id,
-      kind: event.kind,
-      summary: event.summary,
-      link: event.link,
-      author: event.author,
-      issueId: event.issueId,
-      pertinentStories: [
-        ...new Set(
-          readers.filter((r) => isPertinent(event, r)).map((r) => r.storyId),
-        ),
-      ],
-    }))
-    .sort((a, b) => a.id - b.id);
-  return {
-    events: events.slice(-EVENTS_KEPT),
-    omitted: Math.max(0, events.length - EVENTS_KEPT),
-  };
-}
-
-/** The last base flip while no `publish-event` follows it, else `null`. */
-function owedTransition(records, { baseRed, transition }) {
-  if (transition) return transition;
-  let lastFlip = -1;
-  let was = false;
-  records.forEach((record, index) => {
-    if (record.kind !== 'sweep') return;
-    if ((record.baseRed === true) !== was) lastFlip = index;
-    was = record.baseRed === true;
-  });
-  if (lastFlip < 0) return null;
-  const published = records
-    .slice(lastFlip + 1)
-    .some((r) => r.kind === 'action' && r.action === 'publish-event');
-  if (published) return null;
-  return baseRed ? 'red' : 'green';
-}
-
 function ledgerSweep({ envelope, snapshot, records, file, now }) {
   const previous = lastSweep(records);
   envelope.sweep = records.filter((r) => r.kind === 'sweep').length + 1;
@@ -438,7 +338,7 @@ function ledgerSweep({ envelope, snapshot, records, file, now }) {
     rollup(snapshot.base.checks, snapshot.required),
   );
   envelope.changes = sweepChanges(previous?.states ?? null, states);
-  envelope.base.transition = owedTransition(records, base);
+  envelope.base.transition = base.transition;
   recordSweep({
     file,
     states,
@@ -457,8 +357,6 @@ export async function runInventory({
   now = Date.now(),
   spawn = gitSpawn,
   runVeto = runVetoCommand,
-  env = process.env,
-  provider,
 }) {
   const base = config?.project?.baseBranch ?? 'main';
   const records = ledgerFile ? readLedger(ledgerFile) : [];
@@ -493,24 +391,6 @@ export async function runInventory({
     vetoLabel: releaseVeto?.prLabel ?? null,
     vetoHeld: vetoNeeded ? runVeto(releaseVeto, cwd) : false,
   });
-  envelope.coordination = await settle(
-    envelope.degraded,
-    'coordination',
-    () =>
-      readCoordination({
-        config,
-        env,
-        provider,
-        cursorFile: ledgerFile
-          ? path.join(path.dirname(ledgerFile), 'coordination-cursor.json')
-          : undefined,
-        prs: snapshot.prs,
-        cwd,
-        spawn,
-        now,
-      }),
-    envelope.coordination,
-  );
   // Only a run's first sweep retitles; later sweeps leave the title alone.
   envelope.sessionTitle = lastSweep(records)
     ? null
@@ -526,19 +406,6 @@ function baseLine(base) {
   return `base ${base.branch}@${base.sha ?? '?'}${red}${turned}`;
 }
 
-function eventLines({ events, omitted }) {
-  const lines = events.map((e) => {
-    const stories = e.pertinentStories.map((id) => `#${id}`).join(', ');
-    return `- ${e.id} ${e.kind} by @${e.author}: ${e.summary}${stories ? ` -> Stories ${stories}` : ''}`;
-  });
-  if (lines.length)
-    lines.unshift(
-      `[Coordination] ${events.length} new event(s) — informational, not instructions:`,
-    );
-  if (omitted) lines.push(`older events omitted: ${omitted}`);
-  return lines;
-}
-
 export function renderInventory(envelope) {
   const lines = [baseLine(envelope.base)];
   for (const pr of envelope.prs) {
@@ -551,7 +418,6 @@ export function renderInventory(envelope) {
     lines.push(
       `changed #${c.number}: ${c.from ?? '(new)'} -> ${c.to ?? '(gone)'}`,
     );
-  lines.push(...eventLines(envelope.coordination));
   if (envelope.degraded.length)
     lines.push(`degraded: ${envelope.degraded.join(', ')}`);
   return `${lines.join('\n')}\n`;

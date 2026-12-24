@@ -5,11 +5,9 @@ import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { EVENT_KINDS } from '../.agents/scripts/lib/coordination/event.js';
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
 import {
   renderCliTable,
-  renderCoordinationTables,
   spliceRegion,
 } from '../scripts/generate-reference-tables.js';
 
@@ -18,16 +16,7 @@ const REPO_ROOT = path.resolve(
   '..',
 );
 const SCRIPT = path.join(REPO_ROOT, 'scripts', 'generate-reference-tables.js');
-const DOCS = [
-  '.agents/README.md',
-  '.agents/docs/runbooks/coordination-channel.md',
-];
-const SCHEMA = JSON.parse(
-  fs.readFileSync(
-    path.join(REPO_ROOT, '.agents/schemas/coordination-event.schema.json'),
-    'utf8',
-  ),
-);
+const DOCS = ['.agents/README.md'];
 
 const run = (args) =>
   spawnSync(process.execPath, [SCRIPT, ...args], {
@@ -45,34 +34,6 @@ describe('render functions', () => {
     );
     assert.match(out, /^\| `sync` \| Copy the files\. \| `--dry-run` \|$/m);
     assert.match(out, /^\| `doctor` \| Run checks\. \| — \|$/m);
-  });
-
-  it('refuses a coordination kind the code does not know', () => {
-    const schema = structuredClone(SCHEMA);
-    schema.properties.kind.enum.push('claim');
-    assert.throws(
-      () =>
-        renderCoordinationTables(schema, EVENT_KINDS, {
-          publish: {},
-          inbox: {},
-        }),
-      /undocumented \[claim\]/,
-    );
-  });
-
-  it('marks the broadcast-only kinds as reaching everyone', () => {
-    const { kinds } = renderCoordinationTables(SCHEMA, EVENT_KINDS, {
-      publish: {},
-      inbox: {},
-    });
-    assert.match(
-      kinds,
-      /^\| `freeze` \| `coordination` \| .* \| Everyone \|$/m,
-    );
-    assert.match(
-      kinds,
-      /^\| `landed` \| `conflict` \| .* \| Readers in its scope \|$/m,
-    );
   });
 
   it('splices only between its own markers and refuses missing ones', () => {

@@ -308,10 +308,4 @@ describe('postStructuredComment — type marker', () => {
     const row = await findStructuredComment(provider, STORY, 'notification');
     assert.equal(row.id, repo.comments[0].id);
   });
-
-  it('leaves a body that opens with its own marker as it is', async () => {
-    const body = `${structuredCommentMarker('coordination-event', { kind: 'landed' })}\nvisible`;
-    await postStructuredComment(provider, STORY, 'coordination-event', body);
-    assert.deepEqual(repo.bodies(), [body]);
-  });
 });

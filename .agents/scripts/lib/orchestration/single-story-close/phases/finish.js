@@ -170,7 +170,6 @@ function closeEnvelopeFields({
   baseSync,
   pushOutcome,
   revalidation,
-  coordination,
 }) {
   return {
     lockWait,
@@ -178,7 +177,6 @@ function closeEnvelopeFields({
     baseSync,
     pushOutcome,
     revalidation,
-    coordination,
   };
 }
 

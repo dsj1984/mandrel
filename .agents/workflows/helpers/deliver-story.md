@@ -79,12 +79,6 @@ One branch, one PR to `main`, commits against the inline `acceptance[]` /
    gates (`typecheck`, `lint`, scoped tests) — the full chain runs in Step 3,
    and the **one** full-suite run at Step 2.
 
-**Coordination events.** Init, `story-handoff.js` and close print the events
-pertinent to the Story on stderr and carry them as `coordination`: information
-that gates nothing. Re-read a linked artifact when one touches your files, and
-block only on a true conflict with the Spec
-([runbook](../../docs/runbooks/coordination-channel.md)).
-
 ## Step 2 — `story-handoff.js`, then hand off
 
 After the last implementation commit, run the one tail command — **digest

@@ -196,7 +196,6 @@ function prEntry(pr, verdict, opts) {
 const sweepFields = () => ({
   sweep: null,
   changes: [],
-  coordination: { events: [], omitted: 0 },
 });
 
 /**

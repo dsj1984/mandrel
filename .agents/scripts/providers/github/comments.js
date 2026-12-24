@@ -45,7 +45,7 @@ export class CommentGateway {
    * `body` must round-trip verbatim: structured-comment lookup greps it.
    *
    * @field-manifest /repos/{owner}/{repo}/issues/{n}/comments:
-   *                 id, body, created_at, user, author_association
+   *                 id, body, created_at, user
    */
   async getTicketComments(ticketId) {
     return paginateRest(this._gh, `${this._issues()}/${ticketId}/comments`);
@@ -57,14 +57,13 @@ export class CommentGateway {
 
   /**
    * @field-manifest /repos/{owner}/{repo}/issues/comments:
-   *                 id, body, issue_url, updated_at, created_at, user,
-   *                 author_association
+   *                 id, body, issue_url, updated_at
    */
-  async getRepoCommentsSince(since, { signal } = {}) {
+  async getRepoCommentsSince(since) {
     return paginateRest(
       this._gh,
       `${this._issues()}/comments?since=${encodeURIComponent(since)}`,
-      { pageCap: REPO_COMMENTS_PAGE_CAP, signal },
+      { pageCap: REPO_COMMENTS_PAGE_CAP },
     );
   }
 

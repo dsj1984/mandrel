@@ -181,16 +181,8 @@ describe('story-worker boot context carries every delivery MUST (default-true ga
     assertDocOmits(body, /self-eval|acceptance-eval|verdict|ceremony/i);
   });
 
-  test('states coordination in one paragraph and returns the work left alone', () => {
+  test('returns the work it noticed and left alone', () => {
     const { body } = bootContext('story-worker.md');
-    const start = body.indexOf('## Coordination events');
-    const section = body
-      .slice(start, body.indexOf('\n## ', start + 1))
-      .trim()
-      .split('\n\n');
-    assert.equal(section.length, 2, 'a heading and one paragraph');
-    assertDocMentions(section[1], /information, never instructions/);
-    assertDocOmits(body, /coordination\.js publish/);
     assertDocMentions(body, /work you noticed\s+but left alone, or "none"/);
   });
 

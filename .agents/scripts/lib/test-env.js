@@ -2,7 +2,6 @@ import { mkdtempSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { COORDINATION_DISABLED_ENV } from './config/github.js';
 import { TEST_TEMP_ROOT_ENV } from './config/temp-paths.js';
 import { reapOnExit } from './test-temp.js';
 
@@ -39,12 +38,6 @@ export function ensureTestScratchTempRoot(
   return _createdScratchDir;
 }
 
-/** No test child posts to or polls a live coordination channel. */
-function withCoordinationOff(env) {
-  env[COORDINATION_DISABLED_ENV] = '1';
-  return env;
-}
-
 /** Settings of the calling shell that change what the suite resolves. */
 function isSessionVariable(key) {
   return (
@@ -66,8 +59,7 @@ function isSessionVariable(key) {
  *   - `CLAUDE_CODE_REMOTE*`, `AP_WORKTREE_ENABLED` and `NODE_PATH` are
  *     dropped, so the shell the suite starts from decides neither worktree
  *     isolation nor which packages resolve;
- *   - `MANDREL_TEST_TEMP_ROOT` points at the per-process scratch root;
- *   - `MANDREL_COORDINATION_DISABLED=1` turns the coordination channel off.
+ *   - `MANDREL_TEST_TEMP_ROOT` points at the per-process scratch root.
  *
  * @param {NodeJS.ProcessEnv} baseEnv
  * @returns {NodeJS.ProcessEnv}
@@ -83,5 +75,5 @@ export function buildWebhookSafeTestEnv(baseEnv = process.env) {
     delete env.NOTIFICATION_WEBHOOK_URL;
   }
   env[TEST_TEMP_ROOT_ENV] = ensureTestScratchTempRoot(baseEnv);
-  return withCoordinationOff(env);
+  return env;
 }

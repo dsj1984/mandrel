@@ -65,13 +65,8 @@
         "story-closing",
         "operator-message",
         "merge.unlanded",
-        "merge.flip-failed",
-        "coordination"
+        "merge.flip-failed"
       ]
-    },
-    "coordination": {
-      "enabled": true,
-      "trustedAuthors": []
     }
   },
   "planning": {

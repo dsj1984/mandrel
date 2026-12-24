@@ -101,6 +101,9 @@ filled with rows that differed only by key.
 - Removed `delivery.environments` and `delivery.dispatchModels` (Story #6455,
   169): the dispatch command and board that read them are gone
   ([`20261128-6183a`](20261128-6183a.md)).
+- Removed `github.coordination.enabled` and `trustedAuthors` (Story #6456,
+  167): the channel they configured is gone
+  ([`20261224-coordination-channel-removed`](20261224-coordination-channel-removed.md)).
 
 ### Consequences
 
