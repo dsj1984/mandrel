@@ -508,7 +508,6 @@
       "<anon runLockedSuite/withFullSuiteLockAsync(lock)#0/onTimings(t)#0>": 1,
       "<anon runLockedSuite/withFullSuiteLockAsync(lock)#0>": 1,
       "deferredLine": 1,
-      "evidenceUsable": 3,
       "hostResourcesLine": 1,
       "loadConfig": 2,
       "main": 2,
@@ -516,8 +515,6 @@
       "parseWrapperArgs": 3,
       "plainRun": 1,
       "reportGateExit": 2,
-      "resolveEvidenceKeys": 2,
-      "resolveHeadShaDefault": 4,
       "resolveRun": 2,
       "runEvidenceGate": 12,
       "runGateCommand": 2,
@@ -2467,13 +2464,10 @@
       "timingsOf": 1
     },
     ".agents/scripts/lib/close-validation/base-sync-revalidation.js": {
-      "<anon coverOf(storyId,config,head)#0>": 1,
-      "<anon everyGate(reason,detail)#0>": 2,
       "<anon isDeferredToCi(revalidation)#0>": 1,
       "<anon mergedBase(sync)#0>": 2,
       "<anon resolvedRows(sync)#0>": 1,
       "decideRevalidation": 6,
-      "headOf": 3,
       "readRequiredChecks": 1,
       "record": 2,
       "rememberDeferral": 2,
@@ -2485,10 +2479,8 @@
       "defaultArgv": 1,
       "isDefaultFormatCheck": 1,
       "isFormatterEligible": 9.932291666666666,
-      "listChangedFilesForFormatGate": 8.208333333333336,
       "resolveFormatWriteCommand": 1,
       "resolveGateCommand": 2,
-      "resolveTestCommand": 1,
       "resolveTestGateArgv": 1
     },
     ".agents/scripts/lib/close-validation/gates.js": {
@@ -2504,13 +2496,9 @@
       "baselinesRequiredByConfig": 1,
       "buildBaselinesGateEntries": 6,
       "buildBaselinesGateEnv": 4,
-      "buildChangedFileScope": 2,
       "buildDefaultGates": 8,
       "buildQualityPreviewGateEntries": 3,
-      "buildTestGateEntry": 2,
       "captureQuality": 1,
-      "coverageCaptureHint": 2,
-      "coverageCaptureRunsSuite": 3,
       "coverageReaderFlag": 3,
       "depositorShape": 3,
       "disabledSkip": 2,
@@ -2518,25 +2506,15 @@
       "isCoverageCaptureActive": 1,
       "isCrapGateEnabled": 4,
       "isIndependentGate": 1,
-      "overBudgetFlag": 2,
       "overBudgetPolicy": 1,
-      "partitionGates": 2,
       "predictsIncrementalCaptureSkip": 5,
       "probeBaselinesGate": 5,
       "resolveCreditedDepositor": 3,
-      "resolveTestCredited": 2,
-      "scopesSkipBranch": 2,
       "suiteOfRecord": 1,
-      "suiteOfRecordFlag": 2,
-      "toKindSet": 3.072,
-      "withFailureRows": 2
+      "toKindSet": 3.072
     },
     ".agents/scripts/lib/close-validation/skip-branch-test.js": {
-      "buildSkipBranchTestGate": 1,
       "changedSinceError": 5,
-      "closeTestGate": 2,
-      "closeTestScope": 4,
-      "describeCloseScope": 2,
       "readMergeBase": 3,
       "resolveSkipBranchScope": 3,
       "scopedEvidenceRun": 1,
@@ -3067,8 +3045,6 @@
       "<anon storyId(id)#0>": 3,
       "<anon storyManifestPath(eid,sid,config)#0>": 1,
       "anchorTempRoot": 9,
-      "closeGateLogName": 1,
-      "closeGateLogPath": 1,
       "inNodeTestContext": 3,
       "isRunDir": 3,
       "orchestrateRunDir": 1,
@@ -3336,14 +3312,11 @@
       "writeCaptureStamp": 3
     },
     ".agents/scripts/lib/coverage-deferral.js": {
-      "<anon suiteGateDeferral/find(d)#0>": 1,
-      "deferCoverage": 1,
       "deferralEnvelope": 1,
       "deferralLines": 2,
       "isDeferralLine": 2,
       "readDeferralMarker": 2,
-      "rewriteDeferralLines": 1,
-      "suiteGateDeferral": 1
+      "rewriteDeferralLines": 1
     },
     ".agents/scripts/lib/coverage-ratchet.js": {
       "<anon dirtyTracked/filter(line)#0>": 1,
@@ -3599,9 +3572,6 @@
       "<anon createPlainReader/settleOnSeverity(text)#0>": 3,
       "<anon createRowSink/add(text)#0>": 4,
       "<anon createRowSink/result()#0>": 1,
-      "<anon tapFailureRows/rowsResult()#0>": 1,
-      "<anon tapFailureRows/rowsResult()#1>": 1,
-      "<anon tapFailureRows/tap(line)#0>": 1,
       "classify": 6,
       "collectFailureRows": 1,
       "createBlockReader": 1,
@@ -3612,9 +3582,7 @@
       "isTableRow": 4,
       "joinFailureRows": 2,
       "normalise": 1,
-      "quoteFailureRows": 2,
-      "tapFailureRows": 2,
-      "tappedResult": 2
+      "quoteFailureRows": 2
     },
     ".agents/scripts/lib/feedback-loop/intake-issues.js": {
       "<anon ensureIssueLabels/output.map(row)#0>": 1,
@@ -4347,7 +4315,6 @@
       "usageRecord": 2
     },
     ".agents/scripts/lib/observability/handoff-telemetry.js": {
-      "<anon carryField(carry)#0>": 2,
       "<anon nextHandoffAttempt/readFn(record)#0>": 2,
       "<anon pick(obj,keys)#0/keys.map(k)#0>": 1,
       "<anon pick(obj,keys)#0>": 2,
@@ -5009,8 +4976,6 @@
       "autoMergeEvidence": 3,
       "buildEvidence": 3,
       "buildInTransitionVerdict": 1,
-      "closeInFlightVerdict": 1,
-      "closeLooksLive": 3,
       "conflictedVerdict": 1,
       "currentArtifacts": 3,
       "decideBlocked": 1,
@@ -5019,7 +4984,6 @@
       "decideExecuting": 5,
       "decideRecovery": 8,
       "envelopeOnDiskVerdict": 1,
-      "gateLogAgeEvidence": 3,
       "isUnarmed": 5,
       "probeAndDecide": 3,
       "probeBranch": 4,
@@ -5366,22 +5330,11 @@
     ".agents/scripts/lib/orchestration/handoff-gates.js": {
       "<anon baselineComparePreflight/filter(g)#0>": 2,
       "<anon baselineComparePreflight/map(gate)#0>": 1,
-      "<anon carryFormat/find(c)#0>": 1,
-      "<anon carryPreflightCredits/readMoved(kinds)#0/kinds.some(kind)#0>": 1,
-      "<anon carryPreflightCredits/readMoved(kinds)#0>": 1,
       "<anon creditedPreflight/log(m)#0>": 1,
-      "<anon creditOf(ctx,check)#0>": 1,
       "<anon isWholeTreeLint/run.args.every(arg,i)#0>": 1,
       "<anon postCaptureFilter/(g)#0>": 4,
-      "<anon recordCompareCredit/checks.find(c)#0>": 1,
       "<anon seatableKinds/kinds.filter(kind)#0>": 2,
       "baselineComparePreflight": 1,
-      "carryCoverageDeferral": 2.2560000000000002,
-      "carryCredit": 1.0233236151603498,
-      "carryFormat": 3,
-      "carryPreflightCredits": 2,
-      "clearCoverageDeferral": 2,
-      "closeGates": 1,
       "coverageEnvelope": 2,
       "creditedPreflight": 2,
       "describeGate": 2,
@@ -5393,10 +5346,7 @@
       "isWholeTreeLint": 5,
       "postCaptureFilter": 1,
       "postCaptureGates": 2,
-      "postCaptureSettled": 2,
       "preflightArgv": 3,
-      "recordCompareCredit": 2,
-      "recordPreflightCredit": 2,
       "scorePostCapture": 3,
       "seatableKinds": 1,
       "settleOverBudget": 2
@@ -5408,7 +5358,6 @@
       "readCloseDeferral": 3,
       "readCreditTimings": 3,
       "readReadyHandoff": 4,
-      "readRecord": 1,
       "recordCloseDeferral": 1
     },
     ".agents/scripts/lib/orchestration/handoff-suite-of-record.js": {
@@ -6709,7 +6658,6 @@
     },
     ".agents/scripts/lib/orchestration/single-story-close/phase-timer.js": {
       "<anon createPhaseTimer/end()#0>": 2,
-      "<anon createPhaseTimer/record(phase,ms)#0>": 1,
       "createPhaseTimer": 4
     },
     ".agents/scripts/lib/orchestration/single-story-close/phases/auto-merge.js": {
@@ -7001,7 +6949,6 @@
       "synthesizeSubject": 2
     },
     ".agents/scripts/lib/orchestration/single-story-close/phases/open-pr.js": {
-      "mergedOutcome": 1,
       "openAndReviewPr": 3,
       "pullRequestArgs": 1,
       "pushPhase": 1
@@ -7067,8 +7014,7 @@
     },
     ".agents/scripts/lib/orchestration/single-story-close/phases/pre-push.js": {
       "runPrePushPhases": 3,
-      "runSyncStep": 2,
-      "validatedResult": 1
+      "runSyncStep": 2
     },
     ".agents/scripts/lib/orchestration/single-story-close/phases/pull-request.js": {
       "assertUnmergedContent": 2,
@@ -7201,19 +7147,9 @@
       "validationGate": 3
     },
     ".agents/scripts/lib/orchestration/single-story-close/review-overlap.js": {
-      "<anon computeHeldReview/then(error)#0>": 1,
-      "<anon computeHeldReview/then(value)#0>": 1,
-      "<anon postHeldReview/(post)#0>": 1,
-      "adoptedSettlement": 1,
-      "computeHeldReview": 1,
       "depositReview": 4,
-      "discardHeldReview": 2,
-      "holdReview": 2,
-      "postHeldReview": 2,
       "resolveBranchSha": 1,
-      "reviewAfterPrOpen": 5,
-      "reviewSerially": 3,
-      "startHeldReview": 2
+      "reviewAfterPrOpen": 5
     },
     ".agents/scripts/lib/orchestration/single-story-close/runner.js": {
       "<anon runSingleStoryClose/setObservedGates(gates)#0>": 1,
@@ -7225,7 +7161,6 @@
       "assertStoryId": 2,
       "buildPrContext": 1,
       "decideWaitForMerge": 1,
-      "envelopeSuiteTimings": 4,
       "findLandedPr": 3,
       "finishPhase": 2,
       "graphqlPreflightPhase": 2,
@@ -7374,7 +7309,6 @@
       "<anon reviewTiming(reviewMs,reviewEarly)#0>": 2,
       "<anon runHandoff/timed()#0>": 1,
       "<anon runSteps/results.find(r)#0>": 1,
-      "<anon runSteps/settled.map(r)#0>": 1,
       "<anon runSteps/timed()#0>": 1,
       "<anon timed/results.map(r)#0>": 1,
       "beforeRun": 1,
@@ -7385,7 +7319,6 @@
       "precheck": 5,
       "recordRun": 1,
       "reportAllFindings": 1,
-      "reviewFirstStep": 2,
       "runHandoff": 2,
       "runSteps": 6,
       "runStoryHandoff": 8,
@@ -7439,13 +7372,10 @@
     ".agents/scripts/lib/orchestration/story-handoff/credited-run.js": {
       "<anon creditedRun/run(cmd)#0>": 1,
       "<anon creditedRun/withLockProgress(env)#0>": 1,
-      "<anon stepCreditedRun/ctx.reviewPending.then(result)#0>": 2,
       "creditedRun": 8,
       "depositorArgv": 2,
       "describeSuiteFailure": 4,
-      "recordCredit": 1,
       "runChangedTests": 2,
-      "selectCreditedDepositor": 1,
       "settleCodeExit": 2,
       "settleSuiteExit": 2,
       "stepCreditedRun": 2,
@@ -7487,7 +7417,6 @@
       "stepPostCapture": 6
     },
     ".agents/scripts/lib/orchestration/story-handoff/preflight.js": {
-      "<anon carriedField(carried,degraded)#0>": 3,
       "<anon crapFloorFinding/map(m)#0>": 1,
       "<anon crapFloorFinding/map(m)#1>": 1,
       "<anon fastLaneChecks/map(cmd,args,i)#0>": 1,
@@ -7500,15 +7429,10 @@
       "<anon runChecks/runPreflightLanes(check,env)#0>": 1,
       "<anon settlePreflight/all.filter(f)#0>": 1,
       "<anon settlePreflight/findings.map(f)#0>": 1,
-      "<anon slowChecks/rest.filter(c)#0>": 1,
       "<anon STANDALONE_RATCHETS.map(r)#0>": 1,
       "<anon testWeakeningFindings/handoffTestWeakening()#0>": 1,
-      "carriedNote": 2,
-      "carryBaselineCredits": 2,
-      "coveredNote": 2,
       "crapFloorAccepted": 3,
       "crapFloorFinding": 4,
-      "creditCheck": 2,
       "fastLaneChecks": 1,
       "lintCovers": 5,
       "preflightCause": 2,
@@ -7516,7 +7440,6 @@
       "preflightFinding": 9,
       "preflightSummary": 2,
       "ratchetChecks": 1,
-      "releaseHeldLint": 2,
       "runChecks": 2,
       "runFastLane": 2,
       "runPreflightCheck": 7,
@@ -7592,7 +7515,6 @@
       "leadingStop": 4,
       "outrankingStop": 3,
       "probe": 1,
-      "reviewAtMerge": 2,
       "reviewRoundEnvelope": 2,
       "reviewVerdict": 2,
       "settleWithReview": 2,
@@ -7609,15 +7531,12 @@
       "createContext": 1,
       "defaultBlock": 1.0021482998220939,
       "evidenceWriters": 1,
-      "readState": 1,
       "resumeText": 2,
       "sharedDeps": 1
     },
     ".agents/scripts/lib/orchestration/story-handoff/seat-commit.js": {
-      "<anon rekeyOverCommit/paths.every(p)#0>": 1,
       "commitRowsOf": 4,
       "commitWrittenRows": 6,
-      "rekeyOverCommit": 4,
       "runSeats": 4
     },
     ".agents/scripts/lib/orchestration/story-handoff/seat-static.js": {
@@ -7638,7 +7557,6 @@
       "<anon changedPaths/map(line)#0>": 1,
       "<anon creditSkip(name,detail,extra)#0>": 1,
       "<anon fixRequired(name,detail,extra)#0>": 1,
-      "<anon notRun(name,detail)#0>": 1,
       "<anon ran(name,detail,extra)#0>": 1,
       "<anon skipped(name,detail,extra)#0>": 1,
       "<anon stageView/get(target,key)#0>": 2,
@@ -8393,9 +8311,6 @@
       "sizingFields": 3
     },
     ".agents/scripts/lib/supervised-suite.js": {
-      "<anon gateSupervision/supervise(child,output)#0/reportOnRelease(timings)#0>": 1,
-      "<anon gateSupervision/supervise(child,output)#0>": 1,
-      "<anon gateSupervision/supervise(child)#0>": 1,
       "<anon runSupervisedSuite/Promise(resolve)#0/child.on:error()#0>": 1,
       "<anon runSupervisedSuite/Promise(resolve)#0/child.on:exit(code)#0>": 1,
       "<anon runSupervisedSuite/Promise(resolve)#0/settle(code)#0>": 4,
@@ -8405,9 +8320,7 @@
       "<anon superviseSuite/kill()#0>": 1,
       "fileExists": 1.0233236151603498,
       "formatSuiteTimings": 2,
-      "gateSupervision": 3,
       "removeQuietly": 1.0233236151603498,
-      "reportOnRelease": 1,
       "runSupervisedSuite": 1,
       "suiteReadyHandshake": 1,
       "superviseSuite": 1
@@ -8466,7 +8379,6 @@
       "depositConfig": 2.0625,
       "depositTestRunCredit": 6,
       "gitLine": 3.072,
-      "predictsTestEvidenceCredit": 7,
       "reportTestRunCredit": 2,
       "resolveEvidenceRoot": 3,
       "testGateConfigHash": 1,
@@ -8696,8 +8608,6 @@
     ".agents/scripts/lib/validation-evidence.js": {
       "<anon assertValidEvidence/map(e)#0>": 2,
       "<anon dirtyTreeReason/map(line)#0>": 1,
-      "<anon recordPass/withFileLock()#0/doc.records.filter(r)#0>": 1,
-      "<anon recordPass/withFileLock()#0>": 1,
       "<anon resolveOpts/()#0>": 1,
       "<anon shouldSkip/doc.records.find(r)#0>": 1,
       "assertCleanTree": 2,
@@ -8708,13 +8618,11 @@
       "forceClear": 2,
       "getEvidenceValidator": 2,
       "hashCommandConfig": 3,
-      "isNonEmptyString": 2,
       "loadEvidence": 4,
       "recordPass": 8,
       "requirePositiveInt": 5.404663923182442,
       "resolveOpts": 1,
-      "shouldSkip": 10,
-      "treeFingerprint": 4
+      "shouldSkip": 10
     },
     ".agents/scripts/lib/wave-runner/cross-run-overlap.js": {
       "<anon reportCrossRunOverlaps/nodes.filter(node)#0>": 2,
