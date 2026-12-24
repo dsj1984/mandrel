@@ -13,8 +13,8 @@ import { spawnCaptureAsync } from '../../../../.agents/scripts/lib/child-exec.js
 import { createCodeReviewProviderForRegistry } from '../../../../.agents/scripts/lib/orchestration/review-providers/code-review.js';
 import { invokeCodexExec } from '../../../../.agents/scripts/lib/orchestration/review-providers/codex-cli.js';
 import {
+  degradationEnvelope,
   mergeChainDegradations,
-  normalizeDegradations,
   renderDegradedGatesSection,
   resolveNoVerdictHalt,
 } from '../../../../.agents/scripts/lib/orchestration/review-providers/degraded-gates.js';
@@ -1245,7 +1245,7 @@ test('#5982 AC-1: an incomplete callers block is context-reduced', async () => {
 });
 
 test('#5982 AC-1: a record with no or an unknown kind normalizes to context-reduced', () => {
-  const rows = normalizeDegradations([
+  const { degradations: rows } = degradationEnvelope([
     { surface: 's', reason: 'r' },
     { surface: 's', reason: 'r', kind: 'mystery' },
     { surface: 's', reason: 'r', kind: 'coverage-partial' },

@@ -30,7 +30,7 @@ const kindOf = (kind) =>
  *
  * @returns {GateDegradation[]}
  */
-export function normalizeDegradations(input) {
+function normalizeDegradations(input) {
   if (!Array.isArray(input)) return [];
   const out = [];
   for (const d of input) {
