@@ -1376,6 +1376,7 @@ describe('light-path rejections are telemetered (Story #4856)', () => {
     assert.equal(seen[0].config, config, 'the handoff’s own signals root');
     assert.equal(seen[0].details.surface, 'diff-backstop');
     assert.equal(seen[0].details.implLines, 2512);
+    assert.equal(seen[0].details.implAdded, 2010);
     assert.equal(seen[0].details.implFiles, 2);
     assert.deepEqual(seen[0].details.ceilings, { ...LIGHT_DIFF_CEILINGS });
   });

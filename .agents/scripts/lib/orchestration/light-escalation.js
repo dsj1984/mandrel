@@ -79,6 +79,7 @@ export async function recordDiffRefusal({
       fileCount: result.fileCount,
       implFiles: magnitude?.implFiles ?? null,
       implLines: magnitude?.implLines ?? null,
+      implAdded: magnitude?.implAdded ?? null,
       ceilings: result.ceilings,
       classes: result.classes,
       // Unpreserved work is a worse event; the roll-up must tell them apart.
