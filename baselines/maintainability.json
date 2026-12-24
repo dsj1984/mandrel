@@ -1499,6 +1499,10 @@
       "mi": 108.775
     },
     {
+      "path": ".agents/scripts/lib/observability/ledger-read.js",
+      "mi": 121.126
+    },
+    {
       "path": ".agents/scripts/lib/observability/metrics-ledger.js",
       "mi": 105.855
     },

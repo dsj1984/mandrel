@@ -5124,8 +5124,6 @@
       "<anon deriveDispositions/map(id,entry)#0>": 1,
       "<anon groupTally/map(k,rs)#0>": 1,
       "<anon groupTally/sort(a,b)#0>": 1,
-      "<anon readDispositions/records.filter(r)#0>": 1,
-      "<anon readLedgerFile/flatMap(line)#0>": 2,
       "<anon recordStoryDispositions/existing.some(r)#0>": 1,
       "<anon recordStoryDispositions/map(d)#0>": 3,
       "<anon resolvedOr(id,resolved,fallback)#0>": 1,
@@ -5141,7 +5139,6 @@
       "groupTally": 1,
       "ledgerPath": 1,
       "readDispositions": 2,
-      "readLedgerFile": 1,
       "recordStoryDispositions": 3,
       "summarizeDispositions": 1,
       "tally": 2
