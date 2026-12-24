@@ -356,6 +356,66 @@ describe('every audit lens meets the report contract', () => {
   }
 });
 
+describe('lens-specific report content the contract rows cannot express', () => {
+  it('a trust-boundary security finding parses with its extra fields intact', () => {
+    const { title } = LENS_REPORTS.security;
+    const markdown = [
+      `# ${title}`,
+      '',
+      '## Detailed Findings',
+      '',
+      '### `src/webhooks/deliver.js` — Webhook URL fetched without host validation',
+      '',
+      '- **Dimension:** Resource & file handling',
+      '- **Severity:** High',
+      '- **CWE ID:** CWE-918',
+      '- **Baseline MUST:** none — trust-boundary class',
+      '- **Boundary:** tenant admin → webhook URL → host allowlist (absent) → server-side fetch → internal metadata service → response body returned to caller',
+      '- **Location:** `src/webhooks/deliver.js:42`',
+      '- **Current State:** `fetch(config.url)` runs with no host check.',
+      '- **Recommendation & Rationale:** Resolve and allowlist the host before fetching.',
+      '- **Acceptance signal:** a regression test asserting a loopback URL is refused.',
+      '',
+    ].join('\n');
+
+    const findings = parseAuditReport({
+      markdown,
+      sourceReport: 'audit-security-results.md',
+      repoRoot: REPO_ROOT,
+    });
+    assert.equal(findings.length, 1);
+    const [finding] = findings;
+    assert.equal(finding.severity, 'high');
+    assert.equal(finding.dimension, 'resource & file handling');
+    assert.equal(finding.location, 'src/webhooks/deliver.js:42');
+    assert.equal(finding.rawFields['cwe id'], 'CWE-918');
+    assert.equal(
+      finding.rawFields['baseline must'],
+      'none — trust-boundary class',
+    );
+    assert.match(
+      finding.rawFields.boundary,
+      /^tenant admin → .* → response body/,
+    );
+  });
+
+  it('the quality lens keeps its Property-Based Testing row with N/A', () => {
+    const [template] = sectionFences(readLens('quality'), 'Report additions');
+    assert.match(template, /^\|\s*Property-Based Testing\s*\|.*\bN\/A\b/m);
+  });
+
+  it('the clean-code lens keeps its dead-code table columns', () => {
+    const [template] = sectionFences(
+      readLens('clean-code'),
+      'Report additions',
+    );
+    assert.match(
+      template,
+      /^## Dead Code Inventory\s+\|\s*File\s*\|\s*Symbol \/ Block\s*\|\s*Type\s*\|\s*Estimated LOC\s*\|$/m,
+    );
+  });
+});
+
 describe('the contract check catches each drift shape', () => {
   const lens = 'red-team';
   const md = readLens(lens);

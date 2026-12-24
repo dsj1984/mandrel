@@ -5361,12 +5361,6 @@
       "functions": 83.33
     },
     {
-      "path": "scripts/check-knip-entries.js",
-      "lines": 100,
-      "branches": 92.59,
-      "functions": 75
-    },
-    {
       "path": "scripts/check-lifecycle-lint.js",
       "lines": 100,
       "branches": 93.55,
@@ -5487,48 +5481,6 @@
       "functions": 100
     },
     {
-      "path": "scripts/lib/audit-report-contracts/architecture-report-contract.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": "scripts/lib/audit-report-contracts/clean-code-report-contract.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": "scripts/lib/audit-report-contracts/documentation-report-contract.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": "scripts/lib/audit-report-contracts/performance-report-contract.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": "scripts/lib/audit-report-contracts/quality-report-contract.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": "scripts/lib/audit-report-contracts/report-contract-core.js",
-      "lines": 100,
-      "branches": 80,
-      "functions": 100
-    },
-    {
-      "path": "scripts/lib/audit-report-contracts/security-report-contract.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
       "path": "scripts/lib/baselines/drift-detector.js",
       "lines": 94.36,
       "branches": 90.8,
@@ -5568,12 +5520,6 @@
       "path": "scripts/lib/comment-ratio-change.js",
       "lines": 100,
       "branches": 96,
-      "functions": 100
-    },
-    {
-      "path": "scripts/lib/knip-config-resolver.js",
-      "lines": 100,
-      "branches": 97.14,
       "functions": 100
     },
     {

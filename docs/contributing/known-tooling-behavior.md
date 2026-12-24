@@ -60,7 +60,7 @@ with `npm run format`; never reach for `--no-verify`.
 `node .agents/scripts/check-baselines.js`, but that script only runs the
 gates configured under `delivery.quality.gates` — currently **crap,
 maintainability, and duplication**. CI's job named `baselines` in
-`.github/workflows/ci.yml` runs that script **and then nine standalone
+`.github/workflows/ci.yml` runs that script **and then eight standalone
 commands** the script knows nothing about, so a locally green
 `check-baselines.js` is not evidence that the `baselines` check will pass.
 
@@ -73,7 +73,6 @@ commands** the script knows nothing about, so a locally green
 | `check-workflow-citations.js` | no | no | **yes** |
 | `check-cyclomatic.js` | no | no | **yes** |
 | `check-schema-references.js` | no | no | **yes** |
-| `check-knip-entries.js` | no | no | **yes** |
 | `check-baseline-scope.js` | no | no | **no** |
 
 `check-comment-policy.js` left this table when it moved out of the
@@ -87,7 +86,7 @@ demoted it to a report; before that it was exempted because
 `tests/check-workflow-citations.test.js` re-ran its ratchet through the `test`
 step.
 
-**Two of the nine cannot fail this job any more** (Story #5340, ADR
+**Two of the eight cannot fail this job any more** (Story #5340, ADR
 20260917-5340). `check-workflow-citations.js` prints a per-file provenance
 count and always exits 0 — it reads no baseline at all, and the one it used
 to ratchet against is deleted.
@@ -141,13 +140,15 @@ Knip reports such a module once, under its `files` category, and suppresses
 that module's per-export rows, so a file losing its last importer *shrinks*
 the export row set. Reading only `exports` therefore scored losing a whole
 module as an improvement; the `*` rows exist so it reads as the regression
-it is. `knip.json` lists the `.agents/scripts` CLIs as explicit entry paths
-for the same reason: a blanket `.agents/scripts/*.js!` glob declared every
-top-level CLI reachable by construction, so no uninvoked one could ever
-surface. Adding a CLI means adding its entry line.
+it is. `knip.config.js` computes its `.agents/scripts` command entries from
+what something runs, for the same reason: a blanket `.agents/scripts/*.js!`
+glob would declare every top-level CLI reachable by construction, so no
+uninvoked one could ever surface. Adding a CLI means wiring up a caller that
+spells its path as one literal string; prose under `docs/`, a test or a static
+import does not count.
 
 The production pass depends entirely on the `!` suffix on the `entry` and
-`project` patterns in `knip.json`: `!` marks a pattern as
+`project` patterns in `knip.config.js`: `!` marks a pattern as
 production-relevant. Strip the suffixes and `knip --production` reports
 **zero** export rows and exits clean — a green that means "nothing was
 analyzed", not "nothing is dead".
@@ -157,7 +158,7 @@ analyzed", not "nothing is dead".
 ```bash
 node .agents/scripts/check-dead-exports.js              # default pass
 node .agents/scripts/check-dead-exports.js --production # strictly larger row set
-grep -c '!"' knip.json                                  # the production markers
+grep -c "!['\`]" knip.config.js                           # the production markers
 ```
 
 **Safe move.** Run both passes before pushing. When an export is genuinely
@@ -167,8 +168,8 @@ which rewrites the rows knip currently reports and fails closed rather than
 persisting an empty snapshot from a knip run that never worked. Never
 hand-edit `baselines/dead-exports*.json`: a hand-written row set is the one
 input no gate re-derives. `docs/patterns.md` § Injectable test seams governs which seams
-are sanctioned. Never remove the `!` suffixes from `knip.json` to quieten the
-production pass.
+are sanctioned. Never remove the `!` suffixes from `knip.config.js` to quieten
+the production pass.
 
 ## 4. A green pre-push is only evidence the two scopes agreed because `--ref` outranks config
 

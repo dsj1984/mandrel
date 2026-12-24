@@ -1574,7 +1574,7 @@ conventions to follow.
 - **Scripts catalog:**
   [`.agents/scripts/README.md`](../.agents/scripts/README.md) is the
   directory's orientation pointer; the caller set is derived mechanically by
-  `check-knip-entries.js`, so there is no operator-only tier a CLI can hide
+  `knip.config.js`, so there is no operator-only tier a CLI can hide
   in (`loc-delta.js`, `update-mutation-baseline.js`, and
   `validate-docs-freshness.js` no longer exist).
 

@@ -17,6 +17,7 @@ import {
   extractRowsFromKnip,
   readKnipOutput,
   runKnip,
+  WHOLE_FILE_SYMBOL,
 } from './lib/dead-exports-knip.js';
 import { resolveDeadExportsMode } from './lib/dead-exports-mode.js';
 import { readJsonBaseline } from './lib/gates/baseline-store.js';
@@ -65,6 +66,13 @@ export function diffRows(baselineRows, currentRows) {
 
 const EXIT = Object.freeze({ CLEAN: 0, ADDED: 1, KNIP_FAILED: 2 });
 
+/** A top-level command knip cannot reach from any entry point. */
+function isUnrunCommand({ file, symbol }) {
+  return (
+    symbol === WHOLE_FILE_SYMBOL && /^\.agents\/scripts\/[^/]+\.js$/.test(file)
+  );
+}
+
 /**
  * `+`/`-` rows then a summary line. `label` tells the two back-to-back passes
  * apart in CI logs.
@@ -73,7 +81,14 @@ const EXIT = Object.freeze({ CLEAN: 0, ADDED: 1, KNIP_FAILED: 2 });
  */
 export function renderDiff(diff, label = 'dead-exports') {
   const lines = [];
-  for (const r of diff.added) lines.push(`+ ${r.file}: ${r.symbol}`);
+  for (const r of diff.added) {
+    lines.push(`+ ${r.file}: ${r.symbol}`);
+    if (isUnrunCommand(r)) {
+      lines.push(
+        '    nothing runs this command by its literal path: wire it up or delete it.',
+      );
+    }
+  }
   for (const r of diff.removed) lines.push(`- ${r.file}: ${r.symbol}`);
   const tag = diff.added.length > 0 ? '(gate fail)' : '(ok)';
   lines.push(
