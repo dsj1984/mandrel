@@ -4062,6 +4062,29 @@ describe('merge wait — merge-on-green over REST (Story #5793)', () => {
     assert.equal(confirmedWith.state, 'MERGED');
   });
 
+  it('never merges a head whose recorded red turned green with no new commit', async () => {
+    const rec = mergeRecorder();
+    const states = [green(), { state: 'MERGED', mergedAt: 'x' }];
+    await runConfirmMergePhase(
+      phaseArgs({
+        closeArmed: true,
+        autoMergeReason: 'rest-merge-on-green',
+        mergeOnGreenFn: rec.mergeOnGreenFn,
+        recoverySeams: {
+          ...NO_REARM,
+          readCiDigestFn: () => ({
+            headSha: 'head-green',
+            failingCheck: 'ci',
+            allFailures: [{ name: 'ci', outcome: 'failure', required: true }],
+          }),
+        },
+        readPrWaitProbeFn: async () => states.shift(),
+        confirmStoryMergedFn: async () => ({ action: 'done', merged: true }),
+      }),
+    );
+    assert.equal(rec.merges.length, 0);
+  });
+
   it('does not merge until the PR reads CLEAN with green checks', async () => {
     const rec = mergeRecorder();
     const states = [

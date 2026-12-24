@@ -64,6 +64,7 @@ import { readingRulesOnce } from './merge-wait-queue.js';
 import {
   maybeRearmPr,
   mergeWaitRecoverySeams,
+  readGreenVerdict,
   settleDirtyPr,
 } from './merge-wait-recovery.js';
 import {
@@ -469,6 +470,14 @@ function isCleanAndGreen(probe) {
  */
 async function maybeMergeOnGreen(ctx, decision, probe) {
   if (!isCleanAndGreen(probe) || !(await closeOwnsMerge(ctx, probe))) {
+    return null;
+  }
+  const guard = readGreenVerdict(ctx, probe);
+  if (!guard.admitted) {
+    ctx.progress?.(
+      'CONFIRM',
+      `⏭  PR #${ctx.prNumber} is green but not merged (${guard.verdict}: ${guard.reason}).`,
+    );
     return null;
   }
   const merge = await ctx.mergeOnGreenFn({
