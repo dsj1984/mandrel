@@ -4632,12 +4632,6 @@
       "<anon createGh/view(id,fields)#1>": 1,
       "<anon createGh/view(target,fields)#0>": 2,
       "<anon describeGhFailure/map(line)#0>": 1,
-      "<anon exec/Promise(resolve,reject)#0/child.on:close(code,signal)#0>": 8.000975410951133,
-      "<anon exec/Promise(resolve,reject)#0/child.on:error(err)#0>": 2.000060963184446,
-      "<anon exec/Promise(resolve,reject)#0/child.stderr.on:data(chunk)#0>": 1.0000152407961114,
-      "<anon exec/Promise(resolve,reject)#0/child.stdin.on:error(err)#0>": 2.000060963184446,
-      "<anon exec/Promise(resolve,reject)#0/child.stdout.on:data(chunk)#0>": 1.0000152407961114,
-      "<anon exec/Promise(resolve,reject)#0>": 4.000243852737783,
       "classify": 5,
       "classifyGraphqlProbeFailure": 2,
       "classifyReachableProbeFailure": 7,
@@ -7757,7 +7751,6 @@
       "unparseablePrOutcome": 1
     },
     ".agents/scripts/lib/orchestration/single-story-close/phases/confirm-merge.js": {
-      "<anon baseRequiresQueue/then(queue)#0>": 1,
       "<anon pollToTerminal/fn()#0>": 1.027,
       "<anon pollToTerminal/predicate(result)#0>": 1,
       "<anon pollToTerminal/sleepFn()#0>": 1,
@@ -10528,7 +10521,6 @@
       "<anon errorTextMatches(err,re)#0/filter(text)#0>": 1,
       "<anon errorTextMatches(err,re)#0/texts.some(text)#0>": 1,
       "<anon errorTextMatches(err,re)#0>": 3,
-      "<anon gql/run()#0/catch()#0>": 1.000657516232432,
       "<anon gql/run()#0>": 3.0059176460918877,
       "<anon isInsufficientScopes(err)#0>": 1,
       "<anon isScopesMissingEnvelope(value)#0>": 3,

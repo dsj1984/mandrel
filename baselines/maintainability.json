@@ -1347,6 +1347,14 @@
       "mi": 103.771
     },
     {
+      "path": ".agents/scripts/lib/gh-rate-limit.js",
+      "mi": 101.218
+    },
+    {
+      "path": ".agents/scripts/lib/gh-rate-limiter.js",
+      "mi": 102.244
+    },
+    {
       "path": ".agents/scripts/lib/gh-transport.js",
       "mi": 120.884
     },
@@ -2209,6 +2217,10 @@
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-gh.js",
       "mi": 105.662
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-pause.js",
+      "mi": 97.365
     },
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-recovery.js",
