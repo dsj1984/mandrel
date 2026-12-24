@@ -17,7 +17,7 @@ export const SYSTEM_PROMPT_IMPORT = '@.agents/instructions.md';
 export const SYSTEM_PROMPT_READ_DIRECTIVE =
   'Hosts that do not expand `@` imports (Codex): before any task, read `.agents/instructions.md`, `.agents/rules/security-baseline.md` and `.agents/rules/git-conventions.md` in full and follow them.';
 
-export const SYSTEM_PROMPT_BLOCK = `## System Prompt
+const SYSTEM_PROMPT_BLOCK = `## System Prompt
 
 ${SYSTEM_PROMPT_IMPORT}
 
@@ -30,7 +30,14 @@ const LEGACY_SYSTEM_PROMPT_BLOCK = `## System Prompt
 ${SYSTEM_PROMPT_IMPORT}
 `;
 
-export const SYSTEM_PROMPT_ENTRY_DOC = `# Agent Protocols
+const PROMPT_LINES = new Set([
+  SYSTEM_PROMPT_IMPORT,
+  SYSTEM_PROMPT_READ_DIRECTIVE,
+]);
+
+const ENTRY_DOC_TITLE = '# Agent Protocols';
+
+const SYSTEM_PROMPT_ENTRY_DOC = `${ENTRY_DOC_TITLE}
 
 ${SYSTEM_PROMPT_BLOCK}`;
 
@@ -114,6 +121,43 @@ function findSystemPromptBlock(text) {
     if (start !== -1) return { start, end: start + block.length, current };
   }
   return null;
+}
+
+/** What is left once `start`..`end` is cut, joined by one blank line. */
+function cutBlock(text, { start, end }) {
+  const head = text.slice(0, start).trimEnd();
+  const tail = text.slice(end).replace(/^\n+/, '');
+  if (head === '') return tail;
+  return tail === '' ? `${head}\n` : `${head}\n\n${tail}`;
+}
+
+/** Drop the wiring lines of a hand-edited block, and the blank each leaves. */
+function dropPromptLines(text) {
+  const out = [];
+  let dropped = false;
+  for (const line of text.split('\n')) {
+    const blank = line.trim() === '';
+    if (PROMPT_LINES.has(line.trim())) {
+      dropped = true;
+    } else if (!dropped || !blank || out.at(-1)?.trim()) {
+      out.push(line);
+      dropped = false;
+    }
+  }
+  return out.join('\n');
+}
+
+/**
+ * The inverse of {@link wireEntryDoc} on text; `''` when only the install's
+ * own words are left.
+ *
+ * @param {string} text
+ * @returns {string}
+ */
+export function unwireEntryDoc(text) {
+  const found = findSystemPromptBlock(text);
+  const next = dropPromptLines(found ? cutBlock(text, found) : text);
+  return found && next.trim() === ENTRY_DOC_TITLE ? '' : next;
 }
 
 /**
