@@ -344,8 +344,8 @@ process.exit(0);`,
       const project = makeProject(path.join(file, 'temp'));
       const broken = runDriver(body, { project });
       const fine = runDriver(body);
-      const plain = (text, { cwd }) =>
-        text.replaceAll(cwd, '').replaceAll(fs.realpathSync(cwd), '');
+      // By name: a stack trace percent-encodes the rest of a Windows path.
+      const plain = (text, { cwd }) => text.replaceAll(path.basename(cwd), '');
       assert.equal(broken.status, fine.status);
       assert.equal(broken.stdout, fine.stdout);
       assert.equal(plain(broken.stderr, broken), plain(fine.stderr, fine));
