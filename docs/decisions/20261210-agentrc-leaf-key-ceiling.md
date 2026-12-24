@@ -104,6 +104,9 @@ filled with rows that differed only by key.
 - Removed `github.coordination.enabled` and `trustedAuthors` (Story #6456,
   167): the channel they configured is gone
   ([`20261224-coordination-channel-removed`](20261224-coordination-channel-removed.md)).
+- Removed `delivery.feedbackLoop.retroProposals` (Story #6457, 166): the filer
+  it switched is gone
+  ([`20261224-friction-stays-local`](20261224-friction-stays-local.md)).
 
 ### Consequences
 

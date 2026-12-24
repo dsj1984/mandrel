@@ -319,9 +319,9 @@ describe('lib/config/temp-paths.js — main-checkout anchoring (Story #3900)', (
     assert.equal(root, path.dirname(path.resolve(cwd, relOut)));
   });
 
-  it('a worktree cwd and the main-checkout cwd converge on the same ledger root', () => {
+  it('a worktree cwd and the main-checkout cwd converge on the same temp root', () => {
     // The bug: heartbeats written from a worktree cwd and reads from the
-    // main checkout cwd must target the same `temp/run-N/lifecycle.ndjson`.
+    // main checkout cwd must target the same `temp/run-N/` file.
     const fakeExec = () => `${COMMON_GIT_ABS}\n`;
     const fromWorktree = mainCheckoutRoot(
       path.join(REPO_ROOT_ABS, '.worktrees', 'story-7'),

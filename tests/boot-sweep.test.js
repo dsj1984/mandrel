@@ -636,9 +636,6 @@ describe('reconcileStrandedClosing (Story #5652)', () => {
       runPostLandTail: (args) =>
         realRunPostLandTail({
           ...args,
-          emitCloseRecoveredFrictionFn: async () => {},
-          emitRecoveredFrictionMarkerFn: async () => {},
-          captureStoryFollowUpsFn: ok,
           reassertStatusColumnFn: async () => ({ status: 'skipped' }),
           reapPlanRunLabelsForStoryFn: ok,
           rollUpEpicForStoryFn: ok,

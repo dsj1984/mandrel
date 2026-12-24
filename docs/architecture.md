@@ -271,8 +271,8 @@ write `errorJournal?.record(...)`; nothing can inject it. Two file-based
 surfaces carry failure auditability instead: the append-only signals stream
 (`lib/observability/signals-writer.js`, written by `diagnose-friction.js`) and
 the per-script logs under `temp/orchestration/`. Live Story progress surfaces
-via lifecycle ledger events and structured comments (`story-plan-state`, `friction`,
-`verification-results`, `follow-ups`) posted by the single-story init/close
+via structured comments (`story-plan-state`, `friction`,
+`verification-results`) posted by the single-story init/close
 path. History:
 [Failure auditability — what `ErrorJournal` was](archive/architecture-2026-08.md#failure-auditability--what-errorjournal-was).
 
@@ -604,10 +604,8 @@ its GitHub Projects column and its PR show how far it has got.
 transitions through a typed lifecycle bus with a fixed listener roster; the
 Story-only cutover moved every one of those side effects into the close path
 itself (`helpers/deliver-story` / `single-story-close.js`), and Story #5024
-retired the emptied bus. What survives is a narrow append-only ledger: two
-merge-terminal events written directly by `appendLedgerEvent`. See
-[`LIFECYCLE.md`](LIFECYCLE.md) for the ledger contract, its two-event taxonomy,
-and the record format.
+retired the emptied bus. A merge that does not land is recorded by its
+`friction` comment and the close envelope.
 
 ### Sub-agent topology
 
@@ -704,7 +702,6 @@ path under `crap.targetDirs` spends the stamp, and close re-captures.
 | `notification-hook` | Fire-and-forget webhook; never blocks execution.                                                    |
 | `column-sync`       | Drives the Projects v2 Status column from `agent::` labels (best-effort).                           |
 | `code-review`       | `lib/orchestration/code-review.js` — inline review over the provider chain. |
-| `run-epilogue`      | Cross-Story epilogue for rare N>1 runs (`plan-run-epilogue.js` / `lib/orchestration/run-epilogue.js`). |
 
 `agent::blocked` is the sole runtime pause point, enforced by the workflow
 prose rather than a resident listener.
@@ -866,13 +863,6 @@ changing its shape (full per-field reference:
   post-green refactor checkpoint in Story delivery (the
   `core/code-review-and-quality` skill's Post-Green Refactor Pass); never
   alters close-validation gate semantics.
-- **`delivery.feedbackLoop.retroProposals`** — opt-in, **default `false`**
-  since Story #5341: set it `true` to auto-file the retro's actionable routed
-  proposals as follow-up issues (routed via `lib/feedback-loop/`). Left off,
-  they render as paste-ready `gh` stanzas — the unattended filings the channel
-  produced were dominated by noise. The sibling `auditResultsAutoFile` key was
-  removed by Story #5366: its graduator had already been deleted, so the
-  toggle had no runtime reader at all.
 - **`delivery.ci`** — `autoMerge` (`"trust-ci"` default arms once every
   *required* check is green; `"strict"` restores the clean-sprint predicate)
   plus the advisory-check policy (`blockOnAdvisoryFailure`,
@@ -1187,19 +1177,19 @@ The model has three layers:
    wave, and an emitter firing from inside a sub-agent that may exit abruptly
    does not lose its tail. The per-Story directory is created lazily on the
    first write; `epicId` / `storyId` must be positive integers.
-2. **Emitters — `diagnose-friction.js` and `lib/gates/friction.js`.**
-   Signals are read back by `forEachSignalStreamLine` in `signals-writer.js`
-   and composed into routed proposals by
-   `lib/orchestration/retro-proposals.js`, called from `run-epilogue.js` and
-   `story-follow-ups.js`. `SIGNALS_DEFAULTS` (`lib/config/limits.js`) still
+2. **Emitters.** The runtime records a blocked Story, a failed close, a used-up
+   merge wait and a review override on its own
+   (`lib/observability/runtime-friction.js`); `diagnose-friction.js` and
+   `lib/gates/friction.js` record a failed command and a gate refusal.
+   `SIGNALS_DEFAULTS` (`lib/config/limits.js`) still
    carries the `rework` / `retry` threshold keys under an
    `additionalProperties: false` block, so `delivery.signals.hotspot` fails
    AJV validation.
-3. **Analyzers — the retro.** The only analyzer is the retro proposal composer
-   (`lib/orchestration/retro-proposals.js`), which routes recurring friction
-   into framework / consumer / discarded proposals. Nothing writes a
-   `structured:story-perf-summary` or `structured:epic-perf-report` comment —
-   Story #4545 deleted those analyzers.
+3. **Readers.** Close telemetry and the opt-in `story-outcome` record read the
+   Story's own stream with `forEachLine`; the hotspot ranking in
+   `audit-baselines.js` and `/mandrel-leverage` read every stream under the temp
+   root. Nothing files an issue from them. A record an older version marked
+   `details.recovered: true` is skipped by the first two.
 
 The split — events local, summaries on tickets — keeps the comment surface
 bounded and the raw stream cheap enough that detectors can fire on every
@@ -1229,19 +1219,15 @@ independently — `commentEvents` for ticket comments, `webhookEvents` for
 
 | Event name          | `webhookEvents` | `commentEvents` |
 | ------------------- | :-------------: | :-------------: |
-| `state-transition`  | ✅              | ✅              |
+| `state-transition`  | ✅              | —               |
 | `story-merged`      | ✅              | ✅              |
 | `operator-message`  | ✅              | ✅              |
 | `story-closing`     | ✅              | ✅              |
-| `merge.unlanded`    | ✅              | —               |
-| `merge.flip-failed` | ✅              | —               |
 
-Shipped defaults: every webhook event, and the first three comment events.
+Shipped defaults: every webhook event, and the first two comment events.
 
-The comment list is narrower on an axis of **ticket scope, not importance**:
-a comment lands on a Story issue, so only Story-scoped narrative belongs
-there, and `notify()` drops a comment for any dispatch without a resolvable
-ticket id anyway. `story-closing` is allowlistable for comments but absent
+The comment list is narrower because each block already leaves its own
+`friction` comment on the Story, so the alert needs no second one. `story-closing` is allowlistable for comments but absent
 from the shipped `NOTIFICATIONS_DEFAULTS` (`lib/config/github.js`).
 
 A Story entering `agent::blocked` always alerts: `transitionTicketState`
@@ -1255,9 +1241,7 @@ armed close sends no `story-closing`, so `story-merged` is a landing's one
 ping. Each webhook attempt is bounded at 5 s with one retry on a 429, 5xx,
 timeout or network error, and logs carry the host only.
 
-`transitionTicketState` skips the dispatch for low-severity transitions
-(`eventSeverity` rates a Story/Epic entering `agent::blocked` as `high` and
-one reaching `agent::done` as `medium`; everything else is `low`). Severity — `low` | `medium` | `high` — is envelope
+No other transition dispatches a notification. Severity — `low` | `medium` | `high` — is envelope
 metadata driving `@mention` behavior (`high` always; `medium` when
 `mentionOperator` is set), never routing. Webhook subscribers receive
 `{ text, severity, ticketId?, event?, level?, epicId?, phase? }`.

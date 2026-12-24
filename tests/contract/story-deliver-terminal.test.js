@@ -27,8 +27,8 @@ import { fileURLToPath } from 'node:url';
 import { setLevel } from '../../.agents/scripts/lib/Logger.js';
 import { BLOCK_CLASS_RECOVERY } from '../../.agents/scripts/lib/orchestration/block-class-recovery.js';
 import {
-  isValidBlockClass,
   MERGE_UNLANDED_BLOCK_CLASSES,
+  MERGED_FLIP_FAILED_BLOCK_CLASS,
 } from '../../.agents/scripts/lib/orchestration/merge-block-class.js';
 import { lockWaitPending } from '../../.agents/scripts/lib/orchestration/single-story-close/phases/lock-wait-pending.js';
 import {
@@ -63,10 +63,8 @@ const SCHEMAS_DIR = path.resolve(__dirname, '..', '..', '.agents', 'schemas');
 const readSchema = (...segments) =>
   JSON.parse(fs.readFileSync(path.join(SCHEMAS_DIR, ...segments), 'utf8'));
 const SCHEMA = readSchema('story-deliver-terminal.schema.json');
-const UNLANDED_SCHEMA = readSchema('lifecycle', 'merge.unlanded.schema.json');
 
 const CLEAN_TAIL = {
-  followUps: true,
   statusResync: true,
   worktreeReap: true,
   refCleanup: true,
@@ -295,7 +293,6 @@ describe('story-deliver-terminal — landed', () => {
       [
         'baseFastForward',
         'epicRollup',
-        'followUps',
         'leaseRelease',
         'refCleanup',
         'statusResync',
@@ -395,7 +392,7 @@ describe('story-deliver-terminal — landed', () => {
           storyId: 1,
           status: 'landed',
           phase: 'post-land',
-          tail: { followUps: true },
+          tail: { statusResync: true },
           nextCommand: null,
           elapsedSeconds: 0,
         }),
@@ -436,7 +433,6 @@ describe('story-deliver-terminal — lockWait (Story #5377)', () => {
       status: 'landed',
       phase: 'post-land',
       tail: {
-        followUps: true,
         statusResync: true,
         worktreeReap: true,
         refCleanup: true,
@@ -746,39 +742,20 @@ describe('story-deliver-terminal — blocked / failed', () => {
     assert.equal(exitCodeForTerminal(env), 1);
   });
 
-  it('the schema block-class enum stays a superset of the shared classifier vocabulary', () => {
+  it('the schema block-class enum is the classifier vocabulary plus the flip-failed and close-phase classes', () => {
     // A hand-maintained enum drifts from its classifier the moment someone
     // adds a class on one side only. Pin the relationship so the next one fails here first.
     const schemaClasses = SCHEMA.properties.blocked.properties.blockClass.enum;
-    const unlandedSchemaClasses = UNLANDED_SCHEMA.properties.blockClass.enum;
-    for (const cls of MERGE_UNLANDED_BLOCK_CLASSES) {
-      assert.ok(
-        schemaClasses.includes(cls),
-        `terminal schema is missing block class "${cls}" from merge-block-class.js`,
-      );
-      assert.ok(
-        unlandedSchemaClasses.includes(cls),
-        `merge.unlanded schema is missing block class "${cls}" from merge-block-class.js`,
-      );
-    }
-    for (const cls of unlandedSchemaClasses) {
-      assert.ok(
-        isValidBlockClass(cls),
-        `merge.unlanded schema class "${cls}" is not a merge-block-class.js attribution`,
-      );
-    }
-    // The merged-flip-failed terminal is not an unlanded attribution (the
-    // merge landed) but is a legitimate blocked class on the envelope.
-    assert.ok(schemaClasses.includes('merged-flip-failed'));
-    // Close-phase operator classes are not unlanded attributions either.
-    for (const cls of schemaClasses) {
-      if (cls === 'merged-flip-failed') continue;
-      if (CLOSE_PHASE_BLOCK_CLASSES.includes(cls)) continue;
-      assert.ok(
-        isValidBlockClass(cls),
-        `terminal schema class "${cls}" is not a merge-block-class.js attribution`,
-      );
-    }
+    // The merge landed for the flip-failed class, and a close phase raises the
+    // operator ones, so neither is an unlanded class; the envelope takes both.
+    assert.deepEqual(
+      [...schemaClasses].sort(),
+      [
+        ...MERGE_UNLANDED_BLOCK_CLASSES,
+        MERGED_FLIP_FAILED_BLOCK_CLASS,
+        ...CLOSE_PHASE_BLOCK_CLASSES,
+      ].sort(),
+    );
   });
 
   it('the schema block-class enum is exactly the recovery table', () => {

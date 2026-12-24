@@ -413,10 +413,6 @@
     },
     {
       "file": ".agents/scripts/lib/config/temp-paths.js",
-      "symbol": "runLedgerPath"
-    },
-    {
-      "file": ".agents/scripts/lib/config/temp-paths.js",
       "symbol": "runTempDir"
     },
     {
@@ -496,10 +492,6 @@
       "symbol": "buildBaselineEnvelope"
     },
     {
-      "file": ".agents/scripts/lib/dependency-parser.js",
-      "symbol": "parseTaskMetadata"
-    },
-    {
       "file": ".agents/scripts/lib/doc-tiers.js",
       "symbol": "docsContextPaths"
     },
@@ -528,30 +520,6 @@
       "symbol": "resolveRepoRoot"
     },
     {
-      "file": ".agents/scripts/lib/feedback-loop/graduator-core.js",
-      "symbol": "probeMarkerExists"
-    },
-    {
-      "file": ".agents/scripts/lib/feedback-loop/graduator-core.js",
-      "symbol": "probePathStatus"
-    },
-    {
-      "file": ".agents/scripts/lib/feedback-loop/retro-proposals-graduator.js",
-      "symbol": "buildContentMarker"
-    },
-    {
-      "file": ".agents/scripts/lib/feedback-loop/retro-proposals-graduator.js",
-      "symbol": "enrichRoutedProposalsWithFilings"
-    },
-    {
-      "file": ".agents/scripts/lib/feedback-loop/retro-proposals-graduator.js",
-      "symbol": "fileRetroProposals"
-    },
-    {
-      "file": ".agents/scripts/lib/feedback-loop/retro-proposals-graduator.js",
-      "symbol": "isAutoFileEnabled"
-    },
-    {
       "file": ".agents/scripts/lib/findings/route-finding.js",
       "symbol": "__testing"
     },
@@ -570,6 +538,14 @@
     {
       "file": ".agents/scripts/lib/full-suite-queue.js",
       "symbol": "readLockHolder"
+    },
+    {
+      "file": ".agents/scripts/lib/gh-env.js",
+      "symbol": "ensureGhEnv"
+    },
+    {
+      "file": ".agents/scripts/lib/gh-exec.js",
+      "symbol": "classify"
     },
     {
       "file": ".agents/scripts/lib/gh-exec.js",
@@ -624,6 +600,10 @@
       "symbol": "__resetModuleCache"
     },
     {
+      "file": ".agents/scripts/lib/github/framework-repo.js",
+      "symbol": "parseRepoSlug"
+    },
+    {
       "file": ".agents/scripts/lib/Graph.js",
       "symbol": "buildGraph"
     },
@@ -670,10 +650,6 @@
     {
       "file": ".agents/scripts/lib/observability/metrics-ledger.js",
       "symbol": "PLAN_METRICS_BASENAME"
-    },
-    {
-      "file": ".agents/scripts/lib/observability/source-classifier.js",
-      "symbol": "__testing"
     },
     {
       "file": ".agents/scripts/lib/onboard/init-tail.js",
@@ -730,6 +706,10 @@
     {
       "file": ".agents/scripts/lib/orchestration/light-suitability.js",
       "symbol": "resolveLedgeredVerdict"
+    },
+    {
+      "file": ".agents/scripts/lib/orchestration/merge-block-class.js",
+      "symbol": "MERGE_UNLANDED_BLOCK_CLASSES"
     },
     {
       "file": ".agents/scripts/lib/orchestration/plan-context.js",
@@ -884,14 +864,6 @@
       "symbol": "listRegisteredProviders"
     },
     {
-      "file": ".agents/scripts/lib/orchestration/run-epilogue.js",
-      "symbol": "planRunEpilogue"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/run-epilogue.js",
-      "symbol": "RUN_EPILOGUE_STEP_KINDS"
-    },
-    {
       "file": ".agents/scripts/lib/orchestration/single-story-close/gate-log.js",
       "symbol": "REPLAY_TAIL_LINES"
     },
@@ -1024,10 +996,6 @@
       "symbol": "validateTerminalEnvelope"
     },
     {
-      "file": ".agents/scripts/lib/orchestration/story-follow-ups.js",
-      "symbol": "gatherStoryFrictionSignals"
-    },
-    {
       "file": ".agents/scripts/lib/orchestration/task-body-validator.js",
       "symbol": "collectTaskBodyErrors"
     },
@@ -1058,10 +1026,6 @@
     {
       "file": ".agents/scripts/lib/orchestration/ticketing.js",
       "symbol": "__setCascadeRetryDelays"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/ticketing.js",
-      "symbol": "_resetStructuredCommentCache"
     },
     {
       "file": ".agents/scripts/lib/orchestration/ticketing/bulk.js",
@@ -1098,10 +1062,6 @@
     {
       "file": ".agents/scripts/lib/orchestration/ticketing/reads.js",
       "symbol": "STRUCTURED_COMMENT_TYPES"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/ticketing/reads.js",
-      "symbol": "WAVE_TYPE_PATTERN"
     },
     {
       "file": ".agents/scripts/lib/orchestration/ticketing/state.js",

@@ -48,7 +48,6 @@ export const FIELDS = Object.freeze({
   KIND: 'kind',
 
   EMITTER: 'emitter',
-  SOURCE: 'source',
   DETAILS: 'details',
   CATEGORY: 'category',
   PHASE: 'phase',

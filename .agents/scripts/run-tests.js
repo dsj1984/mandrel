@@ -226,7 +226,7 @@ export async function runTestSuite({
   }
 
   // Fail a run whose fixture telemetry leaked into the live signals tree,
-  // where the retro graduator would count it as real evidence.
+  // where the friction readers would count it as real evidence.
   const polluted = fixtureStreamGuard({ cwd });
   if (polluted !== 0 && status === 0) status = polluted;
 

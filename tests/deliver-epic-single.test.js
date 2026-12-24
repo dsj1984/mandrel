@@ -92,14 +92,15 @@ describe('unified /mandrel-deliver router', () => {
     );
   });
 
-  it('sequences N>1 via resolve-stories + deliver-run + the epilogue', () => {
-    // The doc names the resolver, the beat and the epilogue, and no longer names
+  it('sequences N>1 via resolve-stories + deliver-run, and ends on `done: true`', () => {
+    // The doc names the resolver and the beat, and no longer names
     // the tick the beat wraps — driving a run from the tick directly reopens
     // the init window the run ledger closes.
     const md = readFileSync(DELIVER_MD, 'utf8');
     assert.match(md, /resolve-stories\.js/);
     assert.match(md, /deliver-run\.js/);
-    assert.match(md, /plan-run-epilogue\.js/);
+    assert.match(md, /`done: true`/);
+    assertDocOmits(md, /epilogue/i, 'nothing runs after the last beat');
     assertDocOmits(
       md,
       /stories-wave-tick\.js/,

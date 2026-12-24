@@ -13,7 +13,6 @@ import { describe, it } from 'node:test';
 
 import {
   DEFAULT_FRAMEWORK_REPO,
-  formatRepoSlug,
   OWNERSHIP_BUCKETS,
   parseRepoSlug,
   resolveOwnershipRepos,
@@ -53,32 +52,6 @@ describe('parseRepoSlug', () => {
     ]) {
       assert.equal(
         parseRepoSlug(bad),
-        null,
-        `expected null for ${JSON.stringify(bad)}`,
-      );
-    }
-  });
-});
-
-describe('formatRepoSlug', () => {
-  it('round-trips a parsed slug', () => {
-    assert.equal(formatRepoSlug(parseRepoSlug('acme/product')), 'acme/product');
-  });
-
-  it('returns null for anything that is not a usable pair', () => {
-    for (const bad of [
-      undefined,
-      null,
-      'acme/product',
-      {},
-      { owner: 'acme' },
-      { repo: 'product' },
-      { owner: 'acme', repo: '' },
-      { owner: '   ', repo: 'product' },
-      { owner: 1, repo: 2 },
-    ]) {
-      assert.equal(
-        formatRepoSlug(bad),
         null,
         `expected null for ${JSON.stringify(bad)}`,
       );

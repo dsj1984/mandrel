@@ -534,7 +534,7 @@ describe('merge wait — a merge-queue ejection', () => {
     list.length > 1 ? list.shift() : (list[0] ?? fallback);
 
   function ejectionArgs({ probes, ejections = [], vetoHeld = false, ...rest }) {
-    const h = { rearms: [], reads: [], comments: [], emitted: [] };
+    const h = { rearms: [], reads: [], comments: [] };
     let clock = 0;
     h.args = {
       cwd: '.',
@@ -558,7 +558,6 @@ describe('merge wait — a merge-queue ejection', () => {
         clock += 40_000;
         return clock;
       },
-      emitMergeUnlandedFn: (event) => h.emitted.push(event),
       disarmAutoMergeFn: async () => ({
         disarmed: true,
         alreadyUnarmed: true,
@@ -618,7 +617,6 @@ describe('merge wait — a merge-queue ejection', () => {
       const outcome = await runConfirmMergePhase(h.args);
       assert.equal(outcome.terminal, 'blocked');
       assert.equal(outcome.blockClass, 'queue-ejected');
-      assert.equal(h.emitted[0].blockClass, 'queue-ejected');
       assert.equal(h.rearms.length, 0);
       const digest = readCiDigest({ storyId: 6060, tempRoot, cwd: tempRoot });
       assert.equal(digest.runUrl, RUN.url);

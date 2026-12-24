@@ -9,7 +9,7 @@ claude-description: Deliver Story ids or a plain prompt, landing each through a 
 # /mandrel-deliver
 
 > **Lean spine.** Happy path + gate list. Sequencing, dispatch mechanics, intent
-> phrases, scopes and the epilogue live in on-demand
+> phrases and scopes live in on-demand
 > [`helpers/deliver-reference.md`](helpers/deliver-reference.md) ("reference"
 > below); the unplanned path in
 > [`helpers/deliver-light.md`](helpers/deliver-light.md). Every delivery reads
@@ -106,7 +106,7 @@ attended run.
    - **0** — spawn one `story-worker` per `ready[]` entry, **all in one turn**,
      each with that entry's `promptPath` file as its prompt. Run each
      `close[]` entry's command foreground and serialized as hand-offs arrive.
-     Run every `confirm[]` command verbatim on each beat, before the epilogue:
+     Run every `confirm[]` command verbatim on each beat:
      a closed Story still owing its `agent::done` flip and land tail. It never
      gates `done`. An empty
      `ready` with work in flight means "waiting", so beat again — **unless
@@ -117,7 +117,8 @@ attended run.
      let the operator decide; never edit the ledger for them.
      A non-empty `blocked[]` here means a sibling is paused while the rest
      still move: relay `blockedReason` once and keep beating.
-     `done: true` means every Story is landed — step 4.
+     `done: true` means every Story is landed and the run is over — finish
+     step 4.
    - **2 / 3 / 4** — `cycleError` / `wedged` / `blocked`: stop the loop and
      route per reference. **4** is the protocol's HITL pause
      ([`instructions.md` § 1.J](../instructions.md)), reached only once
@@ -130,10 +131,7 @@ attended run.
      ([runbook](../docs/runbooks/session-titles.md#when-the-stage-changes)).
 
 4. **Land what the workers hand back** (§ Closing what the workers hand back —
-   the beat renders each command), then, with every Story landed, run the
-   **per-run epilogue (N>1)**:
-   `node .agents/scripts/plan-run-epilogue.js --stories 101,102`; N=1 has none
-   ([reference](helpers/deliver-reference.md)). Every close rolls its container
+   the beat renders each command). Every close rolls its container
    Epic up from its children. With every Story landed, apply the beat's
    `sessionTitle`; an inline N=1 run titles at
    [`deliver-story.md` § Return contract](helpers/deliver-story.md#return-contract).

@@ -13,11 +13,6 @@ import path from 'node:path';
 import { gitSpawn as defaultGitSpawn } from '../../../git-utils.js';
 import { Logger } from '../../../Logger.js';
 import { recordStoryDispositions as defaultRecordStoryDispositions } from '../../../observability/review-dispositions.js';
-import {
-  emitCloseRecoveredFriction as defaultEmitCloseRecoveredFriction,
-  emitRecoveredFrictionMarker as defaultEmitRecoveredFrictionMarker,
-  RUNTIME_FRICTION_CATEGORIES,
-} from '../../../observability/runtime-friction.js';
 import { acquireLockWithWait as defaultAcquireLockWithWait } from '../../../single-story-sweep/sweep-lock.js';
 import { purgeStoryTempArtifacts as defaultPurgeStoryTempArtifacts } from '../../../temp-retention.js';
 import { rollUpEpicForStory as defaultRollUpEpicForStory } from '../../epic-rollup.js';
@@ -28,7 +23,6 @@ import {
 import { reapPlanRunLabelsForStory as defaultReapPlanRunLabelsForStory } from '../../plan-run-labels/reap.js';
 import { reassertStatusColumn as defaultReassertStatusColumn } from '../../reassert-status-column.js';
 import { releaseStoryLease as defaultReleaseStoryLease } from '../../single-story-lease-guard.js';
-import { captureStoryFollowUps as defaultCaptureStoryFollowUps } from '../../story-follow-ups.js';
 import { recordLandReview as defaultRecordLandReview } from './land-review-record.js';
 import { reapWorktreePhase as defaultReapWorktreePhase } from './worktree-reap.js';
 import { existingWorktreePath } from './worktree-restore.js';
@@ -62,31 +56,6 @@ async function step(run, { name, progress }) {
     progress?.('POST-LAND', `⚠️ ${name} threw (land stands): ${detail}`);
     return { ok: false, detail };
   }
-}
-
-/**
- * Calls capture directly, not via the `action`-gated wrapper: the merge is
- * already confirmed, and that gate never opens on an already-done Story.
- */
-async function stepFollowUps({
-  storyId,
-  provider,
-  config,
-  cwd,
-  progress,
-  captureStoryFollowUpsFn,
-}) {
-  const result = await captureStoryFollowUpsFn({
-    storyId,
-    provider,
-    config,
-    cwd,
-    progress,
-  });
-  return {
-    ok: result?.ok === true,
-    detail: result?.ok === true ? null : (result?.reason ?? 'capture-failed'),
-  };
 }
 
 /**
@@ -289,9 +258,9 @@ async function stepEpicRollup({
 }
 
 /**
- * Reap the Story's cohort labels (the run epilogue never sees them). Not
- * reported in `tail`: nothing reads a cohort label, so a failure only warns.
- * Never reaps a zero-issue label — it may be one a persist just minted.
+ * Reap the Story's cohort labels. Not reported in `tail`: nothing reads a
+ * cohort label, so a failure only warns. Never reaps a zero-issue label — it
+ * may be one a persist just minted.
  */
 async function stepPlanRunLabelReap({
   storyId,
@@ -404,16 +373,16 @@ function toTailReport(outcomes) {
 }
 
 /**
- * Run the post-land tail: friction markers, the PR's review record, then the
- * GitHub steps and the locked local steps concurrently, then review
- * dispositions, temp purge and lease release.
+ * Run the post-land tail: the PR's review record, then the GitHub steps and
+ * the locked local steps concurrently, then review dispositions, temp purge
+ * and lease release.
  *
  * @param {object} args
  * @param {string} args.cwd            The MAIN checkout (never the worktree).
  * @param {number|null} [args.prNumber] Absent skips the review record.
  * @param {object} [args.gh] The caller's gh, for the review record's PR read.
  * @param {(tag: string, msg: string) => void} [args.progress]
- * @returns {Promise<{ reviewRecord: boolean, followUps: boolean, statusResync: boolean, worktreeReap: boolean, refCleanup: boolean, baseFastForward: boolean, reviewDispositions: boolean, tempPurge: boolean, leaseRelease: boolean, epicRollup: boolean, details: Record<string, string|null> }>}
+ * @returns {Promise<{ reviewRecord: boolean, statusResync: boolean, worktreeReap: boolean, refCleanup: boolean, baseFastForward: boolean, reviewDispositions: boolean, tempPurge: boolean, leaseRelease: boolean, epicRollup: boolean, details: Record<string, string|null> }>}
  */
 export async function runPostLandTail({
   storyId,
@@ -426,9 +395,6 @@ export async function runPostLandTail({
   provider,
   config,
   progress,
-  captureStoryFollowUpsFn = defaultCaptureStoryFollowUps,
-  emitCloseRecoveredFrictionFn = defaultEmitCloseRecoveredFriction,
-  emitRecoveredFrictionMarkerFn = defaultEmitRecoveredFrictionMarker,
   reassertStatusColumnFn = defaultReassertStatusColumn,
   gitSpawnFn = defaultGitSpawn,
   planFastForwardFn = defaultPlanFastForward,
@@ -443,21 +409,6 @@ export async function runPostLandTail({
   recordLandReviewFn = defaultRecordLandReview,
 }) {
   progress?.('POST-LAND', `🧾 Running land tail for Story #${storyId}...`);
-
-  // The land resolves this Story's friction incidents. Mark them recovered
-  // BEFORE follow-up capture reads the stream; each emit fires only over an
-  // un-recovered record, so no spurious rows.
-  await emitCloseRecoveredFrictionFn({ storyId, config });
-  await emitRecoveredFrictionMarkerFn({
-    storyId,
-    category: RUNTIME_FRICTION_CATEGORIES.STORY_BLOCKED,
-    config,
-  });
-  await emitRecoveredFrictionMarkerFn({
-    storyId,
-    category: RUNTIME_FRICTION_CATEGORIES.MERGE_WAIT_EXHAUSTED,
-    config,
-  });
 
   // Before the purge, which deletes the deposit it posts.
   const reviewRecord = await step(
@@ -478,19 +429,7 @@ export async function runPostLandTail({
 
   // The GitHub steps are independent of each other and of the local
   // lock-held mutations, so all of them run concurrently.
-  const [followUps, statusResync, , epicRollup, local] = await Promise.all([
-    step(
-      () =>
-        stepFollowUps({
-          storyId,
-          provider,
-          config,
-          cwd,
-          progress,
-          captureStoryFollowUpsFn,
-        }),
-      { name: 'follow-up capture', progress },
-    ),
+  const [statusResync, , epicRollup, local] = await Promise.all([
     step(
       () =>
         stepStatusResync({
@@ -565,7 +504,6 @@ export async function runPostLandTail({
 
   const tail = toTailReport({
     reviewRecord,
-    followUps,
     statusResync,
     worktreeReap,
     refCleanup,

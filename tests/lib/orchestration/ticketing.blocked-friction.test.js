@@ -4,7 +4,7 @@
  *
  * `agent::blocked` is the single runtime HITL pause point, and
  * `transitionTicketState` is its canonical mutator — so this one hook is
- * what makes a parked worker visible to the retro regardless of which path
+ * what makes a parked worker visible to every friction reader regardless of which path
  * parked it.
  *
  * The emit MUST also be unable to break the transition it observes
@@ -115,42 +115,20 @@ describe('agent::blocked → friction signal (Story #4578)', () => {
   });
 });
 
-describe('agent::blocked → active recovery marker (Story #4622)', () => {
-  for (const target of [STATE_LABELS.EXECUTING, STATE_LABELS.READY]) {
-    it(`emits a recovered story-blocked marker on blocked → ${target}`, async () => {
+describe('leaving agent::blocked writes no record', () => {
+  for (const target of [
+    STATE_LABELS.EXECUTING,
+    STATE_LABELS.READY,
+    STATE_LABELS.DONE,
+  ]) {
+    it(`blocked → ${target}`, async () => {
       const provider = buildFakeProvider(['agent::blocked']);
       await transitionTicketState(provider, 4622, target, {
         config,
         cascade: false,
         _makeColumnSync: noopColumnSync,
       });
-
-      const rows = await readSignals(4622);
-      assert.equal(rows.length, 1, 'exactly one recovery marker');
-      assert.equal(rows[0].category, RUNTIME_FRICTION_CATEGORIES.STORY_BLOCKED);
-      assert.equal(rows[0].details.recovered, true);
-      assert.equal(rows[0].details.fromState, STATE_LABELS.BLOCKED);
-      assert.equal(rows[0].details.toState, target);
+      assert.deepEqual(await readSignals(4622), []);
     });
   }
-
-  it('does NOT emit a recovery marker on blocked → done (a terminal outcome, not a recovery)', async () => {
-    const provider = buildFakeProvider(['agent::blocked']);
-    await transitionTicketState(provider, 4624, STATE_LABELS.DONE, {
-      config,
-      cascade: false,
-      _makeColumnSync: noopColumnSync,
-    });
-    assert.equal((await readSignals(4624)).length, 0);
-  });
-
-  it('does NOT emit a recovery marker when the prior state was not blocked', async () => {
-    const provider = buildFakeProvider(['agent::executing']);
-    await transitionTicketState(provider, 4625, STATE_LABELS.READY, {
-      config,
-      cascade: false,
-      _makeColumnSync: noopColumnSync,
-    });
-    assert.equal((await readSignals(4625)).length, 0);
-  });
 });

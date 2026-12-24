@@ -10,11 +10,11 @@
 import crypto from 'node:crypto';
 import { Logger } from '../Logger.js';
 import { isValidTransition, VALID_TRANSITIONS } from '../label-constants.js';
-import { appendSignal, forEachLine } from './signals-writer.js';
+import { appendSignal } from './signals-writer.js';
 
 /**
- * The retro aggregates by exact category string, so each is one coarse
- * bucket per failure mode.
+ * Readers count by exact category string, so each is one coarse bucket per
+ * failure mode.
  */
 export const RUNTIME_FRICTION_CATEGORIES = Object.freeze({
   STORY_BLOCKED: 'story-blocked',
@@ -38,9 +38,8 @@ export const RUNTIME_FRICTION_CATEGORIES = Object.freeze({
 });
 
 /**
- * The refusal class rides in the category because aggregation, graduator
- * idempotency and the `friction::*` label all key on it; a class-less
- * refusal keeps the bare category.
+ * The refusal class rides in the category because readers count by it; a
+ * class-less refusal keeps the bare category.
  *
  * @param {string|null} [refusalClass] A
  *   {@link module:lib/orchestration/light-suitability.LIGHT_REFUSAL_CLASSES}
@@ -114,31 +113,6 @@ export async function emitRuntimeFriction({
 }
 
 /**
- * A `recovered: true` `story-blocked` record on leaving `agent::blocked`, so
- * the retro nets the block out (same category, or it would aggregate itself).
- *
- * @returns {Promise<boolean>} true when a record was appended.
- */
-export async function emitBlockRecoveredFriction({
-  storyId,
-  fromState,
-  toState,
-  config,
-} = {}) {
-  return emitRuntimeFriction({
-    storyId,
-    category: RUNTIME_FRICTION_CATEGORIES.STORY_BLOCKED,
-    tool: 'transitionTicketState',
-    details: {
-      recovered: true,
-      fromState: fromState ?? null,
-      toState: toState ?? null,
-    },
-    config,
-  });
-}
-
-/**
  * Record an `agent::*` flip outside `VALID_TRANSITIONS` — observe-only, the
  * label write already happened, and this never throws. A self-transition is
  * an idempotent re-apply (resume, `--steal`, a rollback whose flip never
@@ -170,130 +144,6 @@ export async function emitInvalidTransitionFriction(
     },
     config: opts?.config,
   });
-}
-
-/**
- * On land, emit a `recovered: true` marker in `category` so the retro nets
- * the `(category, storyId)` incident out. Hung off `runPostLandTail` because
- * the `landed` envelope arrives after follow-ups are already filed. Only
- * emitted over an existing un-recovered record — otherwise it would suppress
- * a bucket the Story never hit. A read failure emits nothing.
- *
- * @returns {Promise<boolean>} true when a record was appended.
- */
-export async function emitRecoveredFrictionMarker({
-  storyId,
-  category,
-  tool,
-  config,
-} = {}) {
-  const sid = positiveIntOrNull(storyId);
-  if (sid === null) return false;
-  if (typeof category !== 'string' || category.trim() === '') {
-    Logger.warn(
-      '[runtime-friction] refusing to emit a category-less recovery marker',
-    );
-    return false;
-  }
-  const cat = category.trim();
-
-  let incident = false;
-  let recovered = false;
-  try {
-    await forEachLine(
-      null,
-      sid,
-      (parsed) => {
-        if (!parsed || typeof parsed !== 'object') return;
-        if (parsed.category !== cat) return;
-        if (isRecoveredSignal(parsed)) recovered = true;
-        else incident = true;
-      },
-      config,
-    );
-  } catch (err) {
-    Logger.warn(
-      `[runtime-friction] ${cat} recovery probe failed for Story #${sid}: ${
-        err instanceof Error ? err.message : String(err)
-      }`,
-    );
-    return false;
-  }
-  if (!incident || recovered) return false;
-
-  return emitRuntimeFriction({
-    storyId: sid,
-    category: cat,
-    tool: tool || 'runPostLandTail',
-    details: { recovered: true },
-    config,
-  });
-}
-
-export async function emitCloseRecoveredFriction({ storyId, config } = {}) {
-  return emitRecoveredFrictionMarker({
-    storyId,
-    category: RUNTIME_FRICTION_CATEGORIES.CLOSE_FAILED,
-    config,
-  });
-}
-
-/**
- * One raw row → the retro composer's shape (`null` without a category).
- * Shared by both gathers so they cannot drift; dropping `storyId`/`details`
- * silently breaks recovery netting. `tool` is descriptive, never a routing key.
- *
- * @param {unknown} parsed
- * @param {number}  fallbackStoryId Used when the row has no `storyId`.
- * @returns {{ category: string, source: 'framework'|'consumer', storyId: number, tool: string, ts: string|null, details: object }|null}
- */
-export function normalizeGatheredSignal(parsed, fallbackStoryId) {
-  if (!parsed || typeof parsed !== 'object') return null;
-  const category =
-    typeof parsed.category === 'string' ? parsed.category.trim() : '';
-  if (!category) return null;
-  const recordStoryId = Number(parsed.storyId);
-  const emitterTool =
-    parsed.emitter && typeof parsed.emitter === 'object'
-      ? parsed.emitter.tool
-      : undefined;
-  return {
-    category,
-    source: parsed.source === 'framework' ? 'framework' : 'consumer',
-    storyId: Number.isInteger(recordStoryId) ? recordStoryId : fallbackStoryId,
-    tool: typeof emitterTool === 'string' ? emitterTool.trim() : '',
-    ts: parsableTimestamp(parsed.ts),
-    details:
-      parsed.details && typeof parsed.details === 'object'
-        ? parsed.details
-        : {},
-  };
-}
-
-/**
- * `null` for an unreadable `ts`, so the row is excluded from the recurrence
- * window rather than aged in as recent.
- */
-function parsableTimestamp(value) {
-  if (typeof value !== 'string') return null;
-  const trimmed = value.trim();
-  return Number.isFinite(Date.parse(trimmed)) ? trimmed : null;
-}
-
-/**
- * Category-agnostic recovery-marker test; a marker only cancels its own
- * `(category, storyId)` bucket.
- */
-export function isRecoveredSignal(signal) {
-  return (
-    signal !== null &&
-    typeof signal === 'object' &&
-    typeof signal.category === 'string' &&
-    signal.category.trim() !== '' &&
-    signal.details !== null &&
-    typeof signal.details === 'object' &&
-    signal.details.recovered === true
-  );
 }
 
 function closeFailedDetails(phase, failure) {
@@ -354,7 +204,7 @@ function frictionForTerminal(envelope) {
 
 /**
  * `tool` must be the calling CLI's name: two CLIs emit terminal envelopes and
- * the retro attributes by `emitter.tool`.
+ * readers attribute by `emitter.tool`.
  *
  * @returns {Promise<boolean>} true when a record was appended.
  */

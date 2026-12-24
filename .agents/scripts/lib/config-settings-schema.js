@@ -187,19 +187,16 @@ export const WEBHOOK_EVENT_NAMES = Object.freeze([
   'story-merged',
   'story-closing',
   'operator-message',
-  'merge.unlanded',
-  'merge.flip-failed',
 ]);
 
 /**
  * Comment allowlist vocabulary, deliberately narrower than
  * {@link WEBHOOK_EVENT_NAMES}: only Story-scoped narrative events belong on a
- * ticket. The run-scoped `merge.*` beats stay webhook-only (they reach the
- * run ledger, not `notify()`; wiring them is an open decision, not dead code).
+ * ticket. `state-transition` stays webhook-only, because each block already
+ * leaves its own `friction` comment.
  * `story-closing` is allowlistable but not in the shipped default.
  */
 export const COMMENT_EVENT_NAMES = Object.freeze([
-  'state-transition',
   'story-merged',
   'story-closing',
   'operator-message',
@@ -229,7 +226,7 @@ const NOTIFICATIONS_SCHEMA = {
       items: { type: 'string', enum: [...WEBHOOK_EVENT_NAMES] },
       uniqueItems: true,
       description:
-        'Events dispatched to the configured webhook. The vocabulary is the allowlist the webhook channel gates on; `merge.unlanded` and `merge.flip-failed` are allowlistable but reach the run ledger rather than `notify()` today. `state-transition` carries the alert for a Story entering `agent::blocked`. `story-closing` fires only when the operator must merge by hand; `story-merged` is the landing ping.',
+        'Events dispatched to the configured webhook. The vocabulary is the allowlist the webhook channel gates on. `state-transition` carries the alert for a Story entering `agent::blocked`. `story-closing` fires only when the operator must merge by hand; `story-merged` is the landing ping.',
       default: [...NOTIFICATIONS_DEFAULTS.webhookEvents],
     },
     blockedCommand: {
@@ -330,7 +327,7 @@ const MERGE_METHODS_SCHEMA = {
 const FOLLOW_UP_REPOS_SCHEMA = {
   type: 'object',
   description:
-    'Repository slugs for the non-consumer follow-up ownership buckets, used when a CI gap, retro proposal, or audit finding belongs to someone other than the repo that surfaced it.',
+    'Repository slugs for the non-consumer follow-up ownership buckets, used when a CI gap or audit finding belongs to someone other than the repo that surfaced it.',
   properties: {
     framework: {
       type: 'string',

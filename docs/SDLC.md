@@ -59,7 +59,7 @@ re-documenting the steps they own.
 
 - **GitHub is the state of record.** Ticket lifecycle state lives in GitHub
   labels; structured comments (`story-plan-state`, `verification-results`,
-  `follow-ups`, `friction`) are the operator-visible record. Local run
+  `friction`) are the operator-visible record. Local run
   artifacts under `temp/` are caches and ledgers, never the authority. See
   [§ State stores](#state-stores).
 - **Provider Abstraction.** Orchestration flows through
@@ -95,8 +95,7 @@ Run-scoped artifacts live under `temp/run-<id>/` (standalone Stories under
 | State Store | Owner (canonical writer) | Mutation API | Idempotency key | Authority |
 | --- | --- | --- | --- | --- |
 | GitHub labels | `transitionTicketState` (`lib/orchestration/ticketing/transition.js`, re-exported by `ticketing.js`) | `update-ticket-state.js` | `(ticketId, label-set)` — set-equality before write | **Authoritative** for current ticket lifecycle state. Nothing re-derives labels from a local ledger. |
-| Structured comments | `upsertStructuredComment` (`ticketing.js`); `verification-results` via `lib/orchestration/code-review.js` | Edit in place by comment `type` marker, or post when there is none; `friction` is a log that only adds | `(ticketId, type)`; for `friction`, the newest note's text | Authoritative for the record each type carries (plan summary, review findings, follow-ups, friction). Critical review findings block close. |
-| Lifecycle ledger NDJSON | `appendLedgerEvent` (`lib/orchestration/lifecycle/emit-ledger-event.js`) — a bare `appendFileSync` from the close path | Append-only, schema-validated line write | One record per merge-terminal outcome | Records only `merge.unlanded` and `merge.flip-failed` for post-hoc attribution. See [`LIFECYCLE.md`](LIFECYCLE.md). |
+| Structured comments | `upsertStructuredComment` (`ticketing.js`); `verification-results` via `lib/orchestration/code-review.js` | Edit in place by comment `type` marker, or post when there is none; `friction` is a log that only adds | `(ticketId, type)`; for `friction`, the newest note's text | Authoritative for the record each type carries (plan summary, review findings, friction). Critical review findings block close. |
 | Run ledger | `deliver-run.js` | JSON under `temp/run-<id>/` | `(runId, storyId)` — every id the beat hands out | Local dispatch bookkeeping for a multi-Story run; each beat re-probes live GitHub state. |
 | Validation evidence cache | `evidence-gate.js` | JSON cache under the run temp tree | `(storyId, gate, HEAD, tree fingerprint, command-config hash)` | Pure cache: a miss re-runs the gate; eviction is safe. |
 | PR / auto-merge state | `single-story-close.js` (`phases/auto-merge.js`) | `gh pr create`; `gh pr merge --auto --squash --delete-branch` | `(prNumber, head SHA)` — `gh pr list --head` probes before create | GitHub is authoritative for PR and auto-merge state. |
@@ -302,8 +301,9 @@ filter metadata, never a resolution input — Stories deliver across plan runs.
    re-arms a disarmed one) → `agent::done` → post-land tail (which reaps the
    worktree, then the local ref). It emits one schema-validated terminal
    envelope: `landed` | `pending` | `blocked` | `failed`.
-5. **Per-run epilogue (N>1)** — `plan-run-epilogue.js` after the last Story
-   lands: the `follow-ups` roll-up and a container-Epic report.
+
+A run of several Stories is over when the beat reports `done: true`; nothing
+runs after the last land.
 
 ### Branch model (authoritative)
 
@@ -353,12 +353,12 @@ Agents update state on GitHub, always through `update-ticket-state.js`:
 - **Acceptance/verify**: the agent works the Story's inline `acceptance[]` /
   `verify[]`; the handoff runs `verify[]` and a fresh reviewer judges
   `acceptance[]`.
-- **Friction and follow-ups**: a blocked Story gets a structured `friction`
+- **Friction**: a blocked Story gets a structured `friction`
   comment naming the decision needed (posted by the blocking agent or by the
   close phase that stopped — base-sync conflict, review block, wrong-tree
-  guard). Out-of-scope discoveries become a `follow-ups` comment, rolled up
-  per run at the epilogue. `diagnose-friction.js` is separate: it wraps a
-  command and records a local NDJSON signal, never a ticket comment.
+  guard). `diagnose-friction.js` is separate: it wraps a
+  command and records a local NDJSON signal, never a ticket comment. Nothing
+  files issues from those records; `/mandrel-leverage` reads them on demand.
 - **Where a Story stands**: the `agent::*` label, the Projects v2 Status
   column and the PR are the record, readable from any machine; the host's own
   session list shows the session that is delivering it. Start a delivery with
@@ -584,21 +584,22 @@ Severity vocabulary:
 
 | Severity | Used for | Webhook prefix |
 | --- | --- | --- |
-| `low` | Every state transition except a Story/Epic reaching `agent::done` or `agent::blocked`. Suppressed at the emit point. | `[low]` |
-| `medium` | A Story or Epic reaching `agent::done`. | `[medium]` |
-| `high` | A Story or Epic entering `agent::blocked` — the one runtime pause point — plus explicit operator-action `notify()` calls (e.g. the `notify.js` CLI). | `[Action Required]` |
+| `low` | Routine progress sent by hand with the `notify.js` CLI; no runtime event uses it. | `[low]` |
+| `medium` | A merged Story, and the `notify.js` CLI's default. | `[medium]` |
+| `high` | A Story entering `agent::blocked` — the one runtime pause point — or closing without auto-merge. | `[Action Required]` |
 
 Two optional event allowlists in `github.notifications` filter each channel
 independently (no fallback chain; set an array to `[]` to silence a channel):
 
-- `commentEvents` — default `["state-transition", "story-merged", "operator-message"]`.
-- `webhookEvents` — default `["state-transition", "story-merged", "story-closing", "operator-message", "merge.unlanded", "merge.flip-failed"]`.
+- `commentEvents` — default `["story-merged", "operator-message"]`.
+- `webhookEvents` — default `["state-transition", "story-merged", "story-closing", "operator-message"]`.
 
 The events that exist are `state-transition`, `story-closing` (PR open and
 auto-merge not enabled, so the operator merges by hand; severity `high`),
-`story-merged` (the one landing ping), `operator-message` (the `notify.js`
-CLI) and the two merge-terminal ledger events. A Story entering `agent::blocked` dispatches
-`state-transition` webhook-only, whether or not the caller passed a notifier. **Webhook URL resolution** is the
+`story-merged` (the one landing ping) and `operator-message` (the `notify.js`
+CLI). `state-transition` is a webhook event only: a Story entering
+`agent::blocked` dispatches it, whether or not the caller passed a notifier,
+and no other transition does. **Webhook URL resolution** is the
 `NOTIFICATION_WEBHOOK_URL` process env var only (loaded from `.env`), never
 `.agentrc.json` or `.mcp.json`. Because `notify()` is called in-band, it does
 **not** capture manual label clicks in the GitHub UI.
@@ -664,7 +665,7 @@ ticket and still refused.
 | `/mandrel-plan <what you want>` | Plan from prose, a notes file, or issue ids — interrogate → author **one Story by default** → persist at `agent::ready`. |
 | `/mandrel-plan <doneStoryId>` | Amend a delivered Story from a delta envelope. |
 | `/mandrel-leverage [<focus>]` | Draft ~10x bets with evidence, refute them with maker-blind skeptics, and hand survivors to `/mandrel-plan` behind a HITL gate. |
-| `/mandrel-deliver <storyId> [<storyId>…]` | Deliver one Story inline, or a set / range in `depends_on` order, then the per-run epilogue. |
+| `/mandrel-deliver <storyId> [<storyId>…]` | Deliver one Story inline, or a set / range in `depends_on` order. |
 | `/mandrel-deliver <epicId>` | Deliver every open Story under a container Epic. |
 | `/mandrel-deliver <prompt>` | Unplanned small work via the light path — risk gate, receipt Story, same close. |
 | `/mandrel-orchestrate` | Keep every in-flight delivery moving: classify each open PR, act within the operator's recorded authority, close out landed Stories, and hand back a summary. Paced by the host loop. |

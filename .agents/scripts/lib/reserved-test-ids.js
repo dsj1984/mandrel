@@ -1,7 +1,6 @@
 /**
  * The one declaration of the synthetic test-fixture id band, shared by the
- * temp-pollution guard and the retro composer (which must never publish a
- * synthetic id as evidence). Dependency-free on purpose.
+ * temp-pollution guard and the repo temp reaper. Dependency-free on purpose.
  */
 
 const RESERVED_TEST_ID_MIN = 999000;
@@ -20,12 +19,4 @@ export function isReservedTestId(id) {
     id >= RESERVED_TEST_ID_MIN &&
     id <= RESERVED_TEST_ID_MAX
   );
-}
-
-/**
- * A plausibility bound, not an existence probe: anything at or above the
- * band floor is synthetic, and non-positive ids are not references.
- */
-export function isPublishableTicketId(id) {
-  return Number.isInteger(id) && id > 0 && id < RESERVED_TEST_ID_MIN;
 }

@@ -394,7 +394,7 @@ async function recordRefusal(err, { resource, readLimits, args, limiter }) {
 /** One free read at a time per spawner: a refused burst asks once. */
 const limitReads = new WeakMap();
 
-export function readRateLimits(spawnImpl) {
+function readRateLimits(spawnImpl) {
   const pending =
     limitReads.get(spawnImpl) ??
     spawnGh({ ...LIMITS_READ, spawnImpl })

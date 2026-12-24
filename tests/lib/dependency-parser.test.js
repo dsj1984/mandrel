@@ -5,7 +5,6 @@ import {
   isSafeBranchComponent,
   parseBlockedBy,
   parseBlocks,
-  parseTaskMetadata,
 } from '../../.agents/scripts/lib/dependency-parser.js';
 
 describe('dependency-parser', () => {
@@ -185,99 +184,6 @@ describe('dependency-parser', () => {
       assert.equal(isSafeBranchComponent('branch`name'), false);
       assert.equal(isSafeBranchComponent('branch!name'), false);
       assert.equal(isSafeBranchComponent(''), false);
-    });
-  });
-
-  describe('parseTaskMetadata', () => {
-    const defaultExpected = {
-      persona: 'engineer',
-      mode: 'fast',
-      skills: [],
-      focusAreas: [],
-      protocolVersion: '',
-    };
-
-    it('returns defaults for falsy input', () => {
-      assert.deepEqual(parseTaskMetadata(null), defaultExpected);
-      assert.deepEqual(parseTaskMetadata(undefined), defaultExpected);
-      assert.deepEqual(parseTaskMetadata(''), defaultExpected);
-    });
-
-    it('returns defaults if no metadata block', () => {
-      const body = 'This is a test task without metadata.';
-      assert.deepEqual(parseTaskMetadata(body), defaultExpected);
-    });
-
-    it('parses basic fields', () => {
-      const body = `
-## Metadata
-**Persona**: security
-**Mode**: comprehensive
-**Protocol Version**: 1.2.3
-      `;
-      const expected = {
-        ...defaultExpected,
-        persona: 'security',
-        mode: 'comprehensive',
-        protocolVersion: '1.2.3',
-      };
-      assert.deepEqual(parseTaskMetadata(body), expected);
-    });
-
-    it('parses list fields', () => {
-      const body = `
-## Metadata
-**Skills**: node, testing, git
-**Focus Areas**: backend, security
-      `;
-      const expected = {
-        ...defaultExpected,
-        skills: ['node', 'testing', 'git'],
-        focusAreas: ['backend', 'security'],
-      };
-      assert.deepEqual(parseTaskMetadata(body), expected);
-    });
-
-    it('is case-insensitive for field names', () => {
-      const body = `
-## Metadata
-**persona**: QA
-**MODE**: slow
-**skills**: manual testing
-**focus areas**: UI
-**PROTOCOL VERSION**: 2.0
-      `;
-      const expected = {
-        persona: 'QA',
-        mode: 'slow',
-        skills: ['manual testing'],
-        focusAreas: ['UI'],
-        protocolVersion: '2.0',
-      };
-      assert.deepEqual(parseTaskMetadata(body), expected);
-    });
-
-    it('ignores extra fields', () => {
-      const body = `
-## Metadata
-**Persona**: engineer
-**Extra Field**: some value
-      `;
-      assert.deepEqual(parseTaskMetadata(body), defaultExpected);
-    });
-
-    it('stops parsing at next heading', () => {
-      const body = `
-## Metadata
-**Persona**: tester
-
-## Next Section
-**Mode**: should-be-ignored
-      `;
-      assert.deepEqual(parseTaskMetadata(body), {
-        ...defaultExpected,
-        persona: 'tester',
-      });
     });
   });
 });
