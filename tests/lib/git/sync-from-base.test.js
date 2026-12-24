@@ -798,3 +798,124 @@ test('syncBranchFromBase: a driver registered from a linked worktree is read bac
   );
   fs.rmSync(root, { recursive: true, force: true });
 });
+
+// A baseline the base retired, against real repositories.
+
+/**
+ * An origin that deletes `baselines/retired.json` and a clone whose
+ * `story-1` branch changed it, plus whatever `edit` does on each side.
+ */
+function retiredBaselineRepos({ attributes, edit = () => {} }) {
+  const root = makeTempDir('sync-from-base-retired-');
+  const origin = path.join(root, 'origin');
+  const story = path.join(root, 'story');
+  const gitIn =
+    (cwd) =>
+    (...args) =>
+      execFileSync('git', args, { cwd, encoding: 'utf8', env: GIT_ENV });
+  const write = (dir, rel, value) =>
+    fs.writeFileSync(
+      path.join(dir, rel),
+      `${JSON.stringify(value, null, 2)}\n`,
+    );
+  fs.mkdirSync(path.join(origin, 'baselines'), { recursive: true });
+  const gitOrigin = gitIn(origin);
+  gitOrigin('init', '-q', '-b', 'main');
+  seedGitIdentity(origin);
+  if (attributes) {
+    fs.writeFileSync(path.join(origin, '.gitattributes'), attributes);
+  }
+  write(origin, 'baselines/retired.json', { rows: [{ path: 'a.js', mi: 80 }] });
+  write(origin, 'baselines/coverage.json', coverage('1.0.0', { 'a.js': 80 }));
+  write(origin, 'notes.json', { by: 'seed' });
+  gitOrigin('add', '-A');
+  gitOrigin('commit', '-q', '-m', 'seed');
+
+  execFileSync('git', ['clone', '-q', origin, story], { env: GIT_ENV });
+  const gitStory = gitIn(story);
+  seedGitIdentity(story);
+  gitStory('checkout', '-q', '-b', 'story-1');
+  write(story, 'baselines/retired.json', { rows: [{ path: 'a.js', mi: 90 }] });
+  edit({ dir: story, side: 'story', write });
+  gitStory('commit', '-q', '-am', 'story changes the baseline');
+
+  gitOrigin('rm', '-q', 'baselines/retired.json');
+  edit({ dir: origin, side: 'base', write });
+  gitOrigin('commit', '-q', '-am', 'base retires the baseline');
+  return { root, story, gitStory };
+}
+
+for (const [label, attributes] of [
+  ['with the merge driver declared', DRIVER_ATTRIBUTE],
+  ['in a repo that never declared the driver', null],
+]) {
+  test(`syncBranchFromBase: a baseline the base deleted is deleted by the merge, ${label}`, async () => {
+    const { root, story, gitStory } = retiredBaselineRepos({ attributes });
+    const logged = [];
+    const out = await syncBranchFromBase({
+      cwd: story,
+      baseBranch: 'main',
+      log: (_tag, msg) => logged.push(msg),
+    });
+
+    assert.equal(out.kind, 'merge-commit', JSON.stringify(out));
+    assert.deepEqual(out.resolvedBaselineFiles, ['baselines/retired.json']);
+    assert.equal(
+      fs.existsSync(path.join(story, 'baselines', 'retired.json')),
+      false,
+    );
+    assert.equal(gitStory('ls-files', 'baselines/retired.json').trim(), '');
+    assert.equal(gitStory('status', '--porcelain').trim(), '');
+    assert.match(
+      logged.join('\n'),
+      /removed with the base: baselines\/retired\.json/,
+    );
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+}
+
+test('syncBranchFromBase: a deleted baseline beside a conflicted one resolves both', async () => {
+  const { root, story, gitStory } = retiredBaselineRepos({
+    attributes: DRIVER_ATTRIBUTE,
+    edit: ({ dir, side, write }) =>
+      write(
+        dir,
+        'baselines/coverage.json',
+        side === 'story'
+          ? coverage('1.0.0', { 'a.js': 81, 'story.js': 90 })
+          : coverage('1.0.0', { 'a.js': 82 }),
+      ),
+  });
+  const out = await syncBranchFromBase({ cwd: story, baseBranch: 'main' });
+
+  assert.equal(out.kind, 'merge-commit', JSON.stringify(out));
+  assert.equal(gitStory('ls-files', 'baselines/retired.json').trim(), '');
+  const merged = JSON.parse(
+    fs.readFileSync(path.join(story, 'baselines', 'coverage.json'), 'utf8'),
+  );
+  assert.deepEqual(
+    Object.fromEntries(merged.rows.map((r) => [r.path, r.lines])),
+    { 'a.js': 82, 'story.js': 90 },
+  );
+  assert.equal(gitStory('status', '--porcelain').trim(), '');
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('syncBranchFromBase: a deleted baseline beside another conflicted file still stops and aborts', async () => {
+  const { root, story, gitStory } = retiredBaselineRepos({
+    attributes: DRIVER_ATTRIBUTE,
+    edit: ({ dir, side, write }) => write(dir, 'notes.json', { by: side }),
+  });
+  const before = gitStory('rev-parse', 'HEAD');
+  const out = await syncBranchFromBase({ cwd: story, baseBranch: 'main' });
+
+  assert.equal(out.kind, 'conflict');
+  assert.deepEqual(out.conflictFiles.sort(), [
+    'baselines/retired.json',
+    'notes.json',
+  ]);
+  assert.equal(gitStory('rev-parse', 'HEAD'), before);
+  assert.equal(gitStory('status', '--porcelain').trim(), '');
+  assert.ok(fs.existsSync(path.join(story, 'baselines', 'retired.json')));
+  fs.rmSync(root, { recursive: true, force: true });
+});
