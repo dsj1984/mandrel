@@ -3,12 +3,6 @@
   "kernelVersion": "1.0.0",
   "rows": [
     {
-      "path": ".agents/scripts/apply-quality-bootstrap.js",
-      "lines": 85,
-      "branches": 100,
-      "functions": 50
-    },
-    {
       "path": ".agents/scripts/audit-baselines.js",
       "lines": 94.59,
       "branches": 54.55,
@@ -618,12 +612,6 @@
       "path": ".agents/scripts/lib/audit-to-stories/wire-edges.js",
       "lines": 100,
       "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/baseline-loader.js",
-      "lines": 100,
-      "branches": 70,
       "functions": 100
     },
     {
@@ -1588,12 +1576,6 @@
     },
     {
       "path": ".agents/scripts/lib/coverage-capture-fullscope.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/coverage-capture-incremental.js",
       "lines": 100,
       "branches": 100,
       "functions": 100

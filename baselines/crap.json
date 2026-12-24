@@ -4,10 +4,6 @@
   "scoringSemantics": "method-identity-v5",
   "tsTranspilerVersion": "6.0.3",
   "files": {
-    ".agents/scripts/apply-quality-bootstrap.js": {
-      "applyBootstrapAndMigration": 1,
-      "main": 2
-    },
     ".agents/scripts/audit-baselines.js": {
       "<anon assertEnvelope/map(e)#0>": 2.075851851851852,
       "<anon runAsCli()#0>": 1,
@@ -1531,11 +1527,6 @@
       "parseIssueMap": 5,
       "wireEdges": 2,
       "wireEdgesPreconditionError": 2
-    },
-    ".agents/scripts/lib/baseline-loader.js": {
-      "cacheKeyFor": 1,
-      "clearBaselineCache": 1,
-      "readBaselineAtRef": 9
     },
     ".agents/scripts/lib/baseline-schema-registry.js": {
       "buildBaselineSchemaAjv": 1
@@ -3595,12 +3586,6 @@
       "noCrapFilesChanged": 2,
       "runFullScopeCapture": 5,
       "skipNoCrapFiles": 3
-    },
-    ".agents/scripts/lib/coverage-capture-incremental.js": {
-      "announceCapture": 1,
-      "readChanged": 2,
-      "scopeOrSkip": 2,
-      "tryIncrementalCapture": 5
     },
     ".agents/scripts/lib/coverage-capture-own-fix.js": {
       "<anon firstParentChain/map(l)#0>": 1,
