@@ -7,7 +7,11 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { toPosix } from '../util/paths.js';
-import { readLineCount, scanDuplication } from './duplication-scanner.js';
+import {
+  readLineCount,
+  relativeToCwd,
+  scanDuplication,
+} from './duplication-scanner.js';
 import {
   extractTreeFiles,
   gitLine,
@@ -17,18 +21,18 @@ import {
 
 /** The gate's folders relative to `cwd`; `.` is the whole tree. */
 function targetDirsOf({ targetDirs }, cwd) {
-  return targetDirs.map(
+  return relativeToCwd(targetDirs, cwd).map(
     (dir) => toPosix(path.relative(cwd, path.resolve(cwd, dir))) || '.',
   );
 }
 
-function scanTree({ ignoreGlobs = [], additionalFormats }, root, dirs, extra) {
+function scanTree(gateBlock, root, dirs, ignoreGlobs) {
   return scanDuplication({
     // A folder the tree does not have holds no files.
     targetDirs: dirs.filter((dir) => existsSync(path.join(root, dir))),
     cwd: root,
-    ignoreGlobs: [...ignoreGlobs, ...extra],
-    additionalFormats,
+    ignoreGlobs,
+    additionalFormats: gateBlock.additionalFormats,
   });
 }
 
@@ -71,7 +75,10 @@ function foreignGlobs(dirs, cwd) {
  */
 export function scanCheckout(gateBlock, cwd) {
   const dirs = targetDirsOf(gateBlock, cwd);
-  return scanTree(gateBlock, cwd, dirs, foreignGlobs(dirs, cwd));
+  return scanTree(gateBlock, cwd, dirs, [
+    ...(gateBlock.ignoreGlobs ?? []),
+    ...foreignGlobs(dirs, cwd),
+  ]);
 }
 
 /**
@@ -100,7 +107,9 @@ export function scanCommit(gateBlock, { commit, cwd, headRows }) {
     const root = path.join(temp, 'tree');
     mkdirSync(root);
     extractTreeFiles(files, root, { cwd });
-    const rows = scanTree(gateBlock, root, dirs, []);
+    // Relative to the checkout, a glob holds in this copy of it too.
+    const globs = relativeToCwd(gateBlock.ignoreGlobs ?? [], cwd);
+    const rows = scanTree(gateBlock, root, dirs, globs);
     return {
       rows: [...rows, ...cleanRows(headRows, rows, files, root)],
       renames,

@@ -12,7 +12,10 @@ import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { runCheckBaselines } from '../../.agents/scripts/check-baselines.js';
-import { scanCheckout } from '../../.agents/scripts/lib/baselines/duplication-two-sided.js';
+import {
+  scanCheckout,
+  scanCommit,
+} from '../../.agents/scripts/lib/baselines/duplication-two-sided.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 
 const CLI = path.resolve(
@@ -344,6 +347,24 @@ describe('duplication gate — what the verdict depends on', () => {
       gate.unchanged.map((r) => r.key),
       ['src/a.js', 'src/b.js', 'src/c.js'],
     );
+  });
+
+  it('applies an absolute folder and ignore glob to both sides, also through a symlink', () => {
+    const real = repo(TRIO);
+    const root = path.join(makeTempDir('dup-link-'), 'repo');
+    fs.symlinkSync(real, root, 'junction');
+    const gate = {
+      targetDirs: [path.join(fs.realpathSync(real), 'src')],
+      ignoreGlobs: [`${root.split(path.sep).join('/')}/src/a.js`],
+    };
+    const headRows = scanCheckout(gate, root);
+    const base = scanCommit(gate, { commit: 'main', cwd: root, headRows });
+    for (const rows of [headRows, base.rows]) {
+      assert.deepEqual(
+        rows.map((r) => r.path),
+        ['src/b.js', 'src/c.js'],
+      );
+    }
   });
 
   it('scans the default folder when the gate names none, and an appended one', async () => {

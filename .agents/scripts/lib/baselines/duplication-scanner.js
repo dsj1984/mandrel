@@ -113,6 +113,31 @@ function relativeToRoot(target, root) {
     : toPosix(path.relative(root, target));
 }
 
+/**
+ * `paths` (or globs) with each absolute one below `cwd` made relative to it:
+ * jscpd runs under the canonical name of a folder, which one spelled through a
+ * symlink or an 8.3 short name would never match. One outside `cwd` stays.
+ *
+ * @param {string[]} paths
+ * @param {string} cwd
+ * @param {(target: string) => string} [canon]
+ */
+export function relativeToCwd(paths, cwd, canon = canonicalPath) {
+  const roots = [cwd, canon(cwd)];
+  return paths.map((given) => {
+    const bare = given.replace(EXTENDED_LENGTH_PREFIX, '');
+    if (!path.isAbsolute(bare) && !WINDOWS_DRIVE_PATH.test(bare)) return given;
+    return (
+      roots.map((root) => relativeToRoot(bare, root)).find(isBelowRoot) ?? given
+    );
+  });
+}
+
+/** Not a climb out of the root, nor the other drive win32 answers with. */
+function isBelowRoot(relative) {
+  return !/^(?:\.\.(?:\/|$)|[A-Za-z]:|\/)/.test(relative);
+}
+
 function cloneSide({ name, startLoc, endLoc }, root, canon) {
   const bare = canon(name.replace(EXTENDED_LENGTH_PREFIX, ''));
   return {
@@ -190,8 +215,9 @@ export function readLineCount(absPath) {
  *   requireFn?: NodeJS.Require,
  *   canon?: (target: string) => string,
  *   countLines?: typeof readLineCount,
- * }} params `targetDirs` and `ignoreGlobs` are relative to `cwd`; every
- *   folder must exist. The last three are test seams.
+ * }} params `targetDirs` is relative to `cwd`, and so is each of
+ *   `ignoreGlobs` unless it is absolute; every folder must exist. The last
+ *   three are test seams.
  * @returns {ReturnType<typeof buildDuplicationRows>}
  */
 export function scanDuplication({
@@ -211,7 +237,7 @@ export function scanDuplication({
     targetDirs,
     cwd,
     formats: [...new Set([...jscpdFormatsFor(), ...additionalFormats])],
-    ignore: ignoreGlobs,
+    ignore: relativeToCwd(ignoreGlobs, cwd, canon),
     canon,
   });
   return buildDuplicationRows(clones, (file) =>

@@ -10,6 +10,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
@@ -109,6 +110,27 @@ describe('scanDuplication — cwd differs from process.cwd() (Story #5636)', () 
     }
   });
 
+  it('an absolute glob still matches when cwd goes through a symlink', () => {
+    const link = path.join(makeTempDir('mandrel-dup-link-'), 'tree');
+    symlinkSync(scanTree, link, 'junction');
+    for (const [cwd, named] of [
+      [link, link],
+      [link, scanTree],
+      [scanTree, scanTree],
+    ]) {
+      const rows = scanDuplication({
+        targetDirs: ['src'],
+        cwd,
+        ignoreGlobs: [`${toPosix(named)}/src/__tests__/**`],
+      });
+      assert.deepEqual(
+        rows.map((r) => r.path),
+        ['src/a.js', 'src/b.js'],
+        `${named} in ${cwd}`,
+      );
+    }
+  });
+
   it('scans nothing without a folder, rather than the working directory', () => {
     assert.deepEqual(scanDuplication({ targetDirs: [], cwd: scanTree }), []);
   });
@@ -173,6 +195,32 @@ describe('scanDuplication — what jscpd 5 is asked, and its report', () => {
     assert.deepEqual(args.slice(2, 4), ['--min-tokens', '50']);
     assert.equal(args.at(-1), 'src');
     assert.deepEqual(ignore, ['src/**/__tests__/**', '**/{a,b}/**']);
+  });
+
+  it('makes an absolute Windows glob relative, whatever its case, and leaves others', () => {
+    const { ignore } = scanWith({
+      cwd: 'C:\\Users\\RUNNER~1\\Temp\\repo',
+      canon: (p) => p.replace(/RUNNER~1/i, 'runneradmin'),
+      duplicates: [],
+      ignoreGlobs: [
+        'C:/Users/RUNNER~1/Temp/repo/src/**/__tests__/**',
+        'c:/users/RUNNERADMIN/temp/repo/src/gen/**',
+        '//?/C:/Users/runneradmin/Temp/repo/dist/**',
+        'C:/Users/runneradmin/Temp/other/**',
+        'D:/repo/**',
+        '**/x/**',
+        'src/y.js',
+      ],
+    });
+    assert.deepEqual(ignore, [
+      'src/**/__tests__/**',
+      'src/gen/**',
+      'dist/**',
+      'C:/Users/runneradmin/Temp/other/**',
+      'D:/repo/**',
+      '**/x/**',
+      'src/y.js',
+    ]);
   });
 
   it('extends, never narrows, the scorable formats (Stories #5738, #5849)', () => {

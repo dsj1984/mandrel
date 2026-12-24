@@ -69,7 +69,7 @@ function resolveBaseRef({ envRef, baseBranch = 'main', cwd }) {
   const names = envRef ? [envRef] : [remoteBaseRef(baseBranch), baseBranch];
   const name = names.find((ref) => commitExists(ref, opts));
   if (!name) return unresolvedName(names, opts);
-  return envRef ?? resolveMergeBase(name, opts);
+  return envRef || resolveMergeBase(name, opts);
 }
 
 /**
