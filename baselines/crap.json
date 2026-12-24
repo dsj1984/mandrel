@@ -8152,8 +8152,7 @@
       "superviseGroup": 5
     },
     ".agents/scripts/lib/provider-factory.js": {
-      "createProvider": 5,
-      "resolveProviderName": 3
+      "createProvider": 5
     },
     ".agents/scripts/lib/qa/console-allowlist.js": {
       "<anon filterConsoleMessages/filter(level)#0>": 1,
@@ -9544,16 +9543,7 @@
       "watchWithAttachWindow": 6
     },
     ".agents/scripts/providers/github.js": {
-      "<anon (args)#0>": 1,
-      "<anon GitHubProvider.prototype._normalizeLabel(r)#0>": 1,
-      "<anon GitHubProvider.prototype._updateLabels(id,mutations,hasOther)#0>": 1
-    },
-    ".agents/scripts/providers/github/auth.js": {
-      "__setExecSyncForTests": 1,
-      "memoizeEnvToken": 1,
-      "readEnvToken": 3,
-      "readGhCliToken": 1,
-      "resolveToken": 3
+      "<anon (args)#0>": 1
     },
     ".agents/scripts/providers/github/blocked-by-add.js": {
       "<anon addBlockedByEdges/blockerInternalIds.filter(id)#0>": 1.0001714677640603,
@@ -9589,11 +9579,9 @@
     ".agents/scripts/providers/github/compose.js": {
       "<anon composeGateways/addItemToProject(id)#0>": 1,
       "<anon composeGateways/addItemToProject(id)#1>": 1,
-      "<anon composeGateways/ensureIdentity()#0>": 1,
       "<anon composeGateways/getProjectNumber()#0>": 1,
-      "<anon composeGateways/getTicket(id,o)#0>": 1,
-      "<anon composeGateways/getTicket(id,o)#1>": 1,
       "<anon composeGateways/ghGraphql(q,v,o)#0>": 1,
+      "<anon composeGateways/graphql(query,variables)#0>": 1,
       "composeGateways": 1.000030517578125
     },
     ".agents/scripts/providers/github/errors.js": {
@@ -9613,24 +9601,12 @@
       "withTransientRetry": 5.000762939453125
     },
     ".agents/scripts/providers/github/gh-token-diagnostics.js": {
-      "<anon auth-rejected()#0>": 1,
       "<anon failureDetail/map(l)#0>": 1,
-      "<anon not-installed()#0>": 1,
-      "<anon transport()#0>": 1,
-      "<anon unknown()#0>": 1,
-      "classifyGhTokenFailure": 5,
-      "configDirNote": 2,
-      "describeTokenFailure": 2,
       "failureDetail": 1,
-      "isNotInstalled": 3,
-      "isTimeoutOrDenied": 3,
-      "redactTokens": 1,
-      "resolveTokenSource": 5,
-      "runGhAuthToken": 2
+      "hasExportedToken": 2
     },
     ".agents/scripts/providers/github/identity.js": {
       "<anon cachedLogin/pending.catch()#0>": 1,
-      "<anon gateProviderGh/_ensureIdentity()#0>": 1,
       "<anon guardMutations/api(opts)#0>": 2,
       "<anon guardMutations/before(fn)#0/(args)#0>": 1,
       "<anon guardMutations/before(fn)#0>": 1,
@@ -9639,7 +9615,6 @@
       "configDirInEffect": 2,
       "createIdentityGate": 1,
       "createIdentityGate/ensureIdentity": 4,
-      "ensureIdentityForQuery": 2,
       "gateProviderGh": 3,
       "guardMutations": 3,
       "isGraphqlMutation": 1,
@@ -9665,7 +9640,7 @@
       "subIssueNodeToTicket": 3
     },
     ".agents/scripts/providers/github/projects-v2-graphql.js": {
-      "<anon callGithub/noteLimitHeaders(name)#0>": 1,
+      "<anon classifyProjectsFailure(err)#0>": 2,
       "<anon ensureProjectFields/map(option)#0>": 1,
       "<anon ensureProjectFields/project.fields.nodes.map(field)#0>": 1,
       "<anon ensureStatusField/find(field)#0>": 1.0020476150483708,
@@ -9677,26 +9652,18 @@
       "<anon errorTextMatches(err,re)#0/filter(text)#0>": 1,
       "<anon errorTextMatches(err,re)#0/texts.some(text)#0>": 1,
       "<anon errorTextMatches(err,re)#0>": 3,
-      "<anon gql/run()#0/readLimits()#0>": 1,
-      "<anon gql/run()#0>": 3.0059176460918877,
       "<anon gql/send()#0>": 3.072,
-      "<anon graphqlError/seconds(name)#0>": 2,
+      "<anon isAccessRefusal(err)#0>": 2,
       "<anon isInsufficientScopes(err)#0>": 1,
       "<anon isScopesMissingEnvelope(value)#0>": 3,
       "<anon opt(name,id)#0>": 2,
       "<anon Q_OWNER_ID(scope)#0>": 1,
       "<anon Q_PROJ(scope,fields)#0>": 1,
-      "<anon readGraphqlData/catch()#0>": 1.0202854996243427,
-      "<anon readLimits/callGithub(response)#0>": 1.015625,
       "addItemToProject": 3,
-      "callGithub": 1,
       "ensureProjectFields": 5,
       "ensureStatusField": 7.100333137370175,
       "gql": 2.0016257684296095,
-      "graphqlError": 1,
       "lookupProject": 8,
-      "readGraphqlData": 3.182569496619083,
-      "readLimits": 1.0233236151603498,
       "resolveOrCreateProject": 9.82608236288505,
       "resolveOwnerId": 4.096168294515402
     },

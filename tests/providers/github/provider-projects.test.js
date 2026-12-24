@@ -2,24 +2,15 @@
  * GitHubProvider facade — projects surface.
  *
  * Tests GitHubProvider's Projects v2 methods (ensureProjectFields,
- * isInsufficientScopes, ensureStatusField) against a mocked global `fetch`
- * — no live API calls.
+ * isInsufficientScopes, ensureStatusField) against a faked gh-exec facade —
+ * no live API calls.
  */
 
 import assert from 'node:assert/strict';
-import { afterEach, beforeEach, describe, it } from 'node:test';
-import { createTestProvider, GitHubProvider } from './_helpers.js';
+import { describe, it } from 'node:test';
+import { createTestProvider, GitHubProvider, makeGh } from './_helpers.js';
 
 describe('GitHubProvider — ensureProjectFields()', () => {
-  let originalFetch;
-
-  beforeEach(() => {
-    originalFetch = globalThis.fetch;
-  });
-  afterEach(() => {
-    globalThis.fetch = originalFetch;
-  });
-
   it('returns empty results when projectNumber is null', async () => {
     const provider = createTestProvider({ projectNumber: null });
     const result = await provider.ensureProjectFields([
@@ -57,15 +48,6 @@ describe('GitHubProvider — isInsufficientScopes()', () => {
 });
 
 describe('GitHubProvider — ensureStatusField()', () => {
-  let originalFetch;
-
-  beforeEach(() => {
-    originalFetch = globalThis.fetch;
-  });
-  afterEach(() => {
-    globalThis.fetch = originalFetch;
-  });
-
   it('throws when projectNumber is not configured', async () => {
     const provider = createTestProvider({ projectNumber: null });
     await assert.rejects(
@@ -74,116 +56,56 @@ describe('GitHubProvider — ensureStatusField()', () => {
     );
   });
 
+  const board = (nodes) => ({
+    status: 200,
+    json: { data: { user: { projectV2: { id: 'PVT_1', fields: { nodes } } } } },
+  });
+  const statusField = (...options) => ({
+    id: 'FLD_1',
+    name: 'Status',
+    options,
+  });
+  const fieldAnswer = (mutation) => ({
+    status: 200,
+    json: {
+      data: {
+        [mutation]: { projectV2Field: { id: 'FLD_1', name: 'Status' } },
+      },
+    },
+  });
+  const sentTo = (gh, mutation) =>
+    gh.__exec.calls
+      .map(({ input }) => JSON.parse(input))
+      .filter(({ query }) => query.includes(mutation));
+
   it('creates the Status field with all options when missing', async () => {
-    const calls = [];
-    globalThis.fetch = async (_url, opts) => {
-      const body = JSON.parse(opts.body);
-      calls.push(body);
-
-      if (body.query.includes('fields(first')) {
-        return {
-          ok: true,
-          status: 200,
-          headers: { get: () => null },
-          json: async () => ({
-            data: {
-              user: {
-                projectV2: { id: 'PVT_1', fields: { nodes: [] } },
-              },
-            },
-          }),
-          text: async () => '',
-        };
-      }
-      if (body.query.includes('createProjectV2Field')) {
-        return {
-          ok: true,
-          status: 200,
-          headers: { get: () => null },
-          json: async () => ({
-            data: {
-              createProjectV2Field: {
-                projectV2Field: { id: 'FLD_1', name: 'Status' },
-              },
-            },
-          }),
-          text: async () => '',
-        };
-      }
-      return {
-        ok: true,
-        status: 200,
-        headers: { get: () => null },
-        json: async () => ({ data: {} }),
-        text: async () => '',
-      };
-    };
-
-    const provider = createTestProvider({ projectNumber: 1 });
+    const gh = makeGh({
+      'POST graphql fields(first': board([]),
+      'POST graphql createProjectV2Field': fieldAnswer('createProjectV2Field'),
+    });
+    const provider = createTestProvider({ projectNumber: 1, gh });
     const result = await provider.ensureStatusField(['Backlog', 'Done']);
     assert.equal(result.status, 'created');
+    assert.equal(result.fieldId, 'FLD_1');
     assert.deepEqual(result.added, ['Backlog', 'Done']);
+    const [created] = sentTo(gh, 'createProjectV2Field');
+    assert.deepEqual(
+      created.variables.options.map((o) => o.name),
+      ['Backlog', 'Done'],
+    );
   });
 
   it('adds only missing options when Status already exists', async () => {
-    let updateCall = null;
-    globalThis.fetch = async (_url, opts) => {
-      const body = JSON.parse(opts.body);
-      if (body.query.includes('fields(first')) {
-        return {
-          ok: true,
-          status: 200,
-          headers: { get: () => null },
-          json: async () => ({
-            data: {
-              user: {
-                projectV2: {
-                  id: 'PVT_1',
-                  fields: {
-                    nodes: [
-                      {
-                        id: 'FLD_1',
-                        name: 'Status',
-                        options: [
-                          { id: 'OPT_A', name: 'Backlog' },
-                          { id: 'OPT_B', name: 'Done' },
-                        ],
-                      },
-                    ],
-                  },
-                },
-              },
-            },
-          }),
-          text: async () => '',
-        };
-      }
-      if (body.query.includes('updateProjectV2Field')) {
-        updateCall = body;
-        return {
-          ok: true,
-          status: 200,
-          headers: { get: () => null },
-          json: async () => ({
-            data: {
-              updateProjectV2Field: {
-                projectV2Field: { id: 'FLD_1', name: 'Status' },
-              },
-            },
-          }),
-          text: async () => '',
-        };
-      }
-      return {
-        ok: true,
-        status: 200,
-        headers: { get: () => null },
-        json: async () => ({ data: {} }),
-        text: async () => '',
-      };
-    };
-
-    const provider = createTestProvider({ projectNumber: 1 });
+    const gh = makeGh({
+      'POST graphql fields(first': board([
+        statusField(
+          { id: 'OPT_A', name: 'Backlog' },
+          { id: 'OPT_B', name: 'Done' },
+        ),
+      ]),
+      'POST graphql updateProjectV2Field': fieldAnswer('updateProjectV2Field'),
+    });
+    const provider = createTestProvider({ projectNumber: 1, gh });
     const result = await provider.ensureStatusField([
       'Backlog',
       'Planning',
@@ -193,64 +115,38 @@ describe('GitHubProvider — ensureStatusField()', () => {
     assert.deepEqual(result.added, ['Planning']);
 
     // Verify existing option ids were preserved in the merged list.
-    const sentOptions = updateCall.variables.options;
+    const [updated] = sentTo(gh, 'updateProjectV2Field');
+    const sentOptions = updated.variables.options;
     const withIds = sentOptions.filter((o) => o.id);
     assert.equal(withIds.length, 2);
     assert.ok(sentOptions.some((o) => o.name === 'Planning' && !o.id));
   });
 
   it('returns unchanged when every option already exists', async () => {
-    globalThis.fetch = async (_url, opts) => {
-      const body = JSON.parse(opts.body);
-      if (body.query.includes('fields(first')) {
-        return {
-          ok: true,
-          status: 200,
-          headers: { get: () => null },
-          json: async () => ({
-            data: {
-              user: {
-                projectV2: {
-                  id: 'PVT_1',
-                  fields: {
-                    nodes: [
-                      {
-                        id: 'FLD_1',
-                        name: 'Status',
-                        options: [{ id: 'OPT_A', name: 'Done' }],
-                      },
-                    ],
-                  },
-                },
-              },
-            },
-          }),
-          text: async () => '',
-        };
-      }
-      throw new Error('unexpected call');
-    };
-
-    const provider = createTestProvider({ projectNumber: 1 });
+    const gh = makeGh({
+      'POST graphql fields(first': board([
+        statusField({ id: 'OPT_A', name: 'Done' }),
+      ]),
+    });
+    const provider = createTestProvider({ projectNumber: 1, gh });
     const result = await provider.ensureStatusField(['Done']);
     assert.equal(result.status, 'unchanged');
     assert.deepEqual(result.added, []);
+    assert.equal(gh.__exec.calls.length, 1);
   });
 
   it('returns scopes-missing when INSUFFICIENT_SCOPES surfaces', async () => {
-    globalThis.fetch = async () => ({
-      ok: true,
-      status: 200,
-      headers: { get: () => null },
-      json: async () => ({
-        errors: [
-          { type: 'INSUFFICIENT_SCOPES', message: 'missing project scope' },
-        ],
-      }),
-      text: async () => '',
+    const gh = makeGh({
+      'POST graphql': {
+        status: 200,
+        json: {
+          errors: [
+            { type: 'INSUFFICIENT_SCOPES', message: 'missing project scope' },
+          ],
+        },
+      },
     });
-
-    const provider = createTestProvider({ projectNumber: 1 });
+    const provider = createTestProvider({ projectNumber: 1, gh });
     const result = await provider.ensureStatusField(['Backlog']);
     assert.equal(result.status, 'scopes-missing');
     assert.deepEqual(result.added, []);

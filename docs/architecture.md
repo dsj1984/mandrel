@@ -101,8 +101,8 @@ mandrel/
 │   │   └── stack/            ←   Tech-stack guardrails
 │   ├── workflows/            ← Slash-command workflows
 │   ├── scripts/              ← Deterministic JavaScript tooling
-│   │   ├── lib/              ←   Shared modules & interfaces
-│   │   └── providers/        ←   Ticketing provider implementations
+│   │   ├── lib/              ←   Shared modules
+│   │   └── providers/        ←   The GitHub provider
 │   ├── schemas/              ← JSON Schema for structured output
 │   ├── templates/            ← Doc stubs `mandrel init` scaffolds
 │   └── docs/                 ← Shipped consumer reference docs
@@ -186,7 +186,6 @@ The close path arms `gh pr merge --auto --squash --delete-branch`
 graph TB
     classDef script fill:#e8d5f5,stroke:#333,color:#000
     classDef lib fill:#d5e8f5,stroke:#333,color:#000
-    classDef iface fill:#f5e8d5,stroke:#333,color:#000
 
     subgraph Scripts ["Orchestration Scripts"]
         EP["plan-context.js"]:::script
@@ -208,11 +207,7 @@ graph TB
         LG["Logger.js"]:::lib
     end
 
-    subgraph Interfaces ["Abstract Interfaces"]
-        ITP["ITicketingProvider"]:::iface
-    end
-
-    subgraph Implementations ["Concrete Implementations"]
+    subgraph Provider ["GitHub Provider"]
         GHP["providers/github.js"]:::script
     end
 
@@ -222,8 +217,7 @@ graph TB
     EP --> CR & PF
     TD --> CR & PF & DP
 
-    PF --> ITP
-    ITP -.->|"implements"| GHP
+    PF --> GHP
 ```
 
 #### Key Scripts
@@ -332,8 +326,8 @@ The framework ships no MCP server. Every orchestration capability is a
 direct Node CLI under `.agents/scripts/`, with `lib/orchestration/ticketing.js`
 as the authoritative SDK for runtime callers. Operators see the simplification
 at first-run time (no MCP-server bootstrap step) and at secrets-resolution
-time (`GITHUB_TOKEN` and `NOTIFICATION_WEBHOOK_URL` read only from
-`process.env`).
+time (`NOTIFICATION_WEBHOOK_URL` is read only from `process.env`, and `gh`
+supplies the GitHub credential).
 
 #### Lifecycle vs. Runtime partition boundary
 
@@ -383,39 +377,20 @@ invariant test `tests/cli/partition.test.js` enforces it: `.claude/settings.json
 
 ---
 
-### 3. Provider Abstraction Layer
+### 3. GitHub Provider
 
-All ticketing interactions are mediated through the **`ITicketingProvider`**
-abstract interface, enabling future portability beyond GitHub.
+GitHub is the only ticketing backend, and `GitHubProvider` is the only client
+of it. There is no provider interface and no provider-selector key:
+`createProvider(config)` in `provider-factory.js` constructs the class from the
+`github` config block, and fails with a message naming what is missing when the
+config or that block is absent.
 
-```mermaid
-classDiagram
-    class ITicketingProvider {
-        <<abstract>>
-        +getEpic(epicId) Promise
-        +getTicket(ticketId) Promise
-        +getTicketComments(ticketId) Promise
-        +updateTicket(ticketId, mutations) Promise
-        +postComment(ticketId, payload) Promise
-        +deleteComment(commentId) Promise
-        +ensureLabels(labelDefs) Promise
-        +ensureProjectFields(fieldDefs) Promise
-    }
-
-    class GitHubProvider {
-        -owner: string
-        -repo: string
-        -token: string
-        +getEpic(epicId) Promise
-        ...all interface methods
-    }
-
-    ITicketingProvider <|-- GitHubProvider
-```
-
-**Resolution**: `provider-factory.js` instantiates `GitHubProvider` — the
-only shipped concrete class. The post-reshape canonical config has no
-provider-selector key; the factory's `PROVIDERS` map is the registry.
+**One transport**: every GitHub request, REST or GraphQL, goes through the `gh`
+CLI (`lib/gh-exec.js`), which owns the credential, the rate-limit handling and
+the request count. Projects V2 calls take the same route through
+`provider.graphql`. Mandrel never copies the `gh` login token into the
+environment. The notification webhook is the one HTTP request a script sends
+itself.
 
 **Internal layout**: `provider-factory.js` is the canonical entrypoint for
 obtaining a `GitHubProvider`; callers go through the factory rather than
@@ -425,8 +400,7 @@ comments, labels, branch-protection, merge-methods, PRs, project-board, and
 issues gateways). The barrel is **not** a single public re-export point: it
 re-exports the `GitHubProvider` class plus the five error-classification
 helpers (`classifyGithubError`, `extractErrorFields`, `isPermissionSignal`,
-`isTransientByCodeOrMessage`, `isTransientStatus`) — the mapper, auth, and
-sub-issue symbols were removed as dead exports in Story #3650 (Epic #3599). The
+`isTransientByCodeOrMessage`, `isTransientStatus`). The
 remaining `providers/github/*` helper modules (e.g. `blocked-by-add.js`,
 `board-add.js`) are imported **directly** at their call sites, not through the
 façade.
@@ -1501,8 +1475,8 @@ conventions to follow.
 
 - **Orchestration engine:** `.agents/scripts/lib/orchestration/` — dispatch,
   story execution, planning context
-- **Ticketing provider abstraction:** `.agents/scripts/lib/ITicketingProvider.js`
-  with a shipped GitHub implementation in `.agents/scripts/providers/github.js`
+- **GitHub provider:** `.agents/scripts/providers/github.js`, built by
+  `.agents/scripts/lib/provider-factory.js`
 - **Execution path:** Claude-Code-in-session; the dispatch record is the
   Story's own GitHub surface (labels, structured comments, `story-<id>`
   PR). Epic #2646 removed the previous
@@ -1518,7 +1492,7 @@ conventions to follow.
 
 ### Ticketing & CI
 
-- **Ticketing provider:** GitHub (Issues, Labels, Projects V2, Sub-Issues API)
+- **Ticketing:** GitHub (Issues, Labels, Projects V2, Sub-Issues API)
 - **CI:** GitHub Actions
 - **Distribution:** see [**Distribution Model**](#distribution-model) —
   release-please cuts the release and its `npm-publish` job publishes to npm.

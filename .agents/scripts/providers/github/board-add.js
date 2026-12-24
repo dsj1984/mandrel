@@ -9,6 +9,7 @@
 
 import { Logger } from '../../lib/Logger.js';
 import { boardAccessFailure } from '../../lib/orchestration/board-graphql-latch.js';
+import { failureDetail } from './gh-token-diagnostics.js';
 
 /**
  * No project number → no-op without network.
@@ -51,6 +52,6 @@ function warnAddFailure(err, issueNumber, nodeId) {
       ? `Issue #${issueNumber}`
       : `issue ${nodeId}`;
   Logger.warn(
-    `[GitHubProvider] Failed to add ${label} to project: ${err.message}`,
+    `[GitHubProvider] Failed to add ${label} to project: ${failureDetail(err)}`,
   );
 }
