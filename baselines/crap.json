@@ -214,6 +214,7 @@
       "<anon diffRows/sortFn(a,b)#0>": 2,
       "diffRows": 1,
       "gateExitCode": 3,
+      "isUnrunCommand": 2,
       "parseArgv": 1,
       "renderDiff": 2,
       "runCli": 7,
@@ -12490,12 +12491,15 @@
     },
     "scripts/lib/knip-entry-sync.js": {
       "<anon collectInvocationSurfaces/push(absolute)#0>": 4.03125,
+      "<anon listInvokedClis/filter(cli)#0/surfaces.some(s)#0>": 4,
+      "<anon listInvokedClis/filter(cli)#0>": 1,
       "<anon listTopLevelClis/filter(_abs,d)#0>": 2,
       "<anon listTopLevelClis/map(abs)#0>": 1,
       "<anon listTopLevelClis/skipDirs()#0>": 1,
       "<anon walk/onError()#0>": 1,
       "buildInvocationPatterns": 1,
       "collectInvocationSurfaces": 4.003561788685755,
+      "listInvokedClis": 1,
       "listTopLevelClis": 1,
       "stripStaticImports": 1,
       "walk": 1
