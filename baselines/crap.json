@@ -27,7 +27,6 @@
       "resolveOwnerRepo": 3
     },
     ".agents/scripts/audit-to-stories.js": {
-      "<anon buildAndGateStories/eligible.map(g)#0>": 1,
       "<anon buildAndGateStories/offenders.map(t)#0>": 1,
       "<anon buildSubcommands/()#0>": 1,
       "<anon buildSubcommands/()#1>": 1,
@@ -40,7 +39,6 @@
       "<anon buildSubcommands/runAutoSummary()#0>": 1,
       "<anon buildSubcommands/scanPlan()#0>": 1,
       "<anon buildSubcommands/seedMarkdown()#0>": 1,
-      "<anon buildSubcommands/wiredEdges()#0>": 1,
       "<anon json(value)#0>": 1,
       "<anon renderStoryDrafts/built.map(s,i)#0>": 2,
       "<anon runAuditToStories/subcommands.find(flag)#0>": 1,
@@ -1137,40 +1135,23 @@
       "<anon contextLinksFromGroup/filter(s)#0>": 1,
       "<anon contextLinksFromGroup/map(f)#0>": 1,
       "<anon contextLinksFromGroup/reports.map(r)#0>": 1,
-      "<anon dependencyRefs/deps.map(key)#0>": 1,
-      "<anon dependencyRefs/filter(n)#0>": 2,
-      "<anon dependencyRefs/map(n)#0>": 1,
       "<anon labelsForGroup/some(f)#0>": 1,
-      "<anon sequencingDepsForGroup/edges.filter(e)#0>": 2,
-      "<anon sequencingDepsForGroup/filter(k)#0>": 2,
-      "<anon sequencingDepsForGroup/map(e)#0>": 1,
       "acceptanceCriteriaFromGroup": 1,
       "acceptanceItemFromFinding": 2,
       "assertLabelsInTaxonomy": 2.793981481481481,
       "buildStoryBody": 3,
       "changesFromGroup": 2,
       "contextLinksFromGroup": 2,
-      "dependencyRefs": 2,
       "findingBlock": 1,
       "findingsSection": 1,
       "goalFromGroup": 1,
       "labelsForGroup": 2,
-      "sequencingDepsForGroup": 3,
       "synthesizedAcceptance": 4,
       "uniq": 1
     },
     ".agents/scripts/lib/audit-to-stories/dedupe-against-github.js": {
       "<anon addPriorIssues/into.some(i)#0>": 1,
-      "<anon classifyGroupsAgainstGitHub/classifications.filter(c)#0>": 2,
-      "<anon portsFor/searchIssues()#0>": 1,
-      "<anon portsFor/withSemantic(ports)#0/searchCandidates()#0>": 1,
-      "<anon portsFor/withSemantic(ports)#0>": 2,
-      "addPriorIssues": 2,
-      "classifyGroupsAgainstGitHub": 7,
-      "classifyOneGroup": 11,
-      "describeDegradeReason": 4,
-      "groupLabel": 1,
-      "portsFor": 3
+      "addPriorIssues": 2
     },
     ".agents/scripts/lib/audit-to-stories/epic-grouping-directive.js": {
       "formatEpicGrouping": 6.84765625
@@ -1179,7 +1160,6 @@
       "<anon renderFingerprintFooter/filter(sha)#0>": 2.0438957475994513,
       "<anon renderFingerprintFooter/findings.map(f)#0>": 1.010973936899863,
       "<anon renderSemanticKeyFooter/filter(k)#0>": 2.014565316340464,
-      "<anon renderSemanticKeyFooter/findings.map(f)#0>": 1.003641329085116,
       "<anon withFingerprints/findings.map(f)#0>": 1,
       "fingerprintAuditFinding": 1,
       "renderFingerprintFooter": 2.0438957475994513,
@@ -1201,7 +1181,6 @@
       "addFindingToGroups": 3,
       "attachFindingToGroup": 2,
       "bestSignatureGroupKey": 4.1574344023323615,
-      "detectDependencyEdges": 8,
       "dirOf": 4,
       "finalizeGroup": 1,
       "groupFindings": 2,
@@ -1214,13 +1193,6 @@
       "signatureOverlap": 2,
       "synthesizeTitle": 4.373177842565598,
       "tokenisePhrase": 2
-    },
-    ".agents/scripts/lib/audit-to-stories/issue-corpus.js": {
-      "<anon prepareDedupRouting/(sha)#0>": 1,
-      "<anon resolveIssueCorpus/flatMap(group)#0>": 1,
-      "prepareDedupRouting": 7,
-      "resolveIssueCorpus": 4,
-      "withIndexDescription": 3
     },
     ".agents/scripts/lib/audit-to-stories/issue-index.js": {
       "<anon buildIssueIndex/filter(issue)#0>": 1,
@@ -1277,13 +1249,9 @@
       "unwrapInlineCode": 5
     },
     ".agents/scripts/lib/audit-to-stories/provider-adapter.js": {
-      "<anon buildDedupPorts/search(query)#0>": 3,
-      "bindWritePorts": 2,
-      "buildDedupPorts": 2,
       "constructProvider": 3,
       "listIssuesForLabels": 2,
       "loadFixtureProvider": 2,
-      "loadProvider": 3,
       "loadProviderOrNull": 1
     },
     ".agents/scripts/lib/audit-to-stories/report-cross-check.js": {
@@ -1315,15 +1283,10 @@
     ".agents/scripts/lib/audit-to-stories/scan.js": {
       "<anon buildPlan/allFindings.filter(f)#0>": 1,
       "<anon buildPlan/filtered.filter(f)#0>": 1,
-      "<anon dedupDegradedWarning/map(e)#0>": 1,
       "<anon readReports/paths.map(p)#0>": 1,
-      "<anon runDedupPhase/groups.map(group)#0>": 1,
       "buildPlan": 3,
       "collectReportPaths": 2,
-      "dedupDegradedWarning": 1,
-      "dedupIndexDegradedWarning": 1,
       "dedupIndexWarning": 2,
-      "dedupPhaseWarnings": 4,
       "dedupSkippedWarning": 2,
       "emptyPlan": 1,
       "meetsSeverity": 3,
@@ -3889,7 +3852,6 @@
       "<anon decideFromLocationClosed/closed.filter(i)#0>": 1,
       "<anon decideFromLocationClosed/closed.map(i)#0>": 1,
       "<anon extractProvenanceFooters/map(m)#0>": 1,
-      "<anon gatherCandidates/call(port,arg)#0>": 2,
       "<anon normaliseLabels/filter(l)#0>": 1,
       "<anon normaliseLabels/labels.map(l)#0>": 1,
       "<anon parseAuditLabelFooter/parseAllFooterValues(s)#0>": 1,
@@ -3898,7 +3860,6 @@
       "<anon semanticKeyFooter/filter(k)#0>": 2,
       "<anon semanticKeyFooter/filter(k)#1>": 1,
       "<anon semanticKeyFooter/map(k)#0>": 1,
-      "<anon unionCandidatePools/filter(issue)#0>": 2,
       "attributedPool": 2,
       "auditLabelFooter": 3,
       "carryProvenanceFooters": 9,
@@ -3911,7 +3872,6 @@
       "fingerprintComponents": 1,
       "fingerprintFinding": 1,
       "fingerprintFooter": 4,
-      "gatherCandidates": 2,
       "isContextOnly": 1,
       "issueCarriesFingerprint": 2,
       "issueCarriesSemanticKey": 3,
@@ -3923,8 +3883,7 @@
       "parseSemanticKeyFooter": 1,
       "routeFinding": 4,
       "semanticKeyFooter": 2,
-      "semanticKeyFor": 4,
-      "unionCandidatePools": 1
+      "semanticKeyFor": 4
     },
     ".agents/scripts/lib/findings/severity.js": {
       "compareSeverityDesc": 1,
@@ -5970,7 +5929,6 @@
     ".agents/scripts/lib/orchestration/plan-persist/audit-attribution.js": {
       "<anon attributeSeedProvenance/filter(k)#0>": 1,
       "<anon attributeSeedProvenance/filter(s)#0>": 2,
-      "<anon attributeSeedProvenance/identities.map(r)#0>": 1,
       "<anon attributeSeedProvenance/list.flatMap(s)#0>": 1,
       "<anon attributeSeedProvenance/list.map()#0>": 1,
       "<anon attributeSeedProvenance/list.map()#1>": 1,
