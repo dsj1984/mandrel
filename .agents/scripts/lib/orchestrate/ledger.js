@@ -19,7 +19,6 @@ export const ACTION_DEFAULTS = Object.freeze({
   'spawn-session': 'ask',
   'release-dispatch': 'no',
   'archive-and-reap': 'ask',
-  'publish-event': 'yes',
 });
 
 /** Recorded without a grant: putting an item to the operator, filing a follow-up. */
@@ -85,25 +84,23 @@ function refusal(records, { action, text }) {
   return null;
 }
 
-function repeatOf(records, { action, pr, story, state, event }) {
-  const earlier = records.filter(
-    (r) => r.kind === 'action' && r.action === action && r.story === story,
+function repeatOf(records, { action, pr, story, state }) {
+  if (action !== 'raise') return null;
+  const raised = records.some(
+    (r) =>
+      r.kind === 'action' &&
+      r.action === 'raise' &&
+      r.pr === pr &&
+      r.story === story &&
+      r.state === state,
   );
-  if (event !== null && earlier.some((r) => r.event === event))
-    return 'already-recorded';
-  if (
-    action === 'raise' &&
-    earlier.some((r) => r.pr === pr && r.state === state)
-  )
-    return 'already-raised';
-  return null;
+  return raised ? 'already-raised' : null;
 }
 
 /**
  * Record an action before it is taken. A refused action writes nothing.
- * A second `raise` for the same PR and state is refused, and so is a second
- * record of the same action, Story and `event`: each case reaches the
- * operator once, and a relay or a publish is never repeated.
+ * A second `raise` for the same PR and state is refused, so each case reaches
+ * the operator once.
  *
  * @returns {{ ok: boolean, reason?: string, record?: object }}
  */
@@ -112,16 +109,14 @@ export function recordAction({
   action,
   pr = null,
   story = null,
-  event = null,
   text,
   now = Date.now(),
 }) {
   const records = readLedger(file);
   const state = pr == null ? null : (lastSweep(records)?.states?.[pr] ?? null);
-  const eventId = event === null ? null : String(event);
   const reason =
     refusal(records, { action, text }) ??
-    repeatOf(records, { action, pr, story, state, event: eventId });
+    repeatOf(records, { action, pr, story, state });
   if (reason) return { ok: false, reason };
   const record = {
     kind: 'action',
@@ -130,7 +125,6 @@ export function recordAction({
     pr,
     story,
     state,
-    ...(eventId === null ? {} : { event: eventId }),
     text: text.trim(),
   };
   append(file, record);

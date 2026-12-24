@@ -22,7 +22,6 @@ import {
   resolveConfig,
   resolveRuntime,
 } from './lib/config-resolver.js';
-import { surfaceInbox } from './lib/coordination/lifecycle.js';
 import { cachedGitFetch } from './lib/git/cached-fetch.js';
 import {
   branchExistsLocally,
@@ -702,7 +701,6 @@ export async function runSingleStoryInit({
   injectedMaterialize = materializeBaseBranch,
   injectedSeedBranch = seedStoryBranch,
   injectedProvisionWorktree = provisionWorktree,
-  injectedCoordination = {},
   injectedReviewProbe = probeReviewReadiness,
   reviewerInput = {},
 } = {}) {
@@ -783,7 +781,6 @@ export async function runSingleStoryInit({
   };
   let worktreeSweep = null;
   let boardSync = null;
-  let coordination = null;
 
   if (!dryRun) {
     const lease = await takeLease({
@@ -835,14 +832,6 @@ export async function runSingleStoryInit({
       await rollbackClaimOnInitFailure(provider, storyId, config);
       throw err;
     }
-    // The default read starts this Story's cursor, 24 hours back.
-    coordination = await surfaceInbox({
-      storyId,
-      config,
-      provider,
-      cwd: provisioned.workCwd,
-      ...injectedCoordination,
-    });
   }
 
   return {
@@ -860,7 +849,6 @@ export async function runSingleStoryInit({
         dryRun,
         remote,
         boardSync,
-        coordination,
       }),
       provisioned,
       reviewer,

@@ -393,8 +393,7 @@ neither it nor the block that follows. The rule lives in the
 shared writer (`upsertStructuredComment` and `postStructuredComment`), not in
 the callers.
 
-`postStructuredComment` always adds a comment and writes the same marker,
-unless the body already opens with its own, as a coordination event does.
+`postStructuredComment` always adds a comment and writes the same marker.
 
 **Consumers in the delivery flow:**
 

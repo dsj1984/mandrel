@@ -135,12 +135,6 @@
       "functions": 55.56
     },
     {
-      "path": ".agents/scripts/coordination.js",
-      "lines": 96.36,
-      "branches": 90.57,
-      "functions": 92.31
-    },
-    {
       "path": ".agents/scripts/coverage-capture.js",
       "lines": 98.57,
       "branches": 97.44,
@@ -1470,36 +1464,6 @@
       "path": ".agents/scripts/lib/config/worktree-root.js",
       "lines": 100,
       "branches": 95.35,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/coordination/channel.js",
-      "lines": 100,
-      "branches": 90.57,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/coordination/event.js",
-      "lines": 99.18,
-      "branches": 89.41,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/coordination/inbox.js",
-      "lines": 98.73,
-      "branches": 95.65,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/coordination/lifecycle.js",
-      "lines": 100,
-      "branches": 95.77,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/coordination/pertinence.js",
-      "lines": 98.31,
-      "branches": 92.5,
       "functions": 100
     },
     {
@@ -4065,12 +4029,6 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/lib/util/with-timeout.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
       "path": ".agents/scripts/lib/validation-evidence.js",
       "lines": 98.85,
       "branches": 93.81,
@@ -4980,6 +4938,12 @@
       "path": "lib/migrations/steps/retire-maintainability-gate.js",
       "lines": 100,
       "branches": 90.7,
+      "functions": 100
+    },
+    {
+      "path": "lib/migrations/steps/retire-notification-events.js",
+      "lines": 100,
+      "branches": 85.71,
       "functions": 100
     },
     {

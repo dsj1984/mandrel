@@ -403,27 +403,6 @@
       "main": 6.807768168714914,
       "resolveRunDir": 2
     },
-    ".agents/scripts/coordination.js": {
-      "<anon csv/filter(item)#0>": 1,
-      "<anon csv/map(item)#0>": 1,
-      "<anon flagLines(flags)#0/map(name,help)#0>": 1,
-      "<anon flagLines(flags)#0>": 1,
-      "<anon main/abandon()#0>": 2,
-      "<anon optionsOf(flags)#0/map(name,type)#0>": 1,
-      "<anon optionsOf(flags)#0>": 1,
-      "<anon publishCommand/map(id)#0>": 1,
-      "<anon runCoordination/config()#0>": 1,
-      "actingStory": 2.0625,
-      "csv": 1,
-      "flagSignature": 2,
-      "inboxCommand": 8,
-      "main": 2,
-      "parseFlags": 1,
-      "publishCommand": 2,
-      "renderInbox": 5,
-      "runCoordination": 3,
-      "toId": 2
-    },
     ".agents/scripts/coverage-capture.js": {
       "<anon runCoverageCapture/makeCapture(source)#0/(captureOpts)#0/onTimings(t)#0>": 1,
       "<anon runCoverageCapture/makeCapture(source)#0/(captureOpts)#0>": 1,
@@ -3122,7 +3101,6 @@
     },
     ".agents/scripts/lib/config/github.js": {
       "applyOperatorHandleEnv": 4,
-      "getCoordination": 3,
       "getGitHub": 10
     },
     ".agents/scripts/lib/config/handoff.js": {
@@ -3221,7 +3199,6 @@
       "anchorTempRoot": 9,
       "closeGateLogName": 1,
       "closeGateLogPath": 1,
-      "coordinationCursorPath": 1,
       "inNodeTestContext": 3,
       "orchestrateRunDir": 1,
       "orchestrationLogDir": 1,
@@ -3257,74 +3234,6 @@
       "resolveWorktreeRoot": 4,
       "rootValue": 3,
       "worktreeRootProblem": 7
-    },
-    ".agents/scripts/lib/coordination/channel.js": {
-      "<anon createChannel/coordinationIssueId/open.map(ticket)#0>": 1,
-      "<anon createChannel/publishOnce(input)#0>": 1,
-      "createChannel": 1,
-      "createChannel/coordinationIssueId": 2,
-      "createChannel/mirror": 2,
-      "createChannel/poll": 5,
-      "createChannel/publish": 4,
-      "degradedReason": 1,
-      "mirrorEventName": 2,
-      "publishEvent": 4
-    },
-    ".agents/scripts/lib/coordination/event.js": {
-      "<anon renderScope/scope.stories.map(id)#0>": 1.015625,
-      "buildEvent": 10,
-      "decodeEventComment": 6,
-      "encodeEventComment": 2,
-      "isAllowedLink": 8,
-      "isEventComment": 2,
-      "isRepoUrl": 6.049382716049383,
-      "parsePayload": 4,
-      "refusal": 4,
-      "renderEvents": 2,
-      "renderScope": 4.25,
-      "stripControl": 1,
-      "validator": 1
-    },
-    ".agents/scripts/lib/coordination/inbox.js": {
-      "<anon advance/events.map(e)#0>": 1,
-      "<anon degradedOf(err)#0>": 2,
-      "<anon isTimestamp(value)#0>": 2,
-      "<anon pollWithin/catch(err)#0>": 1,
-      "<anon readCursor/catch(err)#0>": 2,
-      "<anon readCursor/polled.events.filter(event)#0>": 2,
-      "<anon throttled(cursor,nowMs)#0>": 1,
-      "advance": 1,
-      "loadCursor": 4,
-      "pollWithin": 1,
-      "readCursor": 6,
-      "readInbox": 10,
-      "saveCursor": 1.0233236151603498
-    },
-    ".agents/scripts/lib/coordination/lifecycle.js": {
-      "<anon overlapsOf/filter(hit)#0>": 1,
-      "<anon overlapsOf/inFlight.filter(other)#0>": 1,
-      "<anon overlapsOf/map(other)#0>": 1,
-      "<anon publishLanded/files.map(file)#0>": 1,
-      "<anon publishLanded/stopWhen(_batch,items)#0>": 1,
-      "<anon publishPlanChanges/executing.map(id,body)#0>": 1,
-      "<anon publishPlanChanges/hits.flatMap(hit)#0>": 1,
-      "<anon publishPlanChanges/hits.map(hit)#0>": 1,
-      "overlapsOf": 1,
-      "publishLanded": 4,
-      "publishPlanChanges": 6,
-      "repoUrl": 3,
-      "resolveProvider": 3,
-      "surfaceInbox": 5,
-      "unavailable": 1
-    },
-    ".agents/scripts/lib/coordination/pertinence.js": {
-      "<anon isPertinent/event.scope.stories.some(id)#0>": 1,
-      "<anon isTrustedComment/trustedAuthors.some(name)#0>": 1,
-      "changedPaths": 2.0094814814814814,
-      "isPertinent": 5,
-      "isTrustedComment": 3,
-      "resolveReader": 2,
-      "storyIdFromBranch": 2
     },
     ".agents/scripts/lib/coverage-baseline.js": {
       "<anon buildScopePredicate/()#0>": 1,
@@ -4907,8 +4816,6 @@
     ".agents/scripts/lib/orchestrate/inventory.js": {
       "<anon assigneesFor/issues.find(i)#0>": 1,
       "<anon assigneesFor/map(a)#0>": 1,
-      "<anon eventLines/events.map(e)#0/e.pertinentStories.map(id)#0>": 1,
-      "<anon eventLines/events.map(e)#0>": 2,
       "<anon latest(times)#0/times.map(t)#0>": 1,
       "<anon latest(times)#0>": 2,
       "<anon ledgerSweep/envelope.prs.map(pr)#0>": 1,
@@ -4918,15 +4825,6 @@
       "<anon normalizeGraphqlPr/map(f)#0>": 1,
       "<anon normalizeGraphqlPr/map(l)#0>": 1,
       "<anon orchestrateConfig/command(c)#0>": 3,
-      "<anon owedTransition/records.forEach(record,index)#0>": 3,
-      "<anon owedTransition/some(r)#0>": 2,
-      "<anon readCoordination/concurrentMap(pr)#0>": 1,
-      "<anon readCoordination/inbox.events.map(event)#0/map(r)#0>": 1,
-      "<anon readCoordination/inbox.events.map(event)#0/readers.filter(r)#0>": 1,
-      "<anon readCoordination/inbox.events.map(event)#0>": 1,
-      "<anon readCoordination/now()#0>": 1,
-      "<anon readCoordination/prs.filter(pr)#0>": 1,
-      "<anon readCoordination/sort(a,b)#0>": 1,
       "<anon readMerged/filter(r)#0>": 1,
       "<anon readMerged/map(r)#0>": 1,
       "<anon readRestPr/checks.map(c)#0>": 1,
@@ -4941,20 +4839,15 @@
       "<anon readSnapshot/settle()#2>": 1,
       "<anon restCheck(run)#0>": 1,
       "<anon restGet(gh,endpoint)#0>": 1,
-      "<anon runInventory/settle()#0>": 2,
       "<anon runInventory/snapshot.prs.some(pr)#0>": 1,
       "<anon runVetoCommand(cmd,args,cwd)#0>": 1,
-      "<anon storyReader/catch()#0>": 1,
       "assigneesFor": 1,
       "baseLine": 3,
-      "eventLines": 3,
       "ledgerSweep": 1,
       "normalizeCheck": 3,
       "normalizeGraphqlPr": 2,
       "orchestrateConfig": 3,
-      "owedTransition": 5,
       "queueEventOf": 5,
-      "readCoordination": 4,
       "readGraphql": 3.002197265625,
       "readMerged": 2,
       "readRest": 1,
@@ -4964,8 +4857,7 @@
       "releaseVetoHolds": 3,
       "renderInventory": 4,
       "runInventory": 7,
-      "settle": 1,
-      "storyReader": 1
+      "settle": 1
     },
     ".agents/scripts/lib/orchestrate/ledger.js": {
       "<anon authorityOf(records)#0/records.find(r)#0>": 1,
@@ -4981,9 +4873,7 @@
       "<anon renderSummary/summary.open.map(o)#0>": 1,
       "<anon renderSummary/summary.taken.map(r)#0>": 1,
       "<anon renderSummary/summary.waiting.map(r)#0>": 1,
-      "<anon repeatOf/earlier.some(r)#0>": 1,
-      "<anon repeatOf/earlier.some(r)#1>": 2,
-      "<anon repeatOf/records.filter(r)#0>": 3,
+      "<anon repeatOf/records.some(r)#0>": 5,
       "<anon summarize/actions.filter(r)#0>": 2,
       "<anon summarize/actions.filter(r)#1>": 1,
       "<anon summarize/actions.filter(r)#2>": 1,
@@ -6240,8 +6130,6 @@
     ".agents/scripts/lib/orchestration/plan-persist/run-plan-persist.js": {
       "<anon analyzeAssembledStories/findings.filter(finding)#0>": 1,
       "<anon analyzeAssembledStories/map(finding)#0>": 1,
-      "<anon announcePlanChanges/created.map(id,slug,adopted)#0>": 1,
-      "<anon announcePlanChanges/stories.map(story)#0>": 1,
       "<anon collectTextHygieneWarnings/findings.map(finding)#0>": 1,
       "<anon enforceTicketValidation/errors.map(error)#0>": 1,
       "<anon enforceTicketValidation/map(repair)#0>": 2,
@@ -6256,7 +6144,6 @@
       "<anon runPlanPersist/summaryFor(storyId)#0>": 1,
       "<anon runSupersedePhase/map(ticket)#0>": 1.4961660879629628,
       "analyzeAssembledStories": 1,
-      "announcePlanChanges": 1,
       "assertPersistablePlan": 5.197265625,
       "cleanupPlanDirs": 7.4559999999999995,
       "collectTextHygieneWarnings": 1,
@@ -7960,7 +7847,6 @@
       "armPhase": 1,
       "assertStoryId": 2,
       "buildPrContext": 1,
-      "coordinationPhase": 1,
       "decideWaitForMerge": 1,
       "envelopeSuiteTimings": 4,
       "findLandedPr": 3,
@@ -8212,8 +8098,6 @@
       "<anon runSteps/results.find(r)#0>": 1,
       "<anon runSteps/settled.map(r)#0>": 1,
       "<anon runSteps/timed()#0>": 1,
-      "<anon surfaceCoordination/provider()#0>": 1,
-      "<anon surfaceCoordination/write(block)#0>": 1,
       "<anon timed/results.map(r)#0>": 1,
       "beforeRun": 1,
       "blockOnStop": 1,
@@ -8232,7 +8116,6 @@
       "stageSeams": 1,
       "stepOrder": 2,
       "stopEnvelope": 4,
-      "surfaceCoordination": 1,
       "timed": 1
     },
     ".agents/scripts/lib/orchestration/story-handoff/app-check.js": {
@@ -8681,8 +8564,7 @@
       "postStructuredComment": 3,
       "readLog": 1,
       "repeatOf": 2,
-      "upsertStructuredComment": 5,
-      "withTypeMarker": 2
+      "upsertStructuredComment": 5
     },
     ".agents/scripts/lib/orchestration/ticketing/reads.js": {
       "_peekStructuredCommentCache": 3.0416666666666665,
@@ -9069,7 +8951,6 @@
       "flipDoneWithRetry": 3,
       "flipResult": 3,
       "pendingResult": 2,
-      "publishLandedEvent": 2,
       "readPrMergeState": 3,
       "unconfirmedResult": 2
     },
@@ -9330,8 +9211,7 @@
       "<anon buildWebhookSafeTestEnv/filter(k)#0>": 1,
       "buildWebhookSafeTestEnv": 2,
       "ensureTestScratchTempRoot": 6,
-      "isSessionVariable": 3,
-      "withCoordinationOff": 1
+      "isSessionVariable": 3
     },
     ".agents/scripts/lib/test-run-credit.js": {
       "depositConfig": 2.0625,
@@ -9575,12 +9455,6 @@
     },
     ".agents/scripts/lib/util/slug.js": {
       "slugifyLabel": 3
-    },
-    ".agents/scripts/lib/util/with-timeout.js": {
-      "<anon withTimeout/finally()#0>": 1,
-      "<anon withTimeout/Promise(_,reject)#0/setTimeout()#0>": 1,
-      "<anon withTimeout/Promise(_,reject)#0>": 1,
-      "withTimeout": 1
     },
     ".agents/scripts/lib/validation-evidence.js": {
       "<anon assertValidEvidence/map(e)#0>": 2,
@@ -10059,7 +9933,6 @@
       "parseInventoryArgv": 1
     },
     ".agents/scripts/orchestrate-ledger.js": {
-      "<anon eventOrNull(v)#0>": 3,
       "<anon intOrNull(v,flag)#0>": 4,
       "<anon parseLedgerArgv/map(g)#0>": 1,
       "main": 1.512,
@@ -11234,6 +11107,13 @@
       "scopeLine": 4,
       "scriptLines": 1
     },
+    "lib/migrations/steps/retire-notification-events.js": {
+      "<anon AGENTRC_FILENAMES.some(name)#0>": 1,
+      "<anon staleLists/flatMap(list,retired)#0/events.filter(name)#0>": 1,
+      "<anon staleLists/flatMap(list,retired)#0/events.filter(name)#1>": 1,
+      "<anon staleLists/flatMap(list,retired)#0>": 3,
+      "staleLists": 1
+    },
     "lib/migrations/steps/retire-quality-watch-and-bundle-limit.js": {
       "<anon AGENTRC_FILENAMES.some(name)#0>": 1,
       "<anon fsOf(ctx)#0>": 1,
@@ -11487,23 +11367,14 @@
       "scanWorkflowText": 4
     },
     "scripts/generate-reference-tables.js": {
-      "<anon assertSameKeys/filter(k)#0>": 1,
-      "<anon assertSameKeys/filter(k)#1>": 1,
       "<anon code(s)#0>": 1,
       "<anon main/reduce(doc,id,body)#0>": 1,
       "<anon renderCliTable/map(name,description,knownFlags)#0>": 2,
-      "<anon renderCoordinationTables/flagTable(flags)#0/map(name,arg,help)#0>": 2,
-      "<anon renderCoordinationTables/flagTable(flags)#0>": 1,
-      "<anon renderCoordinationTables/flatMap(r)#0>": 1,
-      "<anon renderCoordinationTables/kinds.map(k)#0>": 2,
-      "<anon renderCoordinationTables/schema.allOf.filter(r)#0>": 1,
       "<anon row(cells)#0>": 1,
       "<anon table(head,rows)#0/head.map()#0>": 1,
       "<anon table(head,rows)#0>": 1,
-      "assertSameKeys": 3,
       "main": 5,
       "renderCliTable": 1,
-      "renderCoordinationTables": 1,
       "renderRegions": 1,
       "spliceRegion": 3
     },

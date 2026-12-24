@@ -40,6 +40,7 @@ superseded — open it before citing it.
 
 | Decision | Governs | Surface | Status |
 | --- | --- | --- | --- |
+| [`20261224-coordination-channel-removed`](decisions/20261224-coordination-channel-removed.md) | Parallel Stories are kept apart by the dispatch guards, not by a channel of event comments | `.agents/scripts/lib/wave-runner/footprint.js` | Accepted |
 | [`20261224-maintainability-gate-retired`](decisions/20261224-maintainability-gate-retired.md) | The maintainability index gates nothing; cyclomatic, CRAP, duplication and coverage each measure one clear thing | `lib/migrations/steps/retire-maintainability-gate.js` | Accepted |
 | [`20261221-6410`](decisions/20261221-6410.md) | The handoff runs the Story's checks and a fresh reviewer judges its acceptance criteria | `.agents/scripts/lib/orchestration/review-providers/acceptance-check.js` | Accepted |
 | [`20261217-6394`](decisions/20261217-6394.md) | This repository's Claude Code settings deny GitHub's publishing tools, keep `--force-with-lease`, and start in auto mode | `.claude/settings.json` | Accepted |
@@ -53,7 +54,6 @@ superseded — open it before citing it.
 | [`20261206-action-pinning`](decisions/20261206-action-pinning.md) | Third-party GitHub Actions are pinned to full commit SHAs; first-party `actions/*` stay on major tags | `scripts/check-action-pinning.js` | Accepted |
 | [`20261206-payload-boundary`](decisions/20261206-payload-boundary.md) | Contributor-only tooling lives outside the `.agents/` payload; shipped code never imports unshipped code | `scripts/lib/payload-boundary.js` | Accepted |
 | [`20261204-6263`](decisions/20261204-6263.md) | The held review has one rubric source, the reviewer prompt | `.agents/scripts/lib/orchestration/review-providers/code-review.js` | Accepted |
-| [`20261128-6183b`](decisions/20261128-6183b.md) | The coordination channel is advisory typed events on issue comments | `.agents/scripts/lib/coordination/pertinence.js` | Accepted |
 | [`20261111-6054`](decisions/20261111-6054.md) | Over REST, a merge-queue base is armed through the CCR route | `.agents/scripts/lib/orchestration/merge-queue.js` | Accepted |
 | [`20261110-6040`](decisions/20261110-6040.md) | `/mandrel-orchestrate` is reactive, acts only on recorded authority, and splits scripts from the host | `.agents/scripts/lib/orchestrate/ledger.js` | Accepted |
 | [`20261021-5844`](decisions/20261021-5844.md) | This repository's Claude Code settings grant Bash and Write broadly; the deny list is a guardrail | `.claude/settings.json` | Accepted in part |
@@ -116,12 +116,13 @@ superseded — open it before citing it.
 | [`20260512-loop-adoption`](decisions/20260512-loop-adoption.md) | Adopt built-in `/loop`; no homegrown surface to reconcile | `.agents/scripts/lib/util/poll-loop.js` | Accepted |
 | [`20260513-command-naming-discipline`](decisions/20260513-command-naming-discipline.md) | Domain-vocabulary command names; single Mandrel-prefixed discover… | `.agents/scripts/sync-claude-commands.js` | Accepted in part |
 
-**Closed (41).** Body collapsed to a one-line outcome; full text
+**Closed (42).** Body collapsed to a one-line outcome; full text
 at the release tag named in the entry.
 
 | Decision | Recorded | Status |
 | --- | --- | --- |
 | [`20261201-6229`](decisions/20261201-6229.md) | The ratchets CI runs raise the agentrc leaf-key ceiling to 178 (superseded) | Superseded |
+| [`20261128-6183b`](decisions/20261128-6183b.md) | The coordination channel is advisory typed events on GitHub issue comments (superseded) | Superseded |
 | [`20261128-6183a`](decisions/20261128-6183a.md) | The dispatch board lives inside the package as `mandrel ui`, a face over `mandrel dispatch` (reverted) | Reverted |
 | [`20261123-6157`](decisions/20261123-6157.md) | The coordination channel raises the agentrc leaf-key ceiling to 177 (superseded) | Superseded |
 | [`20261123-6156`](decisions/20261123-6156.md) | Review timeout and chunk size raise the agentrc leaf-key ceiling to 175 (superseded) | Superseded |

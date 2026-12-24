@@ -454,7 +454,6 @@ what keeps that footer refused. The execution-model contract is owned by
 | Bootstrap script (project + GitHub setup) | [`scripts/bootstrap.js`](scripts/bootstrap.js) |
 | Adopt the QA workflows (`/qa-explore`, `/qa-assist`, `/qa-run`) in your project | [§ Adopting the QA harness](#adopting-the-qa-harness) |
 | Coordinate two operators on the same repo (lease model) | [§ Multi-developer coordination](#multi-developer-coordination) |
-| Tell other sessions the base is red, a sibling landed or a design changed | [`docs/runbooks/coordination-channel.md`](docs/runbooks/coordination-channel.md) |
 | Start a delivery, and see where a Story stands | `/mandrel-deliver <id>` in a local or cloud session; then the Story's `agent::` label, its GitHub Projects column and its PR ([`docs/SDLC.md` § State sync](https://github.com/dsj1984/mandrel/blob/main/docs/SDLC.md#state-sync)) |
 | Operator runbooks (listed at the end of every `mandrel sync` / `init` / `update`) | [`docs/runbooks/`](docs/runbooks/) |
 

@@ -9,7 +9,6 @@
  */
 
 import { notify as defaultNotify } from '../../notify.js';
-import { publishLanded } from '../coordination/lifecycle.js';
 import { gh as defaultGh } from '../gh-exec.js';
 import { findPrimaryLimit } from '../gh-rate-limit.js';
 import { Logger } from '../Logger.js';
@@ -50,7 +49,6 @@ export async function readPrMergeState({ prNumber, gh = defaultGh }) {
  *   it is read here.
  * @param {(ms: number) => Promise<void>} [args.sleepFn] Backoff between
  *   done-flip attempts; injectable so tests do not sleep.
- * @param {object} [args.injectedCoordination] `landed` publish overrides.
  * @returns {Promise<object>} `done` | `noop` (already-done) | `pending`
  *   (pr-open / pr-not-merged) | `flip-failed`, carrying as `limit` the
  *   used-up rate limit that refused the write, if one did.
@@ -67,7 +65,6 @@ export async function confirmStoryMerged({
   readPrMergeStateFn = readPrMergeState,
   prState,
   sleepFn = defaultSleep,
-  injectedCoordination = {},
 }) {
   progress?.('CONFIRM', `Confirming merge for standalone Story #${storyId}...`);
 
@@ -108,17 +105,6 @@ export async function confirmStoryMerged({
       provider,
     });
   }
-  // The files landed whether or not the label write did; once-only per Story.
-  await publishLandedEvent({
-    storyId,
-    prNumber,
-    prUrl,
-    config,
-    provider,
-    gh: injectedGh ?? defaultGh,
-    notifyFn: injectedNotify,
-    ...injectedCoordination,
-  });
   return flipResult(storyId, flipError);
 }
 
@@ -135,17 +121,6 @@ function flipResult(storyId, flipError) {
   const limit = findPrimaryLimit(flipError);
   const failed = { storyId, action: 'flip-failed', merged: true };
   return limit ? { ...failed, reason: limit.message, limit } : failed;
-}
-
-/** Best-effort, like the notify beside it: a failure is logged and swallowed. */
-async function publishLandedEvent(args) {
-  const { degraded, refused } = await publishLanded(args);
-  const failure = degraded ?? refused;
-  if (failure) {
-    Logger.warn(
-      `[single-story-confirm-merge] ⚠️ landed coordination event not published (swallowed): ${failure}`,
-    );
-  }
 }
 
 /** Not merged, or merged but held for its CI ratchet; `null` confirms. */

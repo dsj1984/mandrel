@@ -434,8 +434,7 @@ state.
 ## Ready means fully persisted
 
 `agent::ready` is the **terminal** step, not part of the creating POST; the
-write order and the `plan-change` events published after it are in
-`plan-persist.js --help`. This is what lets `/mandrel-deliver` trust the
+write order is in `plan-persist.js --help`. This is what lets `/mandrel-deliver` trust the
 label: a Story carrying `agent::ready` always has the operator's delivery
 instructions on the ticket, so nothing can pick it up mid-write and act on a
 half-persisted plan.

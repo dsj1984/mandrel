@@ -27,7 +27,6 @@ import { pruneStaleCrapRows } from '../baselines/crap-prune.js';
 import { isCaptureFresh } from '../baselines/seat-missing.js';
 import { createLockEventChannel } from '../close-lock-events.js';
 import { applyChangedFileScope } from '../close-validation/runner.js';
-import { surfaceInbox } from '../coordination/lifecycle.js';
 import { withSuiteAdmission } from '../full-suite-lock.js';
 import { syncBranchFromBase } from '../git/sync-from-base.js';
 import {
@@ -372,7 +371,7 @@ const contractEnvelope = ({ appCheck, verifyWaivers }) => ({
   ...(verifyWaivers.length > 0 ? { verifyWaivers } : {}),
 });
 
-async function buildEnvelope(ctx, { steps, stop, status, coordination }, io) {
+async function buildEnvelope(ctx, { steps, stop, status }, io) {
   const credited = steps.find((s) => s.name === 'credited-run');
   return {
     kind: 'story-handoff',
@@ -394,7 +393,6 @@ async function buildEnvelope(ctx, { steps, stop, status, coordination }, io) {
     ...(ctx.carry ? { carry: ctx.carry } : {}),
     ...contractEnvelope(ctx),
     ...stopEnvelope(stop),
-    coordination,
     attempt: await nextHandoffAttempt({
       storyId: ctx.storyId,
       config: ctx.config,
@@ -404,19 +402,6 @@ async function buildEnvelope(ctx, { steps, stop, status, coordination }, io) {
       ? { reportAll: true, findings: reportAllFindings(steps) }
       : {}),
   };
-}
-
-function surfaceCoordination(ctx, io) {
-  return surfaceInbox({
-    storyId: ctx.storyId,
-    config: ctx.config,
-    cwd: ctx.cwd,
-    env: ctx.env,
-    mode: 'since-start',
-    provider: () => io.createProviderFn(ctx.config),
-    git: { gitSpawn: ctx.git },
-    write: (block) => ctx.progress('COORDINATION', block),
-  });
 }
 
 async function recordRun(ctx, envelope, io) {
@@ -494,12 +479,7 @@ export async function runStoryHandoff(
   });
   const status = stop?.stop ?? HANDOFF_STATUS.READY;
   if (status === HANDOFF_STATUS.BLOCKED) await blockOnStop(ctx, stop, io.block);
-  const coordination = await surfaceCoordination(ctx, io);
-  const envelope = await buildEnvelope(
-    ctx,
-    { steps, stop, status, coordination },
-    io,
-  );
+  const envelope = await buildEnvelope(ctx, { steps, stop, status }, io);
   if (!reportAll) await recordRun(ctx, envelope, io);
   return { envelope, exitCode: EXIT_CODES[status] };
 }

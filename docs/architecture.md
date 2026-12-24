@@ -543,30 +543,14 @@ records, so it reports `available: false` rather than an indistinguishable
 empty result. The two halves treat unknown width differently on purpose —
 § Scheduler safety mechanics.
 
-### 7. Coordination and Orchestrate
+### 7. Orchestrate
 
-Two newer subsystems sit beside the orchestration engine:
-
-- **Coordination channel** — `.agents/scripts/lib/coordination/`
-  (`channel.js`, `event.js`, `inbox.js`, `pertinence.js`, `lifecycle.js`),
-  entry point `.agents/scripts/coordination.js` (`publish` / `inbox`).
-  Typed events (`decision`, `plan-change`, `freeze`, …) travel as issue
-  comments, with the webhook as a write-only mirror. The channel is
-  **advisory only**: an event is information, never an instruction; the
-  linked repository artifact is the authority, and a worker that finds a
-  conflict blocks rather than redirecting itself. See the
-  [coordination-channel runbook](../.agents/docs/runbooks/coordination-channel.md).
-- **Orchestrate** — `.agents/scripts/lib/orchestrate/` (`inventory.js`,
-  `classify.js`, `conflicts.js`, `inherited-failure.js`, `ledger.js`),
-  entry points `.agents/scripts/orchestrate-inventory.js` and
-  `orchestrate-ledger.js`, driven by
-  [`/mandrel-orchestrate`](../.agents/workflows/mandrel-orchestrate.md). It
-  sorts the open PRs into exactly one state each and records what it did.
-
-**Dependency direction:** orchestration depends on coordination
-(`lib/orchestrate/inventory.js` reads the inbox and its pertinence filter),
-never the reverse — `lib/coordination/` imports nothing from
-`lib/orchestrate/`.
+`.agents/scripts/lib/orchestrate/` (`inventory.js`, `classify.js`,
+`conflicts.js`, `inherited-failure.js`, `ledger.js`) sits beside the
+orchestration engine. Its entry points are
+`.agents/scripts/orchestrate-inventory.js` and `orchestrate-ledger.js`, driven
+by [`/mandrel-orchestrate`](../.agents/workflows/mandrel-orchestrate.md). It
+sorts the open PRs into exactly one state each and records what it did.
 
 ---
 
@@ -1251,7 +1235,6 @@ independently — `commentEvents` for ticket comments, `webhookEvents` for
 | `story-closing`     | ✅              | ✅              |
 | `merge.unlanded`    | ✅              | —               |
 | `merge.flip-failed` | ✅              | —               |
-| `coordination`      | ✅              | —               |
 
 Shipped defaults: every webhook event, and the first three comment events.
 
@@ -1268,10 +1251,9 @@ the default `state.js` registers (`registerDefaultNotifier`, so
 throwing. Callers describe the block with `opts.block = { reason, phase,
 resume, prUrl }`; caller text is collapsed to one line, redacted and capped
 at 200 characters (`lib/notifications/blocked-alert.js`). With auto-merge
-armed close sends no `story-closing`, and the coordination mirror skips
-`landed`, so `story-merged` is a landing's one ping. Each webhook attempt is
-bounded at 5 s with one retry on a 429, 5xx, timeout or network error, and
-logs carry the host only.
+armed close sends no `story-closing`, so `story-merged` is a landing's one
+ping. Each webhook attempt is bounded at 5 s with one retry on a 429, 5xx,
+timeout or network error, and logs carry the host only.
 
 `transitionTicketState` skips the dispatch for low-severity transitions
 (`eventSeverity` rates a Story/Epic entering `agent::blocked` as `high` and

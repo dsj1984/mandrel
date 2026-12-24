@@ -64,8 +64,6 @@ export const STRUCTURED_COMMENT_TYPES = Object.freeze([
   'plan-rewrite',
   // Opt-in per-Story close outcome record, upserted on every close attempt.
   'story-outcome',
-  // One typed coordination event; a `kind` attr discriminates the marker.
-  'coordination-event',
 ]);
 
 /**

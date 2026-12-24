@@ -179,19 +179,6 @@ export function storyProgressPath(sid, config) {
   );
 }
 
-/**
- * `<tempRoot>/coordination/cursor-<key>.json`: one inbox reader's cursor.
- *
- * @param {string} key `story-<id>` or `all`.
- */
-export function coordinationCursorPath(key, config) {
-  return path.join(
-    anchorTempRoot(tempRootFrom(config)),
-    'coordination',
-    `cursor-${artifactName(key)}.json`,
-  );
-}
-
 const runId = (id) => {
   if (!Number.isInteger(id) || id <= 0) {
     throw new Error(`[temp-paths] runId must be a positive integer; got ${id}`);

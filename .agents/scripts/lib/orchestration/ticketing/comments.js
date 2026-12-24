@@ -15,13 +15,6 @@ import {
   structuredCommentMarker,
 } from './reads.js';
 
-/** A body that opens with its own `type` marker does not get a second one. */
-function withTypeMarker(type, body) {
-  const marker = structuredCommentMarker(type);
-  const opening = marker.slice(0, -' -->'.length);
-  return body.startsWith(opening) ? body : `${marker}\n\n${body}`;
-}
-
 /**
  * The ticket's comments of `type`, oldest first, read afresh: another process
  * may have added one since the last read. An unreadable ticket answers none,
@@ -71,7 +64,7 @@ export async function postStructuredComment(
   { once = false } = {},
 ) {
   assertValidStructuredCommentType(type);
-  const body = withTypeMarker(type, payload);
+  const body = `${structuredCommentMarker(type)}\n\n${payload}`;
   if (type === LOG_COMMENT_TYPE) {
     const same = await repeatOf(provider, ticketId, type, body, once);
     if (same) return { commentId: same.id };
