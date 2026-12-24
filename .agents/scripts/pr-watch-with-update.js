@@ -72,21 +72,38 @@ const RECONCILED_MERGE_STATES = Object.freeze(
   new Set(['CLEAN', 'UNSTABLE', 'HAS_HOOKS', 'BEHIND', 'DRAFT']),
 );
 
+function upperTrimmed(value) {
+  return String(value ?? '')
+    .trim()
+    .toUpperCase();
+}
+
 /**
- * @param {{ observedRequired?: string[], mergeStateStatus?: string|null }} args
- * @returns {{ reconciled: boolean, mergeStateStatus: string|null, reason: string }}
+ * `MERGED` outranks the merge state: GitHub reports `UNKNOWN` for a merged PR,
+ * and branch protection has nothing left to enforce on one.
+ *
+ * @param {{ observedRequired?: string[], prState?: string|null, mergeStateStatus?: string|null }} args
+ * @returns {{ reconciled: boolean, merged: boolean, mergeStateStatus: string|null, reason: string }}
  */
 export function reconcileGreenVerdict({
   observedRequired = [],
+  prState,
   mergeStateStatus,
 } = {}) {
-  const state = String(mergeStateStatus ?? '')
-    .trim()
-    .toUpperCase();
+  const state = upperTrimmed(mergeStateStatus);
   const observed = observedRequired.length;
+  if (upperTrimmed(prState) === 'MERGED') {
+    return {
+      reconciled: true,
+      merged: true,
+      mergeStateStatus: state || null,
+      reason: `observed ${observed} required check(s) green and the pull request has already merged`,
+    };
+  }
   if (!state) {
     return {
       reconciled: false,
+      merged: false,
       mergeStateStatus: null,
       reason:
         `observed ${observed} required check(s) green, but the repository's merge state ` +
@@ -96,12 +113,14 @@ export function reconcileGreenVerdict({
   if (RECONCILED_MERGE_STATES.has(state)) {
     return {
       reconciled: true,
+      merged: false,
       mergeStateStatus: state,
       reason: `observed ${observed} required check(s) green and the repository reports mergeStateStatus=${state}`,
     };
   }
   return {
     reconciled: false,
+    merged: false,
     mergeStateStatus: state,
     reason:
       `observed ${observed} required check(s) green, but the repository reports ` +
@@ -109,12 +128,20 @@ export function reconcileGreenVerdict({
   };
 }
 
+/** `null` when the view carries no merge state: the PR did not read back. */
+function mergeStateOf(view) {
+  if (typeof view?.mergeStateStatus !== 'string') return null;
+  return {
+    prState: view.state ?? null,
+    mergeStateStatus: view.mergeStateStatus,
+  };
+}
+
 async function defaultMergeStateProbe({ prRef }) {
   try {
-    const view = await defaultGh.pr.view(prRef, ['mergeStateStatus']);
-    return typeof view?.mergeStateStatus === 'string'
-      ? view.mergeStateStatus
-      : null;
+    return mergeStateOf(
+      await defaultGh.pr.view(prRef, ['state', 'mergeStateStatus']),
+    );
   } catch {
     return null;
   }
@@ -125,10 +152,7 @@ function mergeStateProbeFromView(ghPrViewFn) {
     try {
       const view = await ghPrViewFn({ prUrl, repo, cwd });
       if (view?.status !== 0) return null;
-      const parsed = JSON.parse(String(view.stdout ?? '').trim());
-      return typeof parsed?.mergeStateStatus === 'string'
-        ? parsed.mergeStateStatus
-        : null;
+      return mergeStateOf(JSON.parse(String(view.stdout ?? '').trim()));
     } catch {
       return null;
     }
@@ -282,12 +306,15 @@ async function handleRedWatch({
 }
 
 /**
+ * A merged PR is adjudicated like an open one, but has nothing left to re-arm.
+ *
  * @returns {Promise<{ verdict: string, reason: string, exitCode: number, headSha: string|null, reArmed?: boolean, blocked?: boolean }>}
  */
 async function evaluateGreenWatch({
   storyId,
   prNumber,
   prRef,
+  merged,
   tempRoot,
   cwd,
   readDigestFn,
@@ -321,7 +348,9 @@ async function evaluateGreenWatch({
     // `rerun-permitted`: `file-ci-gap.js` proved a capacity/unreproducible
     // verdict for THIS head. Retiring the digest spends the one allowance.
     retireDigestFn({ storyId, tempRoot, cwd });
-    const reArm = await reArmFn({ cwd, prNumber });
+    const reArm = merged
+      ? { enabled: false, reason: 'the pull request has already merged' }
+      : await reArmFn({ cwd, prNumber });
     const reArmed = Boolean(reArm?.enabled);
     logger.info?.(
       `[pr-watch] ${verdict === 'rerun-permitted' ? 'green admitted on the SAME head SHA' : 'green on a NEW head SHA'} ` +
@@ -330,7 +359,13 @@ async function evaluateGreenWatch({
     );
     return { verdict, reason, exitCode: 0, headSha, reArmed };
   }
-  const body = formatRerunViolation({ digest, headSha, prNumber, reason });
+  const body = formatRerunViolation({
+    digest,
+    headSha,
+    prNumber,
+    reason,
+    merged,
+  });
   logger.error?.(
     `[pr-watch] FORBIDDEN CI RE-RUN: ${reason}. Required check \`${digest.failingCheck}\` was red on this exact commit.`,
   );
@@ -475,7 +510,7 @@ async function settleGreenWatch({
 }) {
   const reconciliation = reconcileGreenVerdict({
     observedRequired: result.requiredChecks,
-    mergeStateStatus: await readMergeState(),
+    ...(await readMergeState()),
   });
   if (!reconciliation.reconciled) {
     print(JSON.stringify({ ...envelope, reconciliation }));
@@ -489,6 +524,7 @@ async function settleGreenWatch({
     storyId,
     prNumber,
     prRef: guardPrRef,
+    merged: reconciliation.merged,
     tempRoot: effectiveTempRoot,
     cwd,
     readDigestFn,
@@ -500,7 +536,9 @@ async function settleGreenWatch({
   });
   print(JSON.stringify({ ...envelope, reconciliation, rerunGuard: guard }));
   if (guard.exitCode === 0) {
-    logger.info?.('[pr-watch] all required checks green.');
+    logger.info?.(
+      `[pr-watch] all required checks green${reconciliation.merged ? '; the pull request has already merged' : ''}.`,
+    );
   }
   return guard.exitCode;
 }

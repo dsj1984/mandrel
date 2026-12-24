@@ -365,6 +365,50 @@ describe('the CI recovery watch without GraphQL', { skip }, () => {
     assert.equal(sleeps.length, 1);
   });
 
+  const MERGED_PULL = pull({
+    state: 'closed',
+    merged_at: '2026-12-24T12:02:21Z',
+    mergeable_state: 'unknown',
+  });
+
+  it('reports green on a PR that merged before the merge state was read', async () => {
+    serve({ [`GET /pulls/${PR}`]: MERGED_PULL });
+    const { code, out, log, sleeps } = await watch();
+    assert.equal(code, 0, log);
+    assert.equal(out.reconciliation.merged, true);
+    assert.equal(out.reconciliation.mergeStateStatus, 'UNKNOWN');
+    assert.match(out.reconciliation.reason, /has already merged/);
+    assert.deepEqual(sleeps, [], 'a merged PR never computes a merge state');
+  });
+
+  it('retires the digest of a merged fix without re-arming auto-merge', async () => {
+    serve({ [`GET /pulls/${PR}`]: MERGED_PULL });
+    writeFileSync(
+      digestPath(),
+      JSON.stringify({ headSha: 'red-head', failingCheck: 'unit' }),
+    );
+    const { code, out } = await watch();
+    assert.equal(code, 0);
+    assert.equal(out.rerunGuard.verdict, 'fix-at-source');
+    assert.equal(out.rerunGuard.reArmed, false);
+    assert.equal(existsSync(digestPath()), false);
+    assert.ok(!calls().some((c) => c.args.includes('PUT')));
+  });
+
+  for (const mergeable_state of ['unknown', 'blocked']) {
+    it(`withholds green on an open PR that reads ${mergeable_state}`, async () => {
+      serve({ [`GET /pulls/${PR}`]: pull({ mergeable_state }) });
+      const { code, out } = await watch();
+      assert.equal(code, 2);
+      assert.equal(out.reconciliation.reconciled, false);
+      assert.equal(out.reconciliation.merged, false);
+      assert.equal(
+        out.reconciliation.mergeStateStatus,
+        mergeable_state.toUpperCase(),
+      );
+    });
+  }
+
   it('acts on --repo, never on the same-numbered PR of the checkout', () => {
     serve({
       'GET /commits/head-1/check-runs?per_page=100': runsOf(
@@ -407,6 +451,14 @@ describe('createRestWatchPorts', () => {
   }
   const read = async (ports) =>
     JSON.parse((await ports.checks({ prUrl: '7' })).stdout);
+
+  it('answers a view with the PR state beside the merge state', async () => {
+    const { ports } = portsOver([]);
+    assert.deepEqual(JSON.parse((await ports.view({ prUrl: '7' })).stdout), {
+      state: 'OPEN',
+      mergeStateStatus: 'CLEAN',
+    });
+  });
 
   it('takes the newest run of a name, and a run not yet started over any other', async () => {
     const { ports } = portsOver([

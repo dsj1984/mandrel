@@ -62,7 +62,7 @@ function ghPrChecks({ prUrl, ...port }) {
 }
 
 function ghPrView({ prUrl, ...port }) {
-  return runGh(['pr', 'view', prUrl, '--json', 'mergeStateStatus'], port);
+  return runGh(['pr', 'view', prUrl, '--json', 'state,mergeStateStatus'], port);
 }
 
 /** Malformed input → `''`, which callers treat as "not BEHIND". */
