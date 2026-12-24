@@ -296,7 +296,6 @@ describe('second delivery reaches the landed state (AC-2)', () => {
       runPostLandTailFn: async () => {
         tailRan = true;
         return {
-          statusResync: true,
           worktreeReap: true,
           refCleanup: true,
           baseFastForward: true,

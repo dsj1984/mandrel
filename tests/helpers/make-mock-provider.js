@@ -10,7 +10,7 @@
  *     coverage inherit the waiver for free.
  *   - The returned `getTicket(id)` echoes the requested `id` and merges
  *     the resolved `labels`, `title`, and `body` into the ticket shape.
- *   - Any override key (e.g. `getTicket`, `getEpic`, `getTicketDependencies`)
+ *   - Any override key (e.g. `getTicket`, `getEpic`, `getParentIssue`)
  *     **replaces** the corresponding default field rather than merging
  *     into it. This is intentional: tests that need bespoke behaviour
  *     opt in by supplying their own implementation.

@@ -4,23 +4,33 @@
  * (Project V2 board add).
  */
 
-import { parseBlockedBy, parseBlocks } from '../../lib/dependency-parser.js';
-import { Logger } from '../../lib/Logger.js';
 import { addIssueToBoard } from './board-add.js';
 import { createInlineTicketCache } from './cache.js';
 import { withTransientRetry } from './errors.js';
-import { issueToListItem, issueToTicket } from './mappers.js';
-import {
-  defaultRetryWarn,
-  paginateRest,
-  parseApiJson,
-} from './request-helpers.js';
+import { issueToTicket } from './mappers.js';
+import { defaultRetryWarn, parseApiJson } from './request-helpers.js';
 
 /**
- * Search API ceiling: 1000 results = 10 pages of 100. Hitting it means a
- * degenerate query, so stop rather than throw.
+ * The ticket a write's response carries, or `null` when it is not that whole
+ * issue (empty, unparseable, or a partial shape).
+ *
+ * @param {number} ticketId
+ * @param {{ stdout?: string }} result
  */
-const SEARCH_PAGE_CAP = 10;
+function answeredTicket(ticketId, result) {
+  let issue;
+  try {
+    issue = parseApiJson(result);
+  } catch {
+    return null;
+  }
+  const whole =
+    issue?.number === Number(ticketId) &&
+    typeof issue.state === 'string' &&
+    Array.isArray(issue.labels) &&
+    Array.isArray(issue.assignees);
+  return whole ? issueToTicket(issue) : null;
+}
 
 export class TicketGateway {
   /**
@@ -41,11 +51,6 @@ export class TicketGateway {
     this.repo = repo;
     this._hooks = hooks;
     this._cache = cache ?? createInlineTicketCache();
-    /**
-     * Memo of `getTickets(epicId, filters)`; cleared on every write.
-     * @type {Map<string, object[]>}
-     */
-    this._listCache = new Map();
   }
 
   /** Shared with sibling gateways so their mutations can invalidate it. */
@@ -54,19 +59,30 @@ export class TicketGateway {
   }
 
   /**
+   * Answered from the cache or a read already on its way. `fresh: true` always
+   * sends its own request; `maxAgeMs` refuses an older cached answer.
+   *
+   * @param {number} ticketId
+   * @param {{ fresh?: boolean, maxAgeMs?: number }} [opts]
+   */
+  async getTicket(ticketId, opts = {}) {
+    const held = opts.fresh ? undefined : this._heldTicket(ticketId, opts);
+    return held ?? this._cache.load(ticketId, () => this._readTicket(ticketId));
+  }
+
+  _heldTicket(ticketId, { maxAgeMs }) {
+    const cached = Number.isFinite(maxAgeMs)
+      ? this._cache.peekFresh(ticketId, maxAgeMs)
+      : this._cache.peek(ticketId);
+    return cached ?? this._cache.pending(ticketId);
+  }
+
+  /**
    * @field-manifest /repos/{owner}/{repo}/issues/{n}: number, id, node_id,
    *                 title, body, labels, assignees, state,
    *                 issue_dependencies_summary.total_blocked_by
    */
-  async getTicket(ticketId, opts = {}) {
-    if (!opts.fresh) {
-      if (Number.isFinite(opts.maxAgeMs)) {
-        const fresh = this._cache.peekFresh(ticketId, opts.maxAgeMs);
-        if (fresh !== undefined) return fresh;
-      } else if (this._cache.has(ticketId)) {
-        return this._cache.peek(ticketId);
-      }
-    }
+  async _readTicket(ticketId) {
     const result = await withTransientRetry(
       () =>
         this._gh.api({
@@ -75,127 +91,17 @@ export class TicketGateway {
         }),
       { label: `getTicket #${ticketId}`, onRetry: defaultRetryWarn },
     );
-    const ticket = issueToTicket(parseApiJson(result));
-    this._cache.set(ticketId, ticket);
-    return ticket;
+    return issueToTicket(parseApiJson(result));
   }
 
   /**
-   * Paginated manually: search responses are `{ total_count, items }`
-   * envelopes, not the bare arrays `paginateRest` expects.
+   * Keep a write's answer, so the next read costs no request; an answer that
+   * is not the whole issue drops the entry instead.
    */
-  async _searchIssues(query) {
-    const items = [];
-    for (let page = 1; page <= SEARCH_PAGE_CAP; page++) {
-      const params = new URLSearchParams({
-        q: query,
-        per_page: '100',
-        page: String(page),
-      });
-      const result = await withTransientRetry(
-        () =>
-          this._gh.api({
-            method: 'GET',
-            endpoint: `/search/issues?${params}`,
-          }),
-        { label: `searchIssues page ${page}`, onRetry: defaultRetryWarn },
-      );
-      const parsed = parseApiJson(result);
-      const batch = Array.isArray(parsed?.items) ? parsed.items : [];
-      items.push(...batch);
-      if (batch.length < 100) break;
-    }
-    return items;
-  }
-
-  /**
-   * Two body searches (the `Epic:` and `parent:` footers) deduped by number.
-   * Search tokenization over-matches (issue 10 hits issue 100), so callers
-   * MUST keep the word-boundary regex post-filter.
-   */
-  async _searchEpicChildren(epicId, filters) {
-    const qualifiers = [`repo:${this.owner}/${this.repo}`, 'is:issue'];
-    const state = filters.state ?? 'all';
-    if (state === 'open' || state === 'closed') {
-      qualifiers.push(`state:${state}`);
-    }
-    if (filters.label) qualifiers.push(`label:"${filters.label}"`);
-    const base = qualifiers.join(' ');
-
-    const [epicRefs, parentRefs] = await Promise.all([
-      this._searchIssues(`${base} "Epic: #${epicId}" in:body`),
-      this._searchIssues(`${base} "parent: #${epicId}" in:body`),
-    ]);
-
-    const byNumber = new Map();
-    for (const issue of [...epicRefs, ...parentRefs]) {
-      if (!byNumber.has(issue.number)) byNumber.set(issue.number, issue);
-    }
-    return Array.from(byNumber.values());
-  }
-
-  /** Repo-wide fallback for when the Search API fails. */
-  /* node:coverage ignore next */
-  async _listAllIssues(filters) {
-    const params = new URLSearchParams({ state: filters.state ?? 'all' });
-    if (filters.label) params.set('labels', filters.label);
-    const endpoint = `/repos/${this.owner}/${this.repo}/issues?${params}`;
-    return paginateRest(this._gh, endpoint);
-  }
-
-  /**
-   * @field-manifest /search/issues?q=...: number, id, node_id, title,
-   *                 body, labels, state, pull_request
-   * @field-manifest /repos/{owner}/{repo}/issues?state=...&labels=...:
-   *                 number, body, labels, state, pull_request
-   */
-  async getTickets(epicId, filters = {}) {
-    const memoKey = `${epicId}|${filters.state ?? 'all'}|${filters.label ?? ''}`;
-    if (this._listCache.has(memoKey)) return this._listCache.get(memoKey);
-
-    let issues;
-    try {
-      issues = await this._searchEpicChildren(epicId, filters);
-    } catch (err) {
-      const msg = typeof err?.message === 'string' ? err.message : String(err);
-      Logger.warn(
-        `[TicketGateway] search-based getTickets(#${epicId}) failed (${msg}); ` +
-          'falling back to repo-wide issue listing',
-      );
-      issues = await this._listAllIssues(filters);
-    }
-
-    // Word boundary: epic 1 must not match 10 or 100.
-    const epicRefRe = new RegExp(
-      `(?:Epic:\\s*#${epicId}|parent:\\s*#${epicId})(?:\\s|$|[,.)\\]])`,
-    );
-
-    const tickets = issues
-      .filter((issue) => {
-        if (issue.pull_request) return false;
-        const body = issue.body ?? '';
-        return epicRefRe.test(body);
-      })
-      .map(issueToListItem);
-    this._listCache.set(memoKey, tickets);
-    return tickets;
-  }
-
-  async getTicketDependencies(ticketId) {
-    const ticket = await this.getTicket(ticketId);
-    return {
-      blocks: parseBlocks(ticket.body),
-      blockedBy: parseBlockedBy(ticket.body),
-    };
-  }
-
-  primeTicketCache(tickets) {
-    this._cache.primeMany(tickets);
-  }
-
-  invalidateTicket(ticketId) {
-    this._cache.invalidate(ticketId);
-    this._listCache.clear();
+  _keepAnswer(ticketId, result) {
+    const ticket = answeredTicket(ticketId, result);
+    if (ticket) this._cache.set(ticketId, ticket);
+    else this._cache.invalidate(ticketId);
   }
 
   /**
@@ -231,7 +137,6 @@ export class TicketGateway {
       labels,
       findExisting,
     });
-    this._listCache.clear();
 
     const boardAdd = await addIssueToBoard({
       nodeId: issue.node_id,
@@ -300,7 +205,7 @@ export class TicketGateway {
    */
   async _addAssignees(ticketId, logins) {
     if (!(logins?.length > 0)) return;
-    await withTransientRetry(
+    const result = await withTransientRetry(
       () =>
         this._gh.api({
           method: 'POST',
@@ -309,7 +214,7 @@ export class TicketGateway {
         }),
       { label: `addAssignees #${ticketId}`, onRetry: defaultRetryWarn },
     );
-    this.invalidateTicket(ticketId);
+    this._keepAnswer(ticketId, result);
   }
 
   /**
@@ -353,9 +258,8 @@ export class TicketGateway {
    * `lost-race` back-out keys on) instead of being silently evicted.
    * `mutations.assignees` replaces (steal/release paths).
    *
-   * @field-manifest POST /repos/{owner}/{repo}/issues/{n}/assignees: assignees
-   * @field-manifest PATCH /repos/{owner}/{repo}/issues/{n}:
-   *                 title, body, assignees, state, state_reason, labels
+   * @field-manifest POST /repos/{owner}/{repo}/issues/{n}/assignees: as `_readTicket`
+   * @field-manifest PATCH /repos/{owner}/{repo}/issues/{n}: as `_readTicket`
    */
   async updateTicket(ticketId, mutations) {
     await this._addAssignees(ticketId, mutations.addAssignees);
@@ -376,14 +280,15 @@ export class TicketGateway {
         mutations._ticketSnapshot ?? null,
       );
       if (result.skipPatch) {
-        this.invalidateTicket(ticketId);
+        // The labels endpoint answers with labels, not the issue.
+        this._cache.invalidate(ticketId);
         return;
       }
       patch.labels = result.mergedLabels;
     }
 
     if (Object.keys(patch).length > 0) {
-      await withTransientRetry(
+      const result = await withTransientRetry(
         () =>
           this._gh.api({
             method: 'PATCH',
@@ -392,7 +297,7 @@ export class TicketGateway {
           }),
         { label: `updateTicket #${ticketId}`, onRetry: defaultRetryWarn },
       );
-      this.invalidateTicket(ticketId);
+      this._keepAnswer(ticketId, result);
     }
   }
 }

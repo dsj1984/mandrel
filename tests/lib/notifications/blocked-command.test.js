@@ -92,7 +92,6 @@ async function block(labels, { command, runner, newState, failUpdate } = {}) {
     newState ?? STATE_LABELS.BLOCKED,
     {
       config: configWith(command),
-      cascade: false,
       _makeColumnSync: noopColumnSync,
       _runBlockedCommand: runner.run,
     },

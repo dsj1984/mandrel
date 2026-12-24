@@ -50,7 +50,6 @@ const noopColumnSync = () => ({ sync: async () => ({}) });
 async function flip(provider, id, newState) {
   return transitionTicketState(provider, id, newState, {
     config,
-    cascade: false,
     _makeColumnSync: noopColumnSync,
   });
 }
@@ -102,8 +101,8 @@ describe('invalid agent:: transition observer (Story #5805)', () => {
     assert.equal((await invalidSignals(5808)).length, 0);
   });
 
-  // Production-shaped opts: no snapshot and no notify, as the CLI, the
-  // blocked flips and the done cascade send. The observer loads the prior
+  // Production-shaped opts: no snapshot and no notify, as the CLI and the
+  // blocked flips send. The observer loads the prior
   // state itself rather than reading the flip as initial entry.
   for (const [id, from, to] of [
     [5810, STATE_LABELS.READY, STATE_LABELS.DONE],
@@ -151,7 +150,6 @@ describe('invalid agent:: transition observer (Story #5805)', () => {
     const provider = buildFakeProvider([STATE_LABELS.DONE]);
     await transitionTicketState(provider, 5809, STATE_LABELS.READY, {
       config: { project: { paths: { tempRoot: filePath } } },
-      cascade: false,
       _makeColumnSync: noopColumnSync,
     });
     assert.equal(provider.updates.length, 1);

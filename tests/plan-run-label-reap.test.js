@@ -292,7 +292,6 @@ describe('close-path reap never fails the close (AC-4)', () => {
       provider,
       config: {},
       progress: (_tag, msg) => progressLines.push(msg),
-      reassertStatusColumnFn: async () => ({ ok: true, changed: false }),
       gitSpawnFn: () => ({ status: 0, stdout: '', stderr: '' }),
       planFastForwardFn: async () => ({ action: 'skip', reason: 'test' }),
       executeFastForwardFn: async () => ({ ok: true }),

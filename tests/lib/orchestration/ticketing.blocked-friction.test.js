@@ -67,7 +67,6 @@ describe('agent::blocked → friction signal (Story #4578)', () => {
     const provider = buildFakeProvider();
     await transitionTicketState(provider, 4578, STATE_LABELS.BLOCKED, {
       config,
-      cascade: false,
       _makeColumnSync: noopColumnSync,
     });
 
@@ -89,7 +88,6 @@ describe('agent::blocked → friction signal (Story #4578)', () => {
     ]) {
       await transitionTicketState(provider, 4579, state, {
         config,
-        cascade: false,
         _makeColumnSync: noopColumnSync,
       });
     }
@@ -104,7 +102,6 @@ describe('agent::blocked → friction signal (Story #4578)', () => {
 
     await transitionTicketState(provider, 4580, STATE_LABELS.BLOCKED, {
       config: { project: { paths: { tempRoot: filePath } } },
-      cascade: false,
       _makeColumnSync: noopColumnSync,
     });
 
@@ -125,7 +122,6 @@ describe('leaving agent::blocked writes no record', () => {
       const provider = buildFakeProvider(['agent::blocked']);
       await transitionTicketState(provider, 4622, target, {
         config,
-        cascade: false,
         _makeColumnSync: noopColumnSync,
       });
       assert.deepEqual(await readSignals(4622), []);

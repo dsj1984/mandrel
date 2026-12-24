@@ -159,12 +159,6 @@
       "percentage": 7.52
     },
     {
-      "path": ".agents/scripts/lib/orchestration/ticketing/bulk.js",
-      "duplicatedLines": 20,
-      "totalLines": 518,
-      "percentage": 3.86
-    },
-    {
       "path": ".agents/scripts/lib/story-body/body-format-lints.js",
       "duplicatedLines": 9,
       "totalLines": 118,
@@ -199,12 +193,6 @@
       "duplicatedLines": 9,
       "totalLines": 184,
       "percentage": 4.89
-    },
-    {
-      "path": ".agents/scripts/resync-status-column.js",
-      "duplicatedLines": 10,
-      "totalLines": 165,
-      "percentage": 6.06
     },
     {
       "path": ".agents/scripts/review-dispositions-report.js",
@@ -295,12 +283,6 @@
       "duplicatedLines": 38,
       "totalLines": 448,
       "percentage": 8.48
-    },
-    {
-      "path": "scripts/post-structured-comment.js",
-      "duplicatedLines": 12,
-      "totalLines": 127,
-      "percentage": 9.45
     },
     {
       "path": "scripts/prune-baseline-orphans.js",
