@@ -165,7 +165,6 @@ describe('runUpdateTicketState — mutation paths', () => {
         transition: (p, id, state, opts) =>
           transitionTicketState(p, id, state, {
             ...opts,
-            cascade: false,
             _makeColumnSync: () => ({
               sync: async () => ({ status: 'synced' }),
             }),

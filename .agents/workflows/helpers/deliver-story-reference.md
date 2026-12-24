@@ -2,7 +2,7 @@
 description: >-
   Reference companion to `helpers/deliver-story.md` — the lease and
   sweep detail, worktree-scope warnings, CI-recovery procedures, and
-  Status-column reconciliation lifted out of the runtime core so the
+  Status-column repair lifted out of the runtime core so the
   always-ingested standalone-delivery prose stays lean. Not a slash command;
   consulted on demand when the core file points here.
 caller: helpers/deliver-story.md
@@ -482,23 +482,20 @@ an `Unreviewed` marker, as its `verification-results` comment
 
 ---
 
-## Step 5.5 — Re-assert Status column detail
+## Step 5.5 — Repair the Status column
 
-> **The land tail already ran this** — it is `tail.statusResync`
-> in the terminal envelope. Run it by hand only when that step reported
-> `false`, or after a manual merge on a `--no-wait-merge` run.
+> **Nothing to run after a normal land**: the `agent::done` flip is the last
+> board write. Run this by hand only when the board shows the wrong column, as
+> the closeout audit does.
 
 ```bash
 node .agents/scripts/resync-status-column.js --story <storyId>
 ```
 
-It re-fires the `ColumnSync` mutation and polls to win the race against the
-Projects v2 built-in `Pull request merged` / `Pull request linked to issue`
-workflows, which overwrite Status minutes after the merge. Idempotent and
-no-op-safe; its envelope and flags are in `--help`. `status: 'drifted'` means
-the bot won every attempt. **Canonical operator fix:** run
-`node .agents/scripts/agents-bootstrap-github.js --reap-conflicting-workflows`
-once per project to delete the conflicting bot workflows entirely.
+It writes the column once from the Story's current labels. A Story with no
+board, or not on it, is skipped. When a project's own GitHub board workflows
+keep overwriting Status, delete them once with
+`node .agents/scripts/agents-bootstrap-github.js --reap-conflicting-workflows`.
 
 ---
 

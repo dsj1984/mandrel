@@ -42,6 +42,26 @@ export function columnForLabels(labels) {
 }
 
 /**
+ * True when moving to `newState` keeps the board column, so there is nothing to
+ * write. False when no earlier state label is known, and when the ticket
+ * already carries `newState`: re-applying it repairs a write that failed.
+ *
+ * @param {string[]} priorLabels Labels before the change.
+ * @param {string} newState
+ */
+export function columnUnchanged(priorLabels, newState) {
+  const prior = priorLabels.filter((label) => label in LABEL_TO_COLUMN);
+  return (
+    prior.length > 0 &&
+    prior.every(
+      (label) =>
+        label !== newState &&
+        LABEL_TO_COLUMN[label] === LABEL_TO_COLUMN[newState],
+    )
+  );
+}
+
+/**
  * The issue's item id on board `projectId`, or null. Walks issue →
  * projectItems, not board → items: scanning board items hits a pagination
  * cliff on large boards; an issue is on few boards.

@@ -514,13 +514,11 @@ imperative implementation.
 [`scripts/resync-status-column.js`](scripts/resync-status-column.js)
 **stays a script** because every step is deterministic GitHub I/O.
 
-- It derives the target Projects v2 Status column for a ticket,
-  re-asserts it via a GraphQL mutation after auto-merge fires, and
-  polls for drift so the orchestrator wins the race against GitHub's
-  built-in merge bot.
-- Input is the operator's CLI flags (`--ticket`, `--poll-attempts`,
-  etc.) and the GitHub API; output is a single-line JSON envelope
-  summarising the synced state.
+- It derives the target Projects v2 Status column from a ticket's
+  current labels and writes it once, as the manual repair for a column
+  that is wrong.
+- Input is the ticket id (`--ticket` or `--story`) and the GitHub API;
+  output is a single-line JSON envelope summarising the synced state.
 
 The script's own input/output is deterministic and parseable: it does
 not compose prompts, it does not classify, it does not author prose.

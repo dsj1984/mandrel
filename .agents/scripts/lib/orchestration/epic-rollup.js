@@ -28,7 +28,6 @@ import {
   readEpicChildIdsFrom,
 } from './epic-container.js';
 import { resolveOperatorFromCandidates } from './lease-guard-shared.js';
-import { anyChildLanded, deriveParentState } from './ticketing/bulk.js';
 
 /**
  * Derived states in which the Epic carries an owner. An (open) blocked child
@@ -45,6 +44,64 @@ const IN_FLIGHT_STATES = new Set([
  * fails the production dead-export gate.
  */
 const FETCH_CONCURRENCY = 5;
+
+/**
+ * Labels describing live work on a child — empty for a closed child, whose
+ * stale `agent::*` label records where it stopped, not outstanding work.
+ *
+ * Module-level rather than a local arrow: the CRAP baseline keys anonymous
+ * functions positionally, so adding one inside `deriveParentState` would
+ * renumber later arrows and fake drift.
+ *
+ * @param {{ labels?: string[], state?: string }} sibling
+ */
+function liveChildLabels(sibling) {
+  if (sibling?.state === 'closed') return [];
+  return Array.isArray(sibling?.labels) ? sibling.labels : [];
+}
+
+/**
+ * Derive a parent's `agent::*` state from its children: any open blocked →
+ * blocked; else all done-or-closed → done; else any open executing/closing →
+ * executing; else `null` (never downgrade a parent). Closed children vote
+ * only as done — a stale `agent::blocked` on a superseded child must not
+ * pin its Epic open.
+ *
+ * @param {Array<{ labels?: string[], state?: string }>} siblings
+ */
+function deriveParentState(siblings) {
+  if (siblings.length === 0) return null;
+  const labelsOf = (s) => (Array.isArray(s?.labels) ? s.labels : []);
+  if (siblings.some((s) => liveChildLabels(s).includes(AGENT_LABELS.BLOCKED))) {
+    return AGENT_LABELS.BLOCKED;
+  }
+  const allDone = siblings.every(
+    (s) => labelsOf(s).includes(AGENT_LABELS.DONE) || s?.state === 'closed',
+  );
+  if (allDone) return AGENT_LABELS.DONE;
+  const anyActive = siblings.some(
+    (s) =>
+      liveChildLabels(s).includes(AGENT_LABELS.EXECUTING) ||
+      liveChildLabels(s).includes(AGENT_LABELS.CLOSING),
+  );
+  if (anyActive) return AGENT_LABELS.EXECUTING;
+  return null;
+}
+
+/**
+ * "Finished" is not "landed": a cohort closed wholly as superseded derives
+ * `done` but delivered nothing. One landed child means the container
+ * completed; none means `not_planned`.
+ *
+ * @param {Array<{ labels?: string[] }>} children
+ */
+function anyChildLanded(children) {
+  return children.some((child) =>
+    (Array.isArray(child?.labels) ? child.labels : []).includes(
+      AGENT_LABELS.DONE,
+    ),
+  );
+}
 
 /**
  * An Epic's Status from its derived state. A blocked child leaves the Epic
@@ -308,14 +365,15 @@ async function rollUpOneEpic({
 /**
  * Resolve this Story's container in one request via the native parent edge,
  * retried once before degrading. `authoritative`: the lookup answered, so no
- * parent means no native edge.
+ * parent means no native edge. `orphan`: it answered that there is no parent
+ * issue of any kind.
  *
  * @param {{ storyId: number, provider: object }} opts
- * @returns {Promise<{ parent: object|null, authoritative: boolean }>}
+ * @returns {Promise<{ parent: object|null, authoritative: boolean, orphan: boolean }>}
  */
 async function parentEpicFor({ storyId, provider }) {
   if (typeof provider?.getParentIssue !== 'function') {
-    return { parent: null, authoritative: false };
+    return { parent: null, authoritative: false, orphan: false };
   }
   let parent;
   try {
@@ -326,11 +384,12 @@ async function parentEpicFor({ storyId, provider }) {
       `[epic-rollup] Parent lookup for Story #${storyId} degraded ` +
         `(${err?.message ?? err}); falling back to the open-Epic scan.`,
     );
-    return { parent: null, authoritative: false };
+    return { parent: null, authoritative: false, orphan: false };
   }
   return {
     parent: parent && isEpicTicket(parent) ? parent : null,
     authoritative: true,
+    orphan: !parent,
   };
 }
 
@@ -400,13 +459,23 @@ async function matchEpic({ epic, storyId, provider, fromParent }) {
 
 /**
  * Find the container Epics holding a Story (Story bodies carry no parent
- * pointer). Native edge first, scan otherwise.
+ * pointer). Native edge first, scan otherwise — unless `scanOrphans` is false
+ * and GitHub said the Story has no parent.
  *
- * @param {{ storyId: number, provider: object, skipEpicIds: Set<number> }} opts
+ * @param {{ storyId: number, provider: object, skipEpicIds: Set<number>, scanOrphans: boolean }} opts
  * @returns {Promise<Array<{ epic: object, childIds: number[], nativeReadFailed: boolean, bodyOnlyIds: number[] }>>}
  */
-async function findEpicsForStory({ storyId, provider, skipEpicIds }) {
-  const { parent, authoritative } = await parentEpicFor({ storyId, provider });
+async function findEpicsForStory({
+  storyId,
+  provider,
+  skipEpicIds,
+  scanOrphans,
+}) {
+  const { parent, authoritative, orphan } = await parentEpicFor({
+    storyId,
+    provider,
+  });
+  if (orphan && !scanOrphans) return [];
   const epics = parent
     ? [parent]
     : await candidateEpics({ storyId, provider, bodyOnly: authoritative });
@@ -426,7 +495,9 @@ async function findEpicsForStory({ storyId, provider, skipEpicIds }) {
 /**
  * Roll up every container Epic listing this Story. `skipEpicIds` lets a
  * caller walking sibling Stories avoid re-closing a shared Epic without
- * relying on a remote read racing its own writes.
+ * relying on a remote read racing its own writes. `scanOrphans: false` takes
+ * GitHub's "no parent" as the end of it; an Epic naming the Story only in its
+ * checklist is then left for a later rollup.
  *
  * @param {{
  *   storyId: number,
@@ -435,6 +506,7 @@ async function findEpicsForStory({ storyId, provider, skipEpicIds }) {
  *   columnSync?: object,
  *   owner?: string|null,
  *   skipEpicIds?: Iterable<number>,
+ *   scanOrphans?: boolean,
  * }} opts
  * @returns {Promise<{ epics: object[], closed: number[], pending: number[], reason: string|null }>}
  */
@@ -445,6 +517,7 @@ export async function rollUpEpicForStory({
   columnSync,
   owner,
   skipEpicIds,
+  scanOrphans = true,
 }) {
   const empty = { epics: [], closed: [], pending: [], reason: null };
   const id = Number(storyId);
@@ -466,6 +539,7 @@ export async function rollUpEpicForStory({
       storyId: id,
       provider,
       skipEpicIds: new Set(skipEpicIds ?? []),
+      scanOrphans,
     });
     if (matches.length === 0) return { ...empty, reason: 'no-container-epic' };
 

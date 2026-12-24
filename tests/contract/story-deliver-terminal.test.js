@@ -65,7 +65,6 @@ const readSchema = (...segments) =>
 const SCHEMA = readSchema('story-deliver-terminal.schema.json');
 
 const CLEAN_TAIL = {
-  statusResync: true,
   worktreeReap: true,
   refCleanup: true,
   baseFastForward: true,
@@ -295,7 +294,6 @@ describe('story-deliver-terminal — landed', () => {
         'epicRollup',
         'leaseRelease',
         'refCleanup',
-        'statusResync',
         'tempPurge',
         'worktreeReap',
       ],
@@ -348,16 +346,31 @@ describe('story-deliver-terminal — landed', () => {
       pr: { number: 99, state: 'MERGED' },
       tail: {
         ...CLEAN_TAIL,
-        statusResync: false,
-        details: { statusResync: 'status column drifted (attempts=4)' },
+        epicRollup: false,
+        details: { epicRollup: '#90: 422 refused' },
       },
       nextCommand: null,
       elapsedSeconds: 10,
     });
     assert.equal(env.status, 'landed');
     assert.equal(exitCodeForTerminal(env), 0);
-    assert.equal(env.tail.statusResync, false);
-    assert.match(env.tail.details.statusResync, /drifted/);
+    assert.equal(env.tail.epicRollup, false);
+    assert.match(env.tail.details.epicRollup, /422/);
+  });
+
+  it('has no status-resync step: the done flip is the last board write', () => {
+    assert.throws(
+      () =>
+        buildTerminalEnvelope({
+          storyId: 6465,
+          status: 'landed',
+          phase: 'post-land',
+          tail: { ...CLEAN_TAIL, statusResync: true },
+          nextCommand: null,
+          elapsedSeconds: 0,
+        }),
+      /violates story-deliver-terminal\.schema\.json/,
+    );
   });
 
   it('Story #5975 AC-8: carries the review-record outcome with its detail', () => {
@@ -392,7 +405,7 @@ describe('story-deliver-terminal — landed', () => {
           storyId: 1,
           status: 'landed',
           phase: 'post-land',
-          tail: { statusResync: true },
+          tail: { worktreeReap: true },
           nextCommand: null,
           elapsedSeconds: 0,
         }),
@@ -433,7 +446,6 @@ describe('story-deliver-terminal — lockWait (Story #5377)', () => {
       status: 'landed',
       phase: 'post-land',
       tail: {
-        statusResync: true,
         worktreeReap: true,
         refCleanup: true,
         baseFastForward: true,

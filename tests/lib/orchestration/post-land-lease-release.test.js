@@ -31,7 +31,6 @@ import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
  */
 function quietSeams() {
   return {
-    reassertStatusColumnFn: async () => ({ status: 'synced' }),
     gitSpawnFn: () => ({ status: 0 }),
     planFastForwardFn: () => ({
       runnable: false,
@@ -124,7 +123,7 @@ describe('runPostLandTail — lease release (Story #4860)', () => {
     assert.equal(tail.leaseRelease, false);
     assert.match(tail.details.leaseRelease, /assignees PATCH rejected/);
     // The merge already landed: every other step still ran and reported.
-    assert.equal(tail.statusResync, true);
+    assert.equal(tail.epicRollup, true);
     assert.equal(tail.baseFastForward, true);
     assert.equal(tail.tempPurge, true);
   });
@@ -134,7 +133,7 @@ describe('runPostLandTail — lease release (Story #4860)', () => {
     // step failed — that would strand exactly the ticket whose report already
     // looks worst.
     const tail = await runTail({
-      reassertStatusColumnFn: async () => {
+      rollUpEpicForStoryFn: async () => {
         throw new Error('projects v2 flaked');
       },
       releaseStoryLeaseFn: async () => ({
@@ -144,7 +143,7 @@ describe('runPostLandTail — lease release (Story #4860)', () => {
       }),
     });
 
-    assert.equal(tail.statusResync, false);
+    assert.equal(tail.epicRollup, false);
     assert.equal(tail.leaseRelease, true);
   });
 });

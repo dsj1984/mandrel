@@ -96,6 +96,17 @@ describe('parse() — markdown', () => {
     assert.deepEqual(body.depends_on, ['#3229', '#3228']);
   });
 
+  it('still ends the body at an old footer that opens with `blocks #N` (Story #6465)', () => {
+    const plain = parse(CANONICAL_MARKDOWN).body;
+    for (const [footer, dependsOn] of [
+      ['blocks #7', []],
+      ['blocks #7\nblocked by #3', ['#3']],
+    ]) {
+      const { body } = parse(`${CANONICAL_MARKDOWN}\n\n---\n${footer}`);
+      assert.deepEqual(body, { ...plain, depends_on: dependsOn });
+    }
+  });
+
   it('returns empty depends_on when no footer is present', () => {
     const { body } = parse(CANONICAL_MARKDOWN);
     assert.deepEqual(body.depends_on, []);

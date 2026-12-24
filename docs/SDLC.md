@@ -349,7 +349,8 @@ Agents update state on GitHub, always through `update-ticket-state.js`:
   `agent::review-spec` — awaiting planning — and `/mandrel-deliver` refuses
   them before dispatch, naming the `/mandrel-plan <id>` remedy that moves
   them to `agent::ready`. When a `projectNumber` is configured, the Projects v2
-  Status column is synced on each transition and re-asserted after merge.
+  Status column is written once on each transition that changes the column; the
+  `agent::done` flip is the last write.
 - **Acceptance/verify**: the agent works the Story's inline `acceptance[]` /
   `verify[]`; the handoff runs `verify[]` and a fresh reviewer judges
   `acceptance[]`.

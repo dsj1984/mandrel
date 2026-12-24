@@ -150,7 +150,6 @@ describe('single-story-confirm-merge --wait', () => {
         confirmed: true,
         terminal: 'landed',
         tail: {
-          statusResync: true,
           worktreeReap: true,
           refCleanup: true,
           baseFastForward: true,
@@ -187,7 +186,6 @@ describe('single-story-confirm-merge --wait', () => {
         confirmed: true,
         terminal: 'landed',
         tail: {
-          statusResync: true,
           worktreeReap: true,
           refCleanup: true,
           baseFastForward: true,
@@ -360,7 +358,6 @@ describe('single-story-confirm-merge --wait — the shared wait recovery (Story 
       '../.agents/scripts/lib/orchestration/single-story-close/phases/confirm-merge.js'
     );
     const tail = {
-      statusResync: true,
       worktreeReap: true,
       refCleanup: true,
       baseFastForward: true,
@@ -593,7 +590,6 @@ describe('single-story-confirm-merge --wait — the shared wait recovery (Story 
           ...(nowMsFn && { nowMsFn }),
           confirmStoryMergedFn: async () => ({ action: 'done', merged: true }),
           runPostLandTailFn: async () => ({
-            statusResync: true,
             worktreeReap: true,
             refCleanup: true,
             baseFastForward: true,

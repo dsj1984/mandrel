@@ -7,9 +7,7 @@ describe('ITicketingProvider — interface contract', () => {
 
   const readMethods = [
     ['getEpic', [1]],
-    ['getTickets', [1, {}]],
     ['getTicket', [1]],
-    ['getTicketDependencies', [1]],
     ['graphql', ['query {}', {}, {}]],
     ['getBranchProtection', ['main']],
   ];
@@ -59,12 +57,10 @@ describe('ITicketingProvider — interface contract', () => {
     });
   }
 
-  it('has exactly 10 interface methods', () => {
+  it('declares the core interface methods', () => {
     const expectedMethods = [
       'getEpic',
-      'getTickets',
       'getTicket',
-      'getTicketDependencies',
       'getTicketComments',
       'updateTicket',
       'postComment',

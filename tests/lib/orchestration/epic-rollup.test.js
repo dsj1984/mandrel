@@ -321,6 +321,112 @@ describe('rollUpEpicForStory — a closed child carries no agent state (Story #5
   });
 });
 
+/** The Epic's state from its children, seen as its column, owner and closure. */
+describe('rollUpEpicForStory — every child composition', () => {
+  const stateOf = (agent, state = 'open') => ({ agent, state });
+  const NOTHING = { columns: [], owned: false, closed: false };
+  const MOVING = { columns: ['In Progress'], owned: true, closed: false };
+  const FINISHED = { columns: ['Done'], owned: false, closed: true };
+
+  for (const [name, childStates, expected] of [
+    [
+      'any open blocked child counts as in flight, whatever its siblings do',
+      [
+        stateOf('agent::executing'),
+        stateOf('agent::blocked'),
+        stateOf('agent::done', 'closed'),
+      ],
+      MOVING,
+    ],
+    [
+      'every child done or closed is finished',
+      [
+        stateOf('agent::done', 'closed'),
+        stateOf(null, 'closed'),
+        stateOf('agent::done'),
+      ],
+      FINISHED,
+    ],
+    [
+      'one executing child beside a ready one is moving',
+      [stateOf('agent::executing'), stateOf('agent::ready')],
+      MOVING,
+    ],
+    [
+      'closing counts as executing',
+      [stateOf('agent::closing'), stateOf('agent::ready')],
+      MOVING,
+    ],
+    [
+      'a done child beside a ready one says nothing yet',
+      [stateOf('agent::ready'), stateOf('agent::done', 'closed')],
+      NOTHING,
+    ],
+    [
+      "a closed child's stale blocked label is ignored",
+      [stateOf('agent::blocked', 'closed'), stateOf('agent::done', 'closed')],
+      FINISHED,
+    ],
+    [
+      'an open blocked child still counts beside a closed one',
+      [stateOf('agent::blocked', 'closed'), stateOf('agent::blocked')],
+      MOVING,
+    ],
+    [
+      'a closed child wearing executing is not in flight',
+      [stateOf('agent::executing', 'closed'), stateOf('agent::ready')],
+      NOTHING,
+    ],
+    [
+      'a closed child wearing closing is not in flight',
+      [stateOf('agent::closing', 'closed'), stateOf('agent::ready')],
+      NOTHING,
+    ],
+    [
+      'closed children finish the Epic whatever labels they wear',
+      [stateOf('agent::blocked', 'closed'), stateOf(null, 'closed')],
+      FINISHED,
+    ],
+  ]) {
+    it(name, async () => {
+      const ids = childStates.map((_, i) => i + 1);
+      const provider = fakeProvider({
+        epics: [container(90, ids)],
+        children: childStates.map(({ agent, state }, i) =>
+          child(i + 1, agent, state),
+        ),
+      });
+      const columnSync = fakeColumnSync();
+      const result = await rollUpEpicForStory({
+        storyId: 1,
+        provider,
+        config: {},
+        owner: 'dsj1984',
+        columnSync,
+      });
+      assert.deepEqual(
+        {
+          columns: columnSync.calls.map((c) => c.column),
+          owned: result.epics[0].assigned,
+          closed: result.epics[0].closed,
+        },
+        expected,
+      );
+    });
+  }
+
+  it('an Epic whose only child is refused derives nothing', async () => {
+    const provider = fakeProvider({
+      epics: [container(90, [1])],
+      children: [{ ...child(1, null), labels: ['type::epic'] }],
+    });
+    const columnSync = fakeColumnSync();
+    await rollUpEpicForStory({ storyId: 1, provider, config: {}, columnSync });
+    assert.deepEqual(columnSync.calls, []);
+    assert.deepEqual(provider.updates, []);
+  });
+});
+
 describe('rollUpEpicForStory — the container invariants', () => {
   it('never writes an agent:: label on the Epic across a full child lifecycle', async () => {
     for (const label of [
@@ -918,6 +1024,42 @@ describe('rollUpEpicForStory — the parent resolves in one call (Story #5280)',
     });
 
     assert.equal(result.reason, 'no-container-epic');
+  });
+});
+
+describe('rollUpEpicForStory — scanOrphans: false, as init asks (Story #6465)', () => {
+  const roll = (options) => {
+    const provider = fakeProvider({
+      epics: [container(90, [1])],
+      children: [child(1, 'agent::executing')],
+      ...options,
+    });
+    return rollUpEpicForStory({
+      storyId: 1,
+      provider,
+      config: {},
+      columnSync: fakeColumnSync(),
+      scanOrphans: false,
+    }).then((result) => ({ result, provider }));
+  };
+
+  it('lists no Epics once GitHub says the Story has no parent', async () => {
+    const { result, provider } = await roll({ parent: async () => null });
+    assert.equal(result.reason, 'no-container-epic');
+    assert.equal(provider.calls.getParentIssue, 1);
+    assert.equal(provider.calls.listTicketsByLabel, 0);
+  });
+
+  it('still lists them when the lookup fails', async () => {
+    const { result } = await roll({ parentError: new Error('HTTP 502') });
+    assert.equal(result.epics[0].epicId, 90);
+  });
+
+  it('still lists them when the parent is some other issue', async () => {
+    const { result } = await roll({
+      parent: { id: 77, labels: ['type::story'], state: 'open', body: '' },
+    });
+    assert.equal(result.epics[0].epicId, 90);
   });
 });
 

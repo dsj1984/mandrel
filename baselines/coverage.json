@@ -2715,12 +2715,6 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/lib/orchestration/reassert-status-column.js",
-      "lines": 100,
-      "branches": 91.49,
-      "functions": 100
-    },
-    {
       "path": ".agents/scripts/lib/orchestration/remote-verifier.js",
       "lines": 100,
       "branches": 89.29,
@@ -3457,12 +3451,6 @@
       "lines": 100,
       "branches": 100,
       "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/orchestration/ticketing/bulk.js",
-      "lines": 93.93,
-      "branches": 84.71,
-      "functions": 95.24
     },
     {
       "path": ".agents/scripts/lib/orchestration/ticketing/comments.js",

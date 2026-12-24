@@ -294,7 +294,6 @@ function quietTail(trace) {
     baseBranch: 'main',
     cwd: '/nowhere',
     provider: {},
-    reassertStatusColumnFn: ok('statusResync', { status: 'synced' }),
     reapPlanRunLabelsForStoryFn: ok('labelReap', { deleted: [], failed: [] }),
     rollUpEpicForStoryFn: ok('epicRollup', { closed: [], epics: [] }),
     acquireLockWithWaitFn: async () => ({ acquired: false, reason: 'test' }),

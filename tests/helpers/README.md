@@ -66,7 +66,7 @@ makeMockProvider({
    with no labels at all.
 
 3. **Overrides replace, never merge.** Passing any other key on the
-   options object (`getTicket`, `getEpic`, `getTicketDependencies`,
+   options object (`getTicket`, `getEpic`, `getParentIssue`,
    `postComment`, …) replaces the corresponding default field on the
    returned provider. This keeps the helper safe to extend — adding a
    new default cannot accidentally compose with an override.

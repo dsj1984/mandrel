@@ -159,12 +159,6 @@
       "percentage": 7.52
     },
     {
-      "path": ".agents/scripts/lib/orchestration/ticketing/bulk.js",
-      "duplicatedLines": 20,
-      "totalLines": 518,
-      "percentage": 3.86
-    },
-    {
       "path": ".agents/scripts/lib/story-body/body-format-lints.js",
       "duplicatedLines": 9,
       "totalLines": 118,

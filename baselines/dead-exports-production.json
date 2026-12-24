@@ -1032,22 +1032,6 @@
       "symbol": "validateAcFreshness"
     },
     {
-      "file": ".agents/scripts/lib/orchestration/ticketing.js",
-      "symbol": "__resetParentCascadeLocks"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/ticketing.js",
-      "symbol": "__setCascadeRetryDelays"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/ticketing/bulk.js",
-      "symbol": "__resetParentCascadeLocks"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/ticketing/bulk.js",
-      "symbol": "__setCascadeRetryDelays"
-    },
-    {
       "file": ".agents/scripts/lib/orchestration/ticketing/reads.js",
       "symbol": "_peekStructuredCommentCache"
     },
@@ -1058,10 +1042,6 @@
     {
       "file": ".agents/scripts/lib/orchestration/ticketing/reads.js",
       "symbol": "_resetStructuredCommentCache"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/ticketing/reads.js",
-      "symbol": "buildStorylessTicketSnapshot"
     },
     {
       "file": ".agents/scripts/lib/orchestration/ticketing/reads.js",
@@ -1078,14 +1058,6 @@
     {
       "file": ".agents/scripts/lib/orchestration/ticketing/state.js",
       "symbol": "_resetColumnSyncCache"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/ticketing/state.js",
-      "symbol": "toggleTasklistCheckbox"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/ticketing/state.js",
-      "symbol": "transitionStoryDirect"
     },
     {
       "file": ".agents/scripts/lib/qa/console-allowlist.js",
@@ -1444,20 +1416,12 @@
       "symbol": "paginateRest"
     },
     {
-      "file": ".agents/scripts/providers/github/issues.js",
-      "symbol": "SUBTICKET_HYDRATION_CONCURRENCY"
-    },
-    {
       "file": ".agents/scripts/providers/github/labels.js",
       "symbol": "isLabelAlreadyExistsError"
     },
     {
       "file": ".agents/scripts/providers/github/labels.js",
       "symbol": "isLabelNotFoundError"
-    },
-    {
-      "file": ".agents/scripts/providers/github/mappers.js",
-      "symbol": "subIssueNodesToTickets"
     },
     {
       "file": ".agents/scripts/providers/github/merge-methods.js",
