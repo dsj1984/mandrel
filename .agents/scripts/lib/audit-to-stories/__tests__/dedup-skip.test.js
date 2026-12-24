@@ -1,10 +1,9 @@
 /**
  * Colocated dedup tests.
  *
- * The shared `classifyGroupsAgainstGitHub` is driven through the real
- * fingerprint footer the production path stamps into issue bodies (rendered
- * by `renderFingerprintFooter`), with an in-memory provider standing in for
- * the GitHubProvider `searchIssues` port. A known-fingerprint hit must
+ * The dedup is driven through the real fingerprint footer the production path
+ * stamps into issue bodies (rendered by `renderFingerprintFooter`), over an
+ * in-memory corpus. A known-fingerprint hit must
  * classify as `skip-open` (open issue) or `skip-reoccurring` (closed issue).
  *
  * Also asserts the loud `dedupSkippedWarning` text the CLI emits when no
@@ -15,7 +14,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { __testing as auditCli } from '../../../audit-to-stories.js';
-import { classifyGroupsAgainstGitHub } from '../dedupe-against-github.js';
+import { answerFindings, classifyGroups } from '../dedupe-against-github.js';
 import {
   renderFingerprintFooter,
   withFingerprints,
@@ -35,14 +34,19 @@ function footerFor(finding) {
   // story-body stamps into an opened issue.
   return renderFingerprintFooter(withFingerprints([finding]));
 }
-function inMemoryProvider(issues) {
-  return {
-    async findIssuesByFingerprint(sha) {
-      return issues.filter(
-        (i) => typeof i.body === 'string' && i.body.includes(sha),
-      );
-    },
-  };
+/** Answer the groups' findings, then fold: the two halves `buildPlan` runs. */
+async function classify({ groups, ...source }) {
+  const answeredGroups = [];
+  let dedupIndex;
+  for (const group of groups) {
+    const answered = await answerFindings({
+      findings: group.findings,
+      ...source,
+    });
+    dedupIndex = answered.dedupIndex;
+    answeredGroups.push({ ...group, findings: answered.findings });
+  }
+  return { ...classifyGroups(answeredGroups), dedupIndex };
 }
 
 const FINDING = auditFinding('injection', 'sqli in login', 'src/a.js');
@@ -50,13 +54,13 @@ const FINDING = auditFinding('injection', 'sqli in login', 'src/a.js');
 describe('dedup classifies a known-fingerprint match as skip-*', () => {
   it('skip-open when the matching issue is OPEN', async () => {
     const groups = [fakeGroup([FINDING])];
-    const provider = inMemoryProvider([
+    const issues = [
       { number: 4182, state: 'OPEN', body: `body\n${footerFor(FINDING)}\n` },
-    ]);
+    ];
 
-    const { classifications, summary } = await classifyGroupsAgainstGitHub({
+    const { classifications, summary } = await classify({
       groups,
-      provider,
+      issues,
     });
 
     assert.equal(classifications[0].action, 'skip-open');
@@ -66,13 +70,13 @@ describe('dedup classifies a known-fingerprint match as skip-*', () => {
 
   it('skip-reoccurring when the only match is a CLOSED issue (one of the prior closed audit::* findings)', async () => {
     const groups = [fakeGroup([FINDING])];
-    const provider = inMemoryProvider([
+    const issues = [
       { number: 4076, state: 'CLOSED', body: footerFor(FINDING) },
-    ]);
+    ];
 
-    const { classifications, summary } = await classifyGroupsAgainstGitHub({
+    const { classifications, summary } = await classify({
       groups,
-      provider,
+      issues,
     });
 
     assert.equal(classifications[0].action, 'skip-reoccurring');
@@ -81,11 +85,11 @@ describe('dedup classifies a known-fingerprint match as skip-*', () => {
 
   it('create when no issue carries the fingerprint footer', async () => {
     const groups = [fakeGroup([FINDING])];
-    const provider = inMemoryProvider([]);
+    const issues = [];
 
-    const { classifications, summary } = await classifyGroupsAgainstGitHub({
+    const { classifications, summary } = await classify({
       groups,
-      provider,
+      issues,
     });
 
     assert.equal(classifications[0].action, 'create');
@@ -97,7 +101,7 @@ describe('dedupSkippedWarning (loud, operator-visible)', () => {
   it('names the missing provider port and warns duplicates will be opened', () => {
     const msg = dedupSkippedWarning('no-provider-port');
     assert.match(msg, /dedup skipped \(no provider port\)/i);
-    assert.match(msg, /searchIssues/);
+    assert.match(msg, /no label listing/);
     assert.match(msg, /duplicate/i);
   });
 

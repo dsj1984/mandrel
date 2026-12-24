@@ -10,7 +10,7 @@ import {
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 
 /**
- * The provider and the classifier are injected through `buildPlan`'s
+ * The provider and the dedup step are injected through `buildPlan`'s
  * optional final `deps` parameter (`docs/patterns.md` seam rules 1
  * and 5) — plain functions, no module mocking — so no GitHub lookup happens.
  * The report glob and the report reads run against a real temp directory, so
@@ -24,8 +24,7 @@ const {
   buildAndGateStories,
   runAuto,
   meetsSeverity,
-  wireEdges,
-  parseIssueMap,
+  narrowPlan,
 } = __testing;
 
 const FIXTURES = path.join(import.meta.dirname, 'fixtures');
@@ -181,7 +180,7 @@ describe('buildPlan', () => {
     assert.match(warns[0], /may open\s+duplicates/);
   });
 
-  it('warns loudly when the provider exposes no search port', async () => {
+  it('warns loudly when the provider exposes no label listing', async () => {
     const warns = [];
     const plan = await buildPlan(
       { glob: reportGlob, useProvider: true },
@@ -195,20 +194,22 @@ describe('buildPlan', () => {
     assert.match(warns[0], /WILL open duplicates/);
   });
 
-  it('adopts the classifier verdict when a provider resolves', async () => {
+  it('adopts the dedup answers when a provider resolves', async () => {
     const plan = await buildPlan(
       { glob: reportGlob, useProvider: true },
       {
         ...silent,
-        loadProviderImpl: async () => ({ searchCandidates: async () => [] }),
-        classifyGroupsImpl: async ({ groups }) => ({
-          classifications: groups.map((g) => ({
-            group: g,
-            action: 'skip-open',
-            matchedIssues: [{ number: 42, state: 'open' }],
-            matchedFingerprints: [],
+        loadProviderImpl: async () => ({ listAuditIssues: async () => [] }),
+        answerFindingsImpl: async ({ findings }) => ({
+          findings: findings.map((f) => ({
+            ...f,
+            dedup: {
+              decision: 'update-existing',
+              matchedIssue: { number: 42, state: 'open' },
+              byLens: false,
+              priorIssues: [],
+            },
           })),
-          summary: { create: 0, skipOpen: groups.length, skipReoccurring: 0 },
         }),
       },
     );
@@ -217,29 +218,25 @@ describe('buildPlan', () => {
     assert.ok(plan.classifications.every((c) => c.action === 'skip-open'));
   });
 
-  it('names every group whose dedup lookup degraded', async () => {
+  it('treats a provider without a label listing as no provider', async () => {
     const warns = [];
-    await buildPlan(
+    const plan = await buildPlan(
       { glob: reportGlob, useProvider: true },
       {
-        loadProviderImpl: async () => ({}),
-        classifyGroupsImpl: async ({ groups }) => ({
-          classifications: groups.map((g) => ({ group: g, action: 'create' })),
-          summary: {
-            create: groups.length,
-            skipOpen: 0,
-            skipReoccurring: 0,
-            dedupDegraded: {
-              count: 1,
-              groups: [{ group: 'auth', reason: 'HTTP 422' }],
-            },
-          },
-        }),
+        loadProviderImpl: async () => ({ searchIssues: async () => [] }),
         logger: { warn: (m) => warns.push(m) },
       },
     );
-    assert.match(warns[0], /dedup degraded for 1 group\(s\)/);
-    assert.match(warns[0], /- auth: HTTP 422/);
+    assert.equal(plan.summary.dedupApplied, false);
+    assert.match(warns[0], /^dedup skipped \(no provider port\)/);
+  });
+
+  it('carries no edges field, in a full plan or an empty one', async () => {
+    for (const glob of [reportGlob, emptyGlob]) {
+      const plan = await buildPlan({ glob, useProvider: false }, silent);
+      assert.equal('edges' in plan, false);
+      assert.doesNotMatch(JSON.stringify(plan), /"(edges|dependsOn)":/);
+    }
   });
 
   it('writes no cross-run record: the summary carries no ledger, no action is suppressed', async () => {
@@ -262,7 +259,6 @@ describe('buildAndGateStories', () => {
     );
     const stories = buildAndGateStories(
       plan.classifications.map((c) => c.group),
-      plan.edges ?? [],
     );
     assert.equal(stories.length, plan.classifications.length);
     for (const story of stories) {
@@ -273,7 +269,7 @@ describe('buildAndGateStories', () => {
   });
 
   it('accepts an empty batch', () => {
-    assert.deepEqual(buildAndGateStories([], []), []);
+    assert.deepEqual(buildAndGateStories([]), []);
   });
 });
 
@@ -321,7 +317,6 @@ describe('a non-canonical report (Story #6081)', () => {
     );
     const stories = buildAndGateStories(
       first.classifications.map((c) => c.group),
-      first.edges ?? [],
     );
     assert.ok(stories.length > 0);
     for (const story of stories) {
@@ -408,7 +403,7 @@ describe('runAuto', () => {
     assert.deepEqual(
       summary.createGroupKeys,
       stories.map((s) => s.groupKey),
-      'the create keys feed the --wire-edges --ids map',
+      'the create keys name the Stories to file',
     );
     assert.equal(
       fs.existsSync('baselines/audit-ledger.json'),
@@ -452,7 +447,6 @@ describe('runAuditToStories (sub-command dispatch)', () => {
             groups: ['g'],
             findings: ['f'],
             sourceReports: ['r'],
-            edges: [],
           };
         },
         runAutoImpl: async (params) => {
@@ -465,32 +459,26 @@ describe('runAuditToStories (sub-command dispatch)', () => {
             groups: ['g'],
             findings: ['f'],
             sourceReports: ['r'],
-            edges: [{ fromGroupKey: 'a', toGroupKey: 'b' }],
             classifications: [
               { action: 'create', group: 'g1' },
               { action: 'skip-open', group: 'g2' },
             ],
           };
         },
-        buildAndGateStoriesImpl: (eligible, edges) => {
-          seen.gate = { eligible, edges };
+        buildAndGateStoriesImpl: (...args) => {
+          seen.gate = args;
           return [
             {
               title: 'T',
               labels: ['a', 'b'],
               body: 'BODY',
               groupKey: 'g1',
-              dependsOn: ['g0'],
             },
           ];
         },
         buildPlanSeedMarkdownImpl: (args) => {
           seen.seed = args;
           return '# seed\n';
-        },
-        wireEdgesImpl: async (params) => {
-          seen.wireEdges = params;
-          return { storiesWired: 1, bodiesUpdated: 1, edgesDeclared: 1 };
         },
         persistImpl: (text, outPath) => persisted.push({ text, outPath }),
         stdout: { write: (s) => written.push(s) },
@@ -501,35 +489,8 @@ describe('runAuditToStories (sub-command dispatch)', () => {
   it('throws the usage error when no sub-command is given', async () => {
     await assert.rejects(
       () => runAuditToStories([], harness().deps),
-      /Usage: node audit-to-stories\.js \(--scan \| --emit-plan-seed \| --emit-stories \| --wire-edges\)/,
+      /Usage: node audit-to-stories\.js \(--scan \| --auto \| --emit-plan-seed \| --emit-stories\)/,
     );
-  });
-
-  it('--wire-edges threads the plan and the parsed issue map (Story #5044)', async () => {
-    const h = harness();
-    await runAuditToStories(
-      [
-        '--wire-edges',
-        '--plan',
-        'plan.json',
-        '--ids',
-        '{"a": 101, "b": 102}',
-        '--out',
-        'wired.json',
-      ],
-      h.deps,
-    );
-    assert.equal(h.seen.loadPlan, 'plan.json');
-    assert.deepEqual(h.seen.wireEdges.issueByGroupKey, { a: 101, b: 102 });
-    assert.equal(h.seen.wireEdges.plan.edges.length, 1);
-    assert.deepEqual(h.persisted.at(-1), {
-      text: JSON.stringify(
-        { storiesWired: 1, bodiesUpdated: 1, edgesDeclared: 1 },
-        null,
-        2,
-      ),
-      outPath: 'wired.json',
-    });
   });
 
   it('--auto persists the summary and adds a trailing newline on stdout', async () => {
@@ -550,7 +511,12 @@ describe('runAuditToStories (sub-command dispatch)', () => {
     assert.deepEqual(h.written, ['\n']);
   });
 
-  for (const removed of [['--ledger', 'l.json'], ['--ledger-commit']]) {
+  for (const removed of [
+    ['--ledger', 'l.json'],
+    ['--ledger-commit'],
+    ['--wire-edges'],
+    ['--ids', '{"a": 1}'],
+  ]) {
     it(`rejects the retired ${removed[0]} flag as unknown (Story #5502)`, async () => {
       const h = harness();
       await assert.rejects(
@@ -610,16 +576,10 @@ describe('runAuditToStories (sub-command dispatch)', () => {
   it('--emit-stories gates only the create-eligible groups and renders prose by default', async () => {
     const h = harness();
     await runAuditToStories(['--emit-stories', '--plan', 'plan.json'], h.deps);
-    assert.deepEqual(h.seen.gate.eligible, ['g1']);
-    assert.deepEqual(h.seen.gate.edges, [
-      { fromGroupKey: 'a', toGroupKey: 'b' },
-    ]);
-    // The group edges no longer ride the body at emit time — the blockers have
-    // no issue numbers yet — so the transcript surfaces them here, which is
-    // what a human driving the create pass replays through --wire-edges.
+    assert.deepEqual(h.seen.gate, [['g1']]);
     assert.match(
       h.persisted[0].text,
-      /--- story 1 ---\nTitle: T\nLabels: a, b\nGroup key: g1\nDepends on group\(s\): g0\n\nBODY/,
+      /--- story 1 ---\nTitle: T\nLabels: a, b\nGroup key: g1\n\nBODY/,
     );
   });
 
@@ -635,7 +595,6 @@ describe('runAuditToStories (sub-command dispatch)', () => {
         labels: ['a', 'b'],
         body: 'BODY',
         groupKey: 'g1',
-        dependsOn: ['g0'],
       },
     ]);
   });
@@ -676,96 +635,236 @@ describe('runAuditToStories (sub-command dispatch)', () => {
   });
 });
 
-describe('parseIssueMap', () => {
-  it('accepts inline JSON', () => {
-    assert.deepEqual(parseIssueMap('{"a": 101, "b": 102}'), { a: 101, b: 102 });
-  });
+/**
+ * Two reports whose findings regroup when the Low ones are dropped, against a
+ * corpus that answers one of them each way.
+ */
+describe('narrowing a saved plan (--scan --plan --severity)', () => {
+  let dir;
+  let narrowGlob;
 
-  it('accepts a path to a JSON file', () => {
-    const dir = makeTempDir('audit-wire-ids');
-    const file = path.join(dir, 'ids.json');
-    fs.writeFileSync(file, JSON.stringify({ a: 7 }));
-    assert.deepEqual(parseIssueMap(file), { a: 7 });
+  const block = (title, severity, file, dimension, state) => [
+    `### ${title}`,
+    '',
+    `- **Severity**: ${severity}`,
+    `- **Dimension**: ${dimension}`,
+    ...(file ? [`- **Location**: ${file}:1`] : []),
+    `- **Current State**: ${state}`,
+    '- **Recommendation**: Fix it.',
+    '',
+  ];
+  const report = (tally, ...blocks) =>
+    [
+      '## Executive Summary',
+      '',
+      `Severity tally: ${tally}`,
+      '',
+      '## Detailed Findings',
+      '',
+      ...blocks.flat(),
+    ].join('\n');
+
+  before(() => {
+    dir = makeTempDir('audit-narrow-');
+    const shared = 'duplicated parser branches handle quoting differently';
+    fs.writeFileSync(
+      path.join(dir, 'audit-clean-code-results.md'),
+      report(
+        'Critical 0 / High 3 / Medium 1 / Low 2',
+        block('Copied parser', 'High', 'src/lib/a.js', 'DRY', shared),
+        block('Second copy', 'Low', 'src/lib/b.js', 'DRY', shared),
+        block('Dead helper', 'High', 'src/dead.js', 'Dead code', 'Unused.'),
+        block('Vague name', 'Low', 'src/dead.js', 'Naming', 'Unclear.'),
+        block('Cross filed', 'High', 'src/cross.js', 'Smell', 'Odd.'),
+        block('No vocabulary', 'Medium', null, 'Naming', 'Mixed words.'),
+      ),
+    );
+    fs.writeFileSync(
+      path.join(dir, 'audit-security-results.md'),
+      report(
+        'Critical 0 / High 0 / Medium 0 / Low 1',
+        block('Loose check', 'Low', 'src/auth.js', 'authz', 'Loose.'),
+      ),
+    );
+    narrowGlob = path.join(dir, 'audit-*-results.md');
+  });
+  after(() => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
-  it('refuses to run without ids rather than silently wiring nothing', () => {
-    // A missing map would resolve every edge to undefined and report a clean
-    // "0 edges declared" — a green run that wired nothing at all.
-    assert.throws(
-      () => parseIssueMap(undefined),
-      /--wire-edges requires --ids/,
-    );
-  });
-
-  it('rejects a value that is not a positive issue number', () => {
-    assert.throws(
-      () => parseIssueMap('{"a": "nope"}'),
-      /not a positive issue number/,
-    );
-    assert.throws(
-      () => parseIssueMap('{"a": 0}'),
-      /not a positive issue number/,
-    );
-  });
-});
-
-describe('wireEdges', () => {
-  const plan = {
-    edges: [{ fromGroupKey: 'b', toGroupKey: 'a' }],
-    classifications: [
-      { action: 'create', group: { groupKey: 'a' } },
-      { action: 'create', group: { groupKey: 'b' } },
-      { action: 'skip-open', group: { groupKey: 'c' } },
+  const keys = (...list) => `<!-- audit-semantic-keys: ${list.join(',')} -->`;
+  // Keyed by label. `Vague name` alone is tracked in src/dead.js, so that
+  // group is skipped until the Low finding goes. The security-labelled one
+  // matches a clean-code finding.
+  const ISSUES = {
+    'audit::clean-code': [
+      { number: 81, state: 'open', body: keys('naming␟src/dead.js') },
+      {
+        number: 82,
+        state: 'closed',
+        state_reason: 'completed',
+        body: keys('dry␟src/lib/a.js'),
+      },
+    ],
+    'audit::security': [
+      { number: 83, state: 'open', body: keys('smell␟src/cross.js') },
     ],
   };
 
-  it('passes only the create-eligible groups and an updateBody bound to updateTicket', async () => {
-    const patched = [];
-    let seen;
-    const summary = await wireEdges(
-      { plan, issueByGroupKey: { a: 101, b: 102 } },
+  async function scan(severity) {
+    const listed = [];
+    const plan = await buildPlan(
+      { glob: narrowGlob, severity, useProvider: true },
       {
-        loadProviderImpl: async () => ({
-          updateTicket: (issueNumber, mutations) => {
-            patched.push({ issueNumber, body: mutations.body });
-            return Promise.resolve();
-          },
-        }),
-        wireImpl: async (args) => {
-          seen = args;
-          await args.updateBody(102, 'NEW BODY');
-          return { storiesWired: 1 };
-        },
+        ...silent,
+        loadProviderImpl: () =>
+          __testing.loadProviderOrNull({
+            resolveConfigImpl: () => ({ github: { owner: 'o', repo: 'r' } }),
+            createProviderImpl: () => ({
+              listIssuesByLabel: async ({ labels }) => {
+                listed.push(labels);
+                return ISSUES[labels];
+              },
+            }),
+          }),
       },
     );
+    return { plan: JSON.parse(JSON.stringify(plan)), listed };
+  }
+  const comparable = ({ generatedAt, ...plan }) => plan;
 
-    assert.deepEqual(
-      seen.groups.map((g) => g.groupKey),
-      ['a', 'b'],
-      'a skip-open group has no issue of this run to wire',
+  for (const severity of ['info', 'low', 'medium', 'high', 'critical']) {
+    it(`gives at ${severity} what a fresh scan gives`, async () => {
+      const all = await scan('all');
+      const fresh = await scan(severity);
+      const narrowed = JSON.parse(
+        JSON.stringify(narrowPlan(all.plan, severity)),
+      );
+      const { dedupIndex: a, ...narrowedSummary } = narrowed.summary;
+      const { dedupIndex: b, ...freshSummary } = fresh.plan.summary;
+      assert.deepEqual(narrowedSummary, freshSummary);
+      assert.deepEqual(
+        { ...comparable(narrowed), summary: null },
+        { ...comparable(fresh.plan), summary: null },
+      );
+      if (severity !== 'critical') assert.deepEqual(a, b);
+    });
+  }
+
+  it('skips a lens match alone, never the new findings grouped with it', async () => {
+    const mixed = path.join(dir, 'mixed');
+    fs.mkdirSync(mixed, { recursive: true });
+    const words = 'duplicated parser branches handle quoting differently';
+    const write = (lens, tally, ...blocks) =>
+      fs.writeFileSync(
+        path.join(mixed, `audit-${lens}-results.md`),
+        report(tally, ...blocks),
+      );
+    write(
+      'clean-code',
+      'Critical 0 / High 2 / Medium 0 / Low 0',
+      block('Copied parser', 'High', 'src/p.js', 'DRY (reworded)', words),
+      // No file, and enough shared words to join the group above.
+      block('Parser vocabulary', 'High', null, 'Naming', words),
     );
-    assert.deepEqual(seen.edges, plan.edges);
-    assert.deepEqual(seen.issueByGroupKey, { a: 101, b: 102 });
-    assert.deepEqual(patched, [{ issueNumber: 102, body: 'NEW BODY' }]);
-    assert.deepEqual(
-      summary,
-      { storiesWired: 1 },
-      'the wiring summary alone — no ledger record (Story #5502)',
+    write(
+      'quality',
+      'Critical 0 / High 1 / Medium 0 / Low 0',
+      block('Untested parser', 'High', 'src/p.js', 'Gaps', 'No test.'),
     );
+    const corpus = [
+      {
+        number: 91,
+        state: 'open',
+        body: keys('dry␟src/p.js', 'lens␟clean-code␟src/p.js'),
+      },
+      {
+        number: 92,
+        state: 'closed',
+        state_reason: 'not_planned',
+        body: keys('coverage␟src/p.js', 'lens␟quality␟src/p.js'),
+      },
+    ];
+    const plan = await buildPlan(
+      {
+        glob: path.join(mixed, 'audit-*-results.md'),
+        useProvider: false,
+        issuesFile: 'issues.json',
+      },
+      { ...silent, loadIssuesFileImpl: () => corpus },
+    );
+    const titles = (action) =>
+      plan.classifications
+        .filter((c) => c.action === action)
+        .flatMap((c) => c.group.findings.map((f) => f.title))
+        .sort();
+    assert.deepEqual(titles('create'), [
+      'Parser vocabulary',
+      'Untested parser',
+    ]);
+    assert.deepEqual(titles('skip-open'), ['Copied parser']);
+    assert.deepEqual(
+      plan.classifications.flatMap((c) => c.lensMatches),
+      [{ finding: 'Copied parser', issue: 91 }],
+    );
+    const groupKeys = plan.groups.map((g) => g.groupKey);
+    assert.equal(new Set(groupKeys).size, groupKeys.length);
   });
 
-  it('fails loudly when the provider cannot rewrite a body', async () => {
-    // Without updateTicket the footers never land, and the native mirroring
-    // alone would leave /mandrel-deliver's body-parsing resolver blind to the order.
-    await assert.rejects(
-      () =>
-        wireEdges(
-          { plan, issueByGroupKey: { a: 101 } },
-          { loadProviderImpl: async () => ({}) },
-        ),
-      /--wire-edges needs a provider exposing updateTicket/,
+  it('re-derives a group whose tracked finding was dropped', async () => {
+    const { plan, listed } = await scan('all');
+    assert.deepEqual(listed, ['audit::clean-code', 'audit::security']);
+    const actionOf = (p, file) =>
+      p.classifications.find((c) => c.group.files.includes(file)).action;
+    assert.equal(actionOf(plan, 'src/dead.js'), 'skip-open');
+    const high = narrowPlan(plan, 'high');
+    assert.equal(actionOf(high, 'src/dead.js'), 'create');
+    assert.equal(actionOf(high, 'src/cross.js'), 'skip-open');
+    assert.equal(high.summary.createWithPriorIssues, 1);
+    assert.equal(high.summary.filtered, 3);
+    assert.equal(high.summary.totalFindings, 7);
+  });
+
+  it('keeps the saved floor and counts when no severity is given', async () => {
+    const { plan } = await scan('medium');
+    assert.deepEqual(narrowPlan(plan), plan);
+    const { severityThreshold, ...unlabelled } = plan;
+    assert.equal(narrowPlan(unlabelled).severityThreshold, 'all');
+  });
+
+  it('refuses a level below the one the plan was scanned at', async () => {
+    const { plan } = await scan('high');
+    for (const lower of ['medium', 'all']) {
+      assert.throws(
+        () => narrowPlan(plan, lower),
+        new RegExp(`--severity ${lower} is below the "high" floor`),
+      );
+    }
+  });
+
+  it('refuses a plan written before findings carried their answer', () => {
+    assert.throws(
+      () => narrowPlan({ findings: [{ severity: 'high' }] }, 'high'),
+      /holds no dedup answer.*Scan again/s,
     );
+    assert.deepEqual(narrowPlan({}, 'high').groups, []);
+  });
+
+  it('through the command, reads neither a report nor GitHub', async () => {
+    const { plan } = await scan('all');
+    const written = [];
+    await runAuditToStories(
+      ['--scan', '--plan', 'plan.json', '--severity', 'high', '--out', 'o'],
+      {
+        loadPlanImpl: () => plan,
+        buildPlanImpl: () => {
+          throw new Error('a narrowed plan must not scan');
+        },
+        persistImpl: (text) => written.push(JSON.parse(text)),
+      },
+    );
+    assert.equal(written[0].severityThreshold, 'high');
+    assert.equal(written[0].summary.filtered, 3);
   });
 });
 
