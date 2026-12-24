@@ -34,6 +34,7 @@ import {
   toStoryRecord,
   withTicketCache,
 } from './lib/orchestration/resolve-stories.js';
+import { stageTitle } from './lib/orchestration/run-session-title.js';
 import {
   FETCH_CONCURRENCY,
   primeFromListing,
@@ -46,7 +47,6 @@ import {
 import { createProvider } from './lib/provider-factory.js';
 import { concurrentMap } from './lib/util/concurrent-map.js';
 import { paginateRest } from './providers/github/request-helpers.js';
-import { openingTitle } from './session-title.js';
 
 export {
   buildStoriesEnvelope,
@@ -227,7 +227,10 @@ export async function runResolveStories(
     warn: () => {},
   });
   envelope.unmetBlockers = listUnmetBlockers(envelope, foreign.unreadable);
-  envelope.sessionTitle = await openingTitle(ids, config, provider.ticketTitle);
+  envelope.sessionTitle = stageTitle(config, 'deliver', {
+    ids,
+    ticketTitle: await provider.ticketTitle(ids[0]),
+  });
 
   stdout.write(`${JSON.stringify(envelope, null, pretty ? 2 : 0)}\n`);
   return judgeLoneStory(envelope, { ...args, ids }, stderr);

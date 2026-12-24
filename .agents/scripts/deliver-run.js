@@ -58,7 +58,7 @@ const USAGE = {
     '--merge-watch-mode async is added to every close command when the run holds\nmore than one Story, and omitted for a run of one. Close sees a single Story\nand cannot make that call for itself.',
     'Every close command carries --worker-model: every Story a beat hands out\nis worker-dispatched.',
     'confirm[] lists every Story in the run that is closed but not yet\nagent::done (a superseded not_planned/duplicate close excluded), each with\nthe single-story-confirm-merge.js command that finishes its flip and land\ntail. Run each verbatim on every beat. It is advisory:\nit never gates done.',
-    "sessionTitle is the session-title.js command for a stage transition:\n--event delivered with the run's ids when done, --event blocked with the\nblocked ids when any Story is blocked, --event landing when a one-Story run\nhands back its close, --event deliver on the first beat after a block\nclears, else null; always null with delivery.routing.sessionTitles false.\nRun a non-null one and apply its title\n(runbooks/session-titles.md).",
+    "sessionTitle is the title of a stage change, { title, apply: true }:\ndelivered over the run's ids when done, blocked over the blocked ids when any\nStory is blocked, landing when a one-Story run hands back its close, and\ndelivering on the first beat after a block clears; else null, and always null\nwith delivery.routing.sessionTitles false. Apply a non-null one\n(runbooks/session-titles.md).",
     'Exit codes:\n  0  beat emitted\n  1  input error\n  2  dependency cycle (cycleError)\n  3  wedged\n  4  blocked and nothing else can move — the HITL pause; stop the loop, do not poll\n     (a blocked Story beside movable work exits 0 with blocked[] populated)',
   ],
 };
@@ -403,6 +403,7 @@ export async function runDeliverRunBeat(
   const bodyById = new Map(
     records.map((record) => [record.id, record.body ?? '']),
   );
+  const titleById = new Map(records.map((record) => [record.id, record.title]));
   const ready = readyIds.map((storyId) =>
     buildDispatchEntry(
       {
@@ -468,7 +469,7 @@ export async function runDeliverRunBeat(
       }),
       withheld: collectWithheld(tick),
       sessionTitle: nextRunTitle(
-        { config: resolved, runTempDir, tick, ids, handoffIds },
+        { config: resolved, runTempDir, tick, ids, handoffIds, titleById },
         entryDeps,
       ),
     },
