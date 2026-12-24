@@ -33,7 +33,7 @@ the floor-vs-ratchet policy are tooling commitments rather than ADRs and live in
 
 <!-- ADR-INDEX:START -->
 
-**In force (75).** Each governs the surface named beside it; a
+**In force (76).** Each governs the surface named beside it; a
 `Rejected` row governs no surface and names its reopening trip-wire in the body.
 A `Status` of `Accepted in part` means some clause of the entry has been
 superseded — open it before citing it.
@@ -41,6 +41,7 @@ superseded — open it before citing it.
 | Decision | Governs | Surface | Status |
 | --- | --- | --- | --- |
 | [`20261224-coordination-channel-removed`](decisions/20261224-coordination-channel-removed.md) | Parallel Stories are kept apart by the dispatch guards, not by a channel of event comments | `.agents/scripts/lib/wave-runner/footprint.js` | Accepted |
+| [`20261224-duplication-scored-from-git`](decisions/20261224-duplication-scored-from-git.md) | The duplication gate scans the branch and its merge base, and commits no rows | `.agents/scripts/lib/baselines/duplication-two-sided.js` | Accepted |
 | [`20261224-maintainability-gate-retired`](decisions/20261224-maintainability-gate-retired.md) | The maintainability index gates nothing; cyclomatic, CRAP, duplication and coverage each measure one clear thing | `lib/migrations/steps/retire-maintainability-gate.js` | Accepted |
 | [`20261221-6410`](decisions/20261221-6410.md) | The handoff runs the Story's checks and a fresh reviewer judges its acceptance criteria | `.agents/scripts/lib/orchestration/review-providers/acceptance-check.js` | Accepted |
 | [`20261217-6394`](decisions/20261217-6394.md) | This repository's Claude Code settings deny GitHub's publishing tools, keep `--force-with-lease`, and start in auto mode | `.claude/settings.json` | Accepted |

@@ -69,12 +69,23 @@ function resolveBaseRef({ envRef, baseBranch = 'main', cwd }) {
   const names = envRef ? [envRef] : [remoteBaseRef(baseBranch), baseBranch];
   const name = names.find((ref) => commitExists(ref, opts));
   if (!name) return unresolvedName(names, opts);
-  if (envRef) return envRef;
-  const mergeBase = gitLine(['merge-base', 'HEAD', name], opts);
+  return envRef ?? resolveMergeBase(name, opts);
+}
+
+/**
+ * The merge base of `HEAD` and `ref`.
+ *
+ * @param {string} ref
+ * @param {{ cwd?: string }} opts
+ * @returns {string}
+ * @throws {Error} `EXIT_CONFIG` when this checkout has none.
+ */
+export function resolveMergeBase(ref, opts) {
+  const mergeBase = gitLine(['merge-base', 'HEAD', ref], opts);
   if (mergeBase) return mergeBase;
   throw unresolvedBaseError(
-    `HEAD and ${name} have no merge base in this checkout`,
-    name,
+    `HEAD and ${ref} have no merge base in this checkout`,
+    ref,
     opts,
   );
 }

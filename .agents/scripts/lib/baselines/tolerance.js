@@ -12,7 +12,7 @@ const FLOAT_SLACK = 1e-9;
  * @param {{ kind?: string, value?: number } | null | undefined} tolerance
  * @param {number} base
  */
-export function toleranceMargin(tolerance, base) {
+function toleranceMargin(tolerance, base) {
   const value = Number(tolerance?.value);
   if (!Number.isFinite(value) || value <= 0) return 0;
   return tolerance.kind === 'percent' ? (Math.abs(base) * value) / 100 : value;

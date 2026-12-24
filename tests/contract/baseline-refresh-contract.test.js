@@ -142,10 +142,10 @@ function squashOnto(repo, branch, body) {
   git(repo, 'commit', '-q', '-m', 'feat: ship it (#1)', '-m', body);
 }
 
-async function gateExit(repo) {
+async function gateExit(repo, kind = 'coverage') {
   __resetForTests();
   const res = await runCheckBaselines({
-    argv: ['--no-friction', '--gate', 'coverage'],
+    argv: ['--no-friction', '--gate', kind],
     cwd: repo,
     env: {},
   });
@@ -175,4 +175,66 @@ test('a refresh acknowledged on the branch survives a squash whose body close bu
     body.replace(/^Baseline-refresh: .*$/m, ''),
   );
   assert.equal(await gateExit(repo), 4, 'the squash without the line fails');
+});
+
+/** main holds one file; story-1 copies it, naming duplication in the body. */
+function copyFixture() {
+  const repo = makeTempDir('duplication-refresh-squash-');
+  const source = Array.from(
+    { length: 12 },
+    (_, i) => `export const f${i} = (a, b) => (a > ${i} ? a * b : b - ${i});\n`,
+  ).join('');
+  writeFileSync(
+    path.join(repo, '.agentrc.json'),
+    JSON.stringify({
+      project: {
+        baseBranch: 'main',
+        paths: { agentRoot: '.agents', docsRoot: 'docs', tempRoot: 'temp' },
+      },
+      delivery: {
+        quality: {
+          gates: { duplication: { floors: { '*': { percentage: 100 } } } },
+        },
+      },
+    }),
+  );
+  mkdirSync(path.join(repo, 'src'));
+  writeFileSync(path.join(repo, 'src', 'a.js'), source);
+  git(repo, 'init', '-q', '-b', 'main');
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', 'chore: root');
+  git(repo, 'checkout', '-q', '-b', 'story-1');
+  writeFileSync(path.join(repo, 'src', 'b.js'), source);
+  git(repo, 'add', '-A');
+  git(
+    repo,
+    'commit',
+    '-q',
+    '-m',
+    'feat: copy it',
+    '-m',
+    'Baseline-refresh: duplication',
+  );
+  return repo;
+}
+
+test('a rise accepted by a commit body line survives a squash whose body close built', async () => {
+  const repo = copyFixture();
+  assert.equal(await gateExit(repo, 'duplication'), 0);
+
+  const { body } = buildPullRequestFields({
+    storyTitle: 'feat: ship it',
+    storyId: 1,
+    storyBranch: 'story-1',
+    baseBranch: 'main',
+    cwd: repo,
+  });
+  assert.match(body, /^Baseline-refresh: duplication$/m);
+
+  squashOnto(repo, 'queue-with-line', body);
+  assert.equal(await gateExit(repo, 'duplication'), 0);
+
+  git(repo, 'checkout', '-q', 'story-1');
+  squashOnto(repo, 'queue-without-line', 'Closes #1');
+  assert.equal(await gateExit(repo, 'duplication'), 4);
 });

@@ -69,13 +69,14 @@ function stdoutOf(result) {
 }
 
 /**
- * @param {{ cwd?: string }} opts
+ * @param {{ cwd?: string, env?: Record<string, string>, input?: string }} opts
  */
-function runGit(args, opts) {
+function runGit(args, { cwd = process.cwd(), env, input }) {
   return spawnChild('git', args, {
     run: _spawnRunner,
-    cwd: opts.cwd ?? process.cwd(),
-    env: cleanGitEnv(),
+    cwd,
+    env: { ...cleanGitEnv(), ...env },
+    ...(input === undefined ? {} : { input }),
   });
 }
 
@@ -83,6 +84,63 @@ function runGit(args, opts) {
 export function gitLine(args, opts) {
   const result = runGit(args, opts);
   return result?.status === 0 ? stdoutOf(result).trim() : null;
+}
+
+/** The stdout of a git command that must succeed; throws when it does not. */
+function gitOrThrow(args, opts) {
+  const result = runGit(args, opts);
+  if (result?.status === 0) return stdoutOf(result);
+  throw new Error(
+    formatChildFailure({
+      label: `git ${args[0]}`,
+      status: result?.status,
+      stderr: result?.stderr || result?.error?.message,
+    }),
+  );
+}
+
+/**
+ * The regular files of the tree at `ref`, below `cwd` and named from it.
+ * Symlinks and submodules are left out.
+ *
+ * @param {string} ref
+ * @param {{ cwd: string }} opts
+ * @returns {Array<{ mode: string, sha: string, path: string }>}
+ * @throws when git cannot read the tree
+ */
+export function listTreeFiles(ref, opts) {
+  return gitOrThrow(['ls-tree', '-r', '-z', ref], opts)
+    .split('\u0000')
+    .map((entry) => /^(100\d+) blob ([0-9a-f]+)\t(.+)$/s.exec(entry))
+    .filter(Boolean)
+    .map(([, mode, sha, file]) => ({ mode, sha, path: file }));
+}
+
+/**
+ * Write `files` below the empty folder `dest`, each at its `path`. A private
+ * index and work tree leave the repository at `cwd` untouched, and unlike
+ * `git archive` this honours no `export-ignore`.
+ *
+ * @param {ReturnType<typeof listTreeFiles>} files
+ * @param {string} dest
+ * @param {{ cwd: string }} opts
+ * @throws when git cannot write every file
+ */
+export function extractTreeFiles(files, dest, { cwd }) {
+  const gitDir = gitOrThrow(['rev-parse', '--absolute-git-dir'], { cwd });
+  const opts = {
+    cwd: dest,
+    env: {
+      GIT_DIR: gitDir.trim(),
+      GIT_WORK_TREE: dest,
+      GIT_INDEX_FILE: `${dest}.index`,
+    },
+  };
+  const input = files
+    .map(({ mode, sha, path: file }) => `${mode} ${sha}\t${file}\u0000`)
+    .join('');
+  gitOrThrow(['update-index', '-z', '--index-info'], { ...opts, input });
+  gitOrThrow(['checkout-index', '--all'], opts);
 }
 
 /**
@@ -130,9 +188,9 @@ export function readBaseFromGit(ref, file, opts = {}) {
 }
 
 /**
- * Commits in `<baseRef>..HEAD` touching `<file>`; `sha` lets the refresh
- * acknowledgment scope to what that commit rewrote, `body` carries any
- * `Baseline-refresh:` key line. `[]` on failure keeps the ratchet strict.
+ * Commits in `<baseRef>..HEAD` touching `<file>`, or all of them when `file`
+ * is `null`; `sha` lets the refresh acknowledgment scope to what that commit
+ * rewrote, `body` carries any `Baseline-refresh:` key line. `[]` on failure keeps the ratchet strict.
  * Uncached: depends on live HEAD.
  *
  * @param {{ cwd?: string }} [opts]
@@ -140,13 +198,20 @@ export function readBaseFromGit(ref, file, opts = {}) {
  *   `[]` on any failure.
  */
 export function readRangeCommitsTouchingFile(baseRef, file, opts = {}) {
-  if (!isNonEmptyString(baseRef) || !isNonEmptyString(file)) return [];
+  if (!isNonEmptyString(baseRef)) return [];
+  if (file !== null && !isNonEmptyString(file)) return [];
 
   let result;
   try {
     // NUL-separated records: a body spans lines, and NUL cannot occur in one.
     result = runGit(
-      ['log', '-z', `${baseRef}..HEAD`, '--format=%H%n%s%n%b', '--', file],
+      [
+        'log',
+        '-z',
+        `${baseRef}..HEAD`,
+        '--format=%H%n%s%n%b',
+        ...(file === null ? [] : ['--', file]),
+      ],
       opts,
     );
   } catch {
@@ -184,7 +249,10 @@ export function readRenamesFromGit(baseRef, opts = {}) {
 
 function renameArgs(baseRef) {
   return [
+    '-c',
+    'core.quotePath=false',
     'diff',
+    '--relative',
     '--name-status',
     '-M',
     '--diff-filter=R',

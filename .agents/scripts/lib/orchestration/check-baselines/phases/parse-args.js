@@ -13,7 +13,6 @@ export const DEFAULT_BASELINE_PATHS = Object.freeze({
   crap: 'baselines/crap.json',
   mutation: 'baselines/mutation.json',
   'bundle-size': 'baselines/bundle-size.json',
-  duplication: 'baselines/duplication.json',
 });
 
 /** A gate's configured `baselinePath`, else the kind's default, else `null`. */
@@ -62,6 +61,11 @@ Env vars:
                          the body (GitHub's PR_BODY squash message) keeps the
                          acknowledgment. With COMMIT_MESSAGES or blank squash
                          messages, put the tag in the PR title instead.
+
+                         Duplication has no baseline file: this run scans the
+                         checkout and the merge base with jscpd 5. Its body
+                         line needs no other change, and accepts the rises
+                         present at that commit; a tagged subject does not.
 
                          Use these when replacing a diff-scope baseline with a
                          full-scope measurement: the resulting row deltas are

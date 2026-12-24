@@ -300,8 +300,8 @@ test('the branch read is oldest-first over the base..head range', () => {
         'baselines/crap.json',
         'baselines/mutation.json',
         'baselines/bundle-size.json',
-        'baselines/duplication.json',
       ],
+      ['log', '--first-parent', '--format=%b', 'main..story-1'],
     ],
   );
   // Same hidden rank and same count → the oldest commit's type wins.
@@ -452,6 +452,33 @@ test('a tagged commit adds a Baseline-refresh line naming only the kinds it chan
   assert.ok(
     body.indexOf('Baseline-refresh:') < body.indexOf('BREAKING CHANGE:'),
     'the key line precedes the breaking footer',
+  );
+});
+
+test('a body line on one of the branch commits carries duplication, which has no baseline file', () => {
+  const repo = refreshRepo(11, [
+    {
+      subject: 'chore: baseline-refresh: crap',
+      files: ['baselines/crap.json'],
+    },
+    { subject: 'feat: copy it', files: ['src.js'] },
+  ]);
+  const line = (...args) => git(repo, 'commit', '-q', '--allow-empty', ...args);
+  assert.match(buildIn(repo, 11).body, /^Baseline-refresh: crap$/m);
+
+  // A line that came in with a merged commit was accepted elsewhere.
+  git(repo, 'checkout', '-q', '-b', 'other', 'main');
+  line('-m', 'feat: other', '-m', 'Baseline-refresh: duplication');
+  git(repo, 'checkout', '-q', 'story-11');
+  git(repo, 'merge', '-q', '--no-ff', '-m', 'chore: merge other', 'other');
+  // Coverage has a file, so naming it in a body refreshes nothing.
+  line('-m', 'feat: next', '-m', 'Baseline-refresh: coverage');
+  assert.match(buildIn(repo, 11).body, /^Baseline-refresh: crap$/m);
+
+  line('-m', 'feat: copy more', '-m', 'Why.\n\nBaseline-refresh: duplication');
+  assert.match(
+    buildIn(repo, 11).body,
+    /^Baseline-refresh: crap, duplication$/m,
   );
 });
 

@@ -187,7 +187,6 @@
         },
         "duplication": {
           "enabled": false,
-          "baselinePath": "baselines/duplication.json",
           "tolerance": {
             "kind": "absolute",
             "value": 1
@@ -199,7 +198,6 @@
           },
           "targetDirs": ["src"],
           "additionalFormats": [],
-          "scanHeapMb": 4096,
           "ignoreGlobs": []
         }
       },

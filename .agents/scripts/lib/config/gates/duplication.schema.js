@@ -9,11 +9,11 @@ import {
 export const DUPLICATION_GATE = {
   type: 'object',
   description:
-    'Code-duplication (DRY) gate (Story #3664). Shares the gate base and adds the scan-scope extras: the `targetDirs` the duplication scanner walks and `ignoreGlobs` to exclude files from the scan. The jscpd formats it reads always include the scorable-extension list every other gate scores (JavaScript, JSX, TypeScript, TSX, Story #5738); `additionalFormats` can only extend that list (Story #5849).',
+    'Code-duplication (DRY) gate (Story #3664). One run scans the checkout and the merge base of `HEAD` with the base branch, both with jscpd 5, so no baseline is committed: a file that exists at the base fails when its duplicated lines rise by `tolerance` or more, a file the branch adds is held to `floors` alone, and a rise is accepted on purpose by a `Baseline-refresh: duplication` line in a commit body. Shares the gate base, without `baselinePath`, and adds the scan-scope extras: the `targetDirs` the duplication scanner walks and `ignoreGlobs` to exclude files from the scan. The jscpd formats it reads always include the scorable-extension list every other gate scores (JavaScript, JSX, TypeScript, TSX, Story #5738); `additionalFormats` can only extend that list (Story #5849).',
   properties: {
     ...gateBase({
       enabled: false,
-      baselinePath: 'baselines/duplication.json',
+      baselinePath: null,
       tolerance: GATE_TOLERANCE_DEFAULTS.duplication,
       floors: { '*': { percentage: 25 } },
     }),
@@ -32,13 +32,6 @@ export const DUPLICATION_GATE = {
       description:
         'Extra jscpd format names (e.g. `python`, `go`) the duplication gate scans on top of the scorable formats it always reads. Extend-only: the scorable formats cannot be removed, and naming one here is a no-op. An unknown format name fails the scan rather than measuring nothing. The CRAP and coverage gates and the native review still score only the scorable list (Story #5849).',
       default: [],
-    },
-    scanHeapMb: {
-      type: 'integer',
-      minimum: 256,
-      description:
-        'V8 old-space limit, in MB, of the child process that runs the whole-tree duplication scan. The need grows with the scanned tree. It is a ceiling, not an allocation, and it reaches only that child.',
-      default: 4096,
     },
     ignoreGlobs: {
       type: 'array',

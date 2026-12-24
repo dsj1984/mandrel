@@ -20,9 +20,7 @@
 //     exactly as `refresh-service.js#buildDefaultCrapScorer` does.
 //
 // A second walker written here would report the two implementations
-// disagreeing as divergence — the same failure mode
-// `check-baseline-drift.js` avoids by re-scoring through
-// `resolveDefaultScorer` rather than a private scorer.
+// disagreeing as divergence.
 //
 // ## Measurement-free by contract
 //
@@ -44,9 +42,8 @@ import { toPosix } from '../../../.agents/scripts/lib/util/paths.js';
  * MISSING direction.** This is not a conservatism knob — it is arithmetic.
  * Measured against this repository on 2026-08-05, asserting MISSING densely
  * yields 128 phantom rows for `crap` (rows are per-method and coverage-gated,
- * so a file with no scorable method legitimately has none) and 510 for
- * `duplication` (a row exists only where a clone was found). A gate that
- * reports 638 phantom findings on a healthy tree is a gate nobody reads.
+ * so a file with no scorable method legitimately has none). A gate that
+ * reports phantom findings on a healthy tree is a gate nobody reads.
  *
  * `mutation` is sparse for the same reason — an untested file has no
  * mutation row. `bundle-size` (keyed on `bundle`) is not file-keyed at all, so
@@ -61,10 +58,6 @@ export const KIND_SCOPE_POLICY = Object.freeze({
     directions: Object.freeze(['missing', 'extra']),
   }),
   crap: Object.freeze({
-    keyField: 'path',
-    directions: Object.freeze(['extra']),
-  }),
-  duplication: Object.freeze({
     keyField: 'path',
     directions: Object.freeze(['extra']),
   }),

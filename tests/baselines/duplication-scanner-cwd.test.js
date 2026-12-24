@@ -1,20 +1,22 @@
 /**
- * jscpd 4 globs against process.cwd(), not its `cwd` option. Real jscpd (the
- * installed major) over two divergent trees pins that a scan reads the `cwd`
- * tree only.
+ * The duplication scanner: real jscpd over two divergent trees pins that a
+ * scan reads the `cwd` tree only, and a stand-in binary pins what is asked of
+ * jscpd and how its report becomes rows.
  */
 
 import assert from 'node:assert/strict';
-import { mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import {
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import {
   buildDuplicationRows,
-  collectVisitedFiles,
   readLineCount,
-  resolveDetectClones,
-  resolveFormatExtensions,
   scanDuplication,
 } from '../../.agents/scripts/lib/baselines/duplication-scanner.js';
 import { jscpdFormatsFor } from '../../.agents/scripts/lib/source-extensions.js';
@@ -76,14 +78,13 @@ describe('scanDuplication — cwd differs from process.cwd() (Story #5636)', () 
       targetDirs: ['src'],
       cwd: scanTree,
       ignoreGlobs,
-      detect: resolveDetectClones(),
     });
   }
 
-  it('AC-1: clones and line counts come from the cwd tree only', async () => {
-    const rows = await scan(['src/**/__tests__/**']);
+  it('AC-1: clones and line counts come from the cwd tree only', () => {
+    const rows = scan(['src/**/__tests__/**']);
     const byPath = Object.fromEntries(rows.map((r) => [r.path, r]));
-    assert.deepEqual(Object.keys(byPath).sort(), ['src/a.js', 'src/b.js']);
+    assert.deepEqual(Object.keys(byPath), ['src/a.js', 'src/b.js']);
     assert.equal(
       byPath['src/a.js'].totalLines,
       readLineCount(path.join(scanTree, 'src/a.js')),
@@ -95,173 +96,232 @@ describe('scanDuplication — cwd differs from process.cwd() (Story #5636)', () 
     assert.ok(byPath['src/a.js'].duplicatedLines > 0);
   });
 
-  it('AC-2: a repo-relative ignore glob still excludes its files', async () => {
-    const unignored = (await scan([])).map((r) => r.path).sort();
-    assert.ok(unignored.includes('src/__tests__/t.js'));
-    const ignored = (await scan(['src/**/__tests__/**'])).map((r) => r.path);
-    assert.equal(ignored.includes('src/__tests__/t.js'), false);
-  });
-
-  it('AC-2: absolute and **/-prefixed ignore globs behave as before', async () => {
-    const absGlob = `${toPosix(scanTree)}/src/__tests__/**`;
-    for (const glob of [absGlob, '**/__tests__/**']) {
-      const rows = (await scan([glob])).map((r) => r.path).sort();
-      assert.deepEqual(rows, ['src/a.js', 'src/b.js'], glob);
+  it('AC-2: a repo-relative ignore glob still excludes its files', () => {
+    const paths = (globs) => scan(globs).map((r) => r.path);
+    assert.ok(paths([]).includes('src/__tests__/t.js'));
+    for (const glob of [
+      'src/**/__tests__/**',
+      'src/{__tests__,gen}/**',
+      '**/__tests__/**',
+      `${toPosix(scanTree)}/src/__tests__/**`,
+    ]) {
+      assert.deepEqual(paths([glob]), ['src/a.js', 'src/b.js'], glob);
     }
   });
 
-  it('AC-2: relative globs are anchored at cwd; others pass through', async () => {
-    const seen = [];
-    await scanDuplication({
-      targetDirs: ['src'],
-      cwd: scanTree,
-      ignoreGlobs: ['src/**/__tests__/**', '**/gen/**', '/abs/**'],
-      detect: async (opts) => {
-        seen.push(opts);
-        return [];
-      },
-    });
-    assert.deepEqual(seen[0].path, [`${toPosix(scanTree)}/src`]);
-    assert.deepEqual(seen[0].ignore, [
-      `${toPosix(scanTree)}/src/**/__tests__/**`,
-      '**/gen/**',
-      '/abs/**',
-    ]);
+  it('scans nothing without a folder, rather than the working directory', () => {
+    assert.deepEqual(scanDuplication({ targetDirs: [], cwd: scanTree }), []);
   });
 
-  it('hands jscpd the formats derived from the scorable list (Story #5738)', async () => {
-    const seen = [];
-    await scanDuplication({
-      targetDirs: ['src'],
-      cwd: scanTree,
-      detect: async (opts) => {
-        seen.push(opts);
-        return [];
-      },
-    });
-    assert.deepEqual(seen[0].format, jscpdFormatsFor());
-    assert.deepEqual(seen[0].format, [
-      'javascript',
-      'jsx',
-      'typescript',
-      'tsx',
-    ]);
+  it('refuses every unknown extra format by name (Story #5849)', () => {
+    assert.throws(
+      () =>
+        scanDuplication({
+          targetDirs: ['src'],
+          cwd: scanTree,
+          additionalFormats: ['python', 'klingon', 'vulcan'],
+        }),
+      /unknown jscpd format\(s\) in duplication\.additionalFormats: klingon, vulcan$/,
+    );
   });
+});
 
-  it('extends, never narrows, the scorable formats (Story #5849)', async () => {
-    const formatsFor = async (additionalFormats) => {
-      const seen = [];
-      await scanDuplication({
-        targetDirs: ['src'],
-        cwd: scanTree,
-        additionalFormats,
-        detect: async (opts) => {
-          seen.push(opts);
-          return [];
-        },
+const REPO_ROOT = realpathSync(path.resolve(import.meta.dirname, '..', '..'));
+
+const side = (name, start, end) => ({
+  name,
+  startLoc: { line: start },
+  endLoc: { line: end },
+});
+
+describe('scanDuplication — what jscpd 5 is asked, and its report', () => {
+  /** Scan with a `runJscpd` that reports `duplicates`; its calls come back. */
+  function scanWith({ duplicates, result, ...params }) {
+    const calls = [];
+    const runJscpd = (args, options) => {
+      if (args[0] === '--list') return { stdout: 'python\ngo\njavascript\n' };
+      const flagValue = (flag) => args[args.indexOf(flag) + 1];
+      calls.push({
+        args,
+        options,
+        formats: flagValue('--format').split(','),
+        ignore: JSON.parse(readFileSync(flagValue('--config'), 'utf8')).ignore,
+        outDir: flagValue('--output'),
       });
-      return seen[0].format;
+      writeFileSync(
+        path.join(flagValue('--output'), 'jscpd-report.json'),
+        JSON.stringify({ duplicates }),
+      );
+      return result ?? { status: 0 };
     };
-    assert.deepEqual(await formatsFor(['python', 'javascript', 'go']), [
+    const rows = scanDuplication({
+      targetDirs: ['src'],
+      cwd: REPO_ROOT,
+      requireFn: () => ({ runJscpd }),
+      ...params,
+    });
+    return { rows, ...calls[0] };
+  }
+
+  it('runs in cwd with relative folders and its own config', () => {
+    const { rows, args, options, ignore } = scanWith({
+      ignoreGlobs: ['src/**/__tests__/**', '**/{a,b}/**'],
+      duplicates: undefined,
+    });
+    assert.deepEqual(rows, []);
+    assert.equal(options.cwd, REPO_ROOT);
+    assert.deepEqual(args.slice(2, 4), ['--min-tokens', '50']);
+    assert.equal(args.at(-1), 'src');
+    assert.deepEqual(ignore, ['src/**/__tests__/**', '**/{a,b}/**']);
+  });
+
+  it('extends, never narrows, the scorable formats (Stories #5738, #5849)', () => {
+    const formatsFor = (additionalFormats) =>
+      scanWith({ duplicates: [], additionalFormats }).formats;
+    assert.deepEqual(formatsFor(['python', 'javascript', 'go']), [
       ...jscpdFormatsFor(),
       'python',
       'go',
     ]);
-    assert.deepEqual(await formatsFor(['javascript']), jscpdFormatsFor());
-    assert.deepEqual(await formatsFor(undefined), jscpdFormatsFor());
+    assert.deepEqual(formatsFor(undefined), jscpdFormatsFor());
   });
 
-  it('AC-3: when cwd === process.cwd(), rows match the relative-path scan', async () => {
-    process.chdir(scanTree);
-    const cwd = process.cwd();
-    const ignore = ['src/**/__tests__/**'];
-    const detect = resolveDetectClones();
-    const rows = await scanDuplication({
-      targetDirs: ['src'],
-      cwd,
-      ignoreGlobs: ignore,
-      detect,
+  it('names a Windows extended-length report path from cwd, on any host', () => {
+    const { rows } = scanWith({
+      cwd: 'C:\\Users\\ci\\Temp\\repo',
+      countLines: () => 100,
+      duplicates: [
+        {
+          firstFile: side('//?/C:/Users/ci/Temp/repo/src/a.ts', 1, 9),
+          secondFile: side('\\\\?\\C:\\Users\\ci\\Temp\\repo\\src\\b.ts', 2, 8),
+        },
+      ],
     });
-    // The pre-#5636 call shape: relative dirs and globs handed to jscpd as-is.
-    const clones = await detect({
-      path: ['src'],
-      cwd,
-      silent: true,
-      gitignore: false,
-      reporters: [],
-      format: jscpdFormatsFor(),
-      minTokens: 50,
-      ignore,
-    });
-    const counts = new Map(
-      collectVisitedFiles(clones, cwd).map((rel) => [
-        rel,
-        readLineCount(path.resolve(cwd, rel)),
-      ]),
+    assert.deepEqual(
+      rows.map((r) => [r.path, r.duplicatedLines]),
+      [
+        ['src/a.ts', 9],
+        ['src/b.ts', 7],
+      ],
     );
-    assert.deepEqual(rows, buildDuplicationRows(clones, counts, cwd));
+  });
+
+  it('names report paths across an 8.3 short-name cwd', () => {
+    const { rows, options } = scanWith({
+      cwd: 'C:\\Users\\RUNNER~1\\Temp\\repo',
+      canon: (p) => p.replace(/RUNNER~1/i, 'runneradmin'),
+      countLines: () => 100,
+      duplicates: [
+        {
+          firstFile: side('//?/C:/Users/runneradmin/Temp/repo/src/a.js', 1, 9),
+          secondFile: side('//?/c:/USERS/RUNNERADMIN/Temp/repo/src/b.js', 2, 8),
+        },
+      ],
+    });
+    assert.deepEqual(
+      rows.map((r) => r.path),
+      ['src/a.js', 'src/b.js'],
+    );
+    assert.equal(options.cwd, 'C:\\Users\\runneradmin\\Temp\\repo');
+  });
+
+  it('surfaces a non-zero exit with its stderr, and a spawn error as it is', () => {
+    assert.throws(
+      () =>
+        scanWith({
+          duplicates: [],
+          result: { status: 2, stderr: 'bad flag\n' },
+        }),
+      /jscpd exited with 2: bad flag$/,
+    );
+    const spawnError = new Error('spawn ENOENT');
+    assert.throws(
+      () => scanWith({ duplicates: [], result: { error: spawnError } }),
+      (err) => err === spawnError,
+    );
   });
 });
 
-describe('resolveFormatExtensions (Story #5849)', () => {
-  it("reads each format's extensions from jscpd 4's own table", () => {
-    const root = makeTempDir('mandrel-jscpd4-fixture-');
-    try {
-      const pkg = (name, body) => {
-        const dir = path.join(root, 'node_modules', name);
-        mkdirSync(dir, { recursive: true });
-        writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name }));
-        writeFileSync(path.join(dir, 'index.js'), body);
-      };
-      pkg('jscpd', 'exports.detectClones = async () => [];');
-      pkg(
-        '@jscpd/tokenizer',
-        "exports.FORMATS = { python: { exts: ['py', 'PYW'] } };",
-      );
-      const requireFn = createRequire(path.join(root, 'entry.js'));
-      assert.deepEqual(
-        [...resolveFormatExtensions(['python'], requireFn)],
-        ['.py', '.pyw'],
-      );
-      assert.throws(
-        () => resolveFormatExtensions(['klingon'], requireFn),
-        /unknown jscpd format\(s\).*klingon/,
-      );
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
-  });
+describe('buildDuplicationRows() (pure)', () => {
+  const clone = (fileA, startA, endA, fileB, startB, endB) => [
+    { path: fileA, start: startA, end: endA },
+    { path: fileB, start: startB, end: endB },
+  ];
 
-  it('refuses a known format under jscpd 5, which publishes no extension table', () => {
-    assert.throws(
-      () => resolveFormatExtensions(['python']),
-      /additionalFormats \(python\) needs jscpd 4/,
+  it('unions overlapping clones and credits both sides', () => {
+    const rows = buildDuplicationRows(
+      [
+        clone('src/a.js', 1, 5, 'src/b.js', 10, 14),
+        // Overlaps lines 4-8 of src/a.js: lines 4 and 5 count once.
+        clone('src/a.js', 4, 8, 'src/c.js', 1, 5),
+      ],
+      () => 100,
     );
+    assert.deepEqual(rows, [
+      {
+        path: 'src/a.js',
+        duplicatedLines: 8,
+        totalLines: 100,
+        percentage: 8,
+        partners: ['src/b.js', 'src/c.js'],
+      },
+      {
+        path: 'src/b.js',
+        duplicatedLines: 5,
+        totalLines: 100,
+        percentage: 5,
+        partners: ['src/a.js'],
+      },
+      {
+        path: 'src/c.js',
+        duplicatedLines: 5,
+        totalLines: 100,
+        percentage: 5,
+        partners: ['src/a.js'],
+      },
+    ]);
   });
 
-  it('returns no extensions for no formats, without loading jscpd', () => {
-    const requireFn = () => {
-      throw new Error('jscpd must not load');
-    };
-    assert.equal(resolveFormatExtensions([], requireFn).size, 0);
-  });
-
-  it('names every unknown format', () => {
-    assert.throws(
-      () => resolveFormatExtensions(['python', 'klingon', 'vulcan']),
-      /unknown jscpd format\(s\) in duplication\.additionalFormats: klingon, vulcan/,
+  it('names no partner for a clone inside one file', () => {
+    const rows = buildDuplicationRows(
+      [clone('src/d.js', 1, 10, 'src/d.js', 21, 30)],
+      () => 50,
     );
+    assert.deepEqual(rows[0].partners, []);
+    assert.equal(rows[0].duplicatedLines, 20);
+    assert.equal(rows[0].percentage, 40);
   });
 
-  it('surfaces the missing-install refusal when jscpd is absent', () => {
-    const requireFn = () => {
-      const err = new Error('nope');
-      err.code = 'MODULE_NOT_FOUND';
-      throw err;
+  it('counts a side ending on the last line, and none of one ending past it', () => {
+    const rowsOf = (end) =>
+      buildDuplicationRows(
+        [clone('src/a.js', 41, end, 'src/b.js', 1, 10)],
+        () => 50,
+      ).map((r) => r.duplicatedLines);
+    assert.deepEqual(rowsOf(50), [10, 10]);
+    assert.deepEqual(rowsOf(51), [0, 10]);
+  });
+
+  it('gives an empty file a ratio of 0', () => {
+    const rows = buildDuplicationRows(
+      [clone('src/a.js', 1, 3, 'src/b.js', 1, 3)],
+      () => 0,
+    );
+    assert.equal(rows[0].percentage, 0);
+  });
+});
+
+describe('readLineCount()', () => {
+  it('counts lines whatever ends them, with or without a last newline', () => {
+    const root = makeTempDir('mandrel-lines-');
+    const count = (text) => {
+      const file = path.join(root, 'f.js');
+      writeFileSync(file, text);
+      return readLineCount(file);
     };
-    assert.throws(
-      () => resolveFormatExtensions(['python'], requireFn),
-      (err) => err.code === 'JSCPD_MISSING',
+    assert.deepEqual(
+      ['', 'a', 'a\n', 'a\r\nb\r\n', 'a\rb', '\n\n'].map(count),
+      [0, 1, 1, 2, 2, 2],
     );
   });
 });

@@ -184,7 +184,7 @@ function buildTestGateEntry(coverageCaptureRunsSuite, config, scope) {
 }
 
 const CHECK_BASELINES_HINT =
-  'Unified baselines gate breached. Inspect the JSON report (`node .agents/scripts/check-baselines.js`) to see which kind/component/axis fell below floor; remediate the underlying file(s) or — when the regression is intentional — refresh the relevant baseline through its per-kind update script and commit with a `baseline-refresh:` tagged subject.';
+  'Unified baselines gate breached. Inspect the JSON report (`node .agents/scripts/check-baselines.js`) to see which kind/component/axis fell below floor; remediate the underlying file(s) or — when the regression is intentional — refresh the relevant baseline through its per-kind update script and commit with a `baseline-refresh:` tagged subject. Duplication has no baseline file: a `Baseline-refresh: duplication` line in a commit body accepts its rises.';
 
 /**
  * A failed gate whose hint quotes the baselines rows it printed; unchanged
@@ -216,6 +216,9 @@ export const BASELINES_GATE_NAMES = Object.freeze({
 /** Kinds that read the coverage-capture artifact and so must wait for it. */
 const COVERAGE_CONSUMING_KINDS = new Set(['coverage', 'crap']);
 
+/** Scans both of its sides itself, so no missing file can skip its check. */
+const SCANNED_KIND = 'duplication';
+
 /**
  * Enabled baseline kinds, mirroring `selectEnabledGates` in check-baselines.
  * `null` means unresolvable; callers MUST fall back to the single unsplit gate.
@@ -243,7 +246,8 @@ function toKindSet(presentBaselines) {
 }
 
 /**
- * Decide whether to register `check-baselines`. Skip (with `reason`) only when
+ * Decide whether to register `check-baselines` for the kinds that commit a
+ * baseline. Skip (with `reason`) only when
  * kinds are enabled, none has a committed `baselines/<kind>.json`, and
  * baselines are not required — the gate would otherwise fail deterministically.
  * Required-but-absent stays registered with a fix `hint`; no enabled kinds
@@ -259,7 +263,7 @@ function probeBaselinesGate({
   enabledKinds,
   presentBaselines,
 } = {}) {
-  const enabled = enabledKinds ?? [];
+  const enabled = (enabledKinds ?? []).filter((k) => k !== SCANNED_KIND);
   if (enabled.length === 0) {
     return { register: true };
   }
@@ -288,15 +292,6 @@ function probeBaselinesGate({
 }
 
 /**
- * Fan one registration decision, `BASELINE_REF` overlay and hint out across
- * the baselines entries, so no entry can miss one. Null/empty `kinds` yields
- * ONE unfiltered `single` entry (fail closed); otherwise the non-empty
- * buckets of the split pair, each pinned to its own `--gate` list.
- *
- * @param {{ decision: { register: boolean, hint?: string }, kinds: string[]|null, env: { BASELINE_REF: string }|null }} args
- * @returns {Gate[]}
- */
-/**
  * The unsplit gate (`null` kinds) scores every kind, coverage ones included.
  *
  * @returns {{ readsCoverageArtifact?: true }}
@@ -308,8 +303,23 @@ function coverageReaderFlag(gateKinds) {
   return reads ? { readsCoverageArtifact: true } : {};
 }
 
-function buildBaselinesGateEntries({ decision, kinds, env }) {
-  if (!decision.register) return [];
+/**
+ * Fan one registration decision, `BASELINE_REF` overlay and hint out across
+ * the baselines entries, so no entry can miss one. Null/empty `kinds` yields
+ * ONE unfiltered `single` entry (fail closed); otherwise the non-empty
+ * buckets of the split pair, each pinned to its own `--gate` list. An
+ * unregistered decision still leaves the scanned kind its entry.
+ *
+ * @param {{ decision: { register: boolean, hint?: string }, kinds: string[]|null, env: { BASELINE_REF: string }|null }} args
+ * @returns {Gate[]}
+ */
+function buildBaselinesGateEntries({ decision, kinds: enabled, env }) {
+  const kinds = decision.register
+    ? enabled
+    : enabled.filter((kind) => kind === SCANNED_KIND);
+  if (!decision.register && kinds.length === 0) return [];
+  const hintFor = (gateKinds) =>
+    gateKinds?.join() === SCANNED_KIND ? undefined : decision.hint;
   const entry = (name, gateKinds) => ({
     name,
     cmd: 'node',
@@ -319,9 +329,9 @@ function buildBaselinesGateEntries({ decision, kinds, env }) {
       '--format',
       'text',
     ],
-    hint: decision.hint ?? CHECK_BASELINES_HINT,
+    hint: hintFor(gateKinds) ?? CHECK_BASELINES_HINT,
     // A registration hint stays as-is; the fixed hint yields to quoted rows.
-    retainFailureRows: !decision.hint,
+    retainFailureRows: !hintFor(gateKinds),
     ...(env ? { env } : {}),
     ...coverageReaderFlag(gateKinds),
   });

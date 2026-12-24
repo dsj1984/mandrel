@@ -13,7 +13,6 @@ export default {
     'lib/cli/*.js!',
     'lib/migrations/index.js!',
     '.agents/scripts/lib/orchestration/single-story-close/runner.js!',
-    '.agents/scripts/lib/baselines/duplication-scan-child.js!',
     'scripts/*.js!',
     'tests/**/*.{js,mjs,cjs}',
     '.agents/scripts/**/__tests__/**/*.test.js',

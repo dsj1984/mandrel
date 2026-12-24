@@ -145,28 +145,11 @@ describe("dead ignoreGlobs — judged against each gate's own scanner walk (Stor
     ['src/node_modules/dep/index.js', 'module.exports = 1;\n'],
   ];
 
-  it('never calls a duplication glob over an installed node_modules tree dead', () => {
+  it('never calls a glob over an unbuilt tree the scanner would walk dead', () => {
     const byKind = surfaceOf(makeFixture(INSTALLED), {
-      gates: {
-        duplication: {
-          targetDirs: ['src'],
-          ignoreGlobs: ['**/node_modules/**'],
-        },
-      },
+      gates: { crap: { targetDirs: ['src'], ignoreGlobs: ['**/build/**'] } },
     });
-    const dup = byKind.get('duplication');
-    assert.deepEqual(dup.deadIgnoreGlobs, []);
-    assert.equal(dup.configured, true);
-    assert.equal(dup.stub, false);
-  });
-
-  it('never calls a duplication glob over an unbuilt dist tree dead', () => {
-    const byKind = surfaceOf(makeFixture([['src/a.js', 'export {};\n']]), {
-      gates: {
-        duplication: { targetDirs: ['src'], ignoreGlobs: ['**/dist/**'] },
-      },
-    });
-    assert.deepEqual(byKind.get('duplication').deadIgnoreGlobs, []);
+    assert.deepEqual(byKind.get('crap').deadIgnoreGlobs, []);
   });
 
   it('still calls crap globs on trees its scanner never walks dead', () => {
@@ -202,14 +185,12 @@ describe("dead ignoreGlobs — judged against each gate's own scanner walk (Stor
     const byKind = surfaceOf(root, {
       gates: {
         crap: { targetDirs: ['src'], ignoreGlobs: globs },
-        duplication: { targetDirs: ['src'], ignoreGlobs: globs },
       },
     });
     assert.deepEqual(byKind.get('crap').deadIgnoreGlobs, globs);
-    assert.deepEqual(byKind.get('duplication').deadIgnoreGlobs, []);
   });
 
-  it("judges a glob against its own gate's targetDirs, not another gate's", () => {
+  it("judges a glob against its own gate's targetDirs, and lists no gate without a baseline file", () => {
     const root = makeFixture([
       ['src/a.js', 'export const a = 1;\n'],
       ['other/b.js', 'export const b = 2;\n'],
@@ -221,7 +202,7 @@ describe("dead ignoreGlobs — judged against each gate's own scanner walk (Stor
       },
     });
     assert.deepEqual(byKind.get('crap').deadIgnoreGlobs, ['other/**']);
-    assert.deepEqual(byKind.get('duplication').deadIgnoreGlobs, []);
+    assert.equal(byKind.has('duplication'), false);
   });
 });
 

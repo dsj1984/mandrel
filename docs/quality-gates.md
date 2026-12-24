@@ -176,7 +176,9 @@ run-to-run noise does not fail a change.
 
 ### The base ref and the tolerance
 
-`check-baselines` compares each row with the same row on a base ref:
+`check-baselines` compares each row with the same row on a base ref
+(duplication scans [both sides](#duplication--both-sides-scanned-nothing-committed)
+instead):
 
 - **`BASELINE_REF`** wins and is used as given.
 - Without it, the base is the **merge base** of `HEAD` and
@@ -229,11 +231,8 @@ baseline still trips the gate.
   and `coverage-final` artifacts ([CI contract](ci-contract.md)). A separate required **baselines** job runs
   the unified `node .agents/scripts/check-baselines.js --format text`,
   which enforces floors and compares the committed rows with the base across
-  every configured gate.
-- **Nightly** (`.github/workflows/baseline-drift.yml`): the only
-  automated **full-scope re-score**. See
-  [`check-baseline-drift.js`](#check-baseline-driftjs--the-scheduled-full-scope-re-score)
-  below.
+  every configured gate. The duplication gate scans the checkout and the merge
+  base there.
 
 ### Opt-out
 
@@ -701,24 +700,13 @@ judges.
 
 ### Close-time write-backs for the by-hand baselines (Story #5626)
 
-Three baselines had no automated writer: duplication, dead-exports and
-cyclomatic moved only when someone ran their updater by hand, so their
-ratchets compared a stale committed file against itself and could not fail.
-Close's pre-gate seam
-(`lib/orchestration/single-story-close/phases/pre-gate-steps.js`) now runs
-two more best-effort steps after the context-budget write-back. Each failure is a named skip and never fails the close; the
-authoritative gates run right after.
+Dead-exports and cyclomatic had no automated writer: they moved only when
+someone ran their updater by hand, so their ratchets compared a stale
+committed file against itself and could not fail. Close's pre-gate seam
+(`lib/orchestration/single-story-close/phases/pre-gate-steps.js`) runs one
+more best-effort step after the context-budget write-back. A failure is a
+named skip and never fails the close; the authoritative gates run right after.
 
-- **Duplication re-score — both directions, untagged**
-  (`story-close/duplication-close-rescore.js`). Re-scores duplication through
-  `refreshBaseline({ kind: 'duplication' })`. The jscpd scan always covers the
-  whole tree, because clones are pairwise. Only rows for the files changed in
-  `<baseBranch>...story-<id>` are rewritten. When a row moved, it commits
-  `baselines/duplication.json` with a subject that deliberately omits
-  `baseline-refresh:`. A tagged commit would acknowledge the very rise it
-  exists to expose. Untagged, a Story that adds clones to a file it changed
-  fails the head-vs-base duplication compare at close. A clone in a file with
-  no prior row raises the rollup against the floor below.
 - **Dead-export + cyclomatic shrink — removals only, tagged**
   (`story-close/ratchet-shrink-writeback.js`). Recomputes the rows with each
   check's own machinery: knip through `lib/dead-exports-knip.js` for both
@@ -731,74 +719,44 @@ authoritative gates run right after.
   deletions and reductions land in one
   `chore(baselines): baseline-refresh: drop burnt-down ratchet rows …` commit.
 
-The duplication floor (`delivery.quality.gates.duplication.floors['*'].percentage`)
-sits up to two points above the rollup of the committed baseline
-(`tests/baseline-instruments.test.js` holds it there). The denominator is only
-the files that hold a clone, so deleting lines from such a file raises the
-ratio while duplicated lines fall; the margin keeps that change from failing
-the floor without adding a copy.
+### Duplication — both sides scanned, nothing committed
 
-### `check-baseline-drift.js` — the scheduled full-scope re-score
+`check-baselines.js --gate duplication` runs jscpd 5 twice: over the files in
+the checkout, and over the tree of the merge base of `HEAD` with the base
+branch, laid out in a temp folder that is removed afterwards. Nothing is
+committed, so there is nothing to re-score, merge or let go stale.
 
-Every per-PR enforcement site (close-validation, pre-push, CI) is
-**diff-scoped**: it compares the files a branch touched against their baseline
-rows. A file nobody touches after its row is written is therefore never
-re-scored, so drift introduced *indirectly* — a dependency getting more
-complex, coverage moving underneath a method — stays invisible indefinitely.
-Full-scope scoring on every push is far too expensive to be the answer.
+- **The rule.** A file that exists at the base fails when its duplicated lines
+  rose by the gate's `tolerance` or more; one without a clone there counts as
+  0, and a renamed file is compared with its old self. A file the branch adds
+  is held to the floor alone, but the existing file it was copied from now
+  shares a clone and counts. A branch that only deletes lines passes the rule:
+  jscpd pairs every copy with one file, so a deletion can make a neighbour's
+  clone read longer.
+- **What the verdict reads.** The checkout and the merge base, whatever
+  `BASELINE_REF` names: a base branch that moved on without being merged
+  changes nothing. Files git ignores, submodules and a project's own
+  `.jscpd.json` are left out, so a build output cannot fail a branch.
+- **Failing closed.** No merge base, a base tree git cannot read, an unknown
+  `additionalFormats` name or no jscpd 5 exits 3 and names the fix.
+  `BASELINE_SCOPE=full` scans the checkout only and checks the floor.
+- **Accepting a rise.** A branch commit whose **body** holds the line
+  `Baseline-refresh: duplication` accepts the rises present at that commit; a
+  file that got worse after it fails again. Close copies the line into the PR
+  body, so a squash commit built from it keeps the acceptance.
+  `DUPLICATION_REFRESH=1` accepts one run.
 
-```bash
-node scripts/check-baseline-drift.js                     # every kind
-node scripts/check-baseline-drift.js --gate crap         # one kind
-node scripts/check-baseline-drift.js --tolerance 1 --json
-```
-
-It re-scores full-scope through the *same* scorer that writes the baseline
-(`refresh-service.resolveDefaultScorer`) — scoring by a second implementation
-would report the two implementations' disagreement as drift — and prints a
-per-row before/after table for everything that moved beyond the gate's
-tolerance, **in either direction**. A row that silently improved is equally
-strong evidence the baseline no longer describes the tree.
-
-Exit codes: `0` no drift (or every kind skipped), `1` drift detected, `2` the
-check could not run.
-
-**`--require-scored`.** "Every kind skipped" mapping to `0` is a
-fail-open trap for the scheduled use this CLI was built for. Measured: with no
-`coverage/coverage-final.json` on disk, `check-baseline-drift.js --gate crap`
-prints `✅ No baseline drift detected` and exits `0` — a nightly job wired that
-way is green and inert. Pass `--require-scored` and any skipped kind exits `2`
-instead, naming the kind and the skip reason. Use it in every scheduled
-invocation.
-
-For `duplication`, rows exist only where clones exist, so an **added or
-removed** row is drift too, not file churn. A file that gained or lost every
-clone means the committed baseline no longer describes the tree. The kind's
-`presenceIsDrift` flag in `scripts/lib/baselines/drift-detector.js` turns that
-on; CRAP keeps added/removed informational. The remedy it prints is
-`npm run duplication:reanchor`.
-
-This repository schedules the duplication kind (with `--require-scored`) in
-`.github/workflows/baseline-drift.yml` (framework repo only — that path is not
-part of the materialized `.agents/` payload) — nightly at 05:43 UTC plus
-`workflow_dispatch`; it files or updates one
-`meta::baseline-drift` issue with the report, closes it when the tree comes
-back clean, and fails the run. A consumer materializing `.agents/` still owns
-its own schedule.
-
-`crap` is deliberately **not** in that job. Its drift identity used to carry
-the method's start line, so anything that shifted a method re-keyed its row:
-measured on this tree with a real coverage artifact, 82 rows drifted but 1438
-were reported added and 898 removed — 853 of those removals the same method
-reappearing at a different line. #5971 made the identity `path::method`,
-which removes that churn; the remedy the report prints
-(`npm run crap:update -- --full-scope`) still re-measures, pulling in
-near-empty coverage entries minted by CLI-spawning tests, so scheduling the
-kind remains its own decision.
+The floor (`delivery.quality.gates.duplication.floors['*'].percentage`) holds
+the ratio of the scanned tree. Its denominator is only the files that hold a
+clone, so deleting lines from such a file raises the ratio while duplicated
+lines fall. Leave a margin above the measured value; the per-file rule catches
+a rise under it. ADR
+[`20261224-duplication-scored-from-git`](decisions/20261224-duplication-scored-from-git.md)
+has the measurements.
 
 ### `check-baseline-scope.js` — is this baseline still measuring the tree?
 
-Drift detection assumes the row set is right and asks whether its numbers
+The gates above assume the row set is right and ask whether its numbers
 moved. The prior question went unasked: **does this baseline still describe
 the tree at all?** A ratchet is perfectly capable of being green while
 measuring almost nothing — a row can point at a file deleted months ago, and
@@ -822,10 +780,9 @@ Two design constraints are worth knowing before reading a report:
 
 - **Only dense kinds assert `missing`.** `coverage` emits one row per in-scope
   file, so a file with no row is a real hole. `crap`
-  (per-method, coverage-gated), `duplication` (rows only where clones exist),
-  and `mutation` are sparse by construction — asserting `missing`
-  against them yields hundreds of phantom findings on a healthy tree, so they
-  assert `extra` only. `bundle-size` (`bundle`) is not file-keyed and is
+  (per-method, coverage-gated) and `mutation` are sparse by construction —
+  asserting `missing` against them yields over a hundred phantom findings on a
+  healthy tree, so they assert `extra` only. `duplication` commits no rows. `bundle-size` (`bundle`) is not file-keyed and is
   excluded from both.
 - **A PR is blocked only for divergence it created.** Whole-tree equality
   would red every open PR the moment anyone lands an in-scope file, so the
@@ -949,8 +906,8 @@ sole runtime HITL pause point is `agent::blocked`. The full model is owned by
 ## Baseline reference
 
 This is the authoritative reference for the canonical baseline shape used
-by every quality gate in the framework — `coverage`, `crap`,
-`mutation`, `bundle-size`, and `duplication`. It covers
+by the quality gates that commit one — `coverage`, `crap`, `mutation` and
+`bundle-size`; `duplication` scans both sides instead. It covers
 the envelope, the per-kind shapes, the component model, how paths are
 canonicalised, the writer/reader contract, how consumers override floors,
 and how kernel-version drift surfaces as friction. The runbook sections
@@ -1280,9 +1237,6 @@ Refresh paths:
 - `npm run test:coverage` then `npm run coverage:update`
   (`node .agents/scripts/update-coverage-baseline.js`) — rewrites
   `baselines/coverage.json`.
-- `node .agents/scripts/update-duplication-baseline.js` — rewrites
-  `baselines/duplication.json` (needs `jscpd` 4 or 5, an optional peer
-  dependency the consumer installs).
 - Build, then `node .agents/scripts/update-bundle-size-baseline.js` —
   rewrites `baselines/bundle-size.json`.
 - `node .agents/scripts/update-crap-baseline.js` — rewrites

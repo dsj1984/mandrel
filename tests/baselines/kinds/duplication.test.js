@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  applyEpsilon,
   compare,
   projectRow,
   rollup,
@@ -140,62 +139,6 @@ describe('kinds/duplication.compare()', () => {
     const out = compare(head, base);
     assert.equal(out.unchanged.length, 1);
     assert.equal(out.improvements.length, 0);
-  });
-});
-
-describe('kinds/duplication.applyEpsilon()', () => {
-  const prior = [row('src/a.js', 10, 100, 10)];
-
-  it('under-epsilon: prior row bytes preserved', () => {
-    const regen = [row('src/a.js', 10, 100, 10.3)];
-    const out = applyEpsilon(prior, regen, 0.5);
-    assert.deepEqual(out, prior);
-  });
-
-  it('over-epsilon: regenerated row wins', () => {
-    const regen = [row('src/a.js', 12, 100, 12)];
-    const out = applyEpsilon(prior, regen, 0.5);
-    assert.deepEqual(out, regen);
-  });
-
-  it('missing-prior rows fall through to regenerated', () => {
-    const regen = [row('src/new.js', 5, 100, 5)];
-    const out = applyEpsilon(prior, regen, 0.5);
-    assert.deepEqual(out, regen);
-  });
-
-  it('measures drift on percentage, not the duplicated-lines regression axis', () => {
-    const regen = [row('src/a.js', 10, 50, 20)];
-    const out = applyEpsilon(prior, regen, 0.5);
-    assert.deepEqual(out, regen);
-  });
-
-  it('regenerated row wins when duplicatedLines moves inside the percentage epsilon', () => {
-    const prior = [
-      {
-        path: 'src/a.js',
-        duplicatedLines: 10,
-        totalLines: 100,
-        percentage: 10,
-      },
-    ];
-    const regen = [
-      {
-        path: 'src/a.js',
-        duplicatedLines: 11,
-        totalLines: 110,
-        percentage: 10,
-      },
-    ];
-    const out = applyEpsilon(prior, regen, 0.5);
-    assert.deepEqual(out, regen);
-    assert.equal(compare({ rows: regen }, { rows: out }).regressions.length, 0);
-  });
-
-  it('treats a negative epsilon as 0 (exact-match only preserves)', () => {
-    const regen = [row('src/a.js', 10, 100, 10.01)];
-    const out = applyEpsilon(prior, regen, -1);
-    assert.deepEqual(out, regen);
   });
 });
 

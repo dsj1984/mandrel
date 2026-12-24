@@ -25,7 +25,6 @@ export const BASELINE_KIND_SCHEMA_FILES = Object.freeze([
   'crap.schema.json',
   'mutation.schema.json',
   'bundle-size.schema.json',
-  'duplication.schema.json',
 ]);
 
 /**
