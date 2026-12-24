@@ -1,12 +1,10 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
   readdirSync,
   rmSync,
   utimesSync,
-  writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -51,13 +49,11 @@ const ABOVE_FANOUT_BOUND = FANOUT_CONCURRENCY + 1;
 /**
  * Committed paths the fixtures declare — one per distinct slug.
  *
- * The same-wave collision prediction is a hard refusal, so
- * a draft whose siblings all declare ONE path is now rejected before the
- * first `createIssue` — which is the policy, and exactly what these fixtures
- * are not testing. Each slug therefore gets its own path, drawn from the
- * committed test files beside this one rather than a hand-listed pool: every
- * entry is a real file, and the enumeration keeps enough of them as the
- * suite grows.
+ * A draft whose siblings all declare one path is refused as a same-wave
+ * collision, which is not what these fixtures test. Each slug therefore gets
+ * its own path, drawn from the committed test files beside this one rather
+ * than a hand-listed pool: every entry is a real file, and the enumeration
+ * keeps enough of them as the suite grows.
  */
 const FIXTURE_PATHS = ['tests/scripts', 'tests/lib/orchestration']
   .flatMap((dir) =>

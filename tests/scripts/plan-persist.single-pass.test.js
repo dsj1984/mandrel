@@ -840,18 +840,20 @@ describe('the plan-persist command', {
     });
   }
 
-  it('exits 3 with the report on stdout when a route is orphaned', () => {
-    const orphan = {
-      ...story('alpha'),
-      body: story('alpha').body.replace(PATHS.alpha, 'pages/reports.tsx'),
-    };
-    const { status, stdout, calls } = run([orphan], [], {
-      planning: {
-        navigation: { routeGlobs: ['pages/**'], navRegistry: ['nav.ts'] },
-      },
+  for (const [shape, body] of Object.entries({
+    markdown: story('alpha').body.replace(PATHS.alpha, 'pages/reports.tsx'),
+    object: { goal: 'Goal of alpha.', changes: ['pages/reports.tsx'] },
+  })) {
+    it(`exits 3 with the report on stdout when a ${shape} body orphans a page`, () => {
+      const { status, stdout, calls } = run([{ ...story('alpha'), body }], [], {
+        planning: {
+          navigation: { routeGlobs: ['pages/**'], navRegistry: ['nav.ts'] },
+        },
+      });
+      assert.equal(status, 3);
+      assert.match(stdout, /reachability orphans/);
+      assert.match(stdout, /alpha: pages\/reports\.tsx/);
+      assert.deepEqual(calls, []);
     });
-    assert.equal(status, 3);
-    assert.match(stdout, /reachability orphans/);
-    assert.deepEqual(calls, []);
-  });
+  }
 });
