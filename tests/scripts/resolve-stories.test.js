@@ -5,8 +5,8 @@
  * immediate crash:
  *
  *   1. `dag[].files` MUST be plain strings. `extractChangePaths` returns
- *      `{path, isGlob}` objects and `parseDag` rejects non-strings, so
- *      forwarding it verbatim fails every multi-Story run.
+ *      `{path, isGlob}` objects; the envelope and the footprint guard speak
+ *      plain paths.
  *   2. The native-edge read MUST emit issue NUMBERS. The write path's
  *      helper returns database ids (its POST needs `issue_id`); reusing it
  *      builds an unsatisfiable dependency and wedges the run forever.
@@ -36,6 +36,7 @@ import {
   planReadySet,
   storiesOverlap,
 } from '../../.agents/scripts/lib/wave-runner/ready-set.js';
+import { buildReadySetEnvelope } from '../../.agents/scripts/lib/wave-runner/tick-beat.js';
 import { TRANSIENT_RETRY_DEFAULTS } from '../../.agents/scripts/providers/github/errors.js';
 import { paginateRest } from '../../.agents/scripts/providers/github/request-helpers.js';
 import {
@@ -44,7 +45,6 @@ import {
   runResolveStories,
 } from '../../.agents/scripts/resolve-stories.js';
 import { runSessionTitle } from '../../.agents/scripts/session-title.js';
-import { parseDag } from '../../.agents/scripts/stories-wave-tick.js';
 
 const REPO = { owner: 'dsj1984', repo: 'mandrel', issueNumber: 4534 };
 
@@ -244,19 +244,34 @@ describe('storyFootprintPaths — plain strings, never a crash', () => {
   });
 });
 
-describe('the resolver envelope composes with the scheduler adapter', () => {
-  it('parseDag accepts the resolver output verbatim (run-breaker #1)', () => {
+describe('the resolver envelope composes with the envelope builder', () => {
+  it('the builder plans the resolver output verbatim (run-breaker #1)', () => {
     const env = buildStoriesEnvelope({
-      stories: [toStoryRecord(issue())],
+      stories: [
+        toStoryRecord(issue()),
+        toStoryRecord(issue({ number: 102 })),
+        toStoryRecord(
+          issue({ number: 103, body: storyBody({ blockedBy: 101 }) }),
+        ),
+      ],
     });
+    assert.ok(env.dag[0].files.length > 0);
     assert.ok(env.dag[0].files.every((f) => typeof f === 'string'));
-    const { nodes, error } = parseDag(env.dag);
-    assert.equal(
-      error,
-      null,
-      'the two CLIs must compose; a {path,isGlob} footprint fails every N>1 run',
+
+    const { envelope, exitCode } = buildReadySetEnvelope(env.dag, {
+      concurrencyCap: 3,
+    });
+    assert.equal(exitCode, 0);
+    assert.deepEqual(envelope.ready, [101], '#103 waits on its blocker');
+    assert.deepEqual(
+      envelope.footprintGuard.withheld.map(({ id, blockedBy, paths }) => ({
+        id,
+        blockedBy,
+        paths,
+      })),
+      [{ id: 102, blockedBy: 101, paths: env.dag[0].files }],
+      'the declared footprint reaches the guard',
     );
-    assert.equal(nodes[0].id, 101);
   });
 });
 
@@ -455,7 +470,7 @@ describe('storiesToDag — body and native edges union into one graph', () => {
     );
   });
 
-  it('keeps a foreign edge as a real gate (dropForeign:false)', () => {
+  it('keeps a foreign edge as a real gate', () => {
     const stories = [
       toStoryRecord(issue({ body: storyBody({ blockedBy: 4530 }) })),
     ];

@@ -8,19 +8,15 @@
 import { parseBlockedBy } from './dependency-parser.js';
 
 /**
- * Self-edges and non-integer ids are always dropped.
+ * Self-edges and non-integer ids are dropped. An edge to an id absent from the
+ * input is kept: it reads as not yet done and withholds the dependent.
  *
  * @param {Array<{id?: number|string, number?: number, body?: string,
  *   dependencies?: Array<number|string>, dependsOn?: Array<number|string>}>} stories
- * @param {object} [opts]
- * @param {boolean} [opts.dropForeign=false] Default keeps edges to ids absent
- *   from the input (treated as not-yet-done, withholding the dependent);
- *   `true` drops them so the DAG is closed over the supplied set.
  * @returns {Map<number, number[]>}
  */
-export function buildStoryAdjacency(stories, { dropForeign = false } = {}) {
+export function buildStoryAdjacency(stories) {
   const records = Array.isArray(stories) ? stories : [];
-  const storyIds = new Set(records.map((s) => Number(s?.id ?? s?.number)));
   const adjacency = new Map();
   for (const s of records) {
     const id = Number(s?.id ?? s?.number);
@@ -32,12 +28,7 @@ export function buildStoryAdjacency(stories, { dropForeign = false } = {}) {
         : [];
     const merged = [...new Set([...fromBody, ...fromField])]
       .map(Number)
-      .filter(
-        (dep) =>
-          Number.isInteger(dep) &&
-          dep !== id &&
-          (!dropForeign || storyIds.has(dep)),
-      );
+      .filter((dep) => Number.isInteger(dep) && dep !== id);
     adjacency.set(id, merged);
   }
   return adjacency;
