@@ -2624,7 +2624,7 @@ describe('runSingleStoryClose — the lease is held until the merge confirms (St
     );
     const { terminal, result } = await runSingleStoryClose({
       storyId: 5785,
-      cwd: '/repo',
+      cwd: makeTempDir('land-tail-lock-'),
       skipValidation: true,
       skipSync: true,
       injectedProvider: makeFakeProvider({
@@ -3902,7 +3902,7 @@ describe('runSingleStoryClose — the REST transport (Story #5793)', () => {
     );
     const { terminal } = await runSingleStoryClose({
       storyId: 5793,
-      cwd: '/repo',
+      cwd: makeTempDir('land-tail-lock-'),
       skipValidation: true,
       skipSync: true,
       injectedProvider: provider,
