@@ -33,6 +33,13 @@ function findingBlock(finding) {
   ].join('\n');
 }
 
+/** Close a code fence left open, which would swallow the rest of the view. */
+function closed(markdown) {
+  const text = markdown.trim();
+  const fences = text.match(/^ {0,3}(?:`{3,}|~{3,})/gm) ?? [];
+  return fences.length % 2 === 0 ? text : `${text}\n${fences.at(-1)}`;
+}
+
 /** `Info` asks for no work, so the tally leaves it out. */
 function tallyLine(findings) {
   const tally = tallyBySeverity(findings);
@@ -43,9 +50,6 @@ function tallyLine(findings) {
 }
 
 /**
- * Sections come after the findings, so a code fence left open in one hides
- * none of them.
- *
  * @param {object} report
  * @returns {string}
  */
@@ -55,7 +59,7 @@ export function renderReport({ lens, summary, findings, dropped, sections }) {
     '',
     '## Executive Summary',
     '',
-    summary.trim(),
+    closed(summary),
     '',
     `Self-cross-check: kept ${findings.length} / dropped ${dropped.length}.`,
     '',
@@ -71,7 +75,7 @@ export function renderReport({ lens, summary, findings, dropped, sections }) {
     ...sections.flatMap(({ heading, body }) => [
       `## ${heading}`,
       '',
-      body.trim(),
+      closed(body),
       '',
     ]),
   ].join('\n');

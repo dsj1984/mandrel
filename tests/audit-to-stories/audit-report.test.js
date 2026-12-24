@@ -311,6 +311,20 @@ describe('quoted code inside a report', () => {
     assert.match(view, /^ {2}### `src\/z\.js` — quoted \| finding$/m);
   });
 
+  it('closes a code fence left open in the summary or a section', () => {
+    const view = renderReport(
+      auditReport({
+        summary: 'Read:\n```js\nconst a = 1;',
+        sections: [
+          { heading: 'Balanced', body: '```\nx\n```' },
+          { heading: 'Open', body: '~~~\ny' },
+        ],
+      }),
+    );
+    assert.ok(view.includes('```js\nconst a = 1;\n```\n\nSelf-cross-check:'));
+    assert.ok(view.includes('```\nx\n```\n\n## Open\n\n~~~\ny\n~~~\n'));
+  });
+
   it('loses no finding in the plan, and breaks no Story body', () => {
     const dir = freshDir();
     plantReport(dir, { findings });
