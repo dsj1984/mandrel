@@ -11,6 +11,7 @@ import {
   prTransportOf,
 } from '../gh-exec.js';
 import { parseApiJson, readBranchRules } from '../gh-pr-rest.js';
+import { findPrimaryLimit } from '../gh-rate-limit.js';
 
 /** Bound on each merge-queue GraphQL call, so a wedged `gh` cannot stall close. */
 const MERGE_QUEUE_GH_TIMEOUT_MS = 30_000;
@@ -105,12 +106,14 @@ async function queryPrNode(facade, query, id, timeoutMs) {
  * it now. Keyed on the PR node, so it needs no owner/repo. Never throws: any
  * failure returns `queueRequired: null` and the caller keeps the non-queue
  * behaviour. `enqueuedAt` is the current queue entry's ISO time, present only
- * on a GraphQL read (null when the PR has no entry).
+ * on a GraphQL read (null when the PR has no entry). `limit` is the error of
+ * a read refused by a used-up rate limit, for a caller that can wait it out.
  *
  * @param {{ prNumber?: number|string, prRef?: string, prNodeId?: string,
  *   gh?: object, timeoutMs?: number }} args `prNodeId` skips the id lookup.
  * @returns {Promise<{ queueRequired: boolean|null, inQueue: boolean|null,
- *   prNodeId: string|null, enqueuedAt?: string|null, error?: string }>}
+ *   prNodeId: string|null, enqueuedAt?: string|null, error?: string,
+ *   limit?: Error|null }>}
  */
 export async function readMergeQueueState({
   prNumber,
@@ -152,6 +155,7 @@ export async function readMergeQueueState({
       inQueue: null,
       prNodeId: id,
       error: describeGhFailure(err),
+      limit: findPrimaryLimit(err),
     };
   }
 }

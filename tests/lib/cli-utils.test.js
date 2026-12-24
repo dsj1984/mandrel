@@ -6,6 +6,10 @@ import {
   isDirectInvocation,
   runAsCli,
 } from '../../.agents/scripts/lib/cli-utils.js';
+import {
+  noteRefusedLimit,
+  takeRefusedLimit,
+} from '../../.agents/scripts/lib/gh-rate-limit.js';
 
 describe('cli-utils', () => {
   let origArgv1;
@@ -109,6 +113,115 @@ describe('cli-utils', () => {
       assert.equal(exitCalls.length, 0, 'must not call process.exit');
       assert.ok(errorLines.some((l) => l.includes('[TestCli] Fatal error:')));
       assert.ok(errorLines.some((l) => l.includes('boom')));
+    });
+
+    it('a used-up GitHub limit is one line naming the reset, without a stack, exit 79', async () => {
+      process.argv[1] = fileURLToPath(fakeUrl);
+      const limit = Object.assign(
+        new Error(
+          'GitHub API rate limit exceeded (core): it resets at 24 Dec 2026, 14:32:10 UTC',
+        ),
+        { kind: 'primary' },
+      );
+      for (const err of [
+        limit,
+        new Error('[plan] could not read the Story', { cause: limit }),
+        new Error(`[plan] could not read the Story: ${limit.message}\nmore`),
+      ]) {
+        errorLines.length = 0;
+        process.exitCode = undefined;
+        runAsCli(
+          fakeUrl,
+          async () => {
+            throw err;
+          },
+          { source: 'TestCli', exitCode: 42 },
+        );
+        await settle();
+        assert.equal(process.exitCode, 79);
+        assert.deepEqual(errorLines, [
+          `[TestCli] Fatal error: ${limit.message}`,
+        ]);
+      }
+    });
+
+    describe('a used-up limit that main swallowed', () => {
+      const resetAtMs = Date.UTC(2026, 11, 24, 14, 32, 10);
+      const swallow = async () => {
+        noteRefusedLimit({ resource: 'core', resetAtMs });
+      };
+      const run = async (main, options) => {
+        process.argv[1] = fileURLToPath(fakeUrl);
+        runAsCli(fakeUrl, main, { source: 'TestCli', ...options });
+        await settle();
+      };
+      afterEach(() => takeRefusedLimit());
+
+      it('overrides a clean exit, on one line', async () => {
+        const main = async () => {
+          await swallow();
+          return 0;
+        };
+        await run(main, { propagateExitCode: true });
+        assert.equal(process.exitCode, 79);
+        assert.equal(errorLines.length, 1);
+        assert.match(errorLines[0], /^\[TestCli\] .*\(core\): it resets at/);
+      });
+
+      it('quotes the failure it led to on that line, without a stack', async () => {
+        await run(
+          async () => {
+            await swallow();
+            throw new Error('3 labels failed\nmore');
+          },
+          { onError: () => assert.fail('the limit is the cause') },
+        );
+        assert.equal(process.exitCode, 79);
+        assert.equal(errorLines.length, 1);
+        assert.match(errorLines[0], /it resets at .*; Error: 3 labels failed$/);
+      });
+
+      it('leaves a command that owns its limit its exit code', async () => {
+        await run(swallow, { ownsRateLimit: true });
+        assert.equal(process.exitCode, undefined);
+        assert.deepEqual(errorLines, []);
+        await run(
+          async () => {
+            await swallow();
+            throw new Error('x');
+          },
+          { ownsRateLimit: true, exitCode: 3 },
+        );
+        assert.equal(process.exitCode, 3);
+      });
+
+      it('says nothing twice when the command reported the limit itself', async () => {
+        const main = async () => {
+          await swallow();
+          return 79;
+        };
+        await run(main, { propagateExitCode: true });
+        assert.equal(process.exitCode, 79);
+        assert.deepEqual(errorLines, []);
+      });
+
+      it('ignores a search limit, and keeps a known reset over an unread one', () => {
+        noteRefusedLimit({ resource: 'search', resetAtMs });
+        assert.equal(takeRefusedLimit(), null);
+        noteRefusedLimit({ resource: 'core', resetAtMs });
+        noteRefusedLimit({ resource: 'graphql', resetAtMs: null });
+        assert.match(takeRefusedLimit().message, /\(core\): it resets at/);
+        assert.equal(takeRefusedLimit(), null);
+      });
+    });
+
+    it('a secondary limit keeps the ordinary exit code', async () => {
+      process.argv[1] = fileURLToPath(fakeUrl);
+      runAsCli(fakeUrl, async () => {
+        throw Object.assign(new Error('x'), { kind: 'secondary' });
+      });
+      await settle();
+      assert.equal(process.exitCode, 1);
     });
 
     it('honours custom exitCode', async () => {

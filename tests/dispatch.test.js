@@ -200,6 +200,26 @@ describe('launch failure (AC-7)', () => {
   });
 });
 
+describe('a used-up GitHub rate limit', () => {
+  it('exits 79 with one stderr line, and keeps the stdout envelope', async (t) => {
+    const lines = [];
+    t.mock.method(console, 'error', (line) => lines.push(line));
+    const message =
+      'GitHub API rate limit exceeded (core): it resets at 24 Dec 2026, 14:32:10 UTC';
+    const { out, deps } = makeDispatchBoard([ready(7)]).capture();
+    const code = await runDispatch(['--env', 'local', '7'], {
+      ...deps,
+      provider: undefined,
+      createProviderImpl: () => {
+        throw Object.assign(new Error(message), { kind: 'primary' });
+      },
+    });
+    assert.equal(code, 79);
+    assert.deepEqual(lines, [`[dispatch] ${message}`]);
+    assert.deepEqual(JSON.parse(out.join('')), { ok: false, error: message });
+  });
+});
+
 describe('one action per Story at a time', () => {
   it('AC-1: two concurrent dispatches launch and record once; the loser is refused', async () => {
     const tempRoot = makeTempDir('dispatch-lock-');

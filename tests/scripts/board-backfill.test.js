@@ -174,6 +174,22 @@ describe('board-backfill', () => {
     await assert.rejects(runBackfill({ provider, config }), ProjectAccessError);
   });
 
+  it('stops at a used-up rate limit instead of failing every issue', async () => {
+    const provider = fakeBoard(ISSUES, new Map([[3, 'Done']]));
+    const base = provider.graphql.bind(provider);
+    const limit = Object.assign(new Error('limit'), { kind: 'primary' });
+    let adds = 0;
+    provider.graphql = async (query, vars) => {
+      if (query.includes('addProjectV2ItemById')) {
+        adds += 1;
+        throw limit;
+      }
+      return base(query, vars);
+    };
+    await assert.rejects(runBackfill({ provider, config }), limit);
+    assert.equal(adds, 1);
+  });
+
   it('counts a non-scope add failure and carries on', async (t) => {
     const provider = fakeBoard(ISSUES, new Map([[3, 'Done']]));
     const base = provider.graphql.bind(provider);

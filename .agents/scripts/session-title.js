@@ -283,6 +283,7 @@ export async function runSessionTitle(
 
 runAsCli(import.meta.url, () => runSessionTitle(), {
   source: 'session-title',
+  ownsRateLimit: true,
   usage: HELP,
   propagateExitCode: true,
 });

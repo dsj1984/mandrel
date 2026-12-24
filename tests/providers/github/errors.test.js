@@ -2,6 +2,13 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import {
+  HOUR_MS,
+  makeClock,
+  makeLimitedSpawn,
+  makeProcess,
+  NOW_MS,
+} from '../../helpers/limited-gh.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..', '..', '..');
@@ -544,7 +551,8 @@ describe('classifyGithubError — the endpoint name is not a schema fact (Story 
     // a second later.
     assert.equal(
       classifyGithubError({
-        stderr: 'HTTP 403: API rate limit exceeded while fetching sub-issues',
+        stderr:
+          'HTTP 403: You have exceeded a secondary rate limit while fetching sub-issues',
       }),
       'transient',
     );
@@ -634,5 +642,67 @@ describe('cloud-proxy refusal predicates (Story #5794)', () => {
     assert.equal(isGraphqlBlocked(null), false);
     assert.equal(isProxyScopeRefusal(undefined), false);
     assert.equal(isGraphqlBlocked('plain string'), false);
+  });
+});
+
+describe('the two GitHub limits', () => {
+  it('classifies both wordings of a primary refusal as rate-limited, never transient', () => {
+    for (const stderr of [
+      'gh: API rate limit exceeded for user ID 1. (HTTP 403)',
+      'GraphQL: API rate limit already exceeded for user ID 1.',
+      'HTTP 429: API rate limit exceeded (https://api.github.com/repos/o/r)',
+    ]) {
+      const err = { message: 'gh-exec: gh exited with code 1', stderr };
+      assert.equal(classifyGithubError(err), 'rate-limited', stderr);
+    }
+  });
+
+  it('a primary refusal is never retried, and the next call sends nothing until the reset', async () => {
+    const clock = makeClock();
+    const resetMs = NOW_MS + HOUR_MS;
+    const github = makeLimitedSpawn({
+      now: clock.now,
+      usedUp: { core: resetMs },
+    });
+    const { gh } = makeProcess({ github, clock });
+    const read = () =>
+      withTransientRetry(
+        () => gh.api({ method: 'GET', endpoint: '/repos/o/r/issues/1' }),
+        { sleep: clock.sleep },
+      );
+
+    await assert.rejects(read(), { kind: 'primary', resetAtMs: resetMs });
+    assert.equal(github.charged.length, 1);
+    clock.nowMs = resetMs - 1;
+    await assert.rejects(read(), { kind: 'primary', resetAtMs: resetMs });
+    assert.equal(github.charged.length, 1, 'held back before the reset');
+    assert.deepEqual(clock.sleeps, [], 'the provider never sleeps for it');
+
+    clock.nowMs = resetMs;
+    await read();
+    assert.equal(github.charged.length, 2, 'asks again at the reset');
+  });
+
+  it('a secondary limit is retried, waiting at least a readable Retry-After', async () => {
+    const waits = async (stderr) => {
+      const sleeps = [];
+      let calls = 0;
+      await withTransientRetry(
+        async () => {
+          calls += 1;
+          if (calls === 1) throw Object.assign(new Error('gh'), { stderr });
+        },
+        {
+          jitterMs: 0,
+          sleep: async (ms) => {
+            sleeps.push(ms);
+          },
+        },
+      );
+      return sleeps;
+    };
+    const refusal = 'HTTP 403: You have exceeded a secondary rate limit';
+    assert.deepEqual(await waits(refusal), [500], "today's backoff");
+    assert.deepEqual(await waits(`${refusal}\nRetry-After: 60`), [60_000]);
   });
 });

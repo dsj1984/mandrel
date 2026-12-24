@@ -11,7 +11,7 @@
 
 import { parseArgs } from 'node:util';
 
-import { runAsCli } from './lib/cli-utils.js';
+import { reportRateLimit, runAsCli } from './lib/cli-utils.js';
 import { resolveConfig } from './lib/config-resolver.js';
 import { parseBlockedBy } from './lib/dependency-parser.js';
 import {
@@ -100,7 +100,8 @@ stdout is one JSON envelope. Exit 0 on success, 2 on a refusal
 ({ ok: false, reason, detail }), 1 when the command could not run or a
 cloud fire failed (reason launch-failed, rate-limited or
 launch-unconfirmed), or the record could not be written (reason
-record-failed). A second action on a Story while one runs is refused
+record-failed), 79 when a used-up GitHub rate limit stopped it (error
+names the reset). A second action on a Story while one runs is refused
 with reason in-progress.
 `;
 
@@ -120,7 +121,7 @@ function failureResult(err) {
     };
   }
   return {
-    code: 1,
+    code: reportRateLimit(err, 'dispatch') ?? 1,
     envelope: { ok: false, error: err?.message ?? String(err) },
   };
 }

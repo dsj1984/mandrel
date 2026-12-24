@@ -6,6 +6,7 @@
 
 import { GhNotFoundError, prTransportOf } from '../gh-exec.js';
 import { parseApiJson, readBranchRules } from '../gh-pr-rest.js';
+import { rethrowPrimaryLimit } from '../gh-rate-limit.js';
 import { deriveSettledInfraConclusion } from './infra-conclusion.js';
 import {
   deriveRequiredRunEvidence,
@@ -148,7 +149,8 @@ async function readRequiredNamesGraphql({ prNodeId, prNumber, gh, timeoutMs }) {
 const requiredNamesCache = new Map();
 
 /**
- * Required check names, cached per PR head. `null` on any failure.
+ * Required check names, cached per PR head. `null` on any failure but a
+ * used-up rate limit, which throws: unscoped evidence could block the Story.
  *
  * @param {{ prNodeId?: string, prNumber: number|string, headSha?: string,
  *   gh: { api: Function }, timeoutMs?: number }} args
@@ -172,7 +174,8 @@ async function readRequiredCheckNames({
     const names = await read({ prNodeId, prNumber, gh, timeoutMs });
     requiredNamesCache.set(key, names);
     return names;
-  } catch {
+  } catch (err) {
+    rethrowPrimaryLimit(err);
     return null;
   }
 }

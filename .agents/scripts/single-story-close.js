@@ -102,6 +102,7 @@ async function main() {
 
 runAsCli(import.meta.url, main, {
   source: 'single-story-close',
+  ownsRateLimit: true,
   propagateExitCode: true,
   usage: {
     invocation:

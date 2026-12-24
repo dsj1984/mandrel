@@ -3,6 +3,7 @@
  * Soft-fails on INSUFFICIENT_SCOPES via `{scopesMissing:true}` /
  * `status:'scopes-missing'` / `unavailable:true` envelopes.
  */
+import { sendWithinLimit } from '../../lib/gh-exec.js';
 import { resolveToken } from './auth.js';
 import { withTransientRetry } from './errors.js';
 import { ensureIdentityForQuery } from './identity.js';
@@ -45,31 +46,65 @@ export const isInsufficientScopes = (err) => errorTextMatches(err, SCOPES_RE);
 export const isScopesMissingEnvelope = (value) =>
   Boolean(value) && typeof value === 'object' && value.scopesMissing === true;
 
+const API = 'https://api.github.com';
+
+function callGithub(ctx, path, init = {}) {
+  const fetchImpl = ctx.fetchImpl ?? globalThis.fetch;
+  return fetchImpl(`${API}/${path}`, {
+    ...init,
+    headers: {
+      Accept: 'application/json',
+      Authorization: `Bearer ${ctx.token ?? resolveToken()}`,
+      'Content-Type': 'application/json',
+      'User-Agent': 'node.js',
+    },
+  });
+}
+
+async function readLimits(ctx) {
+  try {
+    return await (await callGithub(ctx, 'rate_limit')).json();
+  } catch {
+    return null;
+  }
+}
+
+/** The failure, with the two limit headers only this transport can read. */
+function graphqlError(message, response) {
+  const seconds = (name) => {
+    const value = Number(response.headers?.get?.(name) ?? Number.NaN);
+    return Number.isFinite(value) ? value * 1000 : undefined;
+  };
+  return Object.assign(new Error(`[GitHubProvider] GraphQL ${message}`), {
+    retryAfterMs: seconds('retry-after'),
+    resetAtMs: seconds('x-ratelimit-reset'),
+  });
+}
+
 async function gql(ctx, query, variables, { retry = false } = {}) {
   await ensureIdentityForQuery(ctx, query);
-  const run = async () => {
-    const fetchImpl = ctx.fetchImpl ?? globalThis.fetch;
-    const response = await fetchImpl('https://api.github.com/graphql', {
+  const send = async () => {
+    const response = await callGithub(ctx, 'graphql', {
       method: 'POST',
-      headers: {
-        Accept: 'application/json',
-        Authorization: `Bearer ${ctx.token ?? resolveToken()}`,
-        'Content-Type': 'application/json',
-        'User-Agent': 'node.js',
-      },
       body: JSON.stringify({ query, variables }),
     });
-    if (!response.ok)
-      throw new Error(
-        `[GitHubProvider] GraphQL ${response.status}: ${await response.text().catch(() => '')}`,
-      );
+    if (!response.ok) {
+      const text = await response.text().catch(() => '');
+      throw graphqlError(`${response.status}: ${text}`, response);
+    }
     const json = await response.json();
-    if (json.errors?.length)
-      throw new Error(
-        `[GitHubProvider] GraphQL errors: ${JSON.stringify(json.errors)}`,
-      );
+    if (json.errors?.length) {
+      throw graphqlError(`errors: ${JSON.stringify(json.errors)}`, response);
+    }
     return json.data;
   };
+  const run = () =>
+    sendWithinLimit({
+      resource: 'graphql',
+      send,
+      readLimits: () => readLimits(ctx),
+      limiter: ctx.limiter,
+    });
   return retry ? withTransientRetry(run) : run();
 }
 

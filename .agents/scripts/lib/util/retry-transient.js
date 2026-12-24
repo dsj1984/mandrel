@@ -7,6 +7,7 @@
  * @module lib/util/retry-transient
  */
 
+import { retryAfterMsOf } from '../gh-rate-limit.js';
 import { defaultSleep } from './sleep.js';
 
 /** Waits between attempts: three attempts in all. */
@@ -55,6 +56,11 @@ export function isTransientFailure(failure) {
   return TRANSPORT_CLASS.test(text);
 }
 
+/** The backoff, never shorter than a `Retry-After` the failure carries. */
+function waitMs(backoffMs, failure) {
+  return Math.max(backoffMs, retryAfterMsOf(failure));
+}
+
 /**
  * Run `operation` until it succeeds, fails with something not transient, or
  * runs out of attempts; the last result (or throw) is the caller's.
@@ -84,11 +90,11 @@ export async function retryTransient(
       result = await operation(attempt);
     } catch (err) {
       if (last || !isTransientFailure(err)) throw err;
-      await sleepFn(backoffMs[attempt - 1]);
+      await sleepFn(waitMs(backoffMs[attempt - 1], err));
       continue;
     }
     const failure = failureOf(result);
     if (failure == null || last || !isTransientFailure(failure)) return result;
-    await sleepFn(backoffMs[attempt - 1]);
+    await sleepFn(waitMs(backoffMs[attempt - 1], failure));
   }
 }

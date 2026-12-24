@@ -3,6 +3,7 @@
  * `verify[]`), and the `verify[]` waivers the branch's commits declare.
  */
 
+import { rethrowPrimaryLimit } from '../gh-rate-limit.js';
 import { gitSpawn } from '../git-utils.js';
 import { parse as parseStoryBody } from '../story-body/story-body.js';
 import {
@@ -19,6 +20,7 @@ import {
  * @param {{ storyId: number|string, provider: object|(() => object) }} args
  *   A thunk lets a provider that fails to build read as an unreadable body.
  * @returns {Promise<StoryContract|null>} `null` when the body cannot be read.
+ *   Rejects on a used-up GitHub limit, which names when to ask again.
  */
 export async function readStoryContract({ storyId, provider }) {
   try {
@@ -27,7 +29,8 @@ export async function readStoryContract({ storyId, provider }) {
     if (typeof ticket?.body !== 'string') return null;
     const { acceptance, verify } = parseStoryBody(ticket.body).body;
     return { acceptance: acceptance ?? [], verify: verify ?? [] };
-  } catch {
+  } catch (err) {
+    rethrowPrimaryLimit(err);
     return null;
   }
 }

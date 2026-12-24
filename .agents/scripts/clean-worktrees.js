@@ -27,6 +27,7 @@ import {
   resolveWorktreeRoot,
 } from './lib/config/worktree-root.js';
 import { PROJECT_ROOT, resolveConfig } from './lib/config-resolver.js';
+import { rethrowPrimaryLimit } from './lib/gh-rate-limit.js';
 import * as defaultGit from './lib/git-utils.js';
 import { STDERR_LOGGER } from './lib/Logger.js';
 import { AGENT_LABELS } from './lib/label-constants.js';
@@ -265,6 +266,7 @@ async function classifyStory(storyId, env) {
       ? { class: CLASSES.CLOSED_STORY }
       : { reason: 'story-open' };
   } catch (err) {
+    rethrowPrimaryLimit(err);
     return { reason: `provider-error: ${err?.message ?? err}` };
   }
 }
@@ -274,6 +276,7 @@ function classifyBranch(rec, env) {
   try {
     prs = env.prLookup(rec.branch);
   } catch (err) {
+    rethrowPrimaryLimit(err);
     return { reason: `pr-lookup-failed: ${err?.message ?? err}` };
   }
   const merged = (prs ?? []).some((pr) => pr?.headRefOid === rec.head);

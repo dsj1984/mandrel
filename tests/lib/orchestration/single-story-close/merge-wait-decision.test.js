@@ -62,6 +62,7 @@ describe('createMergeWaitState', () => {
         intervalMs: 30_000,
         updatesUsed: 0,
         consecutiveRequiredFailSnapshots: 0,
+        pauses: [],
       },
     );
   });
@@ -402,5 +403,49 @@ describe('decideMergeWaitPoll — head commit anchor', () => {
     assert.equal(first.cumulativeMs, 3_000_000);
     assert.equal(resumed.cumulativeMs, 3_600_000);
     assert.equal(resumed.verdict, 'budget-exhausted');
+  });
+});
+
+describe('decideMergeWaitPoll — time paused for a used-up rate limit', () => {
+  const MIN = 60_000;
+  /** Paused from minute 10 to minute 60 of a wait that began at START_MS. */
+  const paused = () => ({
+    ...createMergeWaitState({ startedAtMs: START_MS, intervalSeconds: 30 }),
+    polls: 5,
+    pauses: [{ fromMs: START_MS + 10 * MIN, toMs: START_MS + 60 * MIN }],
+  });
+  const at = (minutes) => new Date(START_MS + minutes * MIN).toISOString();
+  const decideAt = (minutes, probe, limits) =>
+    decide({
+      state: paused(),
+      probe: openProbe(probe),
+      nowMs: START_MS + minutes * MIN,
+      limits: { ...LIMITS, maxWaitSeconds: 7200, ...limits },
+    });
+
+  it('leaves the pause out of the cumulative budget', () => {
+    const { verdict, cumulativeMs } = decideAt(65, { createdAt: at(-20) });
+    assert.equal(cumulativeMs, 35 * MIN);
+    assert.equal(verdict, 'continue');
+    assert.equal(
+      decideAt(95, { createdAt: at(-20) }).verdict,
+      'budget-exhausted',
+      'the budget still ends the wait once 60 unpaused minutes are spent',
+    );
+  });
+
+  it('subtracts only the part of the pause after the budget anchor', () => {
+    const probe = { createdAt: at(-20), headCommittedAt: at(40) };
+    // 25 min since the new head, 20 of them paused; the wait itself ran 15.
+    assert.equal(decideAt(65, probe).cumulativeMs, 15 * MIN);
+    assert.equal(decideAt(80, probe).cumulativeMs, 30 * MIN);
+  });
+
+  it('a set bound counts the pause; a wait bounded only by the budget does not', () => {
+    const limits = { maxWaitSeconds: 1800 };
+    assert.equal(decideAt(65, {}, limits).verdict, 'wait-bound');
+    const unbounded = decideAt(65, {}, { ...limits, boundIsBudget: true });
+    assert.equal(unbounded.verdict, 'continue');
+    assert.equal(unbounded.waitBudget.waitedSeconds, 15 * 60);
   });
 });

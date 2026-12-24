@@ -2,12 +2,13 @@
  * GitHub Provider — error classifier, the shared transient-retry loop, and
  * the sub-issues GraphQL shape.
  *
- * `classifyGithubError` buckets errors as `feature-disabled` / `permission` /
- * `transient` / `permanent`. Transient rules run before the 401/403
- * permission rule because a secondary rate limit arrives as HTTP 403.
+ * `classifyGithubError` buckets errors as `rate-limited` / `feature-disabled`
+ * / `permission` / `transient` / `permanent`. Every rate-limit rule runs
+ * before the 401/403 permission rule because both limits arrive as HTTP 403.
  */
 
 import { GhExecTimeoutError } from '../../lib/gh-exec.js';
+import { rateLimitKind, retryAfterMsOf } from '../../lib/gh-rate-limit.js';
 import { defaultSleep } from '../../lib/util/sleep.js';
 
 /**
@@ -125,6 +126,8 @@ export function isPermissionSignal(status, lower) {
 export function classifyGithubError(err) {
   if (!err) return 'permanent';
   if (err instanceof GhExecTimeoutError) return 'transient';
+  // A used-up primary limit: no backoff outlasts it, so never `transient`.
+  if (rateLimitKind(err) === 'primary') return 'rate-limited';
   // Rule order is load-bearing: every transient rule precedes permission.
   const { detail, status, code } = extractErrorFields(err);
   if (matchesAny(detail, FEATURE_DISABLED_MESSAGES)) return 'feature-disabled';
@@ -171,9 +174,14 @@ export const TRANSIENT_RETRY_DEFAULTS = Object.freeze({
   jitterMs: 500,
 });
 
+function floorDelayMs(backoffMs, err) {
+  return Math.max(backoffMs, retryAfterMsOf(err));
+}
+
 /**
- * The provider's single retry primitive: jittered exponential backoff; only
- * a `'transient'` classification retries, anything else throws at once.
+ * The provider's single retry primitive: jittered exponential backoff, never
+ * shorter than a readable `Retry-After`; only a `'transient'` classification
+ * retries, anything else throws at once.
  *
  * @template T
  * @param {() => Promise<T>} fn
@@ -219,7 +227,8 @@ export async function withTransientRetry(fn, opts = {}) {
       const isFinal = attempt === maxAttempts - 1;
       if (category !== 'transient' || isFinal) throw err;
       const base = Math.min(capMs, baseDelayMs * 2 ** attempt);
-      const delay = base + Math.floor(random() * jitterMs);
+      const jitter = Math.floor(random() * jitterMs);
+      const delay = floorDelayMs(base, err) + jitter;
       if (typeof onRetry === 'function') {
         onRetry({ attempt: attempt + 1, maxAttempts, delay, err, label });
       }

@@ -2043,6 +2043,18 @@
       "functions": 92.86
     },
     {
+      "path": ".agents/scripts/lib/gh-rate-limit.js",
+      "lines": 98.03,
+      "branches": 92.92,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/gh-rate-limiter.js",
+      "lines": 98.81,
+      "branches": 98.04,
+      "functions": 100
+    },
+    {
       "path": ".agents/scripts/lib/gh-transport.js",
       "lines": 100,
       "branches": 90.91,
@@ -3336,6 +3348,12 @@
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-gh.js",
       "lines": 100,
       "branches": 93.75,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-pause.js",
+      "lines": 100,
+      "branches": 88.89,
       "functions": 100
     },
     {

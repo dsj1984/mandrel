@@ -6,6 +6,7 @@
 
 import { readFileSync } from 'node:fs';
 import { detectCycle } from '../Graph.js';
+import { rethrowPrimaryLimit } from '../gh-rate-limit.js';
 import { Logger } from '../Logger.js';
 import { AGENT_LABELS } from '../label-constants.js';
 import { parseIds } from '../orchestration/resolve-stories.js';
@@ -410,6 +411,7 @@ export async function runProbedStoriesWaveTick({
       warn: (m) => Logger.warn(m),
     });
   } catch (err) {
+    rethrowPrimaryLimit(err);
     // Never degrade into "nothing is ready": that reads as a healthy wait.
     return inputErrorResult(
       `Could not probe live state: ${err?.message ?? err}`,

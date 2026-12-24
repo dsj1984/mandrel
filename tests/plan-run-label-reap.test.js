@@ -403,6 +403,16 @@ describe('prune-plan-run-labels CLI (AC-5, AC-6)', () => {
     assert.match(text, new RegExp(`would reap ${COHORT_A}`));
   });
 
+  it('leaves a used-up GitHub rate limit to the shared one-line handler', async () => {
+    const limit = Object.assign(new Error('limit'), { kind: 'primary' });
+    const provider = new Proxy(mixed(), {
+      get: () => async () => {
+        throw limit;
+      },
+    });
+    await assert.rejects(invoke([], provider), limit);
+  });
+
   it('--check exits 0 when nothing is reapable', async () => {
     const provider = makeProvider({
       labels: [COHORT_B],

@@ -96,6 +96,10 @@ const DISPATCH_EXITS = [
     'The command could not run (bad arguments, a GitHub failure, a process that did not start), `{ ok: false, error }`; or a cloud fire or the record write failed, `{ ok: false, action, storyId, environment, reason, detail }`.',
   ],
   [2, 'A refusal, `{ ok: false, action, reason, detail }`.'],
+  [
+    79,
+    'A used-up GitHub rate limit stopped the command, `{ ok: false, error }`; `error`, and one stderr line, name the reset.',
+  ],
 ];
 
 const COORDINATION_SAYS = {

@@ -15,6 +15,7 @@ import { parseArgs } from 'node:util';
 
 import { runAsCli } from './lib/cli-utils.js';
 import { resolveConfig } from './lib/config-resolver.js';
+import { throwIfRateLimited } from './lib/gh-rate-limit.js';
 import { Logger } from './lib/Logger.js';
 import { runPlanRunEpilogue } from './lib/orchestration/run-epilogue.js';
 import { createProvider } from './lib/provider-factory.js';
@@ -78,6 +79,7 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
   warnOnEmptyRollup(result, logger);
   logger.info(JSON.stringify(result));
   if (result.errors?.length) {
+    throwIfRateLimited(result.errors.map(({ message }) => message));
     process.exitCode = 1;
   }
   return result;

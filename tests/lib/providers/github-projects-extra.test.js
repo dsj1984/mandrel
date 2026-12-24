@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-
+import { createRateLimiter } from '../../../.agents/scripts/lib/gh-rate-limiter.js';
 import {
   addItemToProject,
   ensureProjectFields,
@@ -9,6 +9,7 @@ import {
   isScopesMissingEnvelope,
   resolveOrCreateProject,
 } from '../../../.agents/scripts/providers/github/projects-v2-graphql.js';
+import { HOUR_MS, NOW_MS } from '../../helpers/limited-gh.js';
 
 const SCOPES_ERR = new Error(
   'INSUFFICIENT_SCOPES: token missing project scope',
@@ -380,5 +381,58 @@ describe('addItemToProject', () => {
       projectId: 'pv2_pinned',
       contentId: 'node-xyz',
     });
+  });
+});
+
+describe('Projects v2 transport — a used-up GraphQL limit', () => {
+  function refusingCtx({ headers = {}, limits = null }) {
+    const urls = [];
+    return {
+      urls,
+      ctx: {
+        token: 'fake',
+        repo: 'r',
+        projectOwner: 'o',
+        projectNumber: null,
+        state: {},
+        limiter: createRateLimiter({ now: () => NOW_MS, filePath: () => null }),
+        fetchImpl: async (url) => {
+          urls.push(url);
+          if (url.endsWith('/rate_limit')) return { json: async () => limits };
+          return {
+            ok: true,
+            headers: new Headers(headers),
+            json: async () => ({
+              errors: [
+                { message: 'API rate limit already exceeded for user ID 1.' },
+              ],
+            }),
+          };
+        },
+      },
+    };
+  }
+  const RESET_MS = NOW_MS + HOUR_MS;
+
+  it('sends one request, not one per owner scope, and reads the reset off its headers', async () => {
+    const { ctx, urls } = refusingCtx({
+      headers: { 'x-ratelimit-reset': String(RESET_MS / 1000) },
+    });
+    await assert.rejects(resolveOrCreateProject(ctx), {
+      kind: 'primary',
+      resource: 'graphql',
+      resetAtMs: RESET_MS,
+    });
+    assert.deepEqual(urls, ['https://api.github.com/graphql']);
+  });
+
+  it('falls back to the free limits read when the response names no reset', async () => {
+    const { ctx, urls } = refusingCtx({
+      limits: {
+        resources: { graphql: { remaining: 0, reset: RESET_MS / 1000 } },
+      },
+    });
+    await assert.rejects(resolveOrCreateProject(ctx), { resetAtMs: RESET_MS });
+    assert.equal(urls.filter((u) => u.endsWith('/graphql')).length, 1);
   });
 });

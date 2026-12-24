@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { beforeEach, describe, it } from 'node:test';
+import { afterEach, beforeEach, describe, it } from 'node:test';
 import { parseBlocks } from '../../../../.agents/scripts/lib/dependency-parser.js';
 import { ITicketingProvider } from '../../../../.agents/scripts/lib/ITicketingProvider.js';
 import {
@@ -10,6 +10,14 @@ import {
   logCascadePartialFailures,
 } from '../../../../.agents/scripts/lib/orchestration/ticketing/bulk.js';
 import { STATE_LABELS } from '../../../../.agents/scripts/lib/orchestration/ticketing/reads.js';
+import { GitHubProvider } from '../../../../.agents/scripts/providers/github.js';
+import {
+  HOUR_MS,
+  makeClock,
+  makeLimitedSpawn,
+  makeProcess,
+  NOW_MS,
+} from '../../../helpers/limited-gh.js';
 
 class MockProvider extends ITicketingProvider {
   constructor() {
@@ -548,5 +556,88 @@ describe('ticketing/bulk — Storyless cascades (Story #3097)', () => {
 
   it('deriveParentState on an empty children array is a no-op (Storyless leaf)', async () => {
     assert.equal(deriveParentState([]), null);
+  });
+});
+
+describe('ticketing/bulk — the cascade under a GitHub limit', () => {
+  const silent = { warn() {}, debug() {} };
+
+  afterEach(() => {
+    __setCascadeRetryDelays();
+    __resetParentCascadeLocks();
+  });
+
+  /** Two finished parents of one done child, over the real provider. */
+  class TwoParents extends GitHubProvider {
+    async getTicketDependencies(id) {
+      return { blocks: id === 2 ? [10, 11] : [], blockedBy: [] };
+    }
+
+    async getSubTickets() {
+      return [{ id: 2, labels: ['agent::done'], state: 'closed' }];
+    }
+  }
+
+  const issue = (args) => {
+    const id = Number(/issues\/(\d+)/.exec(args[3])?.[1]);
+    const labels = [{ name: id === 2 ? 'agent::done' : 'agent::executing' }];
+    return JSON.stringify({ number: id, id, title: 't', body: '', labels });
+  };
+
+  it('stops at a used-up limit: no retry, and no request for the next parent', async () => {
+    const clock = makeClock();
+    __setCascadeRetryDelays({ sleep: clock.sleep });
+    const usedUp = {};
+    const github = makeLimitedSpawn({
+      now: clock.now,
+      usedUp,
+      answer: (args) => {
+        // Used up by the read before the first parent's label write.
+        if (/issues\/10$/.test(args[3])) usedUp.core = NOW_MS + HOUR_MS;
+        return issue(args);
+      },
+    });
+    const { gh } = makeProcess({ github, clock });
+    const provider = new TwoParents({ owner: 'o', repo: 'r' }, { gh });
+
+    const result = await cascadeParentState(provider, 2, { _logger: silent });
+
+    const refusedAt = github.charged.findIndex((args) =>
+      /issues\/10$/.test(args[3]),
+    );
+    assert.equal(
+      github.charged.length,
+      refusedAt + 2,
+      'one refused request after the limit is used up, then none',
+    );
+    assert.deepEqual(clock.sleeps, []);
+    assert.deepEqual(
+      result.failed.map((f) => f.parentId),
+      [10, 11],
+    );
+    for (const { error } of result.failed) assert.match(error, /it resets at/);
+  });
+
+  it('retries a secondary limit after at least its Retry-After', async () => {
+    const clock = makeClock();
+    __setCascadeRetryDelays({ sleep: clock.sleep });
+    const mock = new MockProvider();
+    const update = mock.updateTicket.bind(mock);
+    let refusals = 1;
+    mock.updateTicket = async (id, mutations) => {
+      if (mutations.labels && refusals > 0) {
+        refusals -= 1;
+        throw Object.assign(new Error('gh-exec: gh exited with code 1'), {
+          stderr:
+            'HTTP 403: You have exceeded a secondary rate limit\nRetry-After: 45',
+        });
+      }
+      return update(id, mutations);
+    };
+
+    const result = await cascadeParentState(mock, 2, { _logger: silent });
+
+    assert.deepEqual(result.cascadedTo, [1]);
+    assert.deepEqual(clock.sleeps, [45_000]);
   });
 });

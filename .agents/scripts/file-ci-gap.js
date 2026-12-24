@@ -20,6 +20,7 @@ import {
 } from './lib/feedback-loop/graduator-core.js';
 import { issueNumberFromUrl } from './lib/feedback-loop/retro-proposals-graduator.js';
 import { runGh } from './lib/gh-exec.js';
+import { throwIfRateLimited } from './lib/gh-rate-limit.js';
 import {
   resolveOwnershipRepos,
   routeOwnership,
@@ -494,6 +495,7 @@ async function main() {
   });
 
   process.stdout.write(`${JSON.stringify(result)}\n`);
+  throwIfRateLimited(result.errors);
   for (const err of result.errors) {
     Logger.error(`[file-ci-gap] ${err}`);
   }

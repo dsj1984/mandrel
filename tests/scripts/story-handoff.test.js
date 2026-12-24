@@ -6743,6 +6743,24 @@ describe('story-handoff — the Story body, verify[] and the app check', () => {
     assert.equal(h.reviews.length + h.blocks.length, 0);
   });
 
+  test('a body unread for a used-up GitHub limit names the reset', async () => {
+    const h = harness();
+    delete h.deps.readContract;
+    const message =
+      'GitHub API rate limit exceeded (core): it resets at 24 Dec 2026, 14:32:10 UTC';
+    h.deps.createProviderFn = () => ({
+      getTicket: async () => {
+        throw Object.assign(new Error(message), { kind: 'primary' });
+      },
+    });
+    const { envelope, exitCode } = await h.run();
+    assert.equal(exitCode, 2);
+    assert.equal(envelope.failedStep, 'precheck');
+    assert.ok(envelope.steps.at(-1).detail.includes(message));
+    assert.deepEqual(spawned(h.runCommand), []);
+    assert.equal(h.reviews.length + h.blocks.length, 0);
+  });
+
   test('verify runs after preflight and before the suite, and reaches the reviewer', async () => {
     const contract = { acceptance: ['it holds'], verify: [VERIFY] };
     const h = harness({ contract });

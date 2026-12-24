@@ -13,6 +13,7 @@
 import './lib/runtime-deps/ensure-installed.js';
 import { runAsCli } from './lib/cli-utils.js';
 import { resolveConfig } from './lib/config-resolver.js';
+import { rethrowPrimaryLimit } from './lib/gh-rate-limit.js';
 import { Logger } from './lib/Logger.js';
 import {
   REAP_REASONS,
@@ -142,6 +143,7 @@ export async function runSweep(
       onWarn: warnFn,
     });
   } catch (err) {
+    rethrowPrimaryLimit(err);
     const message = err?.message ?? String(err);
     writeFn(
       `${JSON.stringify({ schemaVersion: '1', error: message }, null, 2)}\n`,

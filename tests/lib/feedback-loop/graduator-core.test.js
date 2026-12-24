@@ -15,6 +15,15 @@ import {
   probePathStatus,
   runChild,
 } from '../../../.agents/scripts/lib/feedback-loop/graduator-core.js';
+import { takeRefusedLimit } from '../../../.agents/scripts/lib/gh-rate-limit.js';
+import {
+  HOUR_MS,
+  makeClock,
+  makeLimitedSpawn,
+  makeProcess,
+  makeSharedFile,
+  NOW_MS,
+} from '../../helpers/limited-gh.js';
 
 /**
  * Route a spawn by command + first arg to a responder returning
@@ -82,6 +91,36 @@ describe('runChild', () => {
     assert.equal(res.stderr, 'err');
     assert.equal(res.code, 7);
     assert.equal(res.spawnError, null);
+  });
+
+  it('sends no request once another process shared the used-up limit', async () => {
+    const clock = makeClock();
+    const usedUp = { graphql: NOW_MS + HOUR_MS };
+    const github = makeLimitedSpawn({ now: clock.now, usedUp });
+    const sharedFile = makeSharedFile();
+    const first = makeProcess({ github, clock, sharedFile });
+    const second = makeProcess({ github, clock, sharedFile });
+    const list = ({ limiter }) =>
+      runChild({
+        cmd: 'gh',
+        args: ['issue', 'list'],
+        spawnImpl: github.spawnImpl,
+        limiter,
+      });
+
+    assert.equal((await list(first)).code, 1);
+    assert.equal(github.charged.length, 1);
+    assert.match(takeRefusedLimit().message, /it resets at/);
+
+    const held = await list(second);
+    assert.equal(github.charged.length, 1);
+    assert.equal(held.code, 1);
+    assert.match(held.stderr, /rate limit exceeded .*it resets at/);
+    assert.equal(held.spawnError, null);
+
+    clock.nowMs = usedUp.graphql;
+    assert.equal((await list(second)).code, 0);
+    assert.equal(github.charged.length, 2);
   });
 });
 

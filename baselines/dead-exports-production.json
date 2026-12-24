@@ -785,10 +785,6 @@
     },
     {
       "file": ".agents/scripts/lib/gh-exec.js",
-      "symbol": "classify"
-    },
-    {
-      "file": ".agents/scripts/lib/gh-exec.js",
       "symbol": "default"
     },
     {

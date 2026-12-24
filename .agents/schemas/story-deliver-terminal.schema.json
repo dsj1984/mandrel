@@ -226,6 +226,11 @@
       "minLength": 1
     },
     "elapsedSeconds": { "type": "number", "minimum": 0 },
+    "pendingReason": {
+      "type": "string",
+      "description": "Present only when status === \"pending\" and the run knows why it stopped waiting. When a used-up GitHub rate limit stopped it, this names the reset in local time.",
+      "minLength": 1
+    },
     "waitBudget": {
       "type": ["object", "null"],
       "description": "Merge-wait accounting. maxWaitSeconds bounds THIS invocation (defaulting under the host's single-tool-invocation ceiling); cumulativeSeconds is anchored at the later of the PR's createdAt and its latest auto-merge arm, so a resume does not restart the clock while a re-arming re-close starts fresh, and maxBudgetSeconds bounds that cumulative total.",
