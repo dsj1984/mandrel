@@ -4873,6 +4873,7 @@
       "<anon renderSummary/summary.open.map(o)#0>": 1,
       "<anon renderSummary/summary.taken.map(r)#0>": 1,
       "<anon renderSummary/summary.waiting.map(r)#0>": 1,
+      "<anon repeatOf/records.some(r)#0>": 5,
       "<anon summarize/actions.filter(r)#0>": 2,
       "<anon summarize/actions.filter(r)#1>": 1,
       "<anon summarize/actions.filter(r)#2>": 1,
@@ -11105,6 +11106,13 @@
       "retiredBlocks": 1,
       "scopeLine": 4,
       "scriptLines": 1
+    },
+    "lib/migrations/steps/retire-notification-events.js": {
+      "<anon AGENTRC_FILENAMES.some(name)#0>": 1,
+      "<anon staleLists/flatMap(list,retired)#0/events.filter(name)#0>": 1,
+      "<anon staleLists/flatMap(list,retired)#0/events.filter(name)#1>": 1,
+      "<anon staleLists/flatMap(list,retired)#0>": 3,
+      "staleLists": 1
     },
     "lib/migrations/steps/retire-quality-watch-and-bundle-limit.js": {
       "<anon AGENTRC_FILENAMES.some(name)#0>": 1,
