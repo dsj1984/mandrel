@@ -137,8 +137,8 @@
     {
       "path": ".agents/scripts/lib/orchestration/required-checks.js",
       "duplicatedLines": 5,
-      "totalLines": 207,
-      "percentage": 2.42
+      "totalLines": 339,
+      "percentage": 1.47
     },
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/finish.js",
