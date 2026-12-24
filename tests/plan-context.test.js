@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
-import { findSimilarOpenStories } from '../.agents/scripts/lib/duplicate-search.js';
 import { buildComplexitySignals } from '../.agents/scripts/lib/orchestration/complexity-gate.js';
 import {
   buildPlanContext,
@@ -83,36 +81,24 @@ const OPEN_STORIES = [
   },
 ];
 
+const storyUrl = (id) => `https://github.com/o/r/issues/${id}`;
+
 function buildProvider({
   body = CLEAR_EPIC_BODY,
   openStories = OPEN_STORIES,
 } = {}) {
   return {
-    async getEpic(id) {
-      return { id, title: 'Widget Epic', body };
-    },
     async getTicket(id) {
       return { id, number: id, title: 'Source ticket', body, labels: [] };
     },
-    async getTickets(_epicId, _filters) {
-      return openStories;
-    },
-    async listIssuesByLabel(_filters) {
-      return openStories.map((s) => ({
-        number: s.id,
-        title: s.title,
-        body: s.body,
-      }));
-    },
-    async getTicketComments(_id) {
-      return [];
+    async listTicketsByLabel({ labels }) {
+      if (labels !== 'type::story') return [];
+      return openStories.map((s) => ({ ...s, url: storyUrl(s.id) }));
     },
   };
 }
 
 const SEED_MODE_KEYS = [
-  'bddRunner',
-  'bddScenarios',
   'complexitySignals',
   'dependencyCandidates',
   'docsContext',
@@ -120,32 +106,43 @@ const SEED_MODE_KEYS = [
   'epicCandidates',
   'memoryPoolAdvisory',
   'mode',
-  'planProfile',
-  'planState',
   'priorFeedback',
   'seed',
   'systemPrompts',
 ];
 
-const SEED_FILE_MODE_KEYS = [
-  'bddRunner',
-  'bddScenarios',
+const TICKETS_MODE_KEYS = [
   'complexitySignals',
   'dependencyCandidates',
   'docsContext',
   'duplicates',
   'epicCandidates',
+  'instruction',
   'memoryPoolAdvisory',
   'mode',
-  'planProfile',
-  'planState',
   'priorFeedback',
-  'seed',
+  'sourceTickets',
   'systemPrompts',
+];
+
+const AMENDS_MODE_KEYS = [
+  'amends',
+  'complexitySignals',
+  'docsContext',
+  'duplicates',
+  'mode',
+  'systemPrompts',
+];
+
+const COMPLEXITY_SIGNAL_KEYS = [
+  'advisory',
+  'predictedPaths',
+  'routingAuthority',
+  'uiSurface',
 ];
 
 describe('plan-context envelope schema (design §1 step 1)', () => {
-  it('seed-file mode emits exactly the seed-file-mode key set', async () => {
+  it('seed-file mode emits exactly the seed-mode key set', async () => {
     const env = await buildPlanContext({
       mode: 'seed-file',
       seedFileContent: ONE_PAGER,
@@ -154,10 +151,9 @@ describe('plan-context envelope schema (design §1 step 1)', () => {
       config: { github: { owner: 'o', repo: 'r' } },
       settings: {},
     });
-    assert.deepEqual(Object.keys(env).sort(), SEED_FILE_MODE_KEYS);
+    assert.deepEqual(Object.keys(env).sort(), SEED_MODE_KEYS);
     assert.equal(env.mode, 'seed-file');
     assert.equal(env.seed.content, ONE_PAGER);
-    assert.equal(env.planState, null);
   });
 
   it('emits memoryPoolAdvisory and never the retired memoryFreshness key (#4919)', async () => {
@@ -208,7 +204,27 @@ describe('plan-context envelope schema (design §1 step 1)', () => {
       !('onePagerSpec' in env),
       'the retired onePagerSpec descriptor must not appear in seed mode',
     );
-    assert.equal(env.planState, null);
+  });
+
+  it('tickets and amends modes emit their key set and carry the source body once', async () => {
+    const body = `${ONE_PAGER}\nUnique-body-sentence.`;
+    const build = (args) =>
+      buildPlanContext({ ...args, provider: buildProvider({ body }) });
+    const tickets = await build({ mode: 'tickets', ticketIds: [41] });
+    const amends = await build({ mode: 'amends', amendsId: 41 });
+
+    assert.deepEqual(Object.keys(tickets).sort(), TICKETS_MODE_KEYS);
+    assert.deepEqual(Object.keys(amends).sort(), AMENDS_MODE_KEYS);
+    assert.equal(tickets.sourceTickets[0].body, body);
+    assert.equal(amends.amends.priorBody, body);
+    for (const env of [tickets, amends]) {
+      const copies = JSON.stringify(env).split('Unique-body-sentence').length;
+      assert.equal(copies - 1, 1, env.mode);
+      assert.deepEqual(
+        Object.keys(env.complexitySignals).sort(),
+        COMPLEXITY_SIGNAL_KEYS,
+      );
+    }
   });
 
   it('rejects an unknown mode and an empty seed', async () => {
@@ -225,6 +241,40 @@ describe('plan-context envelope schema (design §1 step 1)', () => {
         }),
       /non-empty seed text/,
     );
+  });
+
+  it('refuses a mode whose input is missing, naming what it needs', async () => {
+    const provider = buildProvider();
+    for (const [args, message] of [
+      [{ mode: 'seed-file' }, /requires --seed-file <path>/],
+      [{ mode: 'seed-file', seedFileContent: ' \n' }, /is empty/],
+      [{ mode: 'tickets', ticketIds: [] }, /one or more positive issue ids/],
+      [
+        { mode: 'tickets', ticketIds: [1], provider: {} },
+        /requires provider\.getTicket/,
+      ],
+      [
+        { mode: 'amends', amendsId: 1, provider: {} },
+        /requires provider\.getTicket/,
+      ],
+    ]) {
+      await assert.rejects(
+        () => buildPlanContext({ provider, ...args }),
+        message,
+      );
+    }
+  });
+
+  it('degrades to empty prior lists when the prior body does not parse', async () => {
+    const env = await buildPlanContext({
+      mode: 'amends',
+      amendsId: 41,
+      provider: buildProvider({
+        body: '## Goal\n\nX.\n\n## Changes\n\n- rework it all by hand\n',
+      }),
+    });
+    assert.deepEqual(env.amends.priorAcceptance, []);
+    assert.deepEqual(env.amends.deliveredFiles, []);
   });
 });
 
@@ -258,60 +308,200 @@ describe('plan-context mode-specific field presence', () => {
   });
 });
 
-describe('plan-context dup-search fold parity vs library', () => {
-  it('envelope duplicates[] deep-equals a direct findSimilarOpenStories call', async () => {
-    const provider = buildProvider();
-    const config = { github: { owner: 'o', repo: 'r' } };
+describe('plan-context open-Story listing', () => {
+  const PLAN_MARKER = '<!-- plan-story: ccdf61552bc55267 -->';
+  const SOURCE = {
+    id: 21,
+    title: 'Export the ledger nightly',
+    body: serialize({
+      goal: 'Accountants receive yesterday in their inbox.',
+      spec: 'Stream rows from the ledger and gzip the attachment.',
+      changes: ['src/ledger/export.js'],
+      acceptance: ['The attachment opens in a spreadsheet program.'],
+      verify: ['npm test'],
+    }),
+  };
+  const NEAR_COPY = {
+    id: 22,
+    title: 'Nightly accountant mail',
+    body: SOURCE.body.replace('gzip', 'compress'),
+  };
+  const UNRELATED = {
+    id: 23,
+    title: 'Rotate refresh tokens',
+    body: serialize({
+      goal: 'Members stay signed in.',
+      spec: 'Revoke sessions on password change.',
+      changes: ['src/auth/session.js'],
+      acceptance: ['A revoked token never authenticates.'],
+      verify: ['npm test'],
+    }),
+  };
+
+  /** Lists the given Stories and fails the test on any request beyond a listing. */
+  function listingProvider(stories, { epics = [], sources = stories } = {}) {
+    const listed = [];
+    return {
+      listed,
+      async getTicket(id) {
+        const ticket = sources.find((s) => s.id === id);
+        assert.ok(ticket, `unexpected request for issue #${id}`);
+        listed.push(`#${id}`);
+        return { ...ticket, labels: [] };
+      },
+      async listTicketsByLabel({ state, labels }) {
+        assert.equal(state, 'open');
+        listed.push(labels);
+        const rows = labels === 'type::epic' ? epics : stories;
+        return rows.map((row) => ({ ...row, url: storyUrl(row.id) }));
+      },
+      async listIssuesByLabel() {
+        assert.fail('the raw listing is not read');
+      },
+      async searchIssues() {
+        assert.fail('no search request is made');
+      },
+    };
+  }
+
+  for (const mode of ['tickets', 'amends']) {
+    for (const marker of ['', `\n\n${PLAN_MARKER}`]) {
+      it(`${mode} mode finds an open near-copy, never the source (${marker ? 'with' : 'without'} a plan marker)`, async () => {
+        const source = { ...SOURCE, body: `${SOURCE.body}${marker}` };
+        const env = await buildPlanContext({
+          mode,
+          ticketIds: [21],
+          amendsId: 21,
+          provider: listingProvider([source, NEAR_COPY, UNRELATED]),
+        });
+        assert.deepEqual(
+          env.duplicates.map((d) => d.id),
+          [22],
+        );
+        assert.equal(env.duplicates[0].url, storyUrl(22));
+      });
+    }
+  }
+
+  it('reads the open Stories once for duplicates, dependencies and Epic ranking', async () => {
+    const epic = {
+      id: 30,
+      title: 'Reporting',
+      body: '## Goal\n\nMisc.\n\n## Stories\n\n- [ ] #22\n- [x] #19\n',
+      labels: ['type::epic'],
+    };
+    const provider = listingProvider([SOURCE, NEAR_COPY, UNRELATED], {
+      epics: [epic],
+    });
     const env = await buildPlanContext({
-      mode: 'seed-file',
-      seedFileContent: ONE_PAGER,
+      mode: 'tickets',
+      ticketIds: [21],
       provider,
-      config,
-      settings: {},
     });
-    const direct = await findSimilarOpenStories({
-      seed: ONE_PAGER,
-      provider,
-      owner: 'o',
-      repo: 'r',
+
+    assert.deepEqual(provider.listed, ['#21', 'type::story', 'type::epic']);
+    assert.deepEqual(
+      env.duplicates.map((d) => d.id),
+      [22],
+    );
+    assert.deepEqual(
+      env.dependencyCandidates.map((c) => [c.id, c.overlappingPaths]),
+      [[22, ['src/ledger/export.js']]],
+    );
+    assert.deepEqual(env.epicCandidates[0].childIds, [22, 19]);
+    const childless = await buildPlanContext({
+      mode: 'tickets',
+      ticketIds: [21],
+      provider: listingProvider([UNRELATED], {
+        epics: [epic],
+        sources: [SOURCE],
+      }),
     });
-    assert.ok(direct.length > 0, 'fixture must produce at least one candidate');
-    assert.deepEqual(env.duplicates, direct);
+    assert.ok(
+      env.epicCandidates[0].score > childless.epicCandidates[0].score,
+      'the open child title ranks its Epic',
+    );
   });
 
-  it('seed mode runs the dup search off the raw seed text (#4496 fix 1)', async () => {
-    const provider = buildProvider();
-    const config = { github: { owner: 'o', repo: 'r' } };
+  it('a seed that names no paths yields no dependency candidates', async () => {
     const env = await buildPlanContext({
       mode: 'seed',
-      seedText: ONE_PAGER,
-      provider,
-      config,
-      settings: {},
+      seedText: 'export the ledger every night',
+      provider: listingProvider([SOURCE]),
     });
-    const direct = await findSimilarOpenStories({
-      seed: ONE_PAGER,
-      provider,
-      owner: 'o',
-      repo: 'r',
-    });
-    assert.ok(direct.length > 0, 'fixture must produce at least one candidate');
-    assert.deepEqual(env.duplicates, direct);
+    assert.deepEqual(env.dependencyCandidates, []);
+    assert.deepEqual(
+      env.duplicates.map((d) => d.id),
+      [21],
+      'a one-line seed matches on the title',
+    );
   });
 
-  it('degrades to an empty duplicates[] when the provider listing fails', async () => {
-    const provider = buildProvider();
-    provider.listIssuesByLabel = async () => {
-      throw new Error('rate limited');
-    };
+  it('each of several source tickets can match on its own', async () => {
+    const twin = { ...UNRELATED, id: 24, title: 'Keep members signed in' };
     const env = await buildPlanContext({
-      mode: 'seed-file',
-      seedFileContent: ONE_PAGER,
-      provider,
+      mode: 'tickets',
+      ticketIds: [21, 23],
+      provider: listingProvider([SOURCE, NEAR_COPY, UNRELATED, twin]),
+    });
+    assert.deepEqual(env.duplicates.map((d) => d.id).sort(), [22, 24]);
+  });
+
+  async function digestFor(args) {
+    const dir = await makeTempDir('plan-ctx-duplicates-');
+    let captured = '';
+    const envelope = await emitPlanContext({
       config: {},
       settings: {},
+      outPath: path.join(dir, PLAN_CONTEXT_FILENAME),
+      stdout: { write: (chunk) => (captured += chunk) },
+      ...args,
     });
-    assert.deepEqual(env.duplicates, []);
+    await rm(dir, { recursive: true, force: true });
+    return { envelope, digest: JSON.parse(captured) };
+  }
+
+  it('the digest names each duplicate with id, title, score and link', async () => {
+    const { envelope, digest } = await digestFor({
+      mode: 'tickets',
+      ticketIds: [21],
+      provider: listingProvider([SOURCE, NEAR_COPY]),
+    });
+    assert.deepEqual(digest.duplicates, [
+      {
+        id: 22,
+        title: 'Nightly accountant mail',
+        score: envelope.duplicates[0].score,
+        url: storyUrl(22),
+      },
+    ]);
+    assert.ok(digest.duplicates[0].score >= 0.3);
+    assert.equal(digest.duplicateCheckError, null);
+  });
+
+  it('a failed listing finishes the plan and says the check did not run', async () => {
+    for (const mode of ['seed', 'seed-file', 'tickets', 'amends']) {
+      const provider = listingProvider([SOURCE]);
+      provider.listTicketsByLabel = async () => {
+        throw new Error('rate limited');
+      };
+      const { envelope, digest } = await digestFor({
+        mode,
+        seedText: SOURCE.title,
+        seedFileContent: SOURCE.body,
+        ticketIds: [21],
+        amendsId: 21,
+        provider,
+      });
+      assert.equal(envelope.mode, mode);
+      for (const carrier of [envelope, digest]) {
+        assert.equal(carrier.duplicates, null, 'never reads as no duplicates');
+        assert.match(
+          carrier.duplicateCheckError,
+          /duplicate check did not run: open Stories could not be read \(rate limited\)/,
+        );
+      }
+    }
   });
 });
 
@@ -584,14 +774,81 @@ describe('plan-context envelope byte ceiling — truncates, never refuses (Story
       Buffer.byteLength(JSON.stringify(tickets), 'utf-8') <=
         PLAN_CONTEXT_ENVELOPE_BYTE_CEILING,
     );
-    // In tickets mode the source bodies and the derived seed both carry the
-    // text, so the cap names whichever dominated first — never nothing.
-    assert.ok(tickets.truncated.length >= 1);
-    assert.ok(
-      tickets.truncated.every((t) =>
-        ['seed', 'sourceTickets'].includes(t.field),
-      ),
+    assert.deepEqual(
+      tickets.truncated.map((t) => t.field),
+      ['sourceTickets'],
     );
+  });
+
+  it('cuts the long ticket bodies, keeps every ticket, id and short body', async () => {
+    const ids = Array.from({ length: 30 }, (_, i) => 500 + i);
+    const provider = buildProvider();
+    provider.getTicket = async (id) => ({
+      id,
+      title: `Ticket ${id}`,
+      body: id === 500 ? ONE_PAGER : OVER_CEILING_SEED,
+      labels: [],
+    });
+    const env = await buildPlanContext({
+      mode: 'tickets',
+      ticketIds: ids,
+      provider,
+    });
+    const bytes = Buffer.byteLength(JSON.stringify(env), 'utf-8');
+    assert.ok(bytes <= PLAN_CONTEXT_ENVELOPE_BYTE_CEILING);
+    assert.ok(
+      bytes > PLAN_CONTEXT_ENVELOPE_BYTE_CEILING * 0.95,
+      `the cut spends the budget it has, not a fraction (${bytes})`,
+    );
+    assert.deepEqual(resolveSourceTicketIds({ envelope: env }).ids, ids);
+    const [short, ...long] = env.sourceTickets;
+    assert.equal(short.body, ONE_PAGER);
+    for (const ticket of long) {
+      assert.match(ticket.body, /^lorem ipsum[\s\S]*truncated by plan-context/);
+    }
+    assert.deepEqual(
+      env.truncated.map((t) => t.field),
+      ['sourceTickets'],
+    );
+    assert.match(env.truncated[0].note, /all 30 tickets kept/);
+  });
+
+  it('keeps every ticket even when cutting all bodies is not enough', async () => {
+    const ids = Array.from({ length: 1200 }, (_, i) => i + 1);
+    const provider = buildProvider();
+    provider.getTicket = async (id) => ({ id, title: 'x'.repeat(250) });
+    const env = await buildPlanContext({
+      mode: 'tickets',
+      ticketIds: ids,
+      provider,
+    });
+    assert.deepEqual(resolveSourceTicketIds({ envelope: env }).ids, ids);
+  });
+
+  it('cuts an over-long candidate list from its tail', async () => {
+    const provider = buildProvider();
+    const { listTicketsByLabel } = provider;
+    provider.listTicketsByLabel = async (filters) =>
+      filters.labels === 'type::epic'
+        ? Array.from({ length: 1500 }, (_, i) => ({
+            id: 1000 + i,
+            title: `Epic ${'x'.repeat(200)}`,
+            body: '',
+            labels: ['type::epic'],
+          }))
+        : listTicketsByLabel(filters);
+    const env = await buildPlanContext({
+      mode: 'seed',
+      seedText: ONE_PAGER,
+      provider,
+    });
+    assert.ok(
+      Buffer.byteLength(JSON.stringify(env), 'utf-8') <=
+        PLAN_CONTEXT_ENVELOPE_BYTE_CEILING,
+    );
+    assert.equal(env.truncated[0].field, 'epicCandidates');
+    assert.match(env.truncated[0].note, /^kept \d+ of 1500 entries$/);
+    assert.equal(env.epicCandidates[0].id, 1000);
   });
 
   it('leaves an envelope under the ceiling untouched — no truncated field', async () => {
@@ -954,16 +1211,12 @@ describe('plan-context --out envelope capture (Story #4554)', () => {
 describe('renderStoriesTemplate — correct-by-construction skeleton (Story #4723)', () => {
   const sink = { write: () => true };
 
-  /** Fixture repo state: exactly these paths exist. */
+  /** Fixture base-branch state: exactly these paths exist. */
   const FIXTURE_FILES = new Set(['lib/existing/module.js']);
-  const FIXTURE_ROOT = path.join(tmpdir(), 'plan-ctx-fixture-root');
   const fixtureSignals = () =>
     buildComplexitySignals({
       seedText:
         'Refactor lib/existing/module.js, add lib/new/feature.js, and pin it in tests/new/feature.test.js.',
-      cwd: FIXTURE_ROOT,
-      pathExistsFn: (abs) =>
-        [...FIXTURE_FILES].some((f) => abs === path.resolve(FIXTURE_ROOT, f)),
     });
 
   it('emits verify[] placeholders as bare commands — no tier tag (Story #5312)', () => {
@@ -1298,7 +1551,6 @@ describe('plan-context amends mode — delta envelope (Story #4741 AC-4)', () =>
       settings: {},
     });
     assert.equal(env.mode, 'amends');
-    assert.equal(env.planProfile, 'story-amendment');
     assert.equal(env.amends.id, 4700);
     assert.equal(env.amends.priorBody, PRIOR_STORY_BODY);
     assert.deepEqual(env.amends.priorAcceptance, [
@@ -1319,11 +1571,9 @@ describe('plan-context amends mode — delta envelope (Story #4741 AC-4)', () =>
       config: {},
       settings: {},
     });
-    // The whole point of R3-A: none of the heavy authoring-context repo probes
+    // None of the from-scratch planning reads
     // ride the amendment envelope — the prior artifacts stand in for them.
     for (const heavy of [
-      'bddRunner',
-      'bddScenarios',
       'memoryPoolAdvisory',
       'priorFeedback',
       'sourceTickets',
@@ -1335,25 +1585,6 @@ describe('plan-context amends mode — delta envelope (Story #4741 AC-4)', () =>
     // duplicate detection and the authoring prompts.
     assert.ok(Array.isArray(env.duplicates));
     assert.equal(typeof env.systemPrompts.story, 'string');
-  });
-
-  it('runs duplicate detection over the prior body, excluding the amended Story itself', async () => {
-    const provider = amendsProvider();
-    const env = await buildPlanContext({
-      mode: 'amends',
-      amendsId: 9,
-      provider,
-      config: { github: { owner: 'o', repo: 'r' } },
-      settings: {},
-    });
-    const direct = await findSimilarOpenStories({
-      seed: PRIOR_STORY_BODY,
-      provider,
-      owner: 'o',
-      repo: 'r',
-      excludeIds: [9],
-    });
-    assert.deepEqual(env.duplicates, direct);
   });
 
   it('throws when the prior Story is not found', async () => {
@@ -1387,10 +1618,10 @@ describe('plan-context amends mode — delta envelope (Story #4741 AC-4)', () =>
 
 describe('plan-context concurrent envelope gathers (Story #4952)', () => {
   /**
-   * A provider whose duplicate-search read settles after every other gather.
+   * A provider whose open-Story listing settles after every other gather.
    *
-   * This is the axis the conversion actually risks: the dup search, the
-   * authoring-context fold, and the docs digest are now in flight together, so
+   * This is the axis concurrency actually risks: the listing, the feedback and
+   * memory reads, and the docs digest are in flight together, so
    * an envelope that depended on their *completion order* would differ run to
    * run. Delaying one gather past the others is what makes that order differ.
    */
@@ -1406,12 +1637,12 @@ describe('plan-context concurrent envelope gathers (Story #4952)', () => {
     );
   }
 
-  function slowDupSearchProvider(delayMs = 40) {
+  function slowListingProvider(delayMs = 40) {
     const provider = buildProvider();
-    const { listIssuesByLabel } = provider;
-    provider.listIssuesByLabel = async (filters) => {
+    const { listTicketsByLabel } = provider;
+    provider.listTicketsByLabel = async (filters) => {
       await new Promise((resolve) => setTimeout(resolve, delayMs));
-      return listIssuesByLabel(filters);
+      return listTicketsByLabel(filters);
     };
     return provider;
   }
@@ -1430,7 +1661,7 @@ describe('plan-context concurrent envelope gathers (Story #4952)', () => {
     });
     const reordered = await buildPlanContext({
       ...args,
-      provider: slowDupSearchProvider(),
+      provider: slowListingProvider(),
     });
     assert.equal(stableEnvelope(reordered), stableEnvelope(natural));
     // Guard against a vacuous pass: the gathered fields must carry content.
@@ -1451,7 +1682,7 @@ describe('plan-context concurrent envelope gathers (Story #4952)', () => {
     });
     const reordered = await buildPlanContext({
       ...args,
-      provider: slowDupSearchProvider(),
+      provider: slowListingProvider(),
     });
     assert.equal(stableEnvelope(reordered), stableEnvelope(natural));
     assert.deepEqual(
@@ -1461,9 +1692,6 @@ describe('plan-context concurrent envelope gathers (Story #4952)', () => {
   });
 
   it('amends: the envelope is byte-identical whichever gather settles first', async () => {
-    // The amends builder's independent-gather set is a single item — the prior
-    // ticket read is a hard data dependency — so this pins that routing it
-    // through the same bounded gather changed nothing observable.
     const args = { mode: 'amends', amendsId: 4700, config: {}, settings: {} };
     const priorTicket = async (id) => ({
       id,
@@ -1475,7 +1703,7 @@ describe('plan-context concurrent envelope gathers (Story #4952)', () => {
 
     const fast = buildProvider();
     fast.getTicket = priorTicket;
-    const slow = slowDupSearchProvider();
+    const slow = slowListingProvider();
     slow.getTicket = priorTicket;
 
     const natural = await buildPlanContext({ ...args, provider: fast });
@@ -1484,32 +1712,27 @@ describe('plan-context concurrent envelope gathers (Story #4952)', () => {
     assert.equal(natural.amends.priorBody, PRIOR_STORY_BODY);
   });
 
-  it('starts the authoring fold and the docs digest while the dup search is still in flight', async () => {
-    // The discriminating observation. Both the authoring fold and the docs
-    // digest read `settings.docsContextFiles` as they are *entered*, so a
-    // counting getter on that key reports whether they were entered at all.
-    // Serial, they are unreachable until the dup search resolves — with the
-    // search parked on a gate the count stays 0. Concurrent, all three gathers
-    // are dispatched together and the count is non-zero before the gate opens.
+  it('starts the docs digest while the open-Story listing is still in flight', async () => {
+    // The digest reads `settings.docsContextFiles` as it is entered, so a
+    // counting getter shows whether it started. Serial, it is unreachable
+    // until the listing resolves.
     let docsContextReads = 0;
-    const settings = {};
-    Object.defineProperty(settings, 'docsContextFiles', {
-      enumerable: true,
-      get() {
+    const settings = {
+      get docsContextFiles() {
         docsContextReads += 1;
         return [];
       },
-    });
+    };
 
     let openGate;
     const gate = new Promise((resolve) => {
       openGate = resolve;
     });
     const provider = buildProvider();
-    const { listIssuesByLabel } = provider;
-    provider.listIssuesByLabel = async (filters) => {
+    const { listTicketsByLabel } = provider;
+    provider.listTicketsByLabel = async (filters) => {
       await gate;
-      return listIssuesByLabel(filters);
+      return listTicketsByLabel(filters);
     };
 
     const pending = buildPlanContext({
@@ -1522,16 +1745,11 @@ describe('plan-context concurrent envelope gathers (Story #4952)', () => {
     });
 
     await new Promise((resolve) => setImmediate(resolve));
-    assert.ok(
-      docsContextReads > 0,
-      'the authoring fold / docs digest must be in flight while the ' +
-        `duplicate search is parked (reads=${docsContextReads})`,
-    );
-
+    const readsBeforeListing = docsContextReads;
     openGate();
     const env = await pending;
+    assert.ok(readsBeforeListing > 0, 'the digest waited for the listing');
     assert.ok(env.duplicates.length > 0);
-    assert.ok(env.bddRunner !== undefined, 'the authoring fold still landed');
   });
 });
 

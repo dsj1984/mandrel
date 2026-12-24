@@ -1,5 +1,5 @@
 /**
- * The test stubs the provider (so no GitHub round-trip occurs for the Epic)
+ * The test stubs the provider (so no GitHub round-trip occurs for the listings)
  * and exercises the real fetcher path; on a CI/dev box without `gh`
  * configured, the fetcher returns empty arrays and one or more strings in
  * `errors[]` — the shape contract still holds.
@@ -8,32 +8,22 @@
 import { strict as assert } from 'node:assert';
 import { describe, it } from 'node:test';
 
-import { buildAuthoringContext } from '../../.agents/scripts/lib/orchestration/planning/authoring-context.js';
+import { buildPlanContext } from '../../.agents/scripts/lib/orchestration/plan-context.js';
 
-function makeProvider() {
-  return {
-    async getEpic(id) {
-      return {
-        id,
-        title: 'Test Epic',
-        body: '## Overview\nA short epic body for contract testing.',
-        linkedIssues: { techSpec: null },
-      };
-    },
-  };
+function planContext(config) {
+  return buildPlanContext({
+    mode: 'seed',
+    seedText: 'Add a flag.',
+    provider: { listTicketsByLabel: async () => [] },
+    config,
+  });
 }
 
-describe('epic-plan-spec --emit-context: priorFeedback envelope contract', () => {
+describe('plan-context: priorFeedback envelope contract', () => {
   it('attaches priorFeedback with the canonical shape', async () => {
-    const provider = makeProvider();
-    const ctx = await buildAuthoringContext(
-      1,
-      provider,
-      {},
-      {
-        github: { owner: 'dsj1984', repo: 'mandrel' },
-      },
-    );
+    const ctx = await planContext({
+      github: { owner: 'dsj1984', repo: 'mandrel' },
+    });
 
     assert.ok(
       Object.hasOwn(ctx, 'priorFeedback'),
@@ -73,8 +63,7 @@ describe('epic-plan-spec --emit-context: priorFeedback envelope contract', () =>
   });
 
   it('emits empty arrays and a populated errors[] when github config is missing (no throw)', async () => {
-    const provider = makeProvider();
-    const ctx = await buildAuthoringContext(1, provider, {}, {});
+    const ctx = await planContext({});
 
     const pf = ctx.priorFeedback;
     assert.equal(pf.frameworkGaps.length, 0);
@@ -88,15 +77,9 @@ describe('epic-plan-spec --emit-context: priorFeedback envelope contract', () =>
   });
 
   it('every returned issue (when present) has a numeric issue number', async () => {
-    const provider = makeProvider();
-    const ctx = await buildAuthoringContext(
-      1,
-      provider,
-      {},
-      {
-        github: { owner: 'dsj1984', repo: 'mandrel' },
-      },
-    );
+    const ctx = await planContext({
+      github: { owner: 'dsj1984', repo: 'mandrel' },
+    });
     const pf = ctx.priorFeedback;
     for (const issue of [...pf.frameworkGaps, ...pf.consumerImprovements]) {
       assert.equal(

@@ -1957,31 +1957,6 @@
       "write": 8.104213311622226,
       "writeFile": 4
     },
-    ".agents/scripts/lib/bdd-runner-detect.js": {
-      "<anon expandWorkspacePatterns/excludeMatchers.some(m)#0>": 1.0060105184072126,
-      "<anon expandWorkspacePatterns/excludes.map(e)#0>": 1.0060105184072126,
-      "<anon expandWorkspacePatterns/map(p)#0>": 1.0060105184072126,
-      "<anon expandWorkspacePatterns/patterns.filter(p)#0>": 1.0060105184072126,
-      "<anon expandWorkspacePatterns/patterns.filter(p)#1>": 1.0060105184072126,
-      "<anon readWorkspacePatterns/parsed.packages.filter(p)#0>": 1.0029154518950438,
-      "<anon readWorkspacePatterns/ws.filter(p)#0>": 1.0029154518950438,
-      "<anon readWorkspacePatterns/ws.packages.filter(p)#0>": 1.0029154518950438,
-      "<anon verifyBddRunnerPendingTag/(p)#0>": 1.000013497462477,
-      "<anon walkPackages/excludeMatchers.some(m)#0>": 1.001953125,
-      "defaultListWorkspacePkgPaths": 2,
-      "existsSyncDir": 2.5,
-      "expandWorkspacePatterns": 7.294515401953419,
-      "hasGlobChar": 1,
-      "readWorkspacePatterns": 8.1865889212828,
-      "resolveFeatureRoots": 3.0987654320987654,
-      "verifyBddRunnerPendingTag": 4.0002159593996325,
-      "walkPackages": 9.158203125,
-      "withAndWithoutAt": 2
-    },
-    ".agents/scripts/lib/bdd-scenario-budget.js": {
-      "capBddScenarios": 4,
-      "describeTruncation": 2
-    },
     ".agents/scripts/lib/bdd-scenario-scanner.js": {
       "<anon extractOutcomeKeywords/filter(t)#0>": 2,
       "<anon listFeatureFiles/filter(abs,d)#0>": 1,
@@ -5796,22 +5771,6 @@
       "uiSurfaceReason": 5.025,
       "withAdvisorySignals": 1
     },
-    ".agents/scripts/lib/orchestration/plan-critic-conditions.js": {
-      "<anon matchExternalScopedPackages/knownPackages.filter(n)#0>": 1,
-      "<anon matchExternalScopedPackages/map(n)#0>": 1,
-      "<anon quoteList/values.map(v)#0>": 1,
-      "evaluateExternalDependencyProbe": 5,
-      "evaluatePremortemDispatch": 2,
-      "matchCrossRepoRefs": 7,
-      "matchExternalScopedPackages": 2,
-      "matchExternalServicePrereqs": 1,
-      "quoteList": 1,
-      "uniquePreserveOrder": 1
-    },
-    ".agents/scripts/lib/orchestration/plan-critics-evaluate.js": {
-      "evaluatePlanCritics": 3,
-      "resolveOwnerRepo": 1
-    },
     ".agents/scripts/lib/orchestration/plan-metrics.js": {
       "<anon appendCriticSkip/entry.reasons.filter(r)#0>": 1,
       "<anon renderPlanMetricsSummaryLine/map(cli,count)#0>": 1,
@@ -6234,17 +6193,6 @@
       "findOpenQuestions": 3,
       "splitSentences": 1,
       "stripCodeSpans": 1
-    },
-    ".agents/scripts/lib/orchestration/planning/authoring-context.js": {
-      "<anon buildAuthoringContext/concurrentMap()#0>": 1,
-      "<anon buildAuthoringContext/concurrentMap()#1>": 1.0000410020911066,
-      "<anon buildAuthoringContext/concurrentMap()#2>": 1,
-      "<anon buildAuthoringContext/concurrentMap()#3>": 1,
-      "<anon buildAuthoringContext/concurrentMap()#4>": 1.0000410020911066,
-      "<anon buildAuthoringContext/concurrentMap(gather)#0>": 1,
-      "buildAuthoringContext": 2.0001640083644268,
-      "buildPlanningDocsContext": 4,
-      "scanBddScenariosBestEffort": 1.037037037037037
     },
     ".agents/scripts/lib/orchestration/planning/memory-pool-advisory.js": {
       "<anon buildMemoryPoolAdvisory/absent(reason)#0>": 1,
@@ -8998,17 +8946,6 @@
       "testStem": 1,
       "testWeakeningPromptClause": 2
     },
-    ".agents/scripts/lib/ticket-body-sections.js": {
-      "<anon sliceTicketBodyForDelivery/working.replace()#0>": 1,
-      "descriptor": 2,
-      "hasTechSpecContent": 3,
-      "hasTicketSection": 1,
-      "locate": 5,
-      "sliceTicketBodyForDelivery": 8,
-      "stripPlanningArtifactsSection": 6,
-      "stripTicketSection": 3,
-      "upsertTicketSection": 7
-    },
     ".agents/scripts/lib/transpile.js": {
       "<anon compilerMissingMessage/render(dir)#0>": 3,
       "<anon prepareSourceForScoring/(p)#0>": 1,
@@ -9615,16 +9552,6 @@
       "slugifyPlanLabel": 1,
       "writeEnvelopeFile": 1.037037037037037,
       "writeStoriesTemplateFile": 1.008
-    },
-    ".agents/scripts/plan-critics.js": {
-      "collectPackageIdentity": 4,
-      "collectRepoPackages": 3,
-      "evaluateCriticArtifacts": 1,
-      "loadCriticArtifacts": 3,
-      "main": 3,
-      "recordCriticSkips": 3,
-      "resolveWorkspaceManifestPaths": 4.010520259718912,
-      "workspacePatterns": 3
     },
     ".agents/scripts/plan-persist.js": {
       "<anon runPersistInvocation/recordPlanInvocation()#0>": 1,

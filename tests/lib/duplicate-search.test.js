@@ -1,569 +1,235 @@
 import assert from 'node:assert/strict';
-import { afterEach, describe, it } from 'node:test';
+import { describe, it } from 'node:test';
 import {
-  __test,
-  buildOpenStorySearchQuery,
   findSimilarOpenStories,
   overlapScore,
-  pickSearchTokens,
+  seedAsSource,
   tokenize,
 } from '../../.agents/scripts/lib/duplicate-search.js';
-import { Logger } from '../../.agents/scripts/lib/Logger.js';
 
-/**
- * Run `fn` with `Logger.info` / `Logger.warn` captured, independent of the
- * configured log level.
- *
- * @param {() => Promise<unknown>} fn
- * @returns {Promise<{ info: string[], warn: string[] }>}
- */
-async function captureLogs(fn) {
-  const logs = { info: [], warn: [] };
-  const original = { info: Logger.info, warn: Logger.warn };
-  Logger.info = (m) => logs.info.push(String(m));
-  Logger.warn = (m) => logs.warn.push(String(m));
-  try {
-    await fn();
-  } finally {
-    Logger.info = original.info;
-    Logger.warn = original.warn;
-  }
-  return logs;
+const PLAN_MARKER = '<!-- plan-story: ccdf61552bc55267 -->';
+
+function open(id, title, body = '') {
+  return { id, title, body, url: `https://github.com/acme/core/issues/${id}` };
 }
 
-function makeListProvider(stories) {
-  return {
-    async listIssuesByLabel(_filters) {
-      return stories.map((s) => ({
-        number: s.id,
-        title: s.title,
-        body: s.body,
-        html_url: s.url,
-      }));
-    },
-  };
+/** A full Mandrel Story body around the given substance. */
+function storyBody({ goal, spec, changes, acceptance, marker = '' }) {
+  return [
+    `## Goal\n${goal}`,
+    `## Spec\n${spec}\n\n### Decisions\n\n### Constraints\n\n### Verified facts`,
+    `## Changes\n${changes}`,
+    `## Acceptance\n- [ ] AC-1: ${acceptance}`,
+    '## Verify\n- npm test',
+    '## References',
+    '## Non-Goals',
+    marker,
+  ].join('\n\n');
 }
 
-function makeSearchProvider(stories, { onSearch, failSearch } = {}) {
-  return {
-    async searchIssues({ query }) {
-      if (onSearch) onSearch(query);
-      if (failSearch) throw failSearch;
-      return stories.map((s) => ({
-        number: s.id,
-        title: s.title,
-        body: s.body,
-        state: 'open',
-        html_url: s.url,
-      }));
-    },
-    async listIssuesByLabel() {
-      throw new Error('listIssuesByLabel should not be called on search path');
-    },
-  };
-}
+const EXPORT_BODY = {
+  goal: 'Operators download invoices as spreadsheets.',
+  spec: 'Stream rows from the ledger and escape separators in memo columns.',
+  changes: '- `src/invoices/export.js` — creates',
+  acceptance: 'A finished download opens in any spreadsheet program.',
+};
+const LOGIN_BODY = {
+  goal: 'Members stay signed in after closing their browser.',
+  spec: 'Rotate refresh tokens and revoke them on password change.',
+  changes: '- `apps/auth/session.js` — refactors-existing',
+  acceptance: 'A revoked token never authenticates again.',
+};
 
-const WEBHOOK_STORIES = [
-  {
-    id: 101,
-    title: 'Webhook duplicate detection for incoming events',
-    body: 'Detect duplicate webhook payloads by hashing the body.',
-  },
-  {
-    id: 102,
-    title: 'Marketing landing page redesign',
-    body: 'Refresh hero copy and call-to-action buttons.',
-  },
-  {
-    id: 103,
-    title: 'Webhook payload deduplication store',
-    body: 'Store webhook fingerprints to short-circuit duplicates.',
-  },
-];
-
-describe('duplicate-search', () => {
-  describe('tokenize', () => {
-    it('lowercases, drops stopwords, and dedupes', () => {
-      const out = tokenize('The Quick brown FOX jumps over the lazy fox');
-      assert.ok(out.has('quick'));
-      assert.ok(out.has('brown'));
-      assert.ok(out.has('jumps'));
-      assert.ok(!out.has('the'));
-      assert.ok(out.has('over')); // 'over' is not in the stopword set
-      // 'fox' appears twice but the set dedupes
-      assert.equal([...out].filter((t) => t === 'fox').length, 1);
-    });
-
-    it('returns empty set for empty / non-string input', () => {
-      assert.equal(tokenize('').size, 0);
-      assert.equal(tokenize(null).size, 0);
-      assert.equal(tokenize(undefined).size, 0);
-      assert.equal(tokenize(42).size, 0);
-    });
+describe('duplicate-search tokenize', () => {
+  it('lowercases, drops stopwords and short words, and dedupes', () => {
+    assert.deepEqual(
+      [...tokenize('The Quick brown FOX jumps over the lazy fox, ok')],
+      ['quick', 'brown', 'fox', 'jumps', 'over', 'lazy'],
+    );
   });
 
-  describe('pickSearchTokens / buildOpenStorySearchQuery', () => {
-    it('prefers longer tokens and caps at N', () => {
-      const tokens = pickSearchTokens(
-        'webhook fingerprint hashing service for duplicate payloads',
-        3,
-      );
-      assert.equal(tokens.length, 3);
-      assert.ok(tokens.every((t) => typeof t === 'string' && t.length >= 3));
-      assert.ok(tokens[0].length >= tokens[1].length);
-    });
-
-    it('builds a label + state + free-text Search query', () => {
-      const q = buildOpenStorySearchQuery(
-        'Detect duplicate webhook payloads via fingerprint hashing.',
-      );
-      assert.match(q, /label:"type::story"/);
-      assert.match(q, /\bstate:open\b/);
-      assert.match(q, /fingerprint|hashing|duplicate|payloads|webhook/);
-    });
-
-    it('keeps the free-text term list short enough to match something', () => {
-      // GitHub ANDs free-text terms, so every extra token shrinks the
-      // candidate set. The old 8-token cap demanded a candidate contain all
-      // eight of a multi-sentence seed's longest words — which nothing does,
-      // so Gate #1 triage reported "no candidates" on every real seed while
-      // looking healthy (Story #4541).
-      const seed = [
-        'Make /plan persist honest and resumable.',
-        'A transient GitHub failure during story creation strands live',
-        'agent::ready Stories that a re-run duplicates, and ready is applied',
-        'before the checkpoint that ceremony routing depends on exists.',
-      ].join(' ');
-      const terms = buildOpenStorySearchQuery(seed)
-        .split(' ')
-        .filter((t) => !t.startsWith('label:') && !t.startsWith('state:'));
-      assert.ok(
-        terms.length <= 3,
-        `ANDed free-text terms must stay few; got ${terms.length}: ${terms.join(', ')}`,
-      );
-      const seedTokens = tokenize(seed);
-      assert.ok(terms.every((t) => seedTokens.has(t)));
-    });
-  });
-
-  describe('overlapScore', () => {
-    it('returns 1.0 for identical sets', () => {
-      const a = new Set(['alpha', 'beta', 'gamma']);
-      const b = new Set(['alpha', 'beta', 'gamma']);
-      assert.equal(overlapScore(a, b), 1);
-    });
-
-    it('returns 0 for disjoint sets', () => {
-      const a = new Set(['alpha']);
-      const b = new Set(['beta']);
-      assert.equal(overlapScore(a, b), 0);
-    });
-
-    it('returns 0 when either side is empty', () => {
-      assert.equal(overlapScore(new Set(), new Set(['x'])), 0);
-      assert.equal(overlapScore(new Set(['x']), new Set()), 0);
-    });
-
-    it('returns a partial overlap for shared tokens', () => {
-      const a = new Set(['alpha', 'beta']);
-      const b = new Set(['beta', 'gamma']);
-      // intersection = 1, union = 3
-      assert.equal(overlapScore(a, b), 1 / 3);
-    });
-  });
-
-  describe('findSimilarOpenStories — ranking', () => {
-    it('returns ranked candidates above the minScore floor with URLs', async () => {
-      const provider = makeListProvider(WEBHOOK_STORIES);
-
-      const seed = 'Detect duplicate webhook payloads via fingerprint hashing.';
-
-      const out = await findSimilarOpenStories({
-        seed,
-        provider,
-        owner: 'acme',
-        repo: 'core',
-      });
-
-      assert.ok(out.length >= 1, 'at least one match expected');
-      const ids = out.map((c) => c.id);
-      assert.ok(ids.includes(101) || ids.includes(103));
-      assert.ok(!ids.includes(102), 'unrelated Story must be filtered out');
-      for (const c of out) {
-        assert.ok(
-          c.url.startsWith('https://github.com/acme/core/issues/'),
-          `unexpected URL: ${c.url}`,
-        );
-        assert.ok(typeof c.score === 'number' && c.score > 0);
-      }
-      for (let i = 1; i < out.length; i += 1) {
-        assert.ok(out[i - 1].score >= out[i].score);
-      }
-    });
-
-    it('excludes source ticket ids from the ranking', async () => {
-      const provider = makeListProvider([
-        {
-          id: 101,
-          title: 'Webhook duplicate detection for incoming events',
-          body: 'Detect duplicate webhook payloads by hashing the body.',
-        },
-        {
-          id: 103,
-          title: 'Webhook duplicate detection for incoming events',
-          body: 'Detect duplicate webhook payloads by hashing the body.',
-        },
-      ]);
-      const out = await findSimilarOpenStories({
-        seed: 'Detect duplicate webhook payloads via fingerprint hashing.',
-        provider,
-        excludeIds: [101],
-      });
-      assert.ok(!out.some((c) => c.id === 101));
-      assert.ok(out.some((c) => c.id === 103));
-    });
-  });
-
-  describe('findSimilarOpenStories — search-narrowed path', () => {
-    it('queries searchIssues with label/state/seed tokens and ranks that set', async () => {
-      let seenQuery;
-      const provider = makeSearchProvider(WEBHOOK_STORIES, {
-        onSearch: (q) => {
-          seenQuery = q;
-        },
-      });
-
-      const seed = 'Detect duplicate webhook payloads via fingerprint hashing.';
-      const out = await findSimilarOpenStories({
-        seed,
-        provider,
-        owner: 'acme',
-        repo: 'core',
-      });
-
-      assert.match(seenQuery, /label:"type::story"/);
-      assert.match(seenQuery, /\bstate:open\b/);
-      assert.ok(out.length >= 1);
-      assert.ok(out.some((c) => c.id === 101 || c.id === 103));
-      assert.ok(!out.some((c) => c.id === 102));
-      assert.ok(out.every((c) => typeof c.score === 'number'));
-    });
-
-    it('does not call listIssuesByLabel when search succeeds', async () => {
-      let listCalled = false;
-      const provider = {
-        async searchIssues() {
-          return [
-            {
-              number: 101,
-              title: 'Webhook duplicate detection for incoming events',
-              body: 'Detect duplicate webhook payloads by hashing the body.',
-              state: 'open',
-            },
-          ];
-        },
-        async listIssuesByLabel() {
-          listCalled = true;
-          return [];
-        },
-      };
-      await findSimilarOpenStories({
-        seed: 'Detect duplicate webhook payloads via fingerprint hashing.',
-        provider,
-      });
-      assert.equal(listCalled, false);
-    });
-  });
-
-  describe('findSimilarOpenStories — empty-search fallback (Story #4541)', () => {
-    // The narrowing query ANDs seed tokens, so on a real multi-sentence seed
-    // it matches nothing. Treating that as an authoritative "no duplicates
-    // exist" is what made Gate #1 triage look healthy while never actually
-    // looking. An empty search is evidence about the query, not the backlog.
-    const MULTI_SENTENCE_SEED = [
-      'Make /plan persist resumable and align its gates with the authoring',
-      'contract. A transient GitHub failure during story creation strands',
-      'live Stories that a re-run duplicates. Detect duplicate webhook',
-      'payloads via fingerprint hashing before creating anything.',
-    ].join(' ');
-
-    it('falls back to label-listing + ranking when search returns no hits', async () => {
-      let listCalled = false;
-      const provider = {
-        async searchIssues() {
-          return [];
-        },
-        async listIssuesByLabel() {
-          listCalled = true;
-          return WEBHOOK_STORIES.map((s) => ({
-            number: s.id,
-            title: s.title,
-            body: s.body,
-          }));
-        },
-      };
-
-      const out = await findSimilarOpenStories({
-        seed: MULTI_SENTENCE_SEED,
-        provider,
-        owner: 'acme',
-        repo: 'core',
-      });
-
-      assert.equal(
-        listCalled,
-        true,
-        'an empty search must fall through to the label listing',
-      );
-      assert.ok(
-        out.length >= 1,
-        'genuinely overlapping open Stories must be reported as candidates',
-      );
-      assert.ok(out.some((c) => c.id === 101 || c.id === 103));
-      assert.ok(!out.some((c) => c.id === 102), 'unrelated Story stays out');
-    });
-
-    it('reports no candidates when search is empty and nothing genuinely overlaps', async () => {
-      // The fallback widens the candidate pool, not the verdict — the
-      // Jaccard ranker still has to clear minScore.
-      const provider = {
-        async searchIssues() {
-          return [];
-        },
-        async listIssuesByLabel() {
-          return [
-            {
-              number: 102,
-              title: 'Upgrade the billing invoice PDF renderer',
-              body: 'Swap the PDF engine for the invoice export path.',
-            },
-          ];
-        },
-      };
-      const out = await findSimilarOpenStories({
-        seed: MULTI_SENTENCE_SEED,
-        provider,
-      });
-      assert.deepEqual(out, []);
-    });
-
-    it('returns empty without a list surface when search is empty', async () => {
-      const provider = {
-        async searchIssues() {
-          return [];
-        },
-      };
-      assert.deepEqual(
-        await findSimilarOpenStories({ seed: MULTI_SENTENCE_SEED, provider }),
-        [],
-      );
-    });
-  });
-
-  describe('findSimilarOpenStories — search → list fallback', () => {
-    it('falls back to listIssuesByLabel when searchIssues throws', async () => {
-      let listCalled = false;
-      const provider = {
-        async searchIssues() {
-          throw new Error('Search API unavailable');
-        },
-        async listIssuesByLabel(_filters) {
-          listCalled = true;
-          return WEBHOOK_STORIES.map((s) => ({
-            number: s.id,
-            title: s.title,
-            body: s.body,
-          }));
-        },
-      };
-
-      const out = await findSimilarOpenStories({
-        seed: 'Detect duplicate webhook payloads via fingerprint hashing.',
-        provider,
-        owner: 'acme',
-        repo: 'core',
-      });
-
-      assert.equal(listCalled, true);
-      assert.ok(out.length >= 1);
-      assert.ok(out.some((c) => c.id === 101 || c.id === 103));
-    });
-  });
-
-  describe('findSimilarOpenStories — cloud proxy search refusal (Story #5794)', () => {
-    afterEach(() => __test.resetProxySearchRefusal());
-
-    function makeRefusingProvider(err) {
-      const calls = { search: 0, list: 0 };
-      const provider = {
-        async searchIssues() {
-          calls.search += 1;
-          throw err;
-        },
-        async listIssuesByLabel() {
-          calls.list += 1;
-          return WEBHOOK_STORIES.map((s) => ({
-            number: s.id,
-            title: s.title,
-            body: s.body,
-          }));
-        },
-      };
-      return { provider, calls };
+  it('returns an empty set for empty or non-string input', () => {
+    for (const input of ['', null, undefined, 42]) {
+      assert.equal(tokenize(input).size, 0);
     }
+  });
 
-    const SEED = 'Detect duplicate webhook payloads via fingerprint hashing.';
+  it('drops HTML comments, multi-line ones included', () => {
+    assert.deepEqual(
+      [...tokenize('alpha <!-- hidden\nhash123 --> beta <!--gamma-->')],
+      ['alpha', 'beta'],
+    );
+  });
 
-    it('ranks from the label listing, logs the refusal once, and never searches again', async () => {
-      const refusal = Object.assign(new Error('gh exited with code 1'), {
-        stderr:
-          'HTTP 403: /search/issues is not enabled for this session (https://api.github.com/search/issues)',
-      });
-      const { provider, calls } = makeRefusingProvider(refusal);
+  it('drops section headings but keeps a top-level title', () => {
+    assert.deepEqual(
+      [...tokenize('# Widget title\r\n\r\n## Non-Goals\r\n### Spec\r\nbody')],
+      ['widget', 'title', 'body'],
+    );
+  });
+});
 
-      let first;
-      let second;
-      const logs = await captureLogs(async () => {
-        first = await findSimilarOpenStories({ seed: SEED, provider });
-        second = await findSimilarOpenStories({ seed: SEED, provider });
-      });
+describe('duplicate-search overlapScore', () => {
+  it('is 1 for identical sets, 0 for disjoint or empty ones', () => {
+    const a = new Set(['alpha', 'beta']);
+    assert.equal(overlapScore(a, new Set(a)), 1);
+    assert.equal(overlapScore(a, new Set(['gamma'])), 0);
+    assert.equal(overlapScore(new Set(), a), 0);
+    assert.equal(overlapScore(a, new Set()), 0);
+  });
 
-      assert.ok(first.some((c) => c.id === 101 || c.id === 103));
-      assert.deepEqual(second, first);
-      assert.equal(
-        calls.search,
-        1,
-        'search must not be retried after a refusal',
-      );
-      assert.equal(calls.list, 2);
-      const proxyLines = logs.info.filter((l) => /cloud proxy/.test(l));
-      assert.equal(proxyLines.length, 1, 'one info line per process');
-      assert.equal(logs.warn.length, 0, 'a proxy refusal is not a warning');
-    });
+  it('is the shared share of all words otherwise', () => {
+    assert.equal(
+      overlapScore(new Set(['alpha', 'beta']), new Set(['beta', 'gamma'])),
+      1 / 3,
+    );
+  });
+});
 
-    it('treats the repo-binding wording as a refusal too', async () => {
-      const { provider, calls } = makeRefusingProvider(
-        new Error(
-          'Claude Code sessions are bound to their configured repositories',
-        ),
-      );
-      await captureLogs(async () => {
-        await findSimilarOpenStories({ seed: SEED, provider });
-        await findSimilarOpenStories({ seed: SEED, provider });
-      });
-      assert.equal(calls.search, 1);
-    });
-
-    it('an ordinary 403 keeps warn-and-fall-back and retries search next call', async () => {
-      const plain403 = Object.assign(new Error('gh exited with code 1'), {
-        stderr: 'HTTP 403: Resource not accessible by integration',
-      });
-      const { provider, calls } = makeRefusingProvider(plain403);
-      const logs = await captureLogs(async () => {
-        await findSimilarOpenStories({ seed: SEED, provider });
-        await findSimilarOpenStories({ seed: SEED, provider });
-      });
-      assert.equal(calls.search, 2);
-      assert.equal(logs.warn.length, 2);
-      assert.ok(!logs.info.some((l) => /cloud proxy/.test(l)));
+describe('duplicate-search seedAsSource', () => {
+  it('takes the first visible line as the title', () => {
+    const text = `${PLAN_MARKER}\n\n## Export invoices\n\nmore`;
+    assert.deepEqual(seedAsSource(text), {
+      title: 'Export invoices',
+      body: text,
     });
   });
 
-  describe('findSimilarOpenStories — no-match short-circuit', () => {
-    it('returns [] when the provider has no open Stories', async () => {
-      const provider = makeListProvider([]);
-      const out = await findSimilarOpenStories({
-        seed: 'A perfectly novel idea no one has ever proposed.',
-        provider,
-      });
-      assert.deepEqual(out, []);
-    });
-
-    it('returns [] when nothing crosses the minScore threshold', async () => {
-      const provider = makeListProvider([
-        {
-          id: 200,
-          title: 'Completely unrelated topic',
-          body: 'Nothing here resembles the seed at all.',
-        },
-      ]);
-      const out = await findSimilarOpenStories({
-        seed: 'Webhook fingerprint hashing service',
-        provider,
-        minScore: 0.5,
-      });
-      assert.deepEqual(out, []);
-    });
-
-    it('returns [] when the seed has no scoreable tokens', async () => {
-      let fetched = false;
-      const provider = {
-        async listIssuesByLabel() {
-          fetched = true;
-          return [{ number: 1, title: 'Some Story', body: 'with content' }];
-        },
-      };
-      const out = await findSimilarOpenStories({
-        seed: 'a an the of', // all stopwords
-        provider,
-      });
-      assert.deepEqual(out, []);
-      assert.equal(fetched, false, 'must not hit the network for empty seeds');
+  it('survives a seed that is only a hidden comment', () => {
+    assert.deepEqual(seedAsSource(PLAN_MARKER), {
+      title: '',
+      body: PLAN_MARKER,
     });
   });
+});
 
-  describe('findSimilarOpenStories — error propagation', () => {
-    it('propagates listIssuesByLabel errors when search is unavailable', async () => {
-      const boom = new Error('GitHub API rate limit exceeded');
-      const provider = {
-        async listIssuesByLabel() {
-          throw boom;
-        },
-      };
-      await assert.rejects(
-        () =>
-          findSimilarOpenStories({
-            seed: 'something meaningful enough',
-            provider,
-          }),
-        (err) => err === boom,
-      );
-    });
+describe('findSimilarOpenStories', () => {
+  const source = {
+    title: 'Export invoices as spreadsheets',
+    body: storyBody(EXPORT_BODY),
+  };
 
-    it('propagates search errors when listIssuesByLabel is missing', async () => {
-      const boom = new Error('Search API rate limit exceeded');
-      const provider = {
-        async searchIssues() {
-          throw boom;
-        },
-      };
-      await assert.rejects(
-        () =>
-          findSimilarOpenStories({
-            seed: 'something meaningful enough',
-            provider,
-          }),
-        (err) => err === boom,
-      );
+  it('returns a near-copy with its id, title, score and link, never the source', () => {
+    const copy = storyBody({
+      ...EXPORT_BODY,
+      spec: 'Stream rows from the ledger and quote separators in memo columns.',
     });
+    const [match, ...rest] = findSimilarOpenStories({
+      sources: [source],
+      openStories: [
+        open(1, source.title, source.body),
+        open(2, 'Invoice spreadsheet download', copy),
+        open(3, 'Keep members signed in', storyBody(LOGIN_BODY)),
+      ],
+      excludeIds: [1],
+    });
+    assert.deepEqual(rest, []);
+    assert.equal(match.id, 2);
+    assert.equal(match.title, 'Invoice spreadsheet download');
+    assert.equal(match.url, 'https://github.com/acme/core/issues/2');
+    assert.ok(match.score > 0.6 && match.score < 1, String(match.score));
+  });
 
-    it('rejects missing seed', async () => {
-      const provider = makeListProvider([]);
-      await assert.rejects(
-        () => findSimilarOpenStories({ seed: '', provider }),
-        /seed must be a non-empty string/,
-      );
-    });
+  it('gives the same score with or without hidden comments on either side', () => {
+    const scoreOf = (sourceMarker, storyMarker) =>
+      findSimilarOpenStories({
+        sources: [
+          {
+            title: source.title,
+            body: storyBody({ ...EXPORT_BODY, marker: sourceMarker }),
+          },
+        ],
+        openStories: [
+          open(
+            2,
+            'Invoice download',
+            storyBody({ ...EXPORT_BODY, marker: storyMarker }),
+          ),
+        ],
+      })[0].score;
+    const plain = scoreOf('', '');
+    assert.equal(scoreOf(PLAN_MARKER, ''), plain);
+    assert.equal(scoreOf('', PLAN_MARKER), plain);
+    assert.equal(scoreOf(PLAN_MARKER, '<!-- other\nlines -->'), plain);
+  });
 
-    it('rejects providers without searchIssues or listIssuesByLabel', async () => {
-      await assert.rejects(
-        () =>
-          findSimilarOpenStories({
-            seed: 'something meaningful enough',
-            provider: {},
-          }),
-        /provider must implement searchIssues\(\) or listIssuesByLabel/,
-      );
+  it('ignores Stories that share only section headings and everyday words', () => {
+    assert.deepEqual(
+      findSimilarOpenStories({
+        sources: [source],
+        openStories: [
+          open(3, 'Keep members signed in', storyBody(LOGIN_BODY)),
+          open(4, 'What it is for', storyBody({ ...LOGIN_BODY, spec: 'It.' })),
+        ],
+      }),
+      [],
+    );
+    const tiny = (goal) => `## Goal\n${goal}\n\n## Acceptance\n\n## Verify`;
+    assert.deepEqual(
+      findSimilarOpenStories({
+        sources: [{ title: 'Export invoices', body: tiny('Download.') }],
+        openStories: [open(5, 'Rotate tokens', tiny('Revoke.'))],
+      }),
+      [],
+      'headings do not add up to a match however short the Stories are',
+    );
+  });
+
+  it('matches a one-line seed against a title its body would drown out', () => {
+    const [match] = findSimilarOpenStories({
+      sources: [seedAsSource('export the invoices as spreadsheets')],
+      openStories: [open(7, source.title, source.body)],
     });
+    assert.equal(match.id, 7);
+    assert.equal(match.score, 1);
+  });
+
+  it('compares and caps each source on its own', () => {
+    const crowd = Array.from({ length: 8 }, (_, i) =>
+      open(100 + i, source.title, source.body),
+    );
+    const login = {
+      title: 'Keep members signed in',
+      body: storyBody(LOGIN_BODY),
+    };
+    const nearLogin = open(
+      9,
+      'Session persistence',
+      storyBody({ ...LOGIN_BODY, acceptance: 'Sessions outlive restarts.' }),
+    );
+    const out = findSimilarOpenStories({
+      sources: [source, login],
+      openStories: [...crowd, nearLogin],
+    });
+    assert.deepEqual(
+      out.map((m) => m.id),
+      [100, 101, 102, 103, 104, 9],
+      'the weaker match of the second source survives the first one crowd',
+    );
+  });
+
+  it('keeps the best score of a Story that matches two sources', () => {
+    const out = findSimilarOpenStories({
+      sources: [
+        { title: 'Export invoices as archives', body: '' },
+        source,
+        { title: 'Export invoices as printouts', body: '' },
+      ],
+      openStories: [open(7, source.title, source.body)],
+    });
+    assert.deepEqual(
+      out.map((m) => [m.id, m.score]),
+      [[7, 1]],
+    );
+  });
+
+  it('finds nothing for a source without words', () => {
+    assert.deepEqual(
+      findSimilarOpenStories({
+        sources: [{ title: '', body: 'the and of' }],
+        openStories: [open(7, source.title, source.body)],
+      }),
+      [],
+    );
   });
 });

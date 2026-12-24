@@ -184,8 +184,9 @@ This section states the contract the rest of the SDLC depends on.
   amended, an open unplanned issue only planned. `--yes` is runner-set
   (cron, `/loop`, headless) and means nobody is at the keyboard.
 - **Interrogate.** `plan-context.js` writes the planning envelope (docs
-  context, the story-author system prompt, duplicate candidates, Epic and
-  dependency candidates, prior feedback, advisory complexity signals) and a
+  context, the story-author system prompt, open Stories the plan may repeat,
+  Epic and dependency candidates, prior feedback, advisory complexity signals)
+  and a
   `stories.template.json` skeleton to `temp/plan-<slug>/`. Each open unknown
   is triaged: an **AFK** unknown (research settles it) is resolved before
   authoring; a **HITL** unknown (a product or architecture call) goes to the
@@ -206,8 +207,8 @@ This section states the contract the rest of the SDLC depends on.
     Story, or the operator asked to review.
   - **Gate #3** offers to adopt an open `type::epic` (any N) or create a new
     container (N>2). Never unasked.
-  - The maker-blind **pre-mortem critic** (`plan-critics.js`) is not a gate;
-    it runs only when the operator asks for it.
+  - The maker-blind **pre-mortem critic** (the `plan-critic` agent) is not a
+    gate; it runs when, and only when, the operator asks for it.
 - **Persist is one command.** `plan-persist.js` runs every deterministic gate
   write-free first — body parse and plan shape, seed-provenance carriage,
   the ticket validator, reachability, cross-plan links (`--epic`, `#<id>`

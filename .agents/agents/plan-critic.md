@@ -5,8 +5,8 @@ description: >-
   system prompt (no entry-doc / instructions.md closure). Reviews an authored
   plan draft (stories.json, optional techspec.md) against the pre-mortem
   charter and returns findings, without seeing the planner's authoring
-  transcript. Dispatched on an operator-requested plan-critics.js verdict
-  when delivery.routing.roleScopedAgents is enabled (the default).
+  transcript. Dispatched when the operator asks /mandrel-plan for a pre-mortem and
+  delivery.routing.roleScopedAgents is enabled (the default).
 effort: medium
 model: inherit
 tools: Read, Grep, Glob

@@ -27,10 +27,6 @@
       "symbol": "listJsFiles"
     },
     {
-      "file": ".agents/scripts/lib/ticket-body-sections.js",
-      "symbol": "DELIVERY_SLICING_RE"
-    },
-    {
       "file": ".agents/scripts/lib/worktree/lifecycle-manager.js",
       "symbol": "findByPath"
     },
