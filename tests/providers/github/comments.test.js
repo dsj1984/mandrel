@@ -164,25 +164,18 @@ describe('providers/github/comments.js — CommentGateway', () => {
   });
 
   it('postComment: prepends the structured-comment badge when payload.type is known', async () => {
-    const invalidated = [];
     const gh = makeFakeGh({
       'POST /issues/55/comments': {
         status: 201,
         json: { id: 999 },
       },
     });
-    const gw = new CommentGateway({
-      gh,
-      owner: 'o',
-      repo: 'r',
-      hooks: { invalidateTicket: (id) => invalidated.push(id) },
-    });
+    const gw = new CommentGateway({ gh, owner: 'o', repo: 'r' });
     const out = await gw.postComment(55, {
       body: 'Working...',
       type: 'progress',
     });
     assert.equal(out.commentId, 999);
-    assert.deepEqual(invalidated, [55]);
     const sentBody = JSON.parse(gh.__exec.calls[0].input).body;
     assert.ok(sentBody.startsWith('🔄 **Progress**'));
     assert.ok(sentBody.includes('Working...'));

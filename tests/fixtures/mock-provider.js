@@ -2,14 +2,12 @@ import { ITicketingProvider } from '../../.agents/scripts/lib/ITicketingProvider
 
 /**
  * Standardized Mock Ticketing Provider for testing.
- * Supports state mutations, dependency tracking, and sub-ticket resolution.
+ * Supports state mutations.
  */
 export class MockProvider extends ITicketingProvider {
-  constructor({ tickets = {}, deps = {}, subTickets = {} } = {}) {
+  constructor({ tickets = {} } = {}) {
     super();
     this.tickets = tickets;
-    this.deps = deps;
-    this.subTickets = subTickets;
     this.updates = [];
     this.comments = [];
     this.labelsEnsured = [];
@@ -19,16 +17,6 @@ export class MockProvider extends ITicketingProvider {
   async getTicket(id) {
     if (!this.tickets[id]) throw new Error(`Ticket #${id} not found in mock`);
     return JSON.parse(JSON.stringify(this.tickets[id])); // Clone
-  }
-
-  async getTickets(criteria) {
-    let result = Object.values(this.tickets);
-    if (criteria.labels) {
-      result = result.filter((t) =>
-        criteria.labels.every((l) => t.labels.includes(l)),
-      );
-    }
-    return JSON.parse(JSON.stringify(result));
   }
 
   async updateTicket(id, mutations) {
@@ -55,21 +43,6 @@ export class MockProvider extends ITicketingProvider {
 
   async postComment(id, payload) {
     this.comments.push({ id, payload });
-  }
-
-  async getTicketDependencies(id) {
-    return this.deps[id] || { blocks: [], blockedBy: [] };
-  }
-
-  async getSubTickets(id) {
-    const list = this.subTickets[id] || [];
-    // If list is IDs, resolve. If objects, return.
-    return list
-      .map((item) => {
-        const tid = typeof item === 'object' ? item.id : item;
-        return this.tickets[tid];
-      })
-      .filter(Boolean);
   }
 
   async ensureLabels(labels) {

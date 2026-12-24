@@ -26,10 +26,6 @@ function buildProvider() {
   // the parity assertion in the second test can pick up the exact return.
   provider.tickets = {
     getTicket: async () => 'tickets.getTicket',
-    getTickets: async () => 'tickets.getTickets',
-    primeTicketCache: () => 'tickets.primeTicketCache',
-    invalidateTicket: () => 'tickets.invalidateTicket',
-    getTicketDependencies: async () => 'tickets.getTicketDependencies',
     updateTicket: async () => 'tickets.updateTicket',
     _applyLabelMutations: async () => 'tickets._applyLabelMutations',
   };
@@ -68,9 +64,6 @@ function buildProvider() {
     getParentIssue: async () => 'issues.getParentIssue',
     getEpic: async () => 'issues.getEpic',
     branchExists: async () => 'issues.branchExists',
-    getSubTickets: async () => 'issues.getSubTickets',
-    _getChecklistChildren: () => 'issues._getChecklistChildren',
-    _getReferencedChildren: async () => 'issues._getReferencedChildren',
   };
   return provider;
 }
@@ -103,8 +96,6 @@ describe('providers/github.js — surface parity (Story #2462 / Task #2481)', ()
     // plus the underscore-prefixed accessors external tests reach for.
     const cases = [
       ['getTicket', [1], 'tickets.getTicket'],
-      ['getTickets', [1], 'tickets.getTickets'],
-      ['getTicketDependencies', [1], 'tickets.getTicketDependencies'],
       ['updateTicket', [1, {}], 'tickets.updateTicket'],
       ['_applyLabelMutations', [1, {}, false], 'tickets._applyLabelMutations'],
       ['getNativeSubIssues', ['NODE', 1], 'subIssues.getNativeSubIssues'],
@@ -136,8 +127,6 @@ describe('providers/github.js — surface parity (Story #2462 / Task #2481)', ()
       ['listIssuesByLabel', [{}], 'issues.listIssuesByLabel'],
       ['getEpic', [1], 'issues.getEpic'],
       ['branchExists', ['main'], 'issues.branchExists'],
-      ['getSubTickets', [1], 'issues.getSubTickets'],
-      ['_getReferencedChildren', [1], 'issues._getReferencedChildren'],
     ];
 
     for (const [method, args, expected] of cases) {
@@ -149,29 +138,9 @@ describe('providers/github.js — surface parity (Story #2462 / Task #2481)', ()
       );
     }
 
-    // Synchronous delegations — `primeTicketCache` / `invalidateTicket`
-    // are void-returning (the gateway versions also drop returns). Spy on
-    // them via call-tracking instead of return-value parity.
-    let primed = null;
-    let invalidated = null;
-    provider.tickets.primeTicketCache = (t) => {
-      primed = t;
-    };
-    provider.tickets.invalidateTicket = (id) => {
-      invalidated = id;
-    };
-    provider.primeTicketCache(['x']);
-    provider.invalidateTicket(42);
-    assert.deepEqual(primed, ['x']);
-    assert.equal(invalidated, 42);
-
     assert.equal(
       provider._normalizeLabelListResult({}),
       'labels._normalizeLabelListResult',
-    );
-    assert.equal(
-      provider._getChecklistChildren(''),
-      'issues._getChecklistChildren',
     );
   });
 });

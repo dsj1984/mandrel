@@ -8,7 +8,6 @@ export const INTEGRATION_INCLUDE = [
   'tests/hook-chain-reflog-invariant.test.js',
   'tests/contract/check-baselines-regression.test.js',
   'tests/contract/check-baselines-kernel-mismatch.test.js',
-  'tests/integration-prime-after-sweep.test.js',
   'tests/scripts/git-cleanup.test.js',
   'tests/single-story-close-sync.test.js',
 ];

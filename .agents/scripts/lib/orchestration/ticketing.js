@@ -1,15 +1,11 @@
 /**
- * Re-export facade over `ticketing/` (reads, state mutators, bulk cascade)
- * so callers import everything from one path.
+ * Re-export facade over `ticketing/` (reads and state mutators) so callers import everything from one path.
  */
 
 export {
-  __resetParentCascadeLocks,
-  __setCascadeRetryDelays,
-} from './ticketing/bulk.js';
-export {
   assertValidStructuredCommentType,
   findStructuredComment,
+  LABEL_MERGE_MAX_AGE_MS,
   STATE_LABELS,
 } from './ticketing/reads.js';
 export {

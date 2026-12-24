@@ -43,7 +43,7 @@ async function transitionWith(t, outcome) {
     provider,
     5784,
     'agent::executing',
-    { cascade: false, _makeColumnSync: columnSyncReturning(outcome) },
+    { _makeColumnSync: columnSyncReturning(outcome) },
   );
   return { result, warned, provider };
 }
@@ -132,4 +132,67 @@ describe('transitionTicketState — board-sync outcome (Story #5784)', () => {
       'agent::executing',
     ]);
   });
+
+  /** One flip from `labels`, counting board writes. */
+  async function flip(t, labels, newState) {
+    const warned = [];
+    const syncs = [];
+    t.mock.method(Logger, 'warn', (m) => warned.push(String(m)));
+    const provider = makeProvider();
+    provider.getTicket = async (id) => {
+      if (labels === null) throw new Error('HTTP 502');
+      return { id, labels, body: '', title: 't' };
+    };
+    const { boardSync } = await transitionTicketState(
+      provider,
+      6465,
+      newState,
+      {
+        _makeColumnSync: () => ({
+          sync: async (id, next) => {
+            syncs.push({ id, next });
+            return { status: 'synced' };
+          },
+        }),
+      },
+    );
+    assert.equal(provider.updates.length, 1, 'the label write always lands');
+    return { boardSync, syncs, warned };
+  }
+
+  for (const [labels, newState] of [
+    [['agent::executing'], 'agent::closing'],
+    [['type::story', 'agent::closing'], 'agent::executing'],
+    [['agent::review-spec'], 'agent::ready'],
+  ]) {
+    it(`sends nothing and warns of nothing for ${labels.at(-1)} → ${newState}`, async (t) => {
+      const { boardSync, syncs, warned } = await flip(t, labels, newState);
+      assert.deepEqual(syncs, []);
+      assert.deepEqual(warned, []);
+      assert.deepEqual(boardSync, {
+        status: 'skipped',
+        reason: 'same-column',
+      });
+    });
+  }
+
+  for (const [name, labels, newState] of [
+    ['ready → executing', ['agent::ready'], 'agent::executing'],
+    ['executing → blocked', ['agent::executing'], 'agent::blocked'],
+    ['closing → done', ['agent::closing'], 'agent::done'],
+    ['the same label again', ['agent::closing'], 'agent::closing'],
+    ['no earlier state label', ['type::story'], 'agent::ready'],
+    ['an old label that could not be read', null, 'agent::closing'],
+    [
+      'two old labels in different columns',
+      ['agent::blocked', 'agent::executing'],
+      'agent::closing',
+    ],
+  ]) {
+    it(`writes the board once for ${name}`, async (t) => {
+      const { boardSync, syncs } = await flip(t, labels, newState);
+      assert.deepEqual(syncs, [{ id: 6465, next: [newState] }]);
+      assert.equal(boardSync.status, 'synced');
+    });
+  }
 });

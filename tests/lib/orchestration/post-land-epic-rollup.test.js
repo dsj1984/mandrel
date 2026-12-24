@@ -22,7 +22,6 @@ import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
 /** Seams that let every OTHER tail step succeed quietly. */
 function quietSeams() {
   return {
-    reassertStatusColumnFn: async () => ({ status: 'synced' }),
     reapPlanRunLabelsForStoryFn: async () => ({ deleted: [], failed: [] }),
     gitSpawnFn: () => ({ status: 0 }),
     planFastForwardFn: () => ({
@@ -138,7 +137,7 @@ describe('runPostLandTail — the Epic rollup step (Story #5205)', () => {
 
     assert.equal(tail.epicRollup, false);
     assert.match(tail.details.epicRollup, /network down/);
-    assert.equal(tail.statusResync, true, 'neighbouring steps still report');
+    assert.equal(tail.refCleanup, true, 'neighbouring steps still report');
   });
 
   it('reports true for a Story under no container', async () => {

@@ -1,6 +1,10 @@
 /**
  * GitHub Provider — per-instance ticket cache. No TTL: `peekFresh` bounds age
- * per call, and mutators invalidate explicitly.
+ * per call, and a write replaces or drops its ticket's entry.
+ *
+ * Reads in flight are shared through `load`. Each `set`, `invalidate` or newer
+ * `load` of a ticket supersedes the read in flight: that read still answers
+ * whoever awaits it, but its older answer is never stored.
  *
  * @param {{ now?: () => number }} [opts]
  * @returns {{
@@ -9,13 +13,37 @@
  *   peekFresh(ticketId: number, maxAgeMs: number): object|undefined,
  *   set(ticketId: number, ticket: object): void,
  *   primeIfAbsent(ticket: object): void,
- *   primeMany(tickets: Array<object>): void,
+ *   pending(ticketId: number): Promise<object>|undefined,
+ *   load(ticketId: number, read: () => Promise<object>): Promise<object>,
  *   invalidate(ticketId: number): void,
  * }}
  */
 export function createInlineTicketCache({ now = Date.now } = {}) {
   /** @type {Map<number, { ticket: object, insertedAt: number }>} */
   const store = new Map();
+  /** @type {Map<number, Promise<object>>} The newest read in flight. */
+  const reads = new Map();
+
+  function set(ticketId, ticket) {
+    reads.delete(ticketId);
+    store.set(ticketId, { ticket, insertedAt: now() });
+  }
+
+  function load(ticketId, read) {
+    const isNewest = () => reads.get(ticketId) === current;
+    const current = read().then(
+      (ticket) => {
+        if (isNewest()) set(ticketId, ticket);
+        return ticket;
+      },
+      (err) => {
+        if (isNewest()) reads.delete(ticketId);
+        throw err;
+      },
+    );
+    reads.set(ticketId, current);
+    return current;
+  }
 
   function primeIfAbsent(ticket) {
     if (!ticket || typeof ticket.id !== 'number') return;
@@ -43,17 +71,18 @@ export function createInlineTicketCache({ now = Date.now } = {}) {
       return entry.ticket;
     },
 
-    set(ticketId, ticket) {
-      store.set(ticketId, { ticket, insertedAt: now() });
-    },
+    set,
 
     primeIfAbsent,
 
-    primeMany(tickets) {
-      for (const t of tickets ?? []) primeIfAbsent(t);
+    pending(ticketId) {
+      return reads.get(ticketId);
     },
 
+    load,
+
     invalidate(ticketId) {
+      reads.delete(ticketId);
       store.delete(ticketId);
     },
   };

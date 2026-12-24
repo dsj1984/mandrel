@@ -111,28 +111,6 @@ test('GitHubProvider: getEpic returns the raw body without linked-issue parsing 
   assert.ok(!('linkedIssues' in epic));
 });
 
-test('GitHubProvider: getTickets filters by labels', async () => {
-  const gh = makeFakeGh({
-    'GET /issues': {
-      status: 200,
-      json: [
-        {
-          number: 1,
-          id: 101,
-          title: 'T1',
-          body: 'Epic: #10',
-          labels: [{ name: 'type::task' }],
-          state: 'open',
-        },
-      ],
-    },
-  });
-  const provider = new GitHubProvider({ owner: 'owner', repo: 'repo' }, { gh });
-  const tickets = await provider.getTickets(10);
-  assert.equal(tickets.length, 1);
-  assert.equal(tickets[0].id, 1);
-});
-
 test('GitHubProvider: postComment accepts a bare string body', async () => {
   const gh = makeFakeGh({
     'POST /issues/1/comments': {
@@ -262,79 +240,14 @@ test('GitHubProvider: getTicket memoizes within an instance', async () => {
   assert.equal(execCount, 1, 'only one REST round-trip for repeated reads');
 });
 
-test('GitHubProvider: primeTicketCache + invalidateTicket', async () => {
-  let execCount = 0;
-  const gh = makeFakeGh({
-    'GET /issues/88': {
-      status: 200,
-      json: {
-        number: 88,
-        id: 880,
-        node_id: 'node_88',
-        title: 'Primed',
-        body: '',
-        labels: [],
-        assignees: [],
-        state: 'open',
-      },
-    },
-  });
-  const origExec = gh.__exec;
-  gh.api = async (opts) => {
-    execCount += 1;
-    return origExec({
-      args: [
-        'api',
-        '-X',
-        opts.method,
-        opts.endpoint,
-        ...(opts.body ? ['--input', '-'] : []),
-      ],
-      input: opts.body ? JSON.stringify(opts.body) : undefined,
-    });
-  };
-
-  const provider = new GitHubProvider({ owner: 'owner', repo: 'repo' }, { gh });
-  provider.primeTicketCache([
-    { id: 88, title: 'Primed', body: '', labels: [] },
-  ]);
-
-  await provider.getTicket(88);
-  assert.equal(execCount, 0, 'primed entry served from cache');
-
-  provider.invalidateTicket(88);
-  await provider.getTicket(88);
-  assert.equal(execCount, 1, 'invalidated entry triggers a re-fetch');
-});
-
-test('GitHubProvider: getSubTickets paginates the GraphQL subIssues query', async () => {
-  // Build a custom exec that distinguishes REST issue lookups, REST list
-  // (the getTickets reverse-search), and GraphQL pages by inspecting argv.
+test('GitHubProvider: getNativeSubIssues paginates the GraphQL subIssues query', async () => {
+  // Build a custom exec that tells the GraphQL pages apart from REST reads.
   const calls = [];
   const exec = async ({ args, input }) => {
     calls.push({ args, input });
     const method = args[2] ?? 'GET';
     const endpoint = args[3] ?? '';
 
-    if (method === 'GET' && /\/issues\/1(\?|$)/.test(endpoint)) {
-      return {
-        stdout: JSON.stringify({
-          number: 1,
-          id: 1,
-          node_id: 'epic-node',
-          title: 'Parent',
-          body: '',
-          labels: [{ name: 'type::story' }],
-          assignees: [],
-          state: 'open',
-        }),
-        stderr: '',
-        code: 0,
-      };
-    }
-    if (method === 'GET' && /\/issues\?/.test(endpoint)) {
-      return { stdout: JSON.stringify([]), stderr: '', code: 0 };
-    }
     if (method === 'POST' && endpoint === 'graphql') {
       const body = input ? JSON.parse(input) : {};
       const cursor = body.variables?.cursor;
@@ -397,12 +310,11 @@ test('GitHubProvider: getSubTickets paginates the GraphQL subIssues query', asyn
   gh.__exec = exec;
 
   const provider = new GitHubProvider({ owner: 'o', repo: 'r' }, { gh });
-  const subs = await provider.getSubTickets(1);
-
-  const ids = subs.map((t) => t.id).sort((a, b) => a - b);
+  const ids = await provider.getNativeSubIssues('epic-node', 1);
   assert.deepEqual(ids, [10, 11]);
 
-  const child11 = subs.find((t) => t.id === 11);
+  // The listing primes the cache, so reading a child costs no request.
+  const child11 = await provider.getTicket(11);
   assert.equal(child11.state, 'closed');
   assert.deepEqual(child11.assignees, ['alice']);
   assert.ok(child11.labelSet instanceof Set);
