@@ -38,10 +38,10 @@ re-resolve any of it:
 
 | Field                   | Shape                                                                 | Use                                                                                          |
 | ----------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `environment`           | `{ name, baseUrl, allowWrites }`                                       | The resolved target (from `resolveQaEnvironment`). `baseUrl` is the navigation root; `allowWrites` gates any mutating `When` step. |
+| `environment`           | `{ name, baseUrl, allowWrites }`                                       | The resolved target (from `start`). `baseUrl` is the navigation root; `allowWrites` gates any mutating `When` step. |
 | `persona`               | persona name **plus** a confirmed authenticated-session precondition   | The caller MUST have signed this persona in and confirmed the authenticated state (Step 2 of the sweep) **before** calling the helper. This helper does not sign in from cold; it re-verifies the session on entry and drives as that persona. |
 | `scenario`              | scenario ref — the `.feature` file path and `(file, line)` locator     | The single scenario to drive. Its `Given/When/Then` steps are the source of truth. |
-| `consoleAllowlist`      | `string[]` benign-console patterns                                     | Passed to `filterConsoleMessages` when turning console output into findings.                 |
+| `sessionId`             | the id `start` printed                                                 | Names the ledger the findings are recorded on.                                               |
 | `designTokens`          | pointer to the token/style source, or `null`                          | When set, spot-check the surface against the tokens; gross violations become findings.       |
 
 **Authenticated-session precondition.** The `persona` input is not a request to
@@ -57,11 +57,11 @@ The helper returns **one structured per-scenario result**:
 
 ```json
 {
-  "scenario": "<featureRoot-relative file path>:<line>",
+  "scenario": "<repo-relative file path>:<line>",
   "intent": "<one plain-English line of business intent>",
   "verdict": "pass" | "fail" | "blocked",
   "surface": "<the surface the scenario ended on>",
-  "findings": [ /* zero or more F# findings (the console/network-derived shape) */ ]
+  "findings": [ /* zero or more ledger items, as `add` printed them */ ]
 }
 ```
 
@@ -73,19 +73,14 @@ The helper returns **one structured per-scenario result**:
   could not be driven to a verdict (session not authenticated, a required
   affordance missing, a mutating step excluded by the write guard).
 - **`surface`** — the surface the scenario ended on (for failure triage).
-- **`findings`** — zero or more `F#` findings in the console/network-derived
-  shape (`{ id, classification, surface, symptom, likelyRootCause, disposition,
-  acceptance, evidence: { console[], network[] } }`, the subset
-  [`console-allowlist.js`](../../scripts/lib/qa/console-allowlist.js) emits),
-  with evidence already redacted (below). The caller (`/qa-run` Step 4) records
-  each finding as a `QaLedgerItem` on the shared session ledger before routing
-  it through the classify/route/dedup/promote core; this helper does not touch
-  the ledger.
+- **`findings`** — zero or more ledger items (shape:
+  [`qa-core.md` § Record a finding](qa-core.md#record-a-finding)), each already
+  redacted and on the session ledger, as the `added` list of `add` returned
+  them.
 
 The caller aggregates these results into its sweep report (per-scenario
-`intent + verdict` lines, totals, failure triage) and folds each scenario's
-findings onto the shared ledger. The helper never files tickets and never
-renders the sweep-level report.
+`intent + verdict` lines, totals, failure triage). The helper never files
+tickets and never renders the sweep-level report.
 
 ## Driving rules (non-negotiable)
 
@@ -137,19 +132,27 @@ line (the `intent` output field). Keep it to one line sourced from the
 `Scenario:` name and steps — the `.feature` file is the source of truth; do not
 paraphrase every step or leak implementation detail.
 
-### Mandatory evidence redaction
+### Record findings, redacted
 
-Per surface visited, capture console (`list_console_messages`, filtered through
-`consoleAllowlist` via
-[`filterConsoleMessages`](../../scripts/lib/qa/console-allowlist.js)) and
-network (`list_network_requests`; failed / error-status requests become
-findings). Before any captured console/network evidence leaves this helper in a
-finding, it **MUST** pass
-[`redact-evidence.js`](../../scripts/lib/qa/redact-evidence.js)
-(`redactEvidence`) to scrub tokens, session cookies, and PII per
-[`.agents/rules/security-baseline.md`](../../rules/security-baseline.md).
-Redaction is not optional — findings are posted to GitHub at the orchestrator's
-approval time, so unredacted secrets must never reach the `findings` output.
+Per surface visited, capture console (`list_console_messages`) and network
+(`list_network_requests`), and record what went wrong before moving on. Pipe the
+whole console log in; the command drops non-errors and allowlisted noise:
+
+```bash
+node .agents/scripts/qa-ledger.js add --session-id <sessionId> --console --surface /invoices --environment staging <<'JSON'
+[{ "level": "error", "text": "TypeError: total is undefined" }]
+JSON
+```
+
+Send each message once: a browser's log keeps earlier surfaces' messages, and an
+error already recorded in this sweep does not need a second item.
+
+Record each failed or error-status request, each gross design-token violation
+and each `Then` that did not hold as an item of its own, per
+[`qa-core.md` § Record a finding](qa-core.md#record-a-finding). `add` redacts
+tokens, session cookies and PII before anything reaches disk
+([`security-baseline.md`](../../rules/security-baseline.md)), so raw console or
+network output never goes into a file, a finding or chat.
 
 ## Sequential-only driving (a live browser is a shared resource)
 
@@ -172,8 +175,8 @@ that mode as live behavior from the spec alone.
 - **Always** assert `Then` outcomes semantically against the accessibility
   snapshot. **Never** assert via DOM/CSS/XPath selectors, HTTP status codes,
   response bodies, or DB rows inside a scenario.
-- **Always** run captured evidence through `redact-evidence.js` before it
-  leaves the helper in a finding.
+- **Always** record evidence through `qa-ledger.js add`, which redacts it, and
+  return the item it prints, never the raw capture.
 - **Never** execute a mutating `When` step under `environment.allowWrites:
   false` — return `blocked` instead.
 - **Never** file tickets or render the sweep report — return one structured

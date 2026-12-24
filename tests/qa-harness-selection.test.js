@@ -4,6 +4,7 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 
 import {
+  listSelectable,
   parseTagExpression,
   resolveSelection,
 } from '../.agents/scripts/lib/qa/resolve-selection.js';
@@ -14,7 +15,7 @@ import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
  *
  * The harness is invoked with a single selector (feature id, tag expression,
  * or domain) that scopes a sweep to a concrete set of `.feature` scenarios
- * under the contract's `featureRoot`. The resolver is deterministic: the
+ * under the project's feature folders. The resolver is deterministic: the
  * same selector against the same tree must produce the identical scenario
  * set on every run, sorted by (file, line).
  */
@@ -124,43 +125,60 @@ describe('parseTagExpression — boolean grammar', () => {
   });
 });
 
+/** Select under `root` alone, with ids and errors relative to `root`. */
+function select(root, selector) {
+  return resolveSelection({ featureRoots: [root], repoRoot: root, selector });
+}
+
+const titlesOf = (scenarios) => scenarios.map((s) => s.scenarioTitle);
+const filesOf = (scenarios) => [...new Set(scenarios.map((s) => s.file))];
+
+/** Two apps, each with its own feature folder, in one repository. */
+function mkApps() {
+  const repoRoot = makeTempDir('qa-selection-apps-');
+  const write = (rel, title, tag) => {
+    const file = path.join(repoRoot, rel);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(
+      file,
+      `Feature: F\n\n  ${tag}\n  Scenario: ${title}\n    Then it shows\n`,
+      'utf8',
+    );
+  };
+  write('apps/web/features/login.feature', 'Web login', '@smoke');
+  write('apps/web/features/billing/pay.feature', 'Web pay', '@web');
+  write('apps/admin/features/login.feature', 'Admin login', '@smoke');
+  write('apps/admin/features/billing/refund.feature', 'Refund', '@admin');
+  const featureRoots = ['apps/web/features', 'apps/admin/features'].map((r) =>
+    path.join(repoRoot, r),
+  );
+  return { repoRoot, featureRoots };
+}
+
 describe('resolveSelection — feature id', () => {
   it('resolves a bare basename id to the matching .feature file', () => {
     const { root, cleanup } = mkTree();
     try {
-      const res = resolveSelection({
-        featureRoot: root,
-        selector: { kind: 'feature', id: 'login' },
-      });
-      assert.equal(res.kind, 'feature');
-      assert.equal(res.files.length, 1);
-      assert.ok(res.files[0].endsWith(`login.feature`));
-      assert.equal(res.scenarios.length, 2);
-      assert.deepEqual(
-        res.scenarios.map((s) => s.scenarioTitle),
-        ['Sign in with valid credentials', 'Sign in with SSO'],
-      );
+      const scenarios = select(root, 'feature:login');
+      assert.deepEqual(filesOf(scenarios), [path.join(root, 'login.feature')]);
+      assert.deepEqual(titlesOf(scenarios), [
+        'Sign in with valid credentials',
+        'Sign in with SSO',
+      ]);
     } finally {
       cleanup();
     }
   });
 
-  it('resolves a featureRoot-relative path id (with or without extension)', () => {
+  it('resolves a folder-relative path id (with or without extension, any case)', () => {
     const { root, cleanup } = mkTree();
     try {
-      const withExt = resolveSelection({
-        featureRoot: root,
-        selector: { kind: 'feature', id: 'billing/checkout.feature' },
-      });
-      const noExt = resolveSelection({
-        featureRoot: root,
-        selector: { kind: 'feature', id: 'billing/checkout' },
-      });
-      assert.equal(withExt.files.length, 1);
-      assert.deepEqual(withExt.files, noExt.files);
-      assert.ok(
-        withExt.files[0].endsWith(path.join('billing', 'checkout.feature')),
-      );
+      const withExt = select(root, 'feature:billing/checkout.feature');
+      const noExt = select(root, 'feature:Billing/Checkout');
+      assert.deepEqual(withExt, noExt);
+      assert.deepEqual(filesOf(withExt), [
+        path.join(root, 'billing', 'checkout.feature'),
+      ]);
     } finally {
       cleanup();
     }
@@ -170,12 +188,8 @@ describe('resolveSelection — feature id', () => {
     const { root, cleanup } = mkTree();
     try {
       assert.throws(
-        () =>
-          resolveSelection({
-            featureRoot: root,
-            selector: { kind: 'feature', id: 'nonexistent' },
-          }),
-        /no \.feature file matched/,
+        () => select(root, 'feature:nonexistent'),
+        /no scenarios matched "feature:nonexistent"/,
       );
     } finally {
       cleanup();
@@ -187,15 +201,9 @@ describe('resolveSelection — tag expression', () => {
   it('resolves a tag expression to the satisfying scenario set', () => {
     const { root, cleanup } = mkTree();
     try {
-      const res = resolveSelection({
-        featureRoot: root,
-        selector: { kind: 'tag', expression: '@smoke and not @wip' },
-      });
-      assert.equal(res.kind, 'tag');
       // login "valid credentials" (@smoke) + checkout (@smoke @regression);
       // login SSO is @wip → excluded.
-      const titles = res.scenarios.map((s) => s.scenarioTitle).sort();
-      assert.deepEqual(titles, [
+      assert.deepEqual(titlesOf(select(root, 'tag:@smoke and not @wip')), [
         'Complete a purchase',
         'Sign in with valid credentials',
       ]);
@@ -207,13 +215,21 @@ describe('resolveSelection — tag expression', () => {
   it('resolves a disjunction across domains', () => {
     const { root, cleanup } = mkTree();
     try {
-      const res = resolveSelection({
-        featureRoot: root,
-        selector: { kind: 'tag', expression: '@admin or @wip' },
-      });
-      const titles = res.scenarios.map((s) => s.scenarioTitle).sort();
-      assert.deepEqual(titles, ['Promote a user to admin', 'Sign in with SSO']);
-      assert.equal(res.files.length, 2);
+      const scenarios = select(root, 'tag:@admin or @wip');
+      assert.deepEqual(titlesOf(scenarios), [
+        'Promote a user to admin',
+        'Sign in with SSO',
+      ]);
+      assert.equal(filesOf(scenarios).length, 2);
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('throws when no scenario carries the tag', () => {
+    const { root, cleanup } = mkTree();
+    try {
+      assert.throws(() => select(root, 'tag:@nope'), /no scenarios matched/);
     } finally {
       cleanup();
     }
@@ -224,14 +240,10 @@ describe('resolveSelection — domain', () => {
   it('resolves a domain to every scenario under that subdirectory', () => {
     const { root, cleanup } = mkTree();
     try {
-      const res = resolveSelection({
-        featureRoot: root,
-        selector: { kind: 'domain', name: 'billing' },
-      });
-      assert.equal(res.kind, 'domain');
-      assert.equal(res.files.length, 2);
-      const titles = res.scenarios.map((s) => s.scenarioTitle).sort();
-      assert.deepEqual(titles, ['Complete a purchase', 'Download an invoice']);
+      assert.deepEqual(titlesOf(select(root, 'domain:billing')), [
+        'Complete a purchase',
+        'Download an invoice',
+      ]);
     } finally {
       cleanup();
     }
@@ -251,13 +263,9 @@ describe('resolveSelection — domain', () => {
         ].join('\n'),
         'utf8',
       );
-      const res = resolveSelection({
-        featureRoot: root,
-        selector: { kind: 'domain', name: 'billing' },
-      });
-      // billing-archive must NOT be folded into the "billing" domain.
-      assert.ok(res.files.every((f) => !f.includes('billing-archive')));
-      assert.equal(res.files.length, 2);
+      const files = filesOf(select(root, 'domain:billing/'));
+      assert.ok(files.every((f) => !f.includes('billing-archive')));
+      assert.equal(files.length, 2);
     } finally {
       cleanup();
     }
@@ -267,12 +275,8 @@ describe('resolveSelection — domain', () => {
     const { root, cleanup } = mkTree();
     try {
       assert.throws(
-        () =>
-          resolveSelection({
-            featureRoot: root,
-            selector: { kind: 'domain', name: 'no-such-domain' },
-          }),
-        /no scenarios found under domain/,
+        () => select(root, 'domain:no-such-domain'),
+        /no scenarios matched "domain:no-such-domain"/,
       );
     } finally {
       cleanup();
@@ -280,22 +284,79 @@ describe('resolveSelection — domain', () => {
   });
 });
 
-describe('resolveSelection — guards', () => {
-  it('throws on a missing featureRoot or selector', () => {
-    assert.throws(() =>
-      resolveSelection({ selector: { kind: 'tag', expression: '@x' } }),
-    );
-    assert.throws(() => resolveSelection({ featureRoot: '/tmp/x' }));
+describe('resolveSelection — several feature folders', () => {
+  it('finds a domain and a tag in every folder, in a stable order', () => {
+    const { repoRoot, featureRoots } = mkApps();
+    const inBoth = (selector, roots) =>
+      titlesOf(resolveSelection({ featureRoots: roots, repoRoot, selector }));
+    for (const roots of [featureRoots, featureRoots.toReversed()]) {
+      assert.deepEqual(inBoth('domain:billing', roots), ['Refund', 'Web pay']);
+      assert.deepEqual(inBoth('tag:@smoke', roots), [
+        'Admin login',
+        'Web login',
+      ]);
+    }
   });
 
-  it('throws on an unknown selector kind', () => {
+  it('names both folders when an id matches in two of them', () => {
+    const { repoRoot, featureRoots } = mkApps();
     assert.throws(
       () =>
-        resolveSelection({
-          featureRoot: '/tmp/x',
-          selector: { kind: 'mystery' },
-        }),
-      /unknown selector kind/,
+        resolveSelection({ featureRoots, repoRoot, selector: 'feature:login' }),
+      (err) => {
+        assert.match(err.message, /ambiguous/);
+        assert.match(err.message, /apps\/admin\/features\/login\.feature/);
+        assert.match(err.message, /apps\/web\/features\/login\.feature/);
+        return true;
+      },
     );
+  });
+
+  it('accepts the repo-relative path the error names', () => {
+    const { repoRoot, featureRoots } = mkApps();
+    const selector = 'feature:apps/web/features/login.feature';
+    assert.deepEqual(
+      titlesOf(resolveSelection({ featureRoots, repoRoot, selector })),
+      ['Web login'],
+    );
+  });
+
+  it('returns a scenario once when one folder sits inside another', () => {
+    const { repoRoot, featureRoots } = mkApps();
+    const nested = [featureRoots[0], path.join(featureRoots[0], 'billing')];
+    assert.deepEqual(
+      titlesOf(
+        resolveSelection({
+          featureRoots: nested,
+          repoRoot,
+          selector: 'tag:@web',
+        }),
+      ),
+      ['Web pay'],
+    );
+  });
+});
+
+describe('listSelectable', () => {
+  it('lists features, domains and tags across every folder, sorted', () => {
+    const { repoRoot, featureRoots } = mkApps();
+    assert.deepEqual(listSelectable({ featureRoots, repoRoot }), {
+      features: [
+        'apps/admin/features/billing/refund.feature',
+        'apps/admin/features/login.feature',
+        'apps/web/features/billing/pay.feature',
+        'apps/web/features/login.feature',
+      ],
+      domains: ['billing'],
+      tags: ['@admin', '@smoke', '@web'],
+    });
+  });
+});
+
+describe('resolveSelection — guards', () => {
+  it('throws on anything that is not one of the three selector kinds', () => {
+    for (const selector of ['login', 'mystery:x', 'feature:', 'domain:  ']) {
+      assert.throws(() => select('/nowhere', selector), /is not a selector/);
+    }
   });
 });

@@ -1,12 +1,13 @@
 /**
  * resolve-selection.js — turns a QA harness selector into a concrete,
- * deterministic scenario set under `featureRoot`:
+ * deterministic scenario set under the project's feature folders:
  *
- *   - `{ kind: 'feature', id }` — one file whose stem or root-relative path
- *     equals `id` (case-insensitive; ambiguity throws);
- *   - `{ kind: 'tag', expression }` — scenarios satisfying a cucumber-style
+ *   - `feature:<id>` — one file whose stem, folder-relative path or
+ *     repo-relative path equals `id` (case-insensitive; ambiguity throws);
+ *   - `tag:<expression>` — scenarios satisfying a cucumber-style
  *     `@tag` / and / or / not / parens expression;
- *   - `{ kind: 'domain', name }` — every scenario at or below `<root>/<name>/`.
+ *   - `domain:<name>` — every scenario at or below `<folder>/<name>/`, in
+ *     every feature folder.
  *
  * Output is sorted by `(file, line)` so re-runs scope the identical set.
  */
@@ -16,12 +17,15 @@ import path from 'node:path';
 import { listFeatureFiles, scanBddScenarios } from '../bdd-scenario-scanner.js';
 import { toPosix } from '../util/paths.js';
 
-function relFromRoot(featureRoot, file) {
-  return toPosix(path.relative(featureRoot, file));
+function relFrom(root, file) {
+  return toPosix(path.relative(root, file));
 }
 
-function stripFeatureExt(relPath) {
-  return relPath.replace(/\.feature$/i, '');
+/** The case-insensitive form a feature id is compared in. */
+function stem(relPath) {
+  return toPosix(relPath)
+    .replace(/\.feature$/i, '')
+    .toLowerCase();
 }
 
 /**
@@ -163,124 +167,122 @@ function tagSetOf(scenario) {
 }
 
 /**
+ * Sorted, and each scenario once: one feature folder may sit inside another.
+ *
  * @param {Array<{ file: string, line: number }>} scenarios
  * @returns {Array<object>}
  */
-function sortScenarios(scenarios) {
-  return scenarios
-    .slice()
-    .sort((a, b) =>
-      a.file === b.file ? a.line - b.line : a.file < b.file ? -1 : 1,
+export function sortScenarios(scenarios) {
+  const byPlace = new Map(scenarios.map((s) => [`${s.file}:${s.line}`, s]));
+  return [...byPlace.values()].sort((a, b) =>
+    a.file === b.file ? a.line - b.line : a.file < b.file ? -1 : 1,
+  );
+}
+
+const SELECTOR_RE = /^(feature|tag|domain):([\s\S]*\S)/;
+
+/**
+ * @param {string} raw `feature:<id>`, `tag:<expression>` or `domain:<name>`.
+ * @returns {{ kind: 'feature'|'tag'|'domain', value: string }}
+ */
+function parseSelector(raw) {
+  const match = SELECTOR_RE.exec(raw);
+  if (!match) {
+    throw new Error(
+      `[resolve-selection] "${raw}" is not a selector; use feature:<id>, ` +
+        'tag:<expression> or domain:<name>',
     );
+  }
+  return { kind: match[1], value: match[2].trim() };
 }
 
 /**
- * @param {object} args
- * @param {string} args.featureRoot - Absolute path to the contract's
- *   `.feature` root.
- * @param {object} args.selector - `{ kind: 'feature', id }`,
- *   `{ kind: 'tag', expression }`, or `{ kind: 'domain', name }`.
+ * @param {{ featureRoots: string[], repoRoot: string, selector: string }} args
+ *   Absolute paths; `selector` as {@link parseSelector} reads it.
  * @param {{ logger?: object }} [opts]
- * @returns {{ kind: string, featureRoot: string, files: string[], scenarios: Array<object> }}
- *   `scenarios` is the satisfying subset for tags, every scenario in the
- *   matched files otherwise.
+ * @returns {Array<{ file: string, line: number, scenarioTitle: string, tags: string[] }>}
+ * @throws {Error} on a bad selector, an ambiguous id, or no matching scenario.
  */
-export function resolveSelection(args = {}, opts = {}) {
-  const { featureRoot, selector } = args;
-  if (typeof featureRoot !== 'string' || featureRoot.length === 0) {
-    throw new Error('[resolve-selection] featureRoot is required');
-  }
-  if (!selector || typeof selector !== 'object') {
-    throw new Error('[resolve-selection] selector is required');
-  }
-
-  switch (selector.kind) {
-    case 'feature':
-      return resolveFeature(featureRoot, selector, opts);
-    case 'tag':
-      return resolveTag(featureRoot, selector, opts);
-    case 'domain':
-      return resolveDomain(featureRoot, selector, opts);
-    default:
-      throw new Error(
-        `[resolve-selection] unknown selector kind "${selector.kind}"`,
-      );
-  }
-}
-
-function resolveFeature(featureRoot, selector, opts) {
-  const id = selector.id;
-  if (typeof id !== 'string' || id.trim().length === 0) {
-    throw new Error(
-      '[resolve-selection] feature selector requires a non-empty id',
-    );
-  }
-  const want = stripFeatureExt(toPosix(id.trim())).toLowerCase();
-  const files = listFeatureFiles([featureRoot], opts);
-  const matched = files.filter((file) => {
-    const rel = relFromRoot(featureRoot, file);
-    const relStem = stripFeatureExt(rel).toLowerCase();
-    const baseStem = stripFeatureExt(path.basename(rel)).toLowerCase();
-    return relStem === want || baseStem === want;
-  });
-  if (matched.length === 0) {
-    throw new Error(
-      `[resolve-selection] no .feature file matched feature id "${id}" under ${featureRoot}`,
-    );
-  }
-  if (matched.length > 1) {
-    throw new Error(
-      `[resolve-selection] feature id "${id}" is ambiguous; matched ${matched.length} files: ${matched
-        .map((f) => relFromRoot(featureRoot, f))
-        .join(', ')}. Qualify with a featureRoot-relative path.`,
-    );
-  }
-  const all = scanBddScenarios({ featureRoots: [featureRoot], ...opts });
-  const scenarios = sortScenarios(all.filter((s) => s.file === matched[0]));
-  return {
-    kind: 'feature',
-    featureRoot,
-    files: matched,
-    scenarios,
-  };
-}
-
-function resolveTag(featureRoot, selector, opts) {
-  const predicate = parseTagExpression(selector.expression);
-  const all = scanBddScenarios({ featureRoots: [featureRoot], ...opts });
-  const scenarios = sortScenarios(all.filter((s) => predicate(tagSetOf(s))));
-  const files = Array.from(new Set(scenarios.map((s) => s.file))).sort();
-  return {
-    kind: 'tag',
-    featureRoot,
-    files,
-    scenarios,
-  };
-}
-
-function resolveDomain(featureRoot, selector, opts) {
-  const name = selector.name;
-  if (typeof name !== 'string' || name.trim().length === 0) {
-    throw new Error(
-      '[resolve-selection] domain selector requires a non-empty name',
-    );
-  }
-  // Trailing slash so "billing" never matches "billing-archive/".
-  const prefix = `${toPosix(name.trim()).replace(/\/+$/, '')}/`;
-  const all = scanBddScenarios({ featureRoots: [featureRoot], ...opts });
+export function resolveSelection({ featureRoots, repoRoot, selector }, opts) {
+  const { kind, value } = parseSelector(selector);
+  const matches = MATCHERS[kind](value, { featureRoots, repoRoot, opts });
   const scenarios = sortScenarios(
-    all.filter((s) => relFromRoot(featureRoot, s.file).startsWith(prefix)),
+    scanBddScenarios({ featureRoots, ...opts }).filter(matches),
   );
   if (scenarios.length === 0) {
     throw new Error(
-      `[resolve-selection] no scenarios found under domain "${name}" in ${featureRoot}`,
+      `[resolve-selection] no scenarios matched "${selector}" under ` +
+        featureRoots.map((root) => relFrom(repoRoot, root)).join(', '),
     );
   }
-  const files = Array.from(new Set(scenarios.map((s) => s.file))).sort();
+  return scenarios;
+}
+
+const MATCHERS = { feature: inFeature, tag: withTags, domain: inDomain };
+
+function inFeature(id, { featureRoots, repoRoot, opts }) {
+  const file = findFeature(id, { featureRoots, repoRoot, opts });
+  return (scenario) => scenario.file === file;
+}
+
+/** A repo-relative path names one file, so it settles any ambiguity. */
+function findFeature(id, { featureRoots, repoRoot, opts }) {
+  const want = stem(id);
+  const files = [...new Set(listFeatureFiles(featureRoots, opts))].sort();
+  const exact = files.find((file) => stem(relFrom(repoRoot, file)) === want);
+  if (exact) return exact;
+  const matched = files.filter(
+    (file) =>
+      stem(path.basename(file)) === want ||
+      featureRoots.some((root) => stem(relFrom(root, file)) === want),
+  );
+  if (matched.length > 1) {
+    throw new Error(
+      `[resolve-selection] feature id "${id}" is ambiguous; it matches ` +
+        `${matched.map((file) => relFrom(repoRoot, file)).join(', ')}. ` +
+        'Use one of these paths as the id.',
+    );
+  }
+  return matched[0];
+}
+
+function withTags(expression) {
+  const predicate = parseTagExpression(expression);
+  return (scenario) => predicate(tagSetOf(scenario));
+}
+
+function inDomain(name, { featureRoots }) {
+  // Trailing slash so "billing" never matches "billing-archive/".
+  const prefix = `${toPosix(name).replace(/\/+$/, '')}/`;
+  return ({ file }) =>
+    featureRoots.some((root) => relFrom(root, file).startsWith(prefix));
+}
+
+/** Every folder between a feature folder and the file, outermost first. */
+function domainsOf(rel) {
+  const dirs = rel.startsWith('../') ? [] : rel.split('/').slice(0, -1);
+  return dirs.map((_, i) => dirs.slice(0, i + 1).join('/'));
+}
+
+const sortedSet = (values) => [...new Set(values)].sort();
+
+/**
+ * What a sweep can be scoped to, each list sorted. Features are repo-relative
+ * paths, so every one is a selector on its own.
+ *
+ * @param {{ featureRoots: string[], repoRoot: string }} args
+ * @param {{ logger?: object }} [opts]
+ * @returns {{ features: string[], domains: string[], tags: string[] }}
+ */
+export function listSelectable({ featureRoots, repoRoot }, opts) {
+  const scenarios = scanBddScenarios({ featureRoots, ...opts });
   return {
-    kind: 'domain',
-    featureRoot,
-    files,
-    scenarios,
+    features: sortedSet(scenarios.map((s) => relFrom(repoRoot, s.file))),
+    domains: sortedSet(
+      scenarios.flatMap((s) =>
+        featureRoots.flatMap((root) => domainsOf(relFrom(root, s.file))),
+      ),
+    ),
+    tags: sortedSet(scenarios.flatMap((s) => s.tags)),
   };
 }

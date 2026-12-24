@@ -608,7 +608,7 @@
             "nodeModulesStrategy": {
               "type": "string",
               "enum": ["per-worktree", "clone", "symlink", "pnpm-store"],
-              "description": "How each worktree gets its dependencies. `clone` copy-on-writes the main checkout tree (fast, cross-platform); `per-worktree` runs a full install; `symlink` links the shared tree (POSIX only unless `allowSymlinkOnWindows`); `pnpm-store` re-links from the pnpm content store.",
+              "description": "How each worktree gets its dependencies. `clone` clones the main checkout tree copy-on-write, else copies it, and installs instead when the lockfile changed, a workspace package has its own installed packages, or the host is Windows; `per-worktree` runs a full install; `symlink` links the shared tree (POSIX only unless `allowSymlinkOnWindows`); `pnpm-store` re-links from the pnpm content store.",
               "default": "clone"
             },
             "primeFromPath": {
@@ -1762,7 +1762,7 @@
             "pattern": "([;&|`]|\\$\\()"
           },
           "minLength": 1,
-          "description": "Directory holding the Gherkin feature files the QA sweep drives.",
+          "description": "Directory holding the Gherkin feature files the QA sweep drives. Unset, the sweep reads the `featureRoots` of every scope under `gherkinLint.scopes`. Exploring and assisting need no feature folder.",
           "default": "tests/features"
         },
         "fixturesManifest": {

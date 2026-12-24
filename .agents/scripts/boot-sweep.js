@@ -68,17 +68,32 @@ never a host-owned checkout, never the tree this process runs from). Each
 kept tree is listed with its reason under "worktreeSweep".
 With delivery.worktreeIsolation.reapOnSuccess: false neither sweep removes a
 Story worktree or the branch checked out in one.
-Then flips closed Stories still labelled agent::closing whose story-<id> PR
-is MERGED to agent::done (at most 10 per run); the outcome lands under
-"closingReconcile".
-Then reports (read-only) open agent::executing Stories whose story-<id>
-origin head is older than the stall threshold and that have no open PR,
+Then flips closed Stories still labelled agent::closing or agent::blocked
+whose story-<id> PR is MERGED to agent::done (at most 10 per run, closed in
+the last 14 days; closeout-audit.js --story <id> repairs an older one); the
+outcome lands under "closingReconcile".
+Then reports (read-only) open agent::executing Stories whose issue and
+story-<id> origin head are older than the stall threshold and that have no
+open PR,
 each with its deliver-recover.js command (at most 20 probed per run); the
 outcome lands under "stalledExecuting".
 Branches detected only via the weaker content-equivalence signal
 (detectedBy: 'content-merged') are never reaped here — they are reported
 under "contentMerged" (and a routing hint in the summary line) for the
 operator to send to /clean-git.
+
+A skipped candidate is listed under protected[] with its reason:
+unpushed-work (its HEAD is not the commit its PR merged), dirty-tree,
+ticket-not-done, reap-disabled, or the read that failed.
+Up to 10 matching branches are looked up one by one, more in one bulk PR
+listing; with no matching branch no PR is read.
+The branch and worktree sweeps take <tempRoot>/merged-branch-sweep.lock
+first: on contention they are skipped, and a lock not refreshed for 60
+seconds (delivery.worktreeIsolation.sweepLockMs) counts as expired.
+A failed or skipped sweep is reported and the exit code stays 0.
+/mandrel-deliver starts this once per run with --no-fast-forward, because the
+fast-forward may check out the base branch in the main checkout; /git-deliver
+runs it with its own --include list.
 
 Options:
   --include <glob>     Branch glob to sweep (repeatable). Default: story-*
@@ -93,11 +108,7 @@ Options:
 
 /**
  * The closed-Story worktree sweep under the shared sweep lock; never throws.
- * A contended lock skips it — the holder's next boot picks the trees up.
- * Shared with `single-story-init.js`, whose boot never reaches
- * {@link runBootSweep}: one sweep, one lock, two callers. `keepPaths` joins
- * the sweep's running-tree guard — init passes the tree it is about to
- * work in, so the Story being initialized is never removed.
+ * A contended lock skips it — the next run's sweep picks the trees up.
  *
  * @param {{
  *   root: string,
@@ -107,13 +118,11 @@ Options:
  *   sweepFn?: Function,
  *   acquireLockFn?: Function,
  *   logger: object,
- *   logTag?: string,
- *   keepPaths?: string[],
  *   config?: object,
  * }} args
  * @returns {Promise<object>} `{ ok, reaped, skipped, reason?, error? }`.
  */
-export async function runWorktreeSweep({
+async function runWorktreeSweep({
   root,
   provider,
   lockPath,
@@ -121,8 +130,6 @@ export async function runWorktreeSweep({
   sweepFn = sweepStaleStoryWorktrees,
   acquireLockFn = acquireSweepLock,
   logger,
-  logTag = '[boot-sweep]',
-  keepPaths = [],
   config,
 }) {
   const lock = acquireLockFn({ lockPath, timeoutMs: lockTimeoutMs });
@@ -134,17 +141,16 @@ export async function runWorktreeSweep({
       provider,
       repoRoot: root,
       config,
-      runningPaths: keepPaths,
       logger: {
-        info: (m) => logger.info?.(`${logTag} ${m}`),
-        warn: (m) => logger.warn?.(`${logTag} ${m}`),
-        error: (m) => logger.warn?.(`${logTag} ${m}`),
+        info: (m) => logger.info?.(`[boot-sweep] ${m}`),
+        warn: (m) => logger.warn?.(`[boot-sweep] ${m}`),
+        error: (m) => logger.warn?.(`[boot-sweep] ${m}`),
       },
     });
     return { ok: true, ...result };
   } catch (err) {
     const msg = err?.message ?? String(err);
-    logger.warn?.(`${logTag} worktree sweep threw (host continues): ${msg}`);
+    logger.warn?.(`[boot-sweep] worktree sweep threw (host continues): ${msg}`);
     return { ok: false, error: msg, reaped: [], skipped: [] };
   } finally {
     lock.release();
@@ -207,8 +213,8 @@ export async function runBootSweep({
       excludeGlobs.push(current);
     }
 
-    // Shared with `single-story-init.js`, which reaps the same branches: one
-    // lock path, or the two sweeps race to delete each other's plans.
+    // One lock path for every sweep in this checkout, `closeout-audit.js`
+    // included, or two of them race to delete each other's plans.
     const tempRoot = tempRootFrom(config);
     const lockPath = resolveSweepLockPath({ cwd: root, tempRoot });
     const lockTimeoutMs =

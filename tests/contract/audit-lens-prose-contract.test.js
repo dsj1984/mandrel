@@ -286,6 +286,7 @@ describe('the runtime-pass scaffold is shared, not restated (Story #5281)', () =
       for (const restated of [
         /qa\.environments\.<env>\.baseUrl/,
         /resolveQaEnvironment/,
+        /qa-ledger\.js start/,
         /Sample routes from the navigability SSOT/,
         /planning\.navigation\.navRegistry/,
       ]) {

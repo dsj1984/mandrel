@@ -14,6 +14,12 @@ import { reconcileDoneLabel as defaultReconcile } from '../orchestration/single-
  */
 const DEFAULT_RECONCILE_LIMIT = 10;
 
+/**
+ * Older closes are left to `closeout-audit.js --story <id>`: one that never
+ * merged would otherwise cost a PR lookup on every sweep.
+ */
+const RECONCILE_WINDOW_MS = 14 * 86_400_000;
+
 /** Lifecycle labels a closed Story can strand at; one listing each. */
 const STRANDED_LABELS = Object.freeze([
   AGENT_LABELS.CLOSING,
@@ -82,6 +88,7 @@ export async function reconcileStrandedClosing({
   logger = {},
   limit = DEFAULT_RECONCILE_LIMIT,
   reconcileFn = defaultReconcile,
+  now = Date.now,
 }) {
   const outcome = { ok: true, reconciled: [], skipped: [] };
   if (typeof provider?.listTicketsByLabel !== 'function') return outcome;
@@ -95,8 +102,9 @@ export async function reconcileStrandedClosing({
     );
     return { ...outcome, ok: false, error: msg };
   }
+  const oldestMs = now() - RECONCILE_WINDOW_MS;
   const candidates = tickets
-    .filter(isStrandedStory)
+    .filter((t) => isStrandedStory(t) && closedAtMs(t) >= oldestMs)
     .sort(byClosedAtDesc)
     .slice(0, limit);
   const deps = { provider, config, gh, git, notify, sleep, runPostLandTail };

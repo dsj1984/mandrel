@@ -220,6 +220,18 @@ describe('git-cleanup.computeProtectedReason', () => {
   });
 });
 
+/**
+ * Ten branches, each with an open PR: added to a case's own they pass the
+ * limit under which `planCleanup` looks branches up one by one instead of
+ * reading the bulk listing.
+ */
+const CROWD = Array.from({ length: 10 }, (_, i) => `crowd/${i}`);
+const withCrowd = (entries) =>
+  new Map([
+    ...entries,
+    ...CROWD.map((branch) => [branch, { number: 900, state: 'OPEN' }]),
+  ]);
+
 describe('git-cleanup.planCleanup', () => {
   const baseCtx = (overrides) => ({
     cwd: '/repo',
@@ -595,10 +607,12 @@ describe('git-cleanup.planCleanup gh degradation (Story #4395)', () => {
     const { warnings, logger } = quietLogger();
     const plan = planCleanup(
       baseCtx({
+        localLister: () => ['fix/a', ...CROWD],
         logger,
         prIndexFn: () => {
           throw new Error('gh: authentication failed');
         },
+        prFallback: () => null,
       }),
     );
     assert.equal(plan.ghDegraded, true);
@@ -2527,10 +2541,10 @@ describe('git-cleanup.planCleanup bulk-index integration (Story #3333)', () => {
     let indexCalls = 0;
     const plan = planCleanup(
       baseCtx({
-        localLister: () => ['fix/a', 'feat/b'],
+        localLister: () => ['fix/a', 'feat/b', ...CROWD],
         prIndexFn: () => {
           indexCalls += 1;
-          return new Map([
+          return withCrowd([
             ['fix/a', { number: 1, state: 'MERGED', headRefOid: null }],
             ['feat/b', { number: 9, state: 'OPEN' }],
           ]);
@@ -2549,9 +2563,9 @@ describe('git-cleanup.planCleanup bulk-index integration (Story #3333)', () => {
     const fallbackCalls = [];
     const plan = planCleanup(
       baseCtx({
-        localLister: () => ['fix/in-page', 'fix/absent'],
+        localLister: () => ['fix/in-page', 'fix/absent', ...CROWD],
         prIndexFn: () =>
-          new Map([
+          withCrowd([
             ['fix/in-page', { number: 1, state: 'MERGED', headRefOid: null }],
           ]),
         prFallback: (branch) => {
@@ -2588,6 +2602,65 @@ describe('git-cleanup.planCleanup bulk-index integration (Story #3333)', () => {
     assert.equal(indexCalls, 0, 'injected prProbe must bypass the bulk fetch');
     assert.equal(plan.candidates.length, 1);
     assert.equal(plan.candidates[0].prNumber, 5);
+  });
+
+  /** Counts both lookup kinds over `n` local and `remote` remote-only branches. */
+  function countLookups({ local, remote = [], ...overrides }) {
+    const calls = { bulk: 0, single: [] };
+    const plan = planCleanup(
+      baseCtx({
+        localLister: () => local,
+        remoteLister: () => remote,
+        remoteMergedLister: () => [],
+        refExistsFn: () => false,
+        contentEquivalentFn: () => ({ supported: false }),
+        branchLastCommitFn: () => null,
+        prIndexFn: () => {
+          calls.bulk += 1;
+          return { index: withCrowd([]), complete: true };
+        },
+        prFallback: (branch) => {
+          calls.single.push(branch);
+          return { number: 5, state: 'MERGED', headRefOid: 'abc1234' };
+        },
+        ...overrides,
+      }),
+    );
+    return { calls, plan };
+  }
+
+  it('makes no PR lookup when no branch matches', () => {
+    const { calls } = countLookups({
+      local: ['main', 'feat/x'],
+      filter: (b) => b.startsWith('story-'),
+    });
+    assert.deepEqual(calls, { bulk: 0, single: [] });
+  });
+
+  it('looks up to 10 matching branches up one by one, carrying the merged head', () => {
+    const { calls, plan } = countLookups({
+      local: ['main', 'feat/x', ...CROWD],
+      filter: (b) => b.startsWith('crowd/'),
+    });
+    assert.deepEqual(calls, { bulk: 0, single: CROWD });
+    assert.deepEqual(
+      new Set(plan.candidates.map((c) => c.headRefOid)),
+      new Set(['abc1234']),
+    );
+  });
+
+  it('makes one bulk listing past 10 matching branches', () => {
+    const { calls } = countLookups({ local: [...CROWD, 'crowd/10'] });
+    assert.deepEqual(calls, { bulk: 1, single: [] });
+  });
+
+  it('counts remote-only branches toward the limit', () => {
+    const { calls } = countLookups({
+      local: CROWD,
+      remote: ['crowd/0', 'crowd/far'],
+      includeRemoteOnly: true,
+    });
+    assert.deepEqual(calls, { bulk: 1, single: [] });
   });
 });
 
@@ -3464,11 +3537,11 @@ describe('git-cleanup bulk PR index short-circuit (Story #5283 AC-3)', () => {
     contentEquivalentFn: () => ({ supported: false }),
     branchLastCommitFn: () => null,
     filter: () => true,
-    localLister: () => ['fix/in-page', 'fix/no-pr'],
+    localLister: () => ['fix/in-page', 'fix/no-pr', ...CROWD],
     ...overrides,
   });
   const page = () =>
-    new Map([
+    withCrowd([
       ['fix/in-page', { number: 1, state: 'MERGED', headRefOid: null }],
     ]);
 
@@ -3543,7 +3616,7 @@ describe('git-cleanup bulk PR index short-circuit (Story #5283 AC-3)', () => {
       }),
     );
     assert.equal(plan.ghDegraded, true);
-    assert.deepEqual(fallbackCalls, ['fix/in-page', 'fix/no-pr']);
+    assert.deepEqual(fallbackCalls, ['fix/in-page', 'fix/no-pr', ...CROWD]);
   });
 });
 
