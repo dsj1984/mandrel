@@ -2468,6 +2468,20 @@
       "summarizeLockEvents": 2,
       "timingsOf": 1
     },
+    ".agents/scripts/lib/close-validation/base-sync-revalidation.js": {
+      "<anon coverOf(storyId,config,head)#0>": 1,
+      "<anon everyGate(reason,detail)#0>": 2,
+      "<anon isDeferredToCi(revalidation)#0>": 1,
+      "<anon mergedBase(sync)#0>": 2,
+      "<anon resolvedRows(sync)#0>": 1,
+      "decideRevalidation": 6,
+      "headOf": 3,
+      "readRequiredChecks": 1,
+      "record": 2,
+      "rememberDeferral": 2,
+      "repeatedDeferral": 2,
+      "takeoverChecks": 3
+    },
     ".agents/scripts/lib/close-validation/ci-deferral.js": {
       "presetCiDeferral": 3
     },
@@ -4108,6 +4122,7 @@
       "gitPullWithRetry": 1,
       "gitSpawn": 1,
       "gitSync": 1,
+      "gitSyncWithEnv": 1,
       "gitWithContentionRetry": 4,
       "isPackedRefsContention": 2,
       "isStoryBranch": 1,
@@ -5447,9 +5462,14 @@
       "settleOverBudget": 2
     },
     ".agents/scripts/lib/orchestration/handoff-state.js": {
+      "<anon statePathFor(storyId,config)#0>": 1,
       "acknowledgeCrapFloor": 2,
       "handoffStatePath": 1,
-      "readCreditTimings": 3
+      "readCloseDeferral": 3,
+      "readCreditTimings": 3,
+      "readReadyHandoff": 4,
+      "readRecord": 1,
+      "recordCloseDeferral": 1
     },
     ".agents/scripts/lib/orchestration/handoff-suite-of-record.js": {
       "deferred": 1,
@@ -6748,6 +6768,7 @@
       "failedTerminalFor": 3.072,
       "failureFor": 2,
       "gatesForFailedPhase": 5,
+      "namedGatesObserved": 3,
       "nextCommandFor": 2,
       "outcomeFor": 2
     },
@@ -6828,13 +6849,23 @@
       "unconfirmedBaseAdvice": 1
     },
     ".agents/scripts/lib/orchestration/single-story-close/phases/close-validation.js": {
+      "<anon isLive(gate)#0>": 1,
+      "<anon leftToCi/gateList.map(g)#0>": 1,
+      "<anon leftToCi/outcome(gate)#0>": 2,
+      "<anon leftToCi/revalidation.deferredGates.some(name)#0>": 1,
+      "<anon revalidationRecord/map(gate)#0>": 1,
       "<anon teeLockLines/(line)#0>": 2,
       "coverageDeferralReason": 1,
+      "describeDeferral": 1,
+      "describeEveryGate": 2,
       "gateOutcomes": 1,
       "isDeferredLockWait": 2,
+      "leftToCi": 2,
       "reportGateLabels": 2,
+      "revalidationRecord": 3,
       "runCloseValidationPhase": 3,
       "runGateChain": 1,
+      "settleBaseMerge": 3,
       "settleFailedValidation": 4,
       "tagBaselinesKinds": 3,
       "teeLockLines": 1
@@ -7030,6 +7061,8 @@
       "handBackDirty": 1,
       "isOpenDirty": 3,
       "isUnarmedOpenPr": 6,
+      "leaveMergeToCi": 3,
+      "markCoverageDeferred": 2,
       "maybeRearmPr": 7,
       "mergeWaitRecoverySeams": 1,
       "pushSynced": 1,
@@ -7147,6 +7180,7 @@
       "syncDeferralMarker": 3
     },
     ".agents/scripts/lib/orchestration/single-story-close/phases/push.js": {
+      "<anon hookEnv(treeSettled)#0>": 2,
       "localTip": 3,
       "originAtLocalTip": 3,
       "push": 1,
@@ -7262,7 +7296,8 @@
       "elapsedSecondsSince": 1,
       "emitTerminal": 2,
       "noopResult": 1,
-      "preflightBlockedResult": 1
+      "preflightBlockedResult": 1,
+      "validationGate": 3
     },
     ".agents/scripts/lib/orchestration/single-story-close/review-overlap.js": {
       "<anon computeHeldReview/then(error)#0>": 1,
@@ -7282,6 +7317,7 @@
     ".agents/scripts/lib/orchestration/single-story-close/runner.js": {
       "<anon runSingleStoryClose/setObservedGates(gates)#0>": 1,
       "<anon runSingleStoryClose/setPhase(next)#0>": 1,
+      "<anon runSingleStoryClose/setRevalidation(decision)#0>": 1,
       "<anon unlessLanded/(ctx,deps)#0>": 2,
       "acquireLease": 2,
       "armPhase": 1,
@@ -10335,6 +10371,7 @@
     },
     "lib/migrations/retired-keys.js": {
       "<anon map(key)#0>": 1,
+      "<anon map(key)#1>": 1,
       "<anon retireKeys/AGENTRC_FILENAMES.flatMap(filename)#0/filter(line)#0>": 1,
       "<anon retireKeys/AGENTRC_FILENAMES.flatMap(filename)#0/keys.map(key)#0>": 1,
       "<anon retireKeys/AGENTRC_FILENAMES.flatMap(filename)#0>": 3,
