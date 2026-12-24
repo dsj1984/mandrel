@@ -372,13 +372,13 @@ async function runPreflightCheck(ctx, check, pass, env) {
 const FLOOR_LINE = /^\[crap-floor\] (.+)$/gm;
 
 /**
- * A quality-preview whose only failure is the CRAP half's floor: violations
- * no test can clear, so the suite is not worth running before they are fixed
+ * A quality-preview whose only failure is the CRAP floor: violations no test
+ * can clear, so the suite is not worth running before they are fixed
  * or accepted.
  */
 function crapFloorFinding(check, run) {
   if (check.key !== 'quality-preview') return null;
-  if (!/gate exits: mi=0 crap=1/.test(run.output)) return null;
+  if (!/gate exit: crap=1/.test(run.output)) return null;
   const methods = [...run.output.matchAll(FLOOR_LINE)].map((m) => m[1]);
   if (methods.length === 0) return null;
   const detail = [

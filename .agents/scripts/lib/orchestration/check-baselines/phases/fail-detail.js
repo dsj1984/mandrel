@@ -12,7 +12,6 @@ const UPDATERS = Object.freeze({
   coverage: { script: 'update-coverage-baseline.js', capture: true },
   crap: { script: 'update-crap-baseline.js', capture: true },
   duplication: { script: 'update-duplication-baseline.js' },
-  maintainability: { script: 'update-maintainability-baseline.js' },
 });
 
 function remedyCommand(g) {

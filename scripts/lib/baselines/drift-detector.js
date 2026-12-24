@@ -1,7 +1,7 @@
 /**
  * drift-detector.js — full-scope baseline drift detection.
  *
- * Every enforcement site for the maintainability and CRAP baselines is
+ * Every enforcement site for the CRAP and duplication baselines is
  * **diff-scoped**: close-validation, the pre-push hook and CI all compare
  * the files a branch touched against their committed rows. That is the
  * right per-PR trade — full-scope scoring on every push would be far too
@@ -43,28 +43,17 @@ import { getQuality } from '../../../.agents/scripts/lib/config/quality.js';
 import { resolveConfig } from '../../../.agents/scripts/lib/config-resolver.js';
 
 /** The kinds whose rows carry a per-file/per-method score worth re-scoring. */
-export const DRIFT_KINDS = Object.freeze([
-  'maintainability',
-  'crap',
-  'duplication',
-]);
+export const DRIFT_KINDS = Object.freeze(['crap', 'duplication']);
 
 /**
  * Per-kind identity, metric axis, and refresh remedy. `identity` must match
  * the granularity the kind's baseline rows are keyed at, or unchanged rows
  * masquerade as added/removed pairs. `presenceIsDrift` marks a kind whose
  * rows exist only where the measured thing does (a duplication row only for a
- * file with clones), so an added or removed row is itself drift; for MI and
- * CRAP an added/removed row is file churn and stays informational.
+ * file with clones), so an added or removed row is itself drift; for CRAP an
+ * added/removed row is file churn and stays informational.
  */
 const KIND_SPECS = Object.freeze({
-  maintainability: Object.freeze({
-    metric: 'mi',
-    identity: (row) => row.path,
-    label: (row) => row.path,
-    refreshCommand: 'npm run maintainability:update -- --full-scope',
-    defaultTolerance: 0.5,
-  }),
   crap: Object.freeze({
     metric: 'crap',
     identity: (row) => `${row.path}::${row.method}`,
@@ -83,8 +72,7 @@ const KIND_SPECS = Object.freeze({
 });
 
 /**
- * The kind's gate block: MI and CRAP read the flat `quality[kind]`
- * projection; duplication lives only under `quality.gates.duplication`.
+ * The kind's gate block: CRAP reads the flat `quality[kind]` projection; duplication lives only under `quality.gates.duplication`.
  */
 function resolveGate(quality, kind) {
   return quality?.[kind] ?? quality?.gates?.[kind];

@@ -23,8 +23,7 @@ const useShell = process.platform === 'win32';
  * A Node gate spelled `node <script>` — the shape every task but the two
  * `npx` linters shares. Spelling it once keeps this list readable as what it
  * actually is (a fan-out roster) instead of a wall of spawn tuples, and keeps
- * adding a gate from costing the module a maintainability regression for the
- * boilerplate rather than the behaviour. Mirrors `run-verify.js`'s `gate()`.
+ * adding a gate to one line. Mirrors `run-verify.js`'s `gate()`.
  *
  * Use bare `node` (PATH-resolved) rather than `process.execPath`:
  * `process.execPath` on Windows often expands to `C:\Program

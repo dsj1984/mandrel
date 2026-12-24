@@ -16,7 +16,6 @@ import { decodeEnvelope } from './codec.js';
 const DEFAULT_PATHS = Object.freeze({
   coverage: 'baselines/coverage.json',
   crap: 'baselines/crap.json',
-  maintainability: 'baselines/maintainability.json',
   mutation: 'baselines/mutation.json',
   'bundle-size': 'baselines/bundle-size.json',
   duplication: 'baselines/duplication.json',
@@ -25,7 +24,6 @@ const DEFAULT_PATHS = Object.freeze({
 const KIND_TO_SCHEMA_FILE = Object.freeze({
   coverage: 'coverage.schema.json',
   crap: 'crap.schema.json',
-  maintainability: 'maintainability.schema.json',
   mutation: 'mutation.schema.json',
   'bundle-size': 'bundle-size.schema.json',
   duplication: 'duplication.schema.json',
@@ -55,10 +53,7 @@ function resolveBaselinePath(kind, opts = {}) {
     if (gateBlock?.baselinePath) {
       configured = gateBlock.baselinePath;
     } else {
-      const flat = getBaselines(resolved ?? {});
-      if (kind === 'crap' || kind === 'maintainability') {
-        configured = flat[kind]?.path ?? null;
-      }
+      configured = getBaselines(resolved ?? {})[kind]?.path ?? null;
     }
   } catch {
     configured = null;

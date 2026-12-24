@@ -27,19 +27,12 @@ import {
   scanAndScore,
 } from '../crap-utils.js';
 import { isObject } from '../json-utils.js';
-import {
-  calculateAll as calculateAllMi,
-  isIgnoredByGlobs as isIgnoredByGlobsMi,
-  scanDirectory as scanDirectoryMi,
-} from '../maintainability-utils.js';
 import { isScorableSourceFile } from '../source-extensions.js';
-import { toPosix } from '../util/paths.js';
 import { buildBundleSizeScorer } from './bundle-size-scorer.js';
 import { decodeEnvelope } from './codec.js';
 import { runDuplicationScan } from './duplication-scan-fork.js';
 import { resolveFormatExtensions } from './duplication-scanner.js';
 import { checkBaselineAhead, getKindModule } from './kernel.js';
-import { filterExcludedRows } from './kinds/maintainability.js';
 import { canonicalizeBaselinePath } from './path-canon.js';
 import {
   write as writeEnvelope,
@@ -49,7 +42,6 @@ import {
 const nodeRequire = createRequire(import.meta.url);
 
 const SUPPORTED_KINDS = Object.freeze([
-  'maintainability',
   'crap',
   'coverage',
   'duplication',
@@ -75,7 +67,6 @@ function duplicationFileFilter({ additionalFormats } = {}) {
 const KIND_FILE_FILTERS = Object.freeze({
   // The scanner walks exactly this set, so a scoped file it never scores
   // cannot trip the "produced no baseline rows" refusal.
-  maintainability: () => isScorableSourceFile,
   crap: () => isScorableSourceFile,
   coverage: () => isScorableSourceFile,
   duplication: duplicationFileFilter,
@@ -183,59 +174,12 @@ function buildDefaultCoverageScorer({ cwd, config, quality } = {}) {
 }
 
 /**
- * @param {{ cwd: string, config?: object, quality?: object }} opts
- * @returns {(files: string[], opts: object) => Promise<object[]>}
- */
-function buildDefaultMaintainabilityScorer({ cwd, config, quality } = {}) {
-  const miCfg = resolveQualityBlock({ quality, config })?.maintainability ?? {};
-  const targetDirs = Array.isArray(miCfg.targetDirs) ? miCfg.targetDirs : [];
-  const ignoreGlobs = Array.isArray(miCfg.ignoreGlobs) ? miCfg.ignoreGlobs : [];
-  return async (files, opts) => {
-    const effectiveCwd = opts?.cwd ?? cwd ?? process.cwd();
-    const targetAbsDirs = targetDirs.map((dir) =>
-      path.isAbsolute(dir) ? dir : path.resolve(effectiveCwd, dir),
-    );
-    let sourceList;
-    if (opts?.fullScope) {
-      sourceList = [];
-      for (const abs of targetAbsDirs) {
-        scanDirectoryMi(abs, sourceList, { cwd: effectiveCwd, ignoreGlobs });
-      }
-    } else {
-      sourceList = [];
-      for (const rel of files ?? []) {
-        const abs = path.resolve(effectiveCwd, rel);
-        const underTarget = targetAbsDirs.some(
-          (root) => abs === root || abs.startsWith(`${root}${path.sep}`),
-        );
-        // Same ignore matcher as the full-scope walk, or an ignored-but-changed
-        // file enters `rows` and drags the rollup min below the floor.
-        if (
-          underTarget &&
-          !isIgnoredByGlobsMi(abs, ignoreGlobs, effectiveCwd)
-        ) {
-          sourceList.push(abs);
-        }
-      }
-    }
-    const scores = await calculateAllMi(sourceList);
-    return filterExcludedRows(
-      Object.entries(scores).map(([p, mi]) => {
-        const rel = path.isAbsolute(p) ? path.relative(effectiveCwd, p) : p;
-        return { path: toPosix(rel), mi };
-      }),
-    );
-  };
-}
-
-/**
  * Built lazily per call so each scorer sees the config resolved against the
  * call's `cwd`; an unconfigured scorer silently drops valid rows.
  *
  * @type {Record<string, (input: { cwd: string, config?: object, quality?: object }) => ((files: string[], opts: object) => Promise<object[]> | object[])>}
  */
 const KIND_SCORER_BUILDERS = Object.freeze({
-  maintainability: buildDefaultMaintainabilityScorer,
   crap: buildDefaultCrapScorer,
   coverage: buildDefaultCoverageScorer,
   duplication: buildDefaultDuplicationScorer,
@@ -314,7 +258,7 @@ function requireScorer(kind, scorer, cwd, quality) {
  * `changed` without touching the file.
  *
  * @param {{
- *   kind: 'maintainability' | 'crap' | 'coverage' | 'duplication' | 'bundle-size',
+ *   kind: 'crap' | 'coverage' | 'duplication' | 'bundle-size',
  *   baseRef?: string,
  *   headRef?: string,
  *   scopeFiles?: string[] | null,

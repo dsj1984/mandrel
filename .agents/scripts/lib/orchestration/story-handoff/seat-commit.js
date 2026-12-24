@@ -1,4 +1,4 @@
-/** The `--seat-missing` passes both seat stages run, and the commit of the rows they wrote. */
+/** The commit both seat stages make of the baseline rows they wrote, and the `--seat-missing` passes. */
 
 import path from 'node:path';
 import { carryCoverageDeferral } from '../handoff-gates.js';
@@ -19,7 +19,6 @@ import {
 const SEAT_SCRIPTS = Object.freeze({
   coverage: 'update-coverage-baseline.js',
   crap: 'update-crap-baseline.js',
-  maintainability: 'update-maintainability-baseline.js',
 });
 
 /**
@@ -33,14 +32,14 @@ const SEAT_SCRIPTS = Object.freeze({
  */
 
 /**
- * @param {{ total: number, evidencePath: string|null, kinds: string[] }} seated
- * @param {{ name: string, headKey: string }} step whose idempotency key it sets.
+ * @param {{ total: number, evidencePath?: string|null }} written
+ * @param {SeatStep} step
  * @returns {Promise<StepResult>}
  */
-async function commitSeatedRows(
+async function commitWrittenRows(
   ctx,
-  { total, evidencePath, kinds },
-  { name, headKey },
+  { total, evidencePath },
+  { name, headKey, kinds, verb, subject },
 ) {
   const paths = changedPaths(ctx.git, ctx.cwd);
   const add = ctx.git(ctx.cwd, 'add', '--', ...paths);
@@ -50,14 +49,14 @@ async function commitSeatedRows(
           ctx.cwd,
           'commit',
           '-m',
-          `chore(baselines): baseline-refresh: seat rows for new methods (refs #${ctx.storyId})`,
+          `chore(baselines): baseline-refresh: ${subject} (refs #${ctx.storyId})`,
         )
       : add;
   if (commit?.status !== 0) {
     const detail = `${commit?.stderr ?? ''}${commit?.stdout ?? ''}`.trim();
     return fixRequired(
       name,
-      `committing the seated rows failed: ${detail}`.trim(),
+      `committing the baseline rows failed: ${detail}`.trim(),
       {
         evidencePath: ctx.writeEvidence('seat-commit', detail),
         cause: 'seat-commit-failed',
@@ -77,28 +76,38 @@ async function commitSeatedRows(
   if (paths.every((p) => p.startsWith('baselines/'))) {
     carryBaselineCredits(ctx, priorHead, kinds);
   }
-  return ran(name, `seated ${total} row(s) and committed them`, {
+  return ran(name, `${verb} ${total} row(s) and committed them`, {
     evidencePath,
   });
 }
 
-/** Seat `kinds` and commit any rows under `step.name`, keyed by `step.headKey`. */
-export async function seatAndCommit(ctx, kinds, step) {
-  if (ctx.state[step.headKey] === ctx.head) {
-    return creditSkip(step.name, `nothing to seat at ${ctx.head.slice(0, 12)}`);
+/**
+ * `headKey` is the state key a settled step records its HEAD under, `kinds`
+ * the baselines whose rows a commit moves. `verb` and `subject` name what the
+ * step does to rows, in its result and in its commit.
+ *
+ * @typedef {{ name: string, headKey: string, kinds: string[], verb: string, subject: string }} SeatStep
+ */
+
+/**
+ * Run `writeRows` and commit what it wrote; done already at this HEAD, or
+ * nothing written, is a skip.
+ *
+ * @param {SeatStep} step
+ * @param {() => Promise<StepResult|{ total: number, evidencePath?: string|null }>} writeRows
+ */
+export async function commitRowsOf(ctx, step, writeRows) {
+  const { name, headKey, verb } = step;
+  if (ctx.state[headKey] === ctx.head) {
+    return creditSkip(name, `no row to move at ${ctx.head.slice(0, 12)}`);
   }
-  const seats = await runSeats(ctx, step.name, kinds);
-  if (seats.stop) return seats;
-  const pruned = step.prune ? await step.prune(ctx, step.name) : { total: 0 };
-  if (pruned.stop) return pruned;
-  const seated = { ...seats, kinds, total: seats.total + pruned.total };
-  if (seated.total === 0) {
-    ctx.state[step.headKey] = ctx.head;
-    return skipped(step.name, 'seated: 0 — nothing to seat', {
-      evidencePath: seated.evidencePath,
-    });
+  const written = await writeRows();
+  if (written.stop) return written;
+  if (written.total === 0) {
+    ctx.state[headKey] = ctx.head;
+    return skipped(name, `${verb}: 0`, { evidencePath: written.evidencePath });
   }
-  return commitSeatedRows(ctx, seated, step);
+  return commitWrittenRows(ctx, written, step);
 }
 
 /**
@@ -106,7 +115,7 @@ export async function seatAndCommit(ctx, kinds, step) {
  *
  * @returns {Promise<StepResult|{ total: number, evidencePath: string|null }>}
  */
-async function runSeats(ctx, name, kinds) {
+export async function runSeats(ctx, { name, kinds }) {
   let total = 0;
   let evidencePath = null;
   for (const kind of kinds) {

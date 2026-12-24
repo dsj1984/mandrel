@@ -11,7 +11,7 @@ import {
   buildDefaultGates,
   OVER_BUDGET_BLOCK_HINT,
   overBudgetPolicy,
-  QUALITY_PREVIEW_GATE_NAMES,
+  QUALITY_PREVIEW_CRAP_GATE,
 } from '../close-validation/gates.js';
 import { getPostSeatChecks } from '../config/handoff.js';
 import { COVERAGE_OVER_BUDGET_EXIT_CODE } from '../coverage-capture.js';
@@ -322,7 +322,7 @@ export function seatableKinds(ctx, kinds) {
 function postCaptureGates(ctx) {
   const names = new Set(Object.values(BASELINES_GATE_NAMES));
   if (ctx.depositor === 'coverage-capture') {
-    names.add(QUALITY_PREVIEW_GATE_NAMES.crap);
+    names.add(QUALITY_PREVIEW_CRAP_GATE);
   }
   const keep = postCaptureFilter(names, isCoverageDeferred(ctx));
   return closeGates(ctx).filter(keep);
@@ -346,7 +346,7 @@ function describeGate(gate) {
 
 /** Does a baselines entry score duplication? (No `--gate` scores every kind.) */
 function scoresDuplication(gate) {
-  if (gate.name === QUALITY_PREVIEW_GATE_NAMES.crap) return false;
+  if (gate.name === QUALITY_PREVIEW_CRAP_GATE) return false;
   return (gateKinds(gate) ?? 'duplication').includes('duplication');
 }
 

@@ -99,7 +99,6 @@ const FRAMEWORK_SCRIPT_BASENAMES = Object.freeze([
   'update-coverage-baseline.js',
   'update-crap-baseline.js',
   'update-duplication-baseline.js',
-  'update-maintainability-baseline.js',
   'update-ticket-state.js',
   'validate-skills.js',
 ]);

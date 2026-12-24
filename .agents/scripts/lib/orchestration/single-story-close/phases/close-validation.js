@@ -50,7 +50,6 @@ import { runPreGateSteps as defaultRunPreGateSteps } from './pre-gate-steps.js';
  *   applyBaseSyncCiDeferral?: typeof defaultApplyBaseSyncCiDeferral,
  *   runPreGateSteps?: typeof defaultRunPreGateSteps,
  *   runScopedFormatAutofix?: Function,
- *   runBaselineUpwardWriteback?: Function,
  *   runContextBudgetWriteback?: Function,
  *   createGateLogSink?: typeof defaultCreateGateLogSink,
  *   createLockEventChannel?: typeof defaultCreateLockEventChannel,
@@ -82,7 +81,6 @@ export async function runCloseValidationPhase({
   applyBaseSyncCiDeferral = defaultApplyBaseSyncCiDeferral,
   runPreGateSteps = defaultRunPreGateSteps,
   runScopedFormatAutofix,
-  runBaselineUpwardWriteback,
   runContextBudgetWriteback,
   createGateLogSink = defaultCreateGateLogSink,
   createLockEventChannel = defaultCreateLockEventChannel,
@@ -101,7 +99,6 @@ export async function runCloseValidationPhase({
       config,
       progress,
       runScopedFormatAutofix,
-      runBaselineUpwardWriteback,
       runContextBudgetWriteback,
     },
   });

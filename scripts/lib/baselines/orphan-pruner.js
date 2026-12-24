@@ -1,7 +1,7 @@
 // The scope gate (`check-baseline-scope.js`) blocks a PR that leaves a row
 // pointing at a file it deleted. A hard gate is only fair while its remedy is
 // cheap, and the existing remedy — re-run the scorer, re-derive the baseline —
-// costs a full coverage run or a full-tree MI re-score for what is arithmetic
+// costs a full coverage run or a full-tree re-score for what is arithmetic
 // on a row set. This pruner is that arithmetic.
 //
 // ## Measurement-free by contract

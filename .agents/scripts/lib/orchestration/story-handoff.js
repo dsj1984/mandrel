@@ -91,8 +91,8 @@ function beforeRun(step) {
 
 /**
  * The run's step order. The base merges first, so every check scores the
- * tree that is pushed. Static MI seats before preflight, so no check refuses
- * a new file for a row the handoff can derive. On the evidence-gate path the
+ * tree that is pushed. The CRAP prune runs before preflight, so no check reads
+ * a row of a method the change removed. On the evidence-gate path the
  * `test` credit is keyed on the tree, so the seat goes first and cannot void
  * it; the capture stamp's digests leave `baselines/` out, so the CRAP and
  * coverage seat after the capture keeps the stamp fresh.

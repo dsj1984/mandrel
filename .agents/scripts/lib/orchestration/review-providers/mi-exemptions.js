@@ -1,7 +1,7 @@
 /**
- * review-providers/mi-exemptions.js — the MI gate's `ignoreGlobs`, as the
- * native review provider reads them, so the review never raises a critical
- * finding on a file the ratchet itself exempts.
+ * review-providers/mi-exemptions.js — the CRAP gate's `ignoreGlobs`, as the
+ * native review provider reads them, so the review never reports a file the
+ * project left out of its complexity gates.
  */
 
 import { getQuality } from '../../config/quality.js';
@@ -19,7 +19,7 @@ export function resolveMaintainabilityIgnoreGlobs({
   getQualityFn = getQuality,
 } = {}) {
   try {
-    const globs = getQualityFn(resolveConfigFn())?.maintainability?.ignoreGlobs;
+    const globs = getQualityFn(resolveConfigFn())?.crap?.ignoreGlobs;
     return Array.isArray(globs) ? globs.slice() : [];
   } catch {
     return [];
@@ -53,7 +53,7 @@ function formatExemptionNotice(ignoredFiles) {
   if (files.length === 0) return null;
   return (
     `[native-review] Maintainability: ${files.length} changed file(s) exempt via ` +
-    `delivery.quality.gates.maintainability.ignoreGlobs — not scored: ${files.join(', ')}.`
+    `delivery.quality.gates.crap.ignoreGlobs — not scored: ${files.join(', ')}.`
   );
 }
 

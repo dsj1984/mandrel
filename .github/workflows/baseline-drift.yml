@@ -1,7 +1,7 @@
 name: Baseline Drift
 
 # Nightly full-scope baseline re-score, plus the required-check ruleset drift
-# check (Story #5866, job `ruleset-drift` at the end of this file).
+# check (job `ruleset-drift` at the end of this file).
 #
 # ── Why this exists ──────────────────────────────────────────────────────────
 # Every per-change enforcement site for the baselines is DIFF-SCOPED:
@@ -13,29 +13,19 @@ name: Baseline Drift
 # that file. `check-baseline-drift.js` is the counterpart that re-scores the
 # whole tree; until this workflow, nothing ran it, and its own header said so.
 #
-# ── What this does NOT restore ───────────────────────────────────────────────
-# Story #5004 deleted the `validate` job's `Maintainability Check` step, whose
-# `BASELINE_SCOPE: ${{ github.event_name == 'pull_request' && '' || 'full' }}`
-# env block was recorded (in this file and in docs/ci-contract.md) as a
-# push-to-main full-scope sweep lost with the step. That record was wrong, and
-# this workflow is not its replacement, because there was nothing to replace:
-# `BASELINE_SCOPE=full` on the READ path does not re-score anything.
-# `check-baselines.js` reads the COMMITTED baseline envelope; `full` only makes
-# `evaluateCompare` skip the head-vs-base compare arm
-# (`.agents/scripts/lib/orchestration/check-baselines/phases/compare.js`), so
-# the push leg ran floors-only over rows the diff-scoped PR leg had already
-# compared — strictly weaker, and a strict subset of the required `baselines`
-# job on push runs too. Full-scope RE-SCORING has only ever existed on the
-# WRITE path (`*:update -- --full-scope`) and in `check-baseline-drift.js`.
+# ── Why no other job covers this ─────────────────────────────────────────────
+# `BASELINE_SCOPE=full` does not re-score anything: `check-baselines.js` reads
+# the COMMITTED baseline envelope, and `full` only makes `evaluateCompare` skip
+# the head-vs-base compare arm
+# (`.agents/scripts/lib/orchestration/check-baselines/phases/compare.js`).
+# Full-scope RE-SCORING only exists on the WRITE path (`*:update --
+# --full-scope`) and in `check-baseline-drift.js`.
 #
-# So this is a new capability, not a restoration: nothing in this repository
-# has ever re-scored untouched files automatically.
-#
-# ── Why maintainability and duplication, not crap ────────────────────────────
-# Duplication joined in Story #5626: its baseline had no automated writer, so
-# it sat stale for weeks while rows regressed. Its rows exist only where clones
-# exist, so for that kind an added or removed row is drift too (the detector's
-# per-kind `presenceIsDrift` flag); the scan takes about 3s.
+# ── Why duplication, not crap ────────────────────────────────────────────────
+# The duplication baseline had no automated writer, so it sat stale for weeks
+# while rows regressed. Its rows exist only where clones exist, so for that
+# kind an added or removed row is drift too (the detector's per-kind
+# `presenceIsDrift` flag); the scan takes about 3s.
 #
 # `DRIFT_KINDS` also carries `crap`, and `crap` is deliberately NOT wired here
 # yet. Two measured reasons:
@@ -51,9 +41,7 @@ name: Baseline Drift
 #      that spawns a CLI mints near-empty coverage entries whose methods then
 #      score against the ceiling and breach the `methodsAbove20` floor.
 #
-# Maintainability has neither problem — its identity is the file path, and this
-# tree's first full-scope run produced 20 drifted rows with 0 added and 0
-# removed. Wiring `crap` needs its drift identity fixed first; that is tracked
+# Wiring `crap` needs its drift identity fixed first; that is tracked
 # separately, not silently skipped here.
 #
 # Action pinning mirrors ci.yml: first-party `actions/*` stay on major-version
@@ -77,11 +65,10 @@ permissions:
   issues: write
 
 jobs:
-  maintainability-drift:
-    name: Full-scope maintainability + duplication drift
+  duplication-drift:
+    name: Full-scope duplication drift
     runs-on: ubuntu-latest
-    # Observed 1.7s to re-score all 556 rows; the runtime here is checkout plus
-    # `npm ci`. 15 minutes is comfortably inside the 10–30 window
+    # The scan takes seconds; the runtime here is checkout plus `npm ci`. 15 minutes is comfortably inside the 10–30 window
     # `check-workflow-timeouts.js` enforces.
     timeout-minutes: 15
     steps:
@@ -91,26 +78,19 @@ jobs:
       - name: Setup Node & Install
         uses: ./.github/actions/setup
 
-      - name: Re-score maintainability and duplication full-scope
+      - name: Re-score duplication full-scope
         id: drift
         # `--require-scored` is load-bearing, not belt-and-braces: without it a
         # kind the detector cannot score at all returns `{ ok: true, skipped }`
         # and this job goes green having measured nothing. `pipefail` makes the
         # pipeline carry node's status rather than tee's, and `|| code=$?`
-        # keeps the step alive so the reporting steps below still run. Each
-        # kind runs on its own so one kind's failure cannot hide the other's
-        # report; the step's code is the first non-zero exit.
+        # keeps the step alive so the reporting steps below still run.
         run: |
           set -o pipefail
           code=0
           node scripts/check-baseline-drift.js \
-            --gate maintainability --require-scored 2>&1 \
-            | tee drift-report.txt || code=$?
-          dup=0
-          node scripts/check-baseline-drift.js \
             --gate duplication --require-scored 2>&1 \
-            | tee -a drift-report.txt || dup=$?
-          if [ "$code" = 0 ]; then code=$dup; fi
+            | tee drift-report.txt || code=$?
           echo "code=$code" >> "$GITHUB_OUTPUT"
 
       - name: Upload drift report

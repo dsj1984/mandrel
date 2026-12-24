@@ -1,7 +1,8 @@
 /**
  * review-providers/native.js — in-process ReviewProvider: maintainability
- * scoring of the changed files, honouring the gate's exemptions. It runs no
- * lint — lint is a close-validation gate the worker's preflight also runs.
+ * scoring of the changed files, less the CRAP gate's exemptions. A low score
+ * is `medium` at most: no gate stands on it, so it must not stop a Story. It
+ * runs no lint — lint is a close-validation gate the worker's preflight also runs.
  * `input.depth` is ignored by design.
  *
  * @typedef {import('./types.js').Finding} Finding
@@ -61,17 +62,17 @@ export function scoreSourceReport(source, relPath) {
 }
 
 /**
- * Classify one file's report into a row plus optional findings. A `reportFn`
- * throw drops the file.
+ * Classify one file's report into a row plus an optional finding. A
+ * `reportFn` throw drops the file.
  *
- * @returns {{ row: object|null, criticalFinding: Finding|null, mediumFinding: Finding|null }}
+ * @returns {{ row: object|null, finding: Finding|null }}
  */
 export function classifyChangedFile(relPath, { reportFn, classifier } = {}) {
   let report;
   try {
     report = reportFn(relPath);
   } catch (_err) {
-    return { row: null, criticalFinding: null, mediumFinding: null };
+    return { row: null, finding: null };
   }
   const tier = classifier(report);
   const row = { file: relPath, report, tier };
@@ -82,16 +83,15 @@ export function classifyChangedFile(relPath, { reportFn, classifier } = {}) {
         : `module score ${report.moduleScore.toFixed(1)}`;
     return {
       row,
-      criticalFinding: {
-        severity: 'critical',
+      finding: {
+        severity: 'medium',
         title: 'Low Maintainability',
         body:
-          `Module \`${relPath}\` reports a critical maintainability tier (${reason}).` +
+          `Module \`${relPath}\` reports a low maintainability score (${reason}).` +
           '\n\nRefactor toward shorter methods and lower module size before merging.',
         file: relPath,
         category: 'maintainability',
       },
-      mediumFinding: null,
     };
   }
   if (tier === 'warning') {
@@ -102,8 +102,7 @@ export function classifyChangedFile(relPath, { reportFn, classifier } = {}) {
         : '';
     return {
       row,
-      criticalFinding: null,
-      mediumFinding: {
+      finding: {
         severity: 'medium',
         title: 'Size/Volume Warning',
         body:
@@ -115,21 +114,20 @@ export function classifyChangedFile(relPath, { reportFn, classifier } = {}) {
       },
     };
   }
-  return { row, criticalFinding: null, mediumFinding: null };
+  return { row, finding: null };
 }
 
 /**
  * Shared by the serial and pooled paths so both emit identical output.
  *
- * @param {{ totalFiles: number, jsFiles: number, maintainability: object[], criticalFindings: Finding[], mediumFindings: Finding[] }} results
- * @param {{ row: object|null, criticalFinding: Finding|null, mediumFinding: Finding|null }} classified
+ * @param {{ totalFiles: number, jsFiles: number, maintainability: object[], findings: Finding[] }} results
+ * @param {{ row: object|null, finding: Finding|null }} classified
  */
 function accumulateClassified(results, classified) {
-  const { row, criticalFinding, mediumFinding } = classified;
+  const { row, finding } = classified;
   if (!row) return;
   results.maintainability.push(row);
-  if (criticalFinding) results.criticalFindings.push(criticalFinding);
-  if (mediumFinding) results.mediumFindings.push(mediumFinding);
+  if (finding) results.findings.push(finding);
 }
 
 function scoreSerially(
@@ -192,7 +190,7 @@ async function scoreOnPool(
  * worker boundary).
  *
  * @param {{ reportFn?: Function, classifier?: Function, runOnPoolFn?: typeof runOnPool, headRef?: string|null, gitSpawnFn?: typeof gitSpawn, readHeadSourceFn?: typeof readHeadSource, serialThreshold?: number }} [deps]
- * @returns {Promise<{ totalFiles: number, jsFiles: number, maintainability: object[], criticalFindings: Finding[], mediumFindings: Finding[] }>}
+ * @returns {Promise<{ totalFiles: number, jsFiles: number, maintainability: object[], findings: Finding[] }>}
  */
 export async function analyzeChangedFiles(
   changedFiles,
@@ -211,8 +209,7 @@ export async function analyzeChangedFiles(
     totalFiles: changedFiles.length,
     jsFiles: scorableFiles.length,
     maintainability: [],
-    criticalFindings: [],
-    mediumFindings: [],
+    findings: [],
   };
   if (scorableFiles.length === 0) return results;
 
@@ -308,8 +305,7 @@ export function createNativeProvider(deps = {}) {
         gitSpawnFn,
       });
 
-      // Severity order; only matters for fixture stability.
-      return [...results.criticalFindings, ...results.mediumFindings];
+      return results.findings;
     },
   };
 }

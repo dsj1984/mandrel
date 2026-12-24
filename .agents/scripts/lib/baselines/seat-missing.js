@@ -3,13 +3,12 @@
  * key is absent from the committed baseline; prior rows keep their parsed
  * objects, so they serialise byte-identically. The CRAP key is
  * `path::method` — the gate matches a moved method by name, so it is not
- * missing; MI and coverage key on `path`.
+ * missing; coverage keys on `path`.
  */
 
 import nodeFs from 'node:fs';
-import path from 'node:path';
 import { execFileCaptureAsync } from '../child-exec.js';
-import { getBaselines, getQuality, resolveConfig } from '../config-resolver.js';
+import { getQuality, resolveConfig } from '../config-resolver.js';
 import {
   buildScopePredicate,
   coverageRowFromScores,
@@ -33,7 +32,6 @@ import {
   deriveScopeFromDiff,
   fileFilterFor,
   readPriorState,
-  resolveDefaultScorer,
 } from './refresh-service.js';
 import {
   write as writeEnvelope,
@@ -50,7 +48,6 @@ export class SeatRefusal extends Error {
 
 const SEAT_KEYS = Object.freeze({
   crap: (row) => `${row.path}::${row.method}`,
-  maintainability: (row) => row.path,
   coverage: (row) => row.path,
 });
 
@@ -247,7 +244,7 @@ async function seatScoped({
  *
  * @param {{kind: string, label: string, writePath: string,
  *   diffScopeRef?: string|null, fullScope?: boolean, baseBranch?: string,
- *   score?: Function, cwd?: string, logger?: object, seat?: Function}} opts
+ *   score: Function, cwd?: string, logger?: object, seat?: Function}} opts
  * @returns {Promise<number>} The exit code.
  */
 export async function runSeatMissing({
@@ -272,7 +269,7 @@ export async function runSeatMissing({
       kind,
       writePath,
       baseRef: diffScopeRef ?? `origin/${baseBranch}`,
-      score: score ?? ((files) => resolveDefaultScorer(kind, { cwd })(files)),
+      score,
       cwd,
     });
     logSeated(logger, label, result);
@@ -282,27 +279,6 @@ export async function runSeatMissing({
     logger.error(err.message);
     return 1;
   }
-}
-
-/**
- * `update-maintainability-baseline.js --seat-missing`. MI is static, so the
- * default scorer needs no coverage precondition. Resolves to the exit code.
- *
- * @param {{config?: object, cwd?: string}} [deps]
- */
-export function seatMaintainabilityBaseline(
-  argv,
-  { config = resolveConfig(), cwd = process.cwd() } = {},
-) {
-  return runSeatMissing({
-    kind: 'maintainability',
-    label: 'Maintainability',
-    writePath: path.resolve(cwd, getBaselines(config).maintainability.path),
-    diffScopeRef: parseDiffScopeFlag(argv),
-    fullScope: argv.includes('--full-scope'),
-    baseBranch: config.project.baseBranch,
-    cwd,
-  });
 }
 
 function staleRefusal(coveragePath, inScope, cwd) {

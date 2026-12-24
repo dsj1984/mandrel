@@ -1,4 +1,4 @@
-/* node:coverage ignore file -- AJV schema declaration (data-as-code); MI < 70 is inherent to large flat schema literals, no business logic to test */
+/* node:coverage ignore file -- AJV schema declaration (data-as-code); no business logic to test */
 
 // delivery.quality.* and delivery.codeReview sub-schemas; per-gate shapes
 // live in `config/gates/`.
@@ -58,7 +58,7 @@ export const QUALITY_SCHEMA = {
     requireBaselines: {
       type: 'boolean',
       description:
-        'Story #4495. Fail-closed baseline-enforcement policy for the unified check-baselines close-validation gate. When false (default), a consumer that enables baseline gates (crap/maintainability/…) but has not committed the corresponding baseline artifacts under baselines/ gets a clean skip-with-reason instead of a deterministic first-try close failure. Set true to keep the gate registered so an absent baseline artifact fails close-validation with a preflight hint naming the fix (the fail-closed posture).',
+        'Story #4495. Fail-closed baseline-enforcement policy for the unified check-baselines close-validation gate. When false (default), a consumer that enables baseline gates (coverage/crap/…) but has not committed the corresponding baseline artifacts under baselines/ gets a clean skip-with-reason instead of a deterministic first-try close failure. Set true to keep the gate registered so an absent baseline artifact fails close-validation with a preflight hint naming the fix (the fail-closed posture).',
       default: false,
     },
   },

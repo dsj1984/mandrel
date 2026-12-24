@@ -5,7 +5,7 @@
 // This is the cheap remedy that makes `check-baseline-scope.js` fair. A gate
 // that hard-fails on a stale row is only defensible while clearing one costs a
 // command rather than a full re-score: the honest alternative — re-derive the
-// whole baseline — spends a coverage run or a full-tree MI pass to express a
+// whole baseline — spends a coverage run or a full-tree pass to express a
 // deletion, which is why stale rows accumulate instead.
 //
 // Two row classes qualify, both decidable without measuring anything:

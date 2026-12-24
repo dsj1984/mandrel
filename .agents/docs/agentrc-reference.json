@@ -165,21 +165,6 @@
           "previewScope": "file",
           "coveragePath": null
         },
-        "maintainability": {
-          "enabled": true,
-          "baselinePath": "baselines/maintainability.json",
-          "tolerance": {
-            "kind": "absolute",
-            "value": 0.5
-          },
-          "floors": {
-            "*": {
-              "min": 70
-            }
-          },
-          "targetDirs": [],
-          "ignoreGlobs": []
-        },
         "mutation": {
           "enabled": false,
           "baselinePath": "baselines/mutation.json",

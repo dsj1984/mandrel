@@ -1,4 +1,4 @@
-/* node:coverage ignore file -- AJV schema declaration (data-as-code); MI < 70 is inherent to large flat schema literals, no business logic to test */
+/* node:coverage ignore file -- AJV schema declaration (data-as-code); no business logic to test */
 
 import {
   AGENT_MODEL_PATTERN,

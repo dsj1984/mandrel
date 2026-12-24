@@ -59,8 +59,8 @@ export function readJsonBaseline(baselinePath) {
 }
 
 /**
- * A gate may supply `readFromTree` for a "missing → empty" bootstrap (MI
- * returns `{}`); the default throws `BaselineNotFoundError`.
+ * A gate may supply `readFromTree` for a "missing → empty" bootstrap; the
+ * default throws `BaselineNotFoundError`.
  */
 export function loadBaseline({
   baselinePath,

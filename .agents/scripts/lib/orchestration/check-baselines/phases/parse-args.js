@@ -3,7 +3,6 @@ import { parseStandardCliArgs } from '../../../cli/standard-args.js';
 export const KNOWN_KINDS = Object.freeze([
   'coverage',
   'crap',
-  'maintainability',
   'mutation',
   'bundle-size',
   'duplication',
@@ -12,7 +11,6 @@ export const KNOWN_KINDS = Object.freeze([
 export const DEFAULT_BASELINE_PATHS = Object.freeze({
   coverage: 'baselines/coverage.json',
   crap: 'baselines/crap.json',
-  maintainability: 'baselines/maintainability.json',
   mutation: 'baselines/mutation.json',
   'bundle-size': 'baselines/bundle-size.json',
   duplication: 'baselines/duplication.json',
@@ -46,7 +44,7 @@ Env vars:
                          are STILL enforced, so a genuine breach is still
                          caught. The kind name is upper-snaked, e.g.
                          COVERAGE_REFRESH, CRAP_REFRESH, DUPLICATION_REFRESH,
-                         MAINTAINABILITY_REFRESH, BUNDLE_SIZE_REFRESH.
+                         BUNDLE_SIZE_REFRESH.
                          Never persisted — the next run without the flag
                          re-enforces the ratchet at full strength.
 
@@ -108,8 +106,12 @@ const RATCHET_CHECKERS = Object.freeze({
   'dead-exports-production': 'check-dead-exports.js --production',
 });
 
-/** Reject a mistyped kind rather than silently evaluating nothing. */
+const RETIRED_GATE =
+  'the maintainability gate was retired; cyclomatic, CRAP, duplication and coverage still gate. Remove `--gate maintainability` from the caller.';
+
+/** Reject a retired or mistyped kind rather than silently evaluating nothing. */
 function assertKnownKinds(gates) {
+  if (gates?.includes('maintainability')) throw new Error(RETIRED_GATE);
   const unknown = (gates ?? []).filter((k) => !KNOWN_KINDS.includes(k));
   if (unknown.length === 0) return;
   const checkers = Object.entries(RATCHET_CHECKERS)
