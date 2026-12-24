@@ -73,18 +73,6 @@
             ".agents/scripts/lib/generated/**"
           ]
         },
-        "maintainability": {
-          "floors": { "*": { "min": 82.857 } },
-          "targetDirs": [".agents/scripts", "bin", "lib", "scripts"],
-          "tolerance": { "kind": "absolute", "value": 0.5 },
-          "ignoreGlobs": [
-            ".agents/scripts/lib/config-settings-schema*.js",
-            ".agents/scripts/lib/config/gates/*.schema.js",
-            ".agents/scripts/lib/generated/**",
-            ".agents/scripts/**/__tests__/**",
-            "lib/**/__tests__/**"
-          ]
-        },
         "duplication": {
           "floors": { "*": { "percentage": 5.9 } },
           "targetDirs": [".agents/scripts", "bin", "lib", "scripts"],

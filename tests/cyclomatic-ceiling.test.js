@@ -33,7 +33,7 @@ function branchySource(name, branches) {
   return `export function ${name}(n) {\n${body}\n  return -1;\n}\n`;
 }
 
-function fixtureRepo({ files }) {
+function fixtureRepo({ files, targetDirs = ['src'] }) {
   const root = makeTempDir('cyclomatic-');
   created.push(root);
   mkdirSync(path.join(root, 'src'), { recursive: true });
@@ -47,7 +47,7 @@ function fixtureRepo({ files }) {
         github: { owner: 'x', repo: 'y', operatorHandle: '@ci' },
         delivery: {
           quality: {
-            gates: { maintainability: { targetDirs: ['src'] } },
+            gates: { crap: { targetDirs } },
           },
         },
       },
@@ -80,7 +80,7 @@ describe('resolveCyclomaticPolicy', () => {
   test('uses the fixed advisory flag and the fixed ceiling (Stories #5313, #5382)', () => {
     const policy = resolveCyclomaticPolicy({
       codingGuardrails: { cyclomaticMustFix: 5, cyclomaticFlag: 3 },
-      maintainability: { targetDirs: ['src'], ignoreGlobs: ['src/gen/**'] },
+      crap: { targetDirs: ['src'], ignoreGlobs: ['src/gen/**'] },
     });
     assert.equal(policy.mustFix, CYCLOMATIC_CEILING);
     assert.equal(
@@ -377,5 +377,45 @@ describe('check-cyclomatic.js enforces the fixed ceiling of 12', () => {
     assert.equal(envelope.ceiling, 12);
     assert.equal(envelope.exitCode, 1);
     assert.equal(envelope.added.length, 1);
+  });
+
+  describe('with a committed baseline and a scope that matches no file', () => {
+    const emptyScope = () => {
+      const root = fixtureRepo({
+        files: { 'branchy.js': branchySource('branchy', 12) },
+        targetDirs: ['elsewhere'],
+      });
+      mkdirSync(path.join(root, 'baselines'), { recursive: true });
+      const baselinePath = path.join(root, 'baselines', 'cyclomatic.json');
+      const bytes = `${JSON.stringify(buildCyclomaticEnvelope({ rows: [], ceiling: 12 }))}\n`;
+      writeFileSync(baselinePath, bytes);
+      return { root, baselinePath, bytes };
+    };
+
+    test('fails and names the CRAP keys to set', async () => {
+      const { root } = emptyScope();
+      const res = await captureRun(root, []);
+      assert.equal(res.exitCode, 1);
+      assert.match(res.stdout, /^! .*elsewhere/m);
+      assert.match(res.stdout, /delivery\.quality\.gates\.crap\.targetDirs/);
+      assert.match(res.stdout, /delivery\.quality\.gates\.crap\.ignoreGlobs/);
+      assert.match(res.stdout, /\(gate fail\)/);
+    });
+
+    test('--json fails too, and --update leaves the baseline as it was', async () => {
+      const { root, baselinePath, bytes } = emptyScope();
+      const json = await captureRun(root, ['--json']);
+      assert.equal(json.exitCode, 1);
+      assert.match(json.stderr, /gates\.crap\.targetDirs/);
+      const update = await captureRun(root, ['--update']);
+      assert.equal(update.exitCode, 1);
+      assert.equal(readFileSync(baselinePath, 'utf8'), bytes);
+    });
+  });
+
+  test('no baseline and nothing to scan stays green', async () => {
+    const root = fixtureRepo({ files: {}, targetDirs: ['elsewhere'] });
+    const res = await captureRun(root, []);
+    assert.equal(res.exitCode, 0, res.stdout);
   });
 });

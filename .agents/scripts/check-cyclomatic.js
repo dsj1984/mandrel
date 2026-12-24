@@ -1,9 +1,9 @@
 /**
  * CLI: ratchet on the fixed cyclomatic ceiling of 12 against
- * `baselines/cyclomatic.json`. Scores every function in the maintainability
- * gate's `targetDirs` with the in-repo escomplex kernel — no coverage artifact,
- * so it works on a cold checkout. Exit 1 when a file gains an over-ceiling
- * function or its worst function worsens.
+ * `baselines/cyclomatic.json`. Scores every function in the CRAP gate's
+ * `targetDirs` with the in-repo escomplex kernel — no coverage artifact, so it
+ * works on a cold checkout. Exit 1 when a file gains an over-ceiling function,
+ * its worst function worsens, or a committed baseline has no file to check.
  */
 
 import fs from 'node:fs';
@@ -16,6 +16,7 @@ import {
   buildCyclomaticEnvelope,
   DEFAULT_CYCLOMATIC_BASELINE,
   diffCyclomaticRows,
+  emptyScopeFinding,
   renderCyclomaticDiff,
   resolveCyclomaticPolicy,
   scanCyclomatic,
@@ -57,6 +58,12 @@ function writeUpdatedBaseline({
     `[cyclomatic] wrote ${scan.rows.length} breach row(s) at ceiling c=${ceiling} to ${baselinePath}\n`,
   );
   return 0;
+}
+
+/** The finding goes where the caller reads: stderr keeps `--json` parseable. */
+function refuseEmptyScope(finding, { json, stdout, stderr }) {
+  (json ? stderr : stdout).write(`${finding}\n[cyclomatic] (gate fail)\n`);
+  return 1;
 }
 
 /**
@@ -156,6 +163,13 @@ export async function runCli({
     scopeFiles,
   });
 
+  const emptyScope = emptyScopeFinding({
+    baseline,
+    scannedFiles: scan.scannedFiles,
+    targetDirs: policy.targetDirs,
+  });
+  if (emptyScope) return refuseEmptyScope(emptyScope, { json, stdout, stderr });
+
   if (update) {
     return writeUpdatedBaseline({
       scan,
@@ -216,7 +230,8 @@ runAsCli(import.meta.url, runCli, {
       ['--json', 'Emit the comparison envelope as JSON.'],
     ],
     notes: [
-      'Exit codes:\n  0  clean, improved, or shrinking\n  1  a new or worsened over-ceiling function',
+      'Exit codes:\n  0  clean, improved, or shrinking\n  1  a new or worsened over-ceiling function, or a committed baseline whose scope matches no file',
+      'Scope: delivery.quality.gates.crap.targetDirs and ignoreGlobs.',
     ],
   },
 });
