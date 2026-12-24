@@ -316,9 +316,9 @@
     },
     {
       "path": "scripts/lib/test-isolate/runner.js",
-      "duplicatedLines": 40,
-      "totalLines": 450,
-      "percentage": 8.89
+      "duplicatedLines": 38,
+      "totalLines": 448,
+      "percentage": 8.48
     },
     {
       "path": "scripts/post-structured-comment.js",
