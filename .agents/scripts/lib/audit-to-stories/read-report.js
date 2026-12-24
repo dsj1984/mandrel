@@ -54,10 +54,10 @@ function describeProblem({ instancePath, keyword, params, message, ...error }) {
 }
 
 /** A report carries its lens twice, and the labels come from the file name. */
-function lensProblems({ lens }, file) {
+function lensProblems(lens, file) {
   const named = /^audit-(.+)-results\.json$/.exec(path.basename(file))?.[1];
   if (!named) return ['the file must be named audit-<lens>-results.json'];
-  if (lens === named) return [];
+  if (lens === named || typeof lens !== 'string') return [];
   return [`lens must be "${named}", the name in the file name`];
 }
 
@@ -80,9 +80,11 @@ export function readReport(file) {
   const { report, problem } = parseJson(file);
   if (problem) return { report: null, problems: [problem] };
   const validate = reportValidator();
-  const problems = validate(report)
-    ? lensProblems(report, file)
-    : validate.errors.map(describeProblem);
+  validate(report);
+  const problems = [
+    ...(validate.errors ?? []).map(describeProblem),
+    ...lensProblems(report?.lens, file),
+  ];
   return { report: problems.length > 0 ? null : report, problems };
 }
 

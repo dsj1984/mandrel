@@ -131,7 +131,7 @@ describe('audit-report.js', () => {
   it('exits non-zero and names every problem by its place', () => {
     const dir = freshDir();
     const { acceptance, ...unfinished } = auditFinding();
-    const file = plantReport(dir, {
+    const planted = plantReport(dir, {
       findings: [
         auditFinding({
           severity: 'High',
@@ -144,6 +144,8 @@ describe('audit-report.js', () => {
       dropped: [{ title: 'Guess' }],
       sections: [{ heading: 'Inventory', body: ' ' }],
     });
+    const file = path.join(dir, 'audit-seo-results.json');
+    fs.renameSync(planted, file);
     const { status, stdout, stderr } = run('audit-report.js', [file]);
     assert.equal(status, 1);
     assert.equal(stdout, '');
@@ -160,6 +162,7 @@ describe('audit-report.js', () => {
       'findings[0].title must be one line of text with no space at either end',
       'findings[1].acceptance is required',
       'findings[1].extra.Route / Door must be string',
+      'lens must be "seo", the name in the file name',
       'sections[0].body must be text that is not blank',
     ]);
     assert.equal(fs.existsSync(file.replace('.json', '.md')), false);
