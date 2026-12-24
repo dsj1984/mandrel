@@ -3,7 +3,6 @@ import nodeFs from 'node:fs';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 
-import { runCloseValidation } from '../../../../.agents/scripts/lib/close-validation/runner.js';
 import { runCloseValidationPhase } from '../../../../.agents/scripts/lib/orchestration/single-story-close/phases/close-validation.js';
 import { makeTempDir } from '../../../../.agents/scripts/lib/test-temp.js';
 
