@@ -670,6 +670,97 @@ describe('size budget and no job logs (AC-5)', () => {
   });
 });
 
+describe('the GraphQL snapshot', () => {
+  it('reads every page of open PRs', async () => {
+    const { gh, calls } = fakeGh();
+    const api = gh.api;
+    const pages = [[graphqlPr(1)], [graphqlPr(2)]];
+    const cursors = [];
+    gh.api = async (req) => {
+      const res = await api(req);
+      if (req.endpoint !== 'graphql') return res;
+      cursors.push(req.body.variables.after);
+      const body = JSON.parse(res.stdout);
+      body.data.repository.pullRequests = {
+        nodes: pages.shift(),
+        pageInfo: { hasNextPage: pages.length > 0, endCursor: 'page-2' },
+      };
+      return { stdout: JSON.stringify(body) };
+    };
+    const env = await runInventory({
+      config: {},
+      cwd: REPO_ROOT,
+      gh,
+      now: NOW,
+    });
+    assert.deepEqual(cursors, [null, 'page-2']);
+    assert.deepEqual(env.prs.map((p) => p.number).sort(), [1, 2]);
+    assert.equal(calls.filter((c) => c.endpoint === 'graphql').length, 2);
+  });
+
+  it('classifies a queue ejection, a PR outside any Story and a check still queued', async () => {
+    const queueEvent = (over) => ({
+      nodes: [
+        {
+          __typename: 'RemovedFromMergeQueueEvent',
+          createdAt: minutesAgo(5),
+          reason: 'FAILED_CHECKS',
+          beforeCommit: { oid: 'sha1' },
+          ...over,
+        },
+      ],
+    });
+    const waiting = {
+      __typename: 'CheckRun',
+      name: 'test',
+      status: 'QUEUED',
+      conclusion: null,
+    };
+    const { gh } = fakeGh({
+      prs: [
+        graphqlPr(1, { timelineItems: queueEvent() }),
+        graphqlPr(2, {
+          headRefName: 'dependabot/x',
+          author: { login: 'bot' },
+          commits: {
+            nodes: [
+              {
+                commit: {
+                  committedDate: minutesAgo(10),
+                  statusCheckRollup: {
+                    contexts: { nodes: [check('lint', 'SUCCESS'), waiting] },
+                  },
+                },
+              },
+            ],
+          },
+        }),
+        graphqlPr(3, {
+          timelineItems: queueEvent({ __typename: 'AddedToMergeQueueEvent' }),
+        }),
+      ],
+    });
+    const env = await runInventory({
+      config: {},
+      cwd: REPO_ROOT,
+      gh,
+      now: NOW,
+    });
+    assert.equal(stateOf(env, 1), 'ejected');
+    assert.equal(stateOf(env, 2), 'waiting-on-runner');
+    assert.notEqual(stateOf(env, 3), 'ejected');
+    const outside = env.prs.find((p) => p.number === 2);
+    assert.equal(outside.storyId, null);
+    assert.deepEqual(outside.assignees, []);
+    env.degraded.push('runners');
+    env.changes = [{ number: 9, from: 'moving', to: null }];
+    const text = renderInventory(env);
+    assert.match(text, /^#2 waiting-on-runner @bot$/m);
+    assert.match(text, /^changed #9: moving -> \(gone\)$/m);
+    assert.match(text, /^degraded: runners$/m);
+  });
+});
+
 describe('degraded transport (AC-6)', () => {
   it('over REST names merge-queue degraded and classifies nothing ejected or green-not-queued', async () => {
     const pull = graphqlPr(1, { autoMergeRequest: null });
