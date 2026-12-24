@@ -1,197 +1,108 @@
-// The close writes a lower context-budget total back on the
-// Story branch through the pre-gate write-back seam. Every collaborator is
-// injected so no test spawns git or reads the real tree.
+// What baselines/context-budget.json may move to: a tier the branch trimmed is
+// recorded at its lower total, a tier that grew is left for its check, and a
+// total an earlier round lowered comes back only up to the base branch's.
 
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
 import { describe, test } from 'node:test';
 
-import { runContextBudgetWriteback } from '../../../.agents/scripts/lib/orchestration/story-close/context-budget-writeback.js';
-import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
+import {
+  planContextBudgetRestore,
+  planContextBudgetShrink,
+} from '../../../.agents/scripts/lib/orchestration/story-close/context-budget-writeback.js';
 
-const BASELINE = {
-  toleranceBytes: 2048,
-  tiers: { workflow: { totalBytes: 1000, files: [] } },
-};
+const tier = (files) => ({
+  totalBytes: Object.values(files).reduce((a, b) => a + b, 0),
+  files: Object.entries(files).map(([path, bytes]) => ({ path, bytes })),
+});
+const baseline = (tiers) => ({
+  toleranceBytes: 100,
+  tiers: Object.fromEntries(
+    Object.entries(tiers).map(([name, files]) => [name, tier(files)]),
+  ),
+  workflowClosure: { reachableTotalBytes: 7, entryPoints: [] },
+});
+const mapOf = (tiers) => ({
+  tiers: Object.fromEntries(
+    Object.entries(tiers).map(([name, files]) => [name, tier(files).files]),
+  ),
+  workflowClosure: { reachableTotalBytes: 99, entryPoints: [] },
+});
 
-function gitStub({
-  branch = 'story-7',
-  dirty = '',
-  failOn = null,
-  onRestore,
-} = {}) {
-  const calls = [];
-  const git = (_cwd, ...args) => {
-    calls.push(args);
-    const key = args.join(' ');
-    if (failOn && key.startsWith(failOn)) throw new Error(`git ${failOn} boom`);
-    if (args[0] === 'restore') {
-      onRestore?.(args.slice(args.indexOf('--') + 1));
-      return '';
-    }
-    if (key === 'rev-parse --abbrev-ref HEAD') return branch;
-    if (key.startsWith('status --porcelain')) return dirty;
-    if (key === 'rev-parse --short HEAD') return 'abc1234';
-    return '';
-  };
-  return { git, calls };
+const BASE = baseline({ alwaysLoaded: { a: 1000 }, workflow: { w: 500 } });
+
+function shrink(tiers, committed = BASE, base = BASE) {
+  return planContextBudgetShrink({ committed, base, tierMap: mapOf(tiers) });
 }
 
-function harness({
-  shrunk = [],
-  grown = [],
-  absent = [],
-  git,
-  writeFile,
-  root = makeTempDir('ctx-writeback-'),
-} = {}) {
-  fs.mkdirSync(path.join(root, 'baselines'), { recursive: true });
-  const logs = [];
-  const stub = git ?? gitStub();
-  const out = runContextBudgetWriteback({
-    cwd: root,
-    storyId: 7,
-    storyBranch: 'story-7',
-    config: {},
-    logger: { info: (m) => logs.push(m), warn: (m) => logs.push(m) },
-    gitSync: stub.git,
-    loadBaselineImpl: () => BASELINE,
-    resolveDocTiersImpl: () => ({ tiers: {} }),
-    diffBudgetImpl: () => ({ grown, shrunk, absent, skipped: [] }),
-    buildBaselineImpl: () => ({
-      ...BASELINE,
-      tiers: { workflow: { totalBytes: 900 } },
-    }),
-    ...(writeFile ? { writeFile } : {}),
-  });
-  return { out, root, logs, calls: stub.calls };
+function restore(tiers, committed, base = BASE) {
+  return planContextBudgetRestore({ committed, base, tierMap: mapOf(tiers) });
 }
 
-const REL = 'baselines/context-budget.json';
-const SHRUNK = [{ tier: 'workflow', current: 900, baseline: 1000, delta: 100 }];
-
-function restoringFixture(gitOpts = {}) {
-  const root = makeTempDir('ctx-writeback-restore-');
-  fs.mkdirSync(path.join(root, 'baselines'), { recursive: true });
-  const original = `${JSON.stringify(BASELINE, null, 2)}\n`;
-  fs.writeFileSync(path.join(root, REL), original);
-  const git = gitStub({
-    ...gitOpts,
-    onRestore: (paths) => {
-      for (const rel of paths) fs.writeFileSync(path.join(root, rel), original);
-    },
+describe('planContextBudgetShrink', () => {
+  test('a trimmed tier is recorded at its measured total', () => {
+    const plan = shrink({ alwaysLoaded: { a: 900 }, workflow: { w: 500 } });
+    assert.equal(plan.relPath, 'baselines/context-budget.json');
+    assert.deepEqual(plan.envelope.tiers.alwaysLoaded, tier({ a: 900 }));
+    assert.deepEqual(plan.lines, ['- alwaysLoaded: 1000 -> 900 bytes']);
+    assert.equal(plan.envelope.toleranceBytes, 100);
   });
-  return { root, git, original };
-}
 
-describe('runContextBudgetWriteback', () => {
-  test('AC-8: a shrunk tier is written back and committed as a baseline-refresh on the branch', () => {
-    const { out, root, calls } = harness({
-      shrunk: [{ tier: 'workflow', current: 900, baseline: 1000, delta: 100 }],
+  test('a tier that grew within its tolerance is not raised beside a trimmed one', () => {
+    const plan = shrink({ alwaysLoaded: { a: 900 }, workflow: { w: 550 } });
+    assert.deepEqual(plan.envelope.tiers.workflow, BASE.tiers.workflow);
+    assert.deepEqual(plan.envelope.workflowClosure, BASE.workflowClosure);
+  });
+
+  test('a tier past its tolerance neither moves nor holds up a trimmed one', () => {
+    const plan = shrink({ alwaysLoaded: { a: 900 }, workflow: { w: 900 } });
+    assert.equal(plan.envelope.tiers.alwaysLoaded.totalBytes, 900);
+    assert.equal(plan.envelope.tiers.workflow.totalBytes, 500);
+  });
+
+  test('nothing trimmed, or only growth, is a named no-op', () => {
+    const same = { alwaysLoaded: { a: 1000 }, workflow: { w: 500 } };
+    assert.equal(shrink(same).reason, 'no-shrink');
+    const grown = { alwaysLoaded: { a: 2000 }, workflow: { w: 500 } };
+    assert.equal(shrink(grown).reason, 'no-shrink');
+  });
+
+  test('a tier that records a path it lost is left for its check to fail on', () => {
+    const committed = baseline({ alwaysLoaded: { a: 600, gone: 400 } });
+    const plan = shrink({ alwaysLoaded: { a: 600 } }, committed, committed);
+    assert.equal(plan.envelope, undefined);
+    assert.equal(plan.reason, 'unbacked-row');
+  });
+
+  test('a total still above the base branch is not written', () => {
+    const committed = baseline({ alwaysLoaded: { a: 1500 } });
+    const now = { alwaysLoaded: { a: 1200 } };
+    assert.equal(shrink(now, committed).reason, 'no-shrink');
+    const under = shrink({ alwaysLoaded: { a: 1000 } }, committed);
+    assert.equal(under.envelope.tiers.alwaysLoaded.totalBytes, 1000);
+  });
+});
+
+describe('planContextBudgetRestore', () => {
+  const BANKED = baseline({ alwaysLoaded: { a: 600 }, workflow: { w: 500 } });
+
+  test('a total that grew back is raised to the measured one', () => {
+    const plan = restore({ alwaysLoaded: { a: 800 } }, BANKED);
+    assert.deepEqual(plan.envelope.tiers.alwaysLoaded, tier({ a: 800 }));
+    assert.deepEqual(plan.envelope.tiers.workflow, BASE.tiers.workflow);
+    assert.deepEqual(plan.lines, ['- alwaysLoaded: 600 -> 800 bytes']);
+  });
+
+  test('it never rises above the base, over the files the tier still holds', () => {
+    const base = baseline({ alwaysLoaded: { a: 700, gone: 300 } });
+    const plan = restore({ alwaysLoaded: { a: 1500 } }, BANKED, base);
+    assert.deepEqual(plan.envelope.tiers.alwaysLoaded, {
+      totalBytes: 1000,
+      files: [{ path: 'a', bytes: 700 }],
     });
-    assert.equal(out.committed, true);
-    assert.equal(out.sha, 'abc1234');
-    assert.deepEqual(out.tiers, ['workflow']);
-    const written = JSON.parse(
-      fs.readFileSync(
-        path.join(root, 'baselines', 'context-budget.json'),
-        'utf8',
-      ),
-    );
-    assert.equal(written.tiers.workflow.totalBytes, 900);
-    const commit = calls.find((c) => c[0] === 'commit');
-    assert.match(
-      commit[2],
-      /^chore\(baselines\): baseline-refresh: lower context-budget totals \(story #7\)$/,
-    );
-    assert.match(commit[4], /workflow: 1000 -> 900 bytes/);
-    assert.deepEqual(
-      calls.find((c) => c[0] === 'add'),
-      ['add', '--', 'baselines/context-budget.json'],
-    );
   });
 
-  test('writes nothing when there is no shrink, or when growth / an unbacked row is present', () => {
-    assert.equal(harness().out.reason, 'no-shrink');
-    assert.equal(
-      harness({
-        shrunk: [
-          { tier: 'workflow', current: 900, baseline: 1000, delta: 100 },
-        ],
-        grown: [{ tier: 'alwaysLoaded' }],
-      }).out.reason,
-      'drift-not-downward',
-    );
-    assert.equal(
-      harness({
-        shrunk: [
-          { tier: 'workflow', current: 900, baseline: 1000, delta: 100 },
-        ],
-        absent: [{ tier: 'workflow', path: 'gone.md' }],
-      }).out.reason,
-      'drift-not-downward',
-    );
-  });
-
-  test('guards: wrong branch, dirty baseline, missing context — all named skips', () => {
-    assert.equal(
-      harness({ git: gitStub({ branch: 'main' }) }).out.reason,
-      'wrong-branch',
-    );
-    assert.equal(
-      harness({ git: gitStub({ dirty: ' M baselines/context-budget.json' }) })
-        .out.reason,
-      'dirty-tree',
-    );
-    assert.equal(runContextBudgetWriteback({}).reason, 'missing-context');
-  });
-
-  test('a throw on git add, after the write, restores the baseline and re-throws (Story #5683)', () => {
-    const { root, git, original } = restoringFixture({ failOn: 'add' });
-    const { out, calls } = harness({ root, git, shrunk: SHRUNK });
-    assert.equal(out.committed, false);
-    assert.match(out.reason, /^failed: git add boom/);
-    assert.deepEqual(
-      calls.find((c) => c[0] === 'restore'),
-      ['restore', '--staged', '--worktree', '--', REL],
-    );
-    assert.equal(fs.readFileSync(path.join(root, REL), 'utf8'), original);
-    assert.equal(calls.filter((c) => c[0] === 'commit').length, 0);
-  });
-
-  test('a throw on the write itself restores the baseline and re-throws (Story #5683)', () => {
-    const { root, git, original } = restoringFixture();
-    const { out, calls } = harness({
-      root,
-      git,
-      shrunk: SHRUNK,
-      writeFile: (file) => {
-        fs.writeFileSync(file, '{"torn":');
-        throw new Error('write boom');
-      },
-    });
-    assert.match(out.reason, /^failed: write boom/);
-    assert.deepEqual(
-      calls.find((c) => c[0] === 'restore'),
-      ['restore', '--staged', '--worktree', '--', REL],
-    );
-    assert.equal(calls.filter((c) => c[0] === 'add').length, 0);
-    assert.equal(fs.readFileSync(path.join(root, REL), 'utf8'), original);
-  });
-
-  test('is total: a throwing collaborator is a named skip, never a failed close', () => {
-    const out = runContextBudgetWriteback({
-      cwd: '/nope',
-      storyId: 7,
-      storyBranch: 'story-7',
-      config: {},
-      logger: { info: () => {} },
-      gitSync: () => {
-        throw new Error('git missing');
-      },
-    });
-    assert.equal(out.committed, false);
-    assert.match(out.reason, /failed: git missing/);
+  test('a total no round lowered, or one still met, does not move', () => {
+    const now = { alwaysLoaded: { a: 600 }, workflow: { w: 900 } };
+    assert.equal(restore(now, BANKED).reason, 'nothing-back');
   });
 });

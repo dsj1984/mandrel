@@ -7,7 +7,7 @@
  * Only `alwaysLoaded` gates — every session and subagent spawn pays it. Exit 1
  * when it grows past `totalBytes + toleranceBytes` or a recorded row names a
  * path it no longer contains; every other drift, and all shrinkage, is
- * reported with exit 0 (the close writes a lower total back). An empty tier or
+ * reported with exit 0 (the handoff writes a lower total back). An empty tier or
  * a missing baseline is a no-op. Tolerance lives only in the baseline JSON.
  *
  * Flags: --baseline <path>, --root <path>, --update (keeps tolerance), --json.
@@ -152,7 +152,7 @@ export function diffBudget(tierMap, baseline) {
         delta: current - baselineBytes,
       });
     } else if (current < baselineBytes) {
-      // Zero-tolerance downward, so the write-back never misses a small gain.
+      // Zero-tolerance downward, so the handoff banks a small gain too.
       shrunk.push({
         tier,
         current,
@@ -211,7 +211,7 @@ export function renderDiff(diff) {
   }
   for (const s of diff.shrunk) {
     lines.push(
-      `- ${s.tier}: ${s.current} bytes is under the recorded ${s.baseline} (delta -${s.delta}) — the close writes the lower total back to baselines/context-budget.json when this branch lands`,
+      `- ${s.tier}: ${s.current} bytes is under the recorded ${s.baseline} (delta -${s.delta}) — the handoff writes the lower total back to baselines/context-budget.json before it runs the suite`,
     );
   }
   for (const a of diff.absent ?? []) {

@@ -1348,7 +1348,7 @@ describe('the capture stamp vouches only for the tree the suite ran on', () => {
     });
   }
 
-  it('a baseline-JSON commit (seat or close write-back) keeps the stamp fresh', () => {
+  it('a baseline-JSON commit (the handoff banks or seats one) keeps the stamp fresh', () => {
     stampGreen('full');
     write('baselines/crap.json', '{"rows":[]}\n');
     git('add', '-A');

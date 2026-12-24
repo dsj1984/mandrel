@@ -111,7 +111,7 @@ const COMMANDS_SCHEMA = {
       ...SAFE_STRING,
       minLength: 1,
       description:
-        'Mutating format command the close-time format-autofix step spawns.',
+        'Format command that fixes the files a failing format check names. The finding quotes it; Mandrel never runs it.',
       default: COMMANDS_DEFAULTS.formatWrite,
     },
   },

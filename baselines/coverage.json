@@ -3009,12 +3009,6 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/lib/orchestration/single-story-close/phases/pre-gate-steps.js",
-      "lines": 100,
-      "branches": 86.67,
-      "functions": 92.86
-    },
-    {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/pre-push.js",
       "lines": 100,
       "branches": 100,
@@ -3132,12 +3126,6 @@
       "path": ".agents/scripts/lib/orchestration/story-close/context-budget-writeback.js",
       "lines": 100,
       "branches": 89.74,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/orchestration/story-close/format-autofix.js",
-      "lines": 100,
-      "branches": 94,
       "functions": 100
     },
     {

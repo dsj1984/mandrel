@@ -77,13 +77,6 @@ function mockCloseValidation(t, { namedExports }) {
 const WORKTREE_MANAGER_URL = pathToFileURL(
   path.resolve(REPO_ROOT, '.agents/scripts/lib/worktree-manager.js'),
 ).href;
-const FORMAT_AUTOFIX_URL = pathToFileURL(
-  path.resolve(
-    REPO_ROOT,
-    '.agents/scripts/lib/orchestration/story-close/format-autofix.js',
-  ),
-).href;
-
 /**
  * plant the init envelope
  * `single-story-init.js` writes, in the shape `emitTerseResult` writes it
@@ -566,7 +559,7 @@ describe('resolveRunScopedConfig (Story #4891, re-homed by #5343)', () => {
   });
 
   // AC-2 — fail closed, naming BOTH values. Throwing is what keeps every
-  // downstream phase (gates, format-autofix, base-sync) from running.
+  // downstream phase (gates, base-sync) from running.
   it('throws naming both values when the pin and current config disagree', async () => {
     await assert.rejects(
       () =>
@@ -580,10 +573,7 @@ describe('resolveRunScopedConfig (Story #4891, re-homed by #5343)', () => {
         assert.match(err.message, /project\.baseBranch/);
         assert.match(err.message, /pinned at init = `main`/);
         assert.match(err.message, /currently resolves to `release-3`/);
-        assert.match(
-          err.message,
-          /No base-sync, format-autofix or gate run was\s+performed/,
-        );
+        assert.match(err.message, /No base-sync or gate run was performed/);
         return true;
       },
     );
@@ -826,11 +816,10 @@ describe('runSingleStoryClose — run-scoped base pin (Story #4891)', () => {
     };
   }
 
-  // AC-2 — the refusal happens before ANY of the three destructive-adjacent
-  // steps, which is why it is asserted on all three at once.
-  it('refuses with a config-changed error and runs no gates, autofix or sync', async (t) => {
+  // AC-2 — the refusal happens before ANY of the destructive-adjacent
+  // steps, which is why it is asserted on all of them at once.
+  it('refuses with a config-changed error and runs no gates or sync', async (t) => {
     let pushAttempted = false;
-    let autofixInvoked = false;
     let gatesBuilt = false;
     let validationRun = false;
     let syncInvoked = false;
@@ -852,19 +841,6 @@ describe('runSingleStoryClose — run-scoped base pin (Story #4891)', () => {
         runCloseValidation: async () => {
           validationRun = true;
           return { ok: true, failed: [] };
-        },
-      },
-    });
-    t.mock.module(FORMAT_AUTOFIX_URL, {
-      namedExports: {
-        runBaselineUpwardWriteback: () => ({
-          ran: false,
-          committed: false,
-          reason: 'stub',
-        }),
-        runScopedFormatAutofix: () => {
-          autofixInvoked = true;
-          return { committed: false, reason: 'clean' };
         },
       },
     });
@@ -896,7 +872,6 @@ describe('runSingleStoryClose — run-scoped base pin (Story #4891)', () => {
       },
     );
     assert.equal(syncInvoked, false, 'base-sync must not run');
-    assert.equal(autofixInvoked, false, 'format-autofix must not run');
     assert.equal(gatesBuilt, false, 'the gate chain must not be built');
     assert.equal(validationRun, false, 'the gate chain must not run');
     assert.equal(pushAttempted, false, 'push must not run');

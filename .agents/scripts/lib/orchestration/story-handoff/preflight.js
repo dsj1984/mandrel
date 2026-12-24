@@ -21,6 +21,7 @@ import {
 import { acknowledgeCrapFloor } from '../handoff-state.js';
 import { runPreflightLanes } from '../preflight-lanes.js';
 import { carryBaselinesOnly } from './carry.js';
+import { ratchetArgs, runRatchet } from './ratchet-run.js';
 import { ensureReview, startEarlyReview } from './review.js';
 import {
   creditSkip,
@@ -63,8 +64,9 @@ function ratchetChecks(ctx) {
   ).map((r) => ({
     key: r.key,
     cmd: 'node',
-    args: [path.join(SCRIPTS_DIR, r.script), ...r.args],
+    args: ratchetArgs(r),
     gated: true,
+    ratchet: r,
     coveredByLint: coveredByLint.includes(r.key),
     coveredByCi: coveredByCi.includes(r.key),
   }));
@@ -109,7 +111,8 @@ function preflightFinding(check, run) {
     offending.length > 0
       ? `: ${joinFailureRows(offending, offending.dropped)}`
       : '';
-  return `${check.label ?? check.key}${check.gated ? ' ratchet' : ''} finding${rows} — fix and commit, then re-run`;
+  const hint = check.hint ? `. ${check.hint}` : '';
+  return `${check.label ?? check.key}${check.gated ? ' ratchet' : ''} finding${rows} — fix and commit, then re-run${hint}`;
 }
 
 /**
@@ -264,13 +267,7 @@ const RATCHET_KEYS = new Set([
  */
 async function runPreflightCheck(ctx, check, pass, env) {
   if (skipCovered(ctx, check, pass)) return null;
-  const run = await runLogged(
-    ctx,
-    `preflight-${check.key}`,
-    check.cmd,
-    check.args,
-    check.env ? { ...(env ?? ctx.env), ...check.env } : env,
-  );
+  const run = await spawnCheck(ctx, check, env);
   const finding = preflightFinding(check, run);
   if (check.key === 'lint') pass.lint = finding ? 'failed' : 'passed';
   if (!finding) {
@@ -281,6 +278,18 @@ async function runPreflightCheck(ctx, check, pass, env) {
   if (floor) return floor;
   const detail = finding + seatHint(ctx, check);
   return { check: check.key, detail, evidencePath: run.evidencePath };
+}
+
+function spawnCheck(ctx, check, env) {
+  const logName = `preflight-${check.key}`;
+  if (check.ratchet) return runRatchet(ctx, check.ratchet, { logName, env });
+  return runLogged(
+    ctx,
+    logName,
+    check.cmd,
+    check.args,
+    check.env ? { ...(env ?? ctx.env), ...check.env } : env,
+  );
 }
 
 const FLOOR_LINE = /^\[crap-floor\] (.+)$/gm;

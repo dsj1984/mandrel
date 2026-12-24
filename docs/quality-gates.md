@@ -696,26 +696,38 @@ keeping it correct as the tree grows: `check-baselines` fails closed on a real
 regression, and the tools below keep the committed rows describing the tree it
 judges.
 
-### Close-time write-backs for the by-hand baselines (Story #5626)
+### Lowered baselines are banked by the handoff (Stories #5626, #6475)
 
-Dead-exports and cyclomatic had no automated writer: they moved only when
-someone ran their updater by hand, so their ratchets compared a stale
-committed file against itself and could not fail. Close's pre-gate seam
-(`lib/orchestration/single-story-close/phases/pre-gate-steps.js`) runs one
-more best-effort step after the context-budget write-back. A failure is a
-named skip and never fails the close; the authoritative gates run right after.
+The dead-export and cyclomatic checks pass on a removal, and the context-budget
+check passes on a trim, so without a writer a burnt-down row lingers as slack
+the next change can spend. The handoff is that writer. One step,
+`bank-lower-baselines` (`story-handoff/bank-lower-baselines.js`), runs right
+after a clean preflight and before `verify[]` and the suite, and commits every
+lowered file in one
+`chore(baselines): baseline-refresh: bank what this branch lowered …` commit.
 
-- **Dead-export + cyclomatic shrink — removals only, tagged**
-  (`story-close/ratchet-shrink-writeback.js`). Recomputes the rows with each
-  check's own machinery: knip through `lib/dead-exports-knip.js` for both
-  `baselines/dead-exports.json` and `baselines/dead-exports-production.json`,
-  and `lib/cyclomatic-ceiling.js` for `baselines/cyclomatic.json`. A
-  baseline is rewritten only when the new rows are a strict subset of the
-  committed ones, or for cyclomatic no worse on either axis. Any addition or
-  rise leaves that baseline for its check to fail on. A failed knip run and
-  a cyclomatic parse error are skips, never read as "every row removed". The
-  deletions and reductions land in one
-  `chore(baselines): baseline-refresh: drop burnt-down ratchet rows …` commit.
+- **What it writes.** Rows the tree no longer produces are dropped from
+  `baselines/dead-exports.json`, `baselines/dead-exports-production.json` and
+  `baselines/cyclomatic.json`; improved cyclomatic rows and the tier totals of
+  `baselines/context-budget.json` move down. It adds nothing, raises nothing
+  and never writes a value above the one on `origin/<base>`.
+- **Nothing is scanned twice.** Preflight runs the ratchets with `--json` and
+  the step reads those reports. A ratchet that lint or CI covers
+  (`delivery.quality.ratchets`) is run once by the step.
+- **It cannot fail the handoff.** A failed knip run, an unparseable file or an
+  unreadable baseline skips that file by name and is never read as "every row
+  is gone". A commit the project's hook refuses restores the files and prints
+  the hook's rule.
+- **A later round is not punished.** When a fix needs a banked row or total
+  again, `restore-banked` commits it back, up to the base branch's value, before
+  the checks run: lint and CI judge the committed file, so hiding the finding
+  would only move the failure. A row worse than the base still fails.
+- **It costs no re-run.** The typecheck, lint, format and baseline-compare
+  results move to the new commit with it.
+
+Close writes no baseline and formats no file: the only commit it can add to a
+Story branch is a merge of the base branch. A row that merge would let it lower
+is slack until the next handoff.
 
 ### Duplication — both sides scanned, nothing committed
 

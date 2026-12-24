@@ -7208,21 +7208,6 @@
       "liftTrailers": 3,
       "parseTrailers": 3
     },
-    ".agents/scripts/lib/orchestration/single-story-close/phases/pre-gate-steps.js": {
-      "<anon runPreGateSteps/run()#0>": 1,
-      "<anon runPreGateSteps/run()#1/describe(w)#0>": 1,
-      "<anon runPreGateSteps/run()#1>": 1,
-      "<anon runPreGateSteps/run()#2/describe(w)#0>": 1,
-      "<anon runPreGateSteps/run()#2>": 1,
-      "<anon runPreGateSteps/run()#3/describe(w)#0>": 1,
-      "<anon runPreGateSteps/run()#3>": 1,
-      "<anon runPreGateSteps/run()#4/describe(w)#0>": 1,
-      "<anon runPreGateSteps/run()#4>": 1,
-      "bestEffort": 1,
-      "formatAutofixStep": 3,
-      "runPreGateSteps": 2,
-      "writebackStep": 2
-    },
     ".agents/scripts/lib/orchestration/single-story-close/phases/pre-push.js": {
       "<anon runPrePushPhases/onPreGateStepsDone()#0>": 1,
       "runPrePushPhases": 3,
@@ -7444,20 +7429,6 @@
       "precheck": 3,
       "runContextBudgetWriteback": 10,
       "skip": 1
-    },
-    ".agents/scripts/lib/orchestration/story-close/format-autofix.js": {
-      "<anon listChangedFiles/gitSpawn(_cwd,args)#0>": 1,
-      "<anon listDirtyPaths/filter(line)#0>": 1,
-      "<anon listDirtyPaths/map(line)#0>": 1,
-      "<anon pathspecArgs(paths)#0>": 2,
-      "<anon runScopedFormatAutofix/(args,opts)#0>": 1,
-      "<anon runScopedFormatAutofix/exec(file,args,opts)#0>": 2,
-      "commitDirtyPaths": 1,
-      "currentBranch": 3,
-      "listChangedFiles": 1,
-      "listDirtyPaths": 1,
-      "resolveFormatterCmd": 2,
-      "runScopedFormatAutofix": 9
     },
     ".agents/scripts/lib/orchestration/story-close/phases/review-core.js": {
       "<anon progressLogger(progress,tag)#0/info(m)#0>": 1,

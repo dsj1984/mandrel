@@ -400,6 +400,12 @@ by `node .agents/scripts/story-handoff.js --help`.
   deleted or stripped) and the trailer that clears it. Restore the test, or
   add `Test-weakening: <path> — <reason>` to a branch commit when the Spec
   sanctions it; the held review reads that reason as a claim to check.
+- **A `format` finding** names `project.commands.formatWrite`. Run it on the
+  files the change touches and commit: neither the handoff nor close reformats.
+- **A banked row can come back.** The commit that drops a dead-export or
+  cyclomatic row, or lowers a context-budget total, is undone for the rows a
+  later fix needs, up to the base branch's. Do not edit those files by hand to
+  get past a round; a row worse than the base is a real finding.
 - **A `crap-floor` finding** names each method. Lower its complexity, or
   re-run at the same HEAD to accept the rise, which the post-capture gate and
   a `baseline-refresh:` row rewrite then judge.

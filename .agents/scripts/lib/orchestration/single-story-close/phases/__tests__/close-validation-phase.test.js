@@ -44,11 +44,9 @@ async function runPhase({
     worktreePath: '/repo/.worktrees/story-5880',
     config,
     baseBranch: 'main',
-    storyBranch: 'story-5880',
     storyId: 5880,
     baseSync,
     progress: (_tag, msg) => progressed.push(msg),
-    runPreGateSteps: async () => {},
     createGateLogSink: () => ({
       log: (m) => logged.push(m),
       flush: async () => {},

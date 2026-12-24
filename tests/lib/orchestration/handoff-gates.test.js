@@ -197,3 +197,65 @@ describe('the compare credit', () => {
     }
   });
 });
+
+describe('the format credit over a commit the handoff makes', () => {
+  const NEXT = 'c'.repeat(40);
+  const FILES = ['a.js', 'baselines/cyclomatic.json'];
+  const FORMAT = ['biome', 'format'];
+  /** Close's scope: the changed files, or a skip when none can be formatted. */
+  const scopeTo =
+    (files) =>
+    ({ gate }) =>
+      gate.name === 'format'
+        ? { cmd: 'npx', args: [...FORMAT, ...files], skip: files.length === 0 }
+        : { cmd: gate.cmd, args: gate.args, skip: true };
+  const hashOf = (files) => ({ cmd: 'npx', args: [...FORMAT, ...files] });
+
+  const carried = (state, files = FILES) => {
+    const c = {
+      ...ctx({ state, scopeGate: scopeTo(files) }),
+      ...creditCtx(''),
+      head: NEXT,
+    };
+    carryPreflightCredits(c, HEAD, []);
+    return { c, record: records(c).find((r) => r.gateName === 'format') };
+  };
+
+  it('is recorded under the argv close builds at the new head', () => {
+    const format = { head: HEAD, configHash: 'sha256:old' };
+    const { c, record } = carried({ preflightCredits: { format } });
+    assert.equal(record.commitSha, NEXT);
+    assert.equal(
+      record.commandConfigHash,
+      hashCommandConfig({ ...hashOf(FILES), cwd: c.cwd }),
+    );
+    assert.equal(c.state.preflightCredits.format.head, NEXT);
+  });
+
+  it('covers a clean preflight that had no file to format', () => {
+    const state = { preflightCredits: {}, preflightHead: HEAD };
+    assert.equal(carried(state).record.commitSha, NEXT);
+  });
+
+  it('is not made up for a preflight that never passed here, nor with nothing to format', () => {
+    assert.equal(carried({ preflightCredits: {} }).record, undefined);
+    const stale = { head: 'older', configHash: 'sha256:x' };
+    const state = { preflightCredits: { format: stale }, preflightHead: HEAD };
+    assert.equal(carried(state).record, undefined);
+    const clean = { preflightCredits: {}, preflightHead: HEAD };
+    assert.equal(carried(clean, []).record, undefined);
+  });
+
+  it('is named when it cannot be worked out, and never thrown', () => {
+    const c = {
+      ...ctx({ state: { preflightCredits: {}, preflightHead: HEAD } }),
+      ...creditCtx(''),
+      scopeGate: () => {
+        throw new Error('bad ref');
+      },
+      head: NEXT,
+    };
+    carryPreflightCredits(c, HEAD, []);
+    assert.match(c.lines.join(), /format credit not carried: bad ref/);
+  });
+});

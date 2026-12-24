@@ -1,7 +1,8 @@
 /**
- * The two carry rules: results recorded at a commit with HEAD's tree hold at
- * HEAD, and a typecheck or lint credit survives commits that touch only
- * `baselines/`.
+ * The two carry rules between runs: results recorded at a commit with HEAD's
+ * tree hold at HEAD, and a typecheck or lint credit survives commits that touch
+ * only `baselines/`. `format` re-runs there: the worker's own commit may have
+ * left one of those files unformatted.
  */
 
 import { getPostSeatChecks } from '../../config/handoff.js';
@@ -16,6 +17,7 @@ import { gitLine } from './shared.js';
  */
 const RESULT_MARKERS = Object.freeze({
   preflightHead: 'preflight',
+  bankHead: 'bank-lower-baselines',
   verifyHead: 'verify',
   staticSeatHead: 'seat-static',
   seatHead: 'seat',
