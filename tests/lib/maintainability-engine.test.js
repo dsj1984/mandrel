@@ -4,35 +4,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import {
-  calculateForFile,
   calculateReport,
   calculateReportForFile,
   classifyReport,
 } from '../../.agents/scripts/lib/maintainability-engine.js';
-
-test('calculateForFile - parses file', () => {
-  const tempPath = path.join(
-    os.tmpdir(),
-    `temp_m_engine_test_${Date.now()}.js`,
-  );
-  fs.writeFileSync(tempPath, 'const a = 1;');
-
-  try {
-    const score = calculateForFile(tempPath);
-    assert.ok(typeof score === 'number');
-    assert.ok(score > 0 && score <= 171);
-  } finally {
-    if (fs.existsSync(tempPath)) {
-      fs.unlinkSync(tempPath);
-    }
-  }
-});
-
-test('calculateForFile - throws ENOENT if file missing', () => {
-  assert.throws(() => {
-    calculateForFile('non-existent-file.js');
-  }, /File not found/);
-});
 
 test('calculateReport - returns per-method breakdown with worst/mean', () => {
   const code = `
@@ -69,6 +44,7 @@ test('calculateReportForFile - reads from disk', () => {
   try {
     const report = calculateReportForFile(tempPath);
     assert.strictEqual(report.parseError, false);
+    assert.ok(report.moduleScore > 0 && report.moduleScore <= 171);
   } finally {
     if (fs.existsSync(tempPath)) fs.unlinkSync(tempPath);
   }

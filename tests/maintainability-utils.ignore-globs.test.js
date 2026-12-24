@@ -189,10 +189,7 @@ test('scanDirectory — exclusion is scoped within the targetDir root', () => {
   }
 });
 
-test('scanDirectory — excluded file is absent from calculateAll result', async () => {
-  const { calculateAll } = await import(
-    '../.agents/scripts/lib/maintainability-utils.js'
-  );
+test('scanDirectory — an excluded file reaches no component bucket', async () => {
   const { groupRows } = await import(
     '../.agents/scripts/lib/baselines/components.js'
   );
@@ -213,14 +210,11 @@ test('scanDirectory — excluded file is absent from calculateAll result', async
       cwd: dir,
       ignoreGlobs: ['fixtures/**'],
     });
-    const scores = await calculateAll(files);
-
-    assert.ok(
-      !Object.keys(scores).some((k) => k.includes('fixtures')),
-      'fixtures/stub.js should not appear in scores',
+    const rows = rels(files, dir).map((p) => ({ path: p }));
+    assert.deepEqual(
+      rows.map((r) => r.path),
+      ['src/a.js'],
     );
-
-    const rows = Object.entries(scores).map(([p, mi]) => ({ path: p, mi }));
     const components = { all: ['**'] };
     const grouped = groupRows(rows, components, 'path');
     const allPaths = grouped.all?.map((r) => r.path) ?? [];

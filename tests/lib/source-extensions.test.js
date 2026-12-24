@@ -30,13 +30,13 @@ const MODULE_PATH = path.resolve(
   '../../.agents/scripts/lib/source-extensions.js',
 );
 
-/** Extensions the CRAP and maintainability engines can score. */
+/** Extensions the CRAP and cyclomatic scanners can score. */
 const EXPECTED = ['.js', '.mjs', '.cjs', '.jsx', '.ts', '.tsx', '.mts', '.cts'];
 
 const NOT_SCORABLE = ['.astro', '.vue', '.svelte', '.md', '.json', '.txt'];
 
 describe('the scorable-source extension set', () => {
-  it('accepts exactly the set the CRAP/maintainability engines score', () => {
+  it('accepts exactly the set the CRAP and cyclomatic scanners score', () => {
     // Asserted through the public predicate rather than an exported array:
     // production selects via the predicate and the regex, so the list itself
     // stays module-private (a test-only export is a dead production export).
@@ -141,7 +141,7 @@ describe('the scorable-source selectors agree', () => {
   /**
    * Each consumer's real selector, exercised through its own public surface:
    *
-   * - the maintainability/CRAP directory walk (`scanDirectory`),
+   * - the CRAP and cyclomatic directory walk (`scanDirectory`),
    * - the coverage-freshness digest filter (`computeContentDigest`),
    * - the refresh scope predicate (`fileFilterFor`),
    * - native review (`analyzeChangedFiles`).
@@ -151,7 +151,7 @@ describe('the scorable-source selectors agree', () => {
    */
   const sampleFor = (ext) => `src/sample${ext}`;
 
-  it('the maintainability scanner walks exactly the shared set', async () => {
+  it('the directory scanner walks exactly the shared set', async () => {
     const { scanDirectory } = await import(
       '../../.agents/scripts/lib/maintainability-utils.js'
     );
@@ -200,7 +200,7 @@ describe('the scorable-source selectors agree', () => {
     const { fileFilterFor } = await import(
       '../../.agents/scripts/lib/baselines/refresh-service.js'
     );
-    for (const kind of ['maintainability', 'crap', 'coverage', 'duplication']) {
+    for (const kind of ['crap', 'coverage', 'duplication']) {
       const accepted = [...EXPECTED, ...NOT_SCORABLE].filter((ext) =>
         fileFilterFor(kind)(sampleFor(ext)),
       );

@@ -39,12 +39,6 @@ after(() => {
   Module._resolveFilename = originalResolve;
 });
 
-const { scoreFile } = await import(
-  '../../.agents/scripts/lib/maintainability-engine.js'
-);
-const { calculateAll } = await import(
-  '../../.agents/scripts/lib/maintainability-utils.js'
-);
 const { scanAndScore } = await import(
   '../../.agents/scripts/lib/crap-utils.js'
 );
@@ -77,20 +71,6 @@ describe('no resolvable compiler (in process)', () => {
     });
   });
 
-  it('scoreFile flags the file with its package, not as a kernel gap', () => {
-    const result = scoreFile(tsFile);
-    assert.equal(result.compilerMissing, true);
-    assert.equal(result.packageDir, appDir);
-  });
-
-  it('calculateAll throws one CompilerMissingError', async () => {
-    await assert.rejects(calculateAll([tsFile]), (err) => {
-      assert.ok(err instanceof CompilerMissingError);
-      assert.deepEqual(err.packageDirs, [appDir]);
-      return true;
-    });
-  });
-
   it('scanAndScore throws instead of dropping the file', async () => {
     await assert.rejects(
       scanAndScore({
@@ -99,7 +79,11 @@ describe('no resolvable compiler (in process)', () => {
         requireCoverage: false,
         cwd: root,
       }),
-      (err) => err instanceof CompilerMissingError && /app/.test(err.message),
+      (err) => {
+        assert.ok(err instanceof CompilerMissingError);
+        assert.deepEqual(err.packageDirs, [appDir]);
+        return /app/.test(err.message);
+      },
     );
   });
 

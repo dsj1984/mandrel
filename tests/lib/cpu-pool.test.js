@@ -1,6 +1,6 @@
 /**
- * cpu-pool — proves the worker-pool migration of `calculateAll`
- * (maintainability) and `scanAndScore` (CRAP) is observably identical
+ * cpu-pool — proves the worker-pool path of `scanAndScore` (CRAP) is
+ * observably identical
  * to the pre-pool serial path, and that a single broken file does not
  * abort the whole run.
  *
@@ -11,11 +11,10 @@
  *       row shape, same deterministic ordering after sort).
  *
  *   (b) per-file failure isolation: a file with a deliberate parse
- *       error surfaces as either a missing entry (maintainability
- *       scores map) or a dropped row set (CRAP rows), while the rest
+ *       error surfaces as a dropped row set, while the rest
  *       of the fixture set scores normally. The run does NOT throw.
  *
- * Both parity suites drive the pool **explicitly**, via the
+ * The parity suite drives the pool **explicitly**, via the
  * `serialThreshold` seam, rather than by materialising a fixture set larger
  * than the cutover.
  *
@@ -34,8 +33,6 @@ import { after, before, describe, it } from 'node:test';
 
 import { runOnPool } from '../../.agents/scripts/lib/cpu-pool.js';
 import { scanAndScore } from '../../.agents/scripts/lib/crap-utils.js';
-import { calculateForFile } from '../../.agents/scripts/lib/maintainability-engine.js';
-import { calculateAll } from '../../.agents/scripts/lib/maintainability-utils.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 
 /**
@@ -118,43 +115,6 @@ describe('cpu-pool — byte-for-byte parity with serial baseline', () => {
     fs.rmSync(workDir, { recursive: true, force: true });
   });
 
-  it('maintainability calculateAll: pool output matches in-process scores', async () => {
-    const caseDir = path.join(workDir, 'maintainability-parity');
-    fs.mkdirSync(caseDir, { recursive: true });
-    const files = writeJsFixtures(caseDir, 9);
-
-    // Reference: build the same map by calling the synchronous engine
-    // directly on each file, then sort keys to mirror the migration's
-    // deterministic ordering contract.
-    const reference = {};
-    for (const f of files) {
-      const rel = path.relative(workDir, f).replace(/\\/g, '/');
-      reference[rel] = calculateForFile(f);
-    }
-    const sortedReference = Object.fromEntries(
-      Object.keys(reference)
-        .sort()
-        .map((k) => [k, reference[k]]),
-    );
-
-    const fromPool = await calculateAll(files, {
-      serialThreshold: FORCE_POOL,
-    });
-
-    assert.deepStrictEqual(
-      Object.keys(fromPool),
-      Object.keys(sortedReference),
-      'key order must be deterministic and match sort-by-relPath',
-    );
-    for (const k of Object.keys(sortedReference)) {
-      assert.strictEqual(
-        fromPool[k],
-        sortedReference[k],
-        `score for ${k} must match the serial reference exactly`,
-      );
-    }
-  });
-
   it('CRAP scanAndScore: pool rows match the per-file serial reference', async () => {
     const caseDir = path.join(workDir, 'crap-parity');
     fs.mkdirSync(caseDir, { recursive: true });
@@ -210,38 +170,6 @@ describe('cpu-pool — parse-error isolation', () => {
   after(() => {
     process.chdir(originalCwd);
     fs.rmSync(workDir, { recursive: true, force: true });
-  });
-
-  it('maintainability: a parse-error file is dropped; siblings score normally', async () => {
-    const caseDir = path.join(workDir, 'maintainability-case');
-    fs.mkdirSync(caseDir, { recursive: true });
-    const goodFiles = writeJsFixtures(caseDir, 8, 'h');
-    const badPath = path.join(caseDir, 'BROKEN.js');
-    // Garbage bytes that ts.transpileModule + escomplex will both refuse
-    // to parse. A throw from the pool rejects the await and fails the test.
-    fs.writeFileSync(badPath, '@@@@ not valid javascript @@@@\n}}}}\n');
-
-    const all = [...goodFiles, badPath];
-    const scores = await calculateAll(all, { serialThreshold: FORCE_POOL });
-
-    const toKey = (abs) => path.relative(workDir, abs).replace(/\\/g, '/');
-    for (const good of goodFiles) {
-      const rel = toKey(good);
-      assert.ok(rel in scores, `expected good file ${rel} to be scored`);
-      assert.strictEqual(scores[rel], calculateForFile(good));
-    }
-    // The broken file is either dropped or scored exactly as the serial
-    // path scores it — never a pool-only value.
-    const badRel = toKey(badPath);
-    if (badRel in scores) {
-      assert.strictEqual(scores[badRel], calculateForFile(badPath));
-    }
-    assert.deepEqual(
-      Object.keys(scores)
-        .filter((rel) => rel !== badRel)
-        .sort(),
-      goodFiles.map(toKey).sort(),
-    );
   });
 
   it('CRAP: a parse-error file produces zero rows; siblings score normally', async () => {

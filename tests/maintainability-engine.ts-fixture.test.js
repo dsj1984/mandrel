@@ -2,10 +2,7 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
-import {
-  calculateForFile,
-  calculateReportForFile,
-} from '../.agents/scripts/lib/maintainability-engine.js';
+import { calculateReportForFile } from '../.agents/scripts/lib/maintainability-engine.js';
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
 import { transpileIfNeeded } from '../.agents/scripts/lib/transpile.js';
 
@@ -98,8 +95,8 @@ test('maintainability-engine — JS and equivalent TS produce identical scores',
     fs.writeFileSync(jsPath, JS_SOURCE);
     fs.writeFileSync(tsPath, TS_SOURCE);
 
-    const jsScore = calculateForFile(jsPath);
-    const tsScore = calculateForFile(tsPath);
+    const jsScore = calculateReportForFile(jsPath).moduleScore;
+    const tsScore = calculateReportForFile(tsPath).moduleScore;
     assert.ok(typeof jsScore === 'number' && jsScore > 0);
     assert.strictEqual(
       tsScore,
@@ -148,10 +145,8 @@ test('maintainability-engine — TSX source scores cleanly via JsxEmit.ReactJSX'
     const tsxPath = path.join(dir, 'Greeting.tsx');
     fs.writeFileSync(tsxPath, TSX_SOURCE);
 
-    const score = calculateForFile(tsxPath);
-    assert.ok(typeof score === 'number' && score > 0);
-
     const report = calculateReportForFile(tsxPath);
+    assert.ok(report.moduleScore > 0);
     assert.strictEqual(report.parseError, false);
     // The Greeting function has one branch (if count > 0) → cyclomatic ≥ 2.
     const greeting = report.methods.find((m) => m.name === 'Greeting');

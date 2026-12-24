@@ -9,7 +9,7 @@
  *   2. The precompiled `ignoreGlobs` matcher answers exactly what the
  *      functional `isGlobMatch()` call it replaced answered, over this
  *      repository's real configured patterns and real tree.
- *   3. In-process and pooled scoring produce identical MI scores, which is
+ *   3. In-process and pooled scoring produce identical reports, which is
  *      what lets `POOL_SERIAL_THRESHOLD` be retuned at all.
  *   4. The diff-scoped cyclomatic scan reports the same rows the whole-tree
  *      scan reports for every file it scores, and keeps `scannedFiles`
@@ -36,8 +36,8 @@ import {
   scanCyclomatic,
 } from '../../.agents/scripts/lib/cyclomatic-ceiling.js';
 import { resolveDependencyVersion } from '../../.agents/scripts/lib/dependency-version.js';
+import { calculateReportForFile } from '../../.agents/scripts/lib/maintainability-engine.js';
 import {
-  calculateAll,
   isIgnoredByGlobs,
   scanDirectory,
 } from '../../.agents/scripts/lib/maintainability-utils.js';
@@ -56,16 +56,19 @@ const TRANSPILE_URL = pathToFileURL(
 ).href;
 // A `URL` instance, not its href: `new Worker(string)` rejects a `file://`
 // string outright and only accepts a path or a URL object.
-const MI_WORKER_URL = pathToFileURL(
-  path.join(REPO_ROOT, '.agents/scripts/lib/workers/maintainability-worker.js'),
+const REPORT_WORKER_URL = pathToFileURL(
+  path.join(
+    REPO_ROOT,
+    '.agents/scripts/lib/workers/maintainability-report-worker.js',
+  ),
 );
 
-function realMaintainabilityScope() {
+function realGateScope() {
   const quality = getQuality(resolveConfig({ cwd: REPO_ROOT }));
-  const mi = quality.maintainability;
+  const { crap } = quality;
   return {
-    targetDirs: mi.targetDirs ?? [],
-    ignoreGlobs: mi.ignoreGlobs ?? [],
+    targetDirs: crap.targetDirs ?? [],
+    ignoreGlobs: crap.ignoreGlobs ?? [],
   };
 }
 
@@ -128,7 +131,7 @@ describe('lazy TypeScript — the version stamp costs no compiler', () => {
 
 describe('precompiled ignore globs — same verdicts as functional glob matching', () => {
   it('agrees with isGlobMatch() on every file the real gate scope walks', () => {
-    const { targetDirs, ignoreGlobs } = realMaintainabilityScope();
+    const { targetDirs, ignoreGlobs } = realGateScope();
     assert.ok(
       ignoreGlobs.length > 0,
       'this repository must configure ignoreGlobs for the comparison to mean anything',
@@ -168,28 +171,31 @@ describe('precompiled ignore globs — same verdicts as functional glob matching
 });
 
 describe('in-process vs pooled scoring — identical output', () => {
-  it('scores a batch to the same MI values on either path', async () => {
-    const { targetDirs } = realMaintainabilityScope();
-    // Below POOL_SERIAL_THRESHOLD, so calculateAll takes the in-process path.
+  it('scores a batch to the same report on either path', async () => {
+    const { targetDirs } = realGateScope();
     const batch = allScopedFiles(targetDirs).slice(0, 24);
     assert.equal(batch.length, 24);
 
-    const serial = await calculateAll(batch);
-    const pooled = await runOnPool(MI_WORKER_URL, batch, { concurrency: 2 });
+    const items = batch.map((abs) => ({
+      source: fs.readFileSync(abs, 'utf8'),
+      label: abs,
+    }));
+    const pooled = await runOnPool(REPORT_WORKER_URL, items, {
+      concurrency: 2,
+    });
 
     batch.forEach((abs, i) => {
-      const rel = path.relative(process.cwd(), abs).replace(/\\/g, '/');
-      assert.equal(
-        serial[rel],
-        pooled[i]?.score,
-        `serial and pooled disagreed on ${rel}`,
+      assert.deepEqual(
+        pooled[i]?.report,
+        calculateReportForFile(abs),
+        `serial and pooled disagreed on ${abs}`,
       );
     });
   });
 });
 
 describe('diff-scoped cyclomatic scan', () => {
-  const { targetDirs, ignoreGlobs } = realMaintainabilityScope();
+  const { targetDirs, ignoreGlobs } = realGateScope();
   const ceiling = resolveCyclomaticPolicy(
     getQuality(resolveConfig({ cwd: REPO_ROOT })),
   ).mustFix;

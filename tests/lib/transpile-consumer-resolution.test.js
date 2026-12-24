@@ -111,7 +111,6 @@ function seed({ withCompilerless = false } = {}) {
         quality: {
           gates: {
             crap: { enabled: true, targetDirs },
-            maintainability: { enabled: true, targetDirs },
           },
         },
       },
@@ -177,27 +176,10 @@ describe('TypeScript installed only in a nested package (no NODE_PATH)', () => {
     assert.equal(baseline.tsTranspilerVersion, REAL_TS_VERSION);
     assert.notEqual(baseline.tsTranspilerVersion, '0.0.0');
   });
-
-  it('the maintainability refresh scores the nested sources', () => {
-    seed();
-    const res = run([
-      path.join(SCRIPTS, 'update-maintainability-baseline.js'),
-      '--full-scope',
-    ]);
-    assert.equal(res.status, 0, `${res.stdout}${res.stderr}`);
-    const row = readBaseline('maintainability').rows.find(
-      (r) => r.path === 'packages/web/src/a.ts',
-    );
-    assert.ok(row, 'a.ts has a maintainability row');
-    assert.ok(row.mi > 0, `real score, got ${row.mi}`);
-  });
 });
 
 describe('a package with no resolvable compiler fails loud', () => {
-  for (const [kind, script] of [
-    ['crap', 'update-crap-baseline.js'],
-    ['maintainability', 'update-maintainability-baseline.js'],
-  ]) {
+  for (const [kind, script] of [['crap', 'update-crap-baseline.js']]) {
     it(`the ${kind} refresh exits non-zero naming the package and leaves the baseline byte-identical`, () => {
       seed({ withCompilerless: true });
       const committed = '{"sentinel":"committed bytes"}\n';
