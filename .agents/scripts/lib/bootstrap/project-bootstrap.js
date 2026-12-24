@@ -12,13 +12,7 @@ import { pathToFileURL } from 'node:url';
 import { isCommandExcluded } from '../command-header.js';
 import { detectPackageManager as detectPm } from '../detect-package-manager.js';
 import { escapeRegExp } from '../util/regex.js';
-import {
-  SYSTEM_PROMPT_BLOCK,
-  SYSTEM_PROMPT_ENTRY_DOC,
-  SYSTEM_PROMPT_IMPORT,
-  SYSTEM_PROMPT_READ_DIRECTIVE,
-  wireEntryDoc,
-} from './agents-md-fold.js';
+import { wireEntryDoc } from './agents-md-fold.js';
 import { LEDGER_RELATIVE_PATH } from './install-ledger.js';
 import { ensureIssueForms } from './issue-forms-template.js';
 import { readJsonIfExists, writeJson } from './json-io.js';
@@ -29,7 +23,7 @@ export const SYNC_COMMAND = 'node .agents/scripts/sync-claude-commands.js';
 
 export const SYNC_AGENTS_COMMAND = 'node .agents/scripts/sync-claude-agents.js';
 
-export const BOOTSTRAP_COMMAND = 'node .agents/scripts/bootstrap.js';
+const BOOTSTRAP_COMMAND = 'node .agents/scripts/bootstrap.js';
 
 /** `prepare` is separate: it may be appended to the operator's own command. */
 export const SEEDED_NPM_SCRIPTS = Object.freeze({
@@ -49,15 +43,6 @@ export const LEGACY_PREPARE_COMMAND = `${SYNC_COMMAND} && ${SYNC_AGENTS_COMMAND}
 const PREPARE_GUARD = `node -e "process.exit(require('fs').existsSync('.agents/scripts')?1:0)"`;
 
 export const PREPARE_COMMAND = `${PREPARE_GUARD} || (${LEGACY_PREPARE_COMMAND})`;
-
-export {
-  SYSTEM_PROMPT_BLOCK,
-  SYSTEM_PROMPT_IMPORT,
-  SYSTEM_PROMPT_READ_DIRECTIVE,
-};
-
-/** Install template for a fresh AGENTS.md (also the legacy CLAUDE.md one). */
-export const SYSTEM_PROMPT_AGENTS_MD = SYSTEM_PROMPT_ENTRY_DOC;
 
 export const GITIGNORE_BLOCKS = Object.freeze({
   commands: {

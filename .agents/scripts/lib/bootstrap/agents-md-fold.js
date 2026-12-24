@@ -17,7 +17,7 @@ export const SYSTEM_PROMPT_IMPORT = '@.agents/instructions.md';
 export const SYSTEM_PROMPT_READ_DIRECTIVE =
   'Hosts that do not expand `@` imports (Codex): before any task, read `.agents/instructions.md`, `.agents/rules/security-baseline.md` and `.agents/rules/git-conventions.md` in full and follow them.';
 
-export const SYSTEM_PROMPT_BLOCK = `## System Prompt
+const SYSTEM_PROMPT_BLOCK = `## System Prompt
 
 ${SYSTEM_PROMPT_IMPORT}
 
@@ -37,7 +37,7 @@ const PROMPT_LINES = new Set([
 
 const ENTRY_DOC_TITLE = '# Agent Protocols';
 
-export const SYSTEM_PROMPT_ENTRY_DOC = `${ENTRY_DOC_TITLE}
+const SYSTEM_PROMPT_ENTRY_DOC = `${ENTRY_DOC_TITLE}
 
 ${SYSTEM_PROMPT_BLOCK}`;
 

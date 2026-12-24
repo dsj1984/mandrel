@@ -17,26 +17,23 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import {
+  SYSTEM_PROMPT_IMPORT,
+  SYSTEM_PROMPT_READ_DIRECTIVE,
+} from '../../.agents/scripts/lib/bootstrap/agents-md-fold.js';
+import {
   hashFile,
+  LEDGER_RELATIVE_PATH,
   LEDGER_SCHEMA_VERSION,
-  ledgerPath,
 } from '../../.agents/scripts/lib/bootstrap/install-ledger.js';
+import { buildMutationManifest } from '../../.agents/scripts/lib/bootstrap/manifest.js';
 import {
-  buildMutationManifest,
-  RETIRED_TARGETS,
-} from '../../.agents/scripts/lib/bootstrap/manifest.js';
-import {
-  BOOTSTRAP_COMMAND,
   GITIGNORE_BLOCKS,
   LEGACY_PREPARE_COMMAND,
   PREPARE_COMMAND,
   RETIRED_GITIGNORE_BLOCKS,
+  SEEDED_NPM_SCRIPTS,
   SYNC_AGENTS_COMMAND,
   SYNC_COMMAND,
-  SYSTEM_PROMPT_AGENTS_MD,
-  SYSTEM_PROMPT_BLOCK,
-  SYSTEM_PROMPT_IMPORT,
-  SYSTEM_PROMPT_READ_DIRECTIVE,
 } from '../../.agents/scripts/lib/bootstrap/project-bootstrap.js';
 import {
   DOWNSTREAM_PRE_COMMIT,
@@ -47,8 +44,14 @@ import {
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 import uninstall, { runUninstall } from '../../lib/cli/uninstall.js';
 import { UNDO_STEPS } from '../../lib/cli/uninstall-steps.js';
+import {
+  SYSTEM_PROMPT_BLOCK,
+  SYSTEM_PROMPT_ENTRY_DOC,
+} from '../helpers/system-prompt-doc.js';
 
 let tmpRoot;
+
+const ledgerPath = (root) => path.join(root, LEDGER_RELATIVE_PATH);
 
 function writeJson(p, obj) {
   fs.mkdirSync(path.dirname(p), { recursive: true });
@@ -159,7 +162,7 @@ function seedFreshInstall(root) {
   fs.mkdirSync(root, { recursive: true });
   fs.writeFileSync(
     path.join(root, 'CLAUDE.md'),
-    SYSTEM_PROMPT_AGENTS_MD,
+    SYSTEM_PROMPT_ENTRY_DOC,
     'utf8',
   );
   writeJson(path.join(root, '.claude', 'settings.json'), {
@@ -201,7 +204,7 @@ function seedFreshInstall(root) {
     scripts: {
       'sync:commands': SYNC_COMMAND,
       prepare: SYNC_COMMAND,
-      bootstrap: BOOTSTRAP_COMMAND,
+      bootstrap: SEEDED_NPM_SCRIPTS.bootstrap,
       ...QUALITY_NPM_SCRIPTS,
     },
   });
@@ -496,7 +499,7 @@ describe('runUninstall — heading-only and comment-only operator content (Story
     fs.mkdirSync(tmpRoot, { recursive: true });
     fs.writeFileSync(
       path.join(tmpRoot, 'CLAUDE.md'),
-      SYSTEM_PROMPT_AGENTS_MD,
+      SYSTEM_PROMPT_ENTRY_DOC,
       'utf8',
     );
     writeLedger(tmpRoot, {
@@ -947,7 +950,7 @@ describe('runUninstall — corrupt target file guard (Story #3544)', () => {
     );
     fs.writeFileSync(
       path.join(tmpRoot, 'CLAUDE.md'),
-      SYSTEM_PROMPT_AGENTS_MD,
+      SYSTEM_PROMPT_ENTRY_DOC,
       'utf8',
     );
     writeJson(path.join(tmpRoot, '.agentrc.json'), {
@@ -1169,7 +1172,7 @@ describe('runUninstall — AGENTS.md wiring (Story #5410)', () => {
 
   it('deletes an AGENTS.md byte-identical to the install template', () => {
     fs.mkdirSync(tmpRoot, { recursive: true });
-    fs.writeFileSync(agentsPath(), SYSTEM_PROMPT_AGENTS_MD, 'utf8');
+    fs.writeFileSync(agentsPath(), SYSTEM_PROMPT_ENTRY_DOC, 'utf8');
     writeLedger(tmpRoot, {
       entries: [{ target: 'AGENTS.md', reversible: true }],
     });
@@ -1255,6 +1258,13 @@ const rowFor = (rows, target) => rows.find((row) => row.target === target);
 
 const GENERATED =
   '<!-- AUTO-GENERATED — do not edit. Source of truth: .agents/workflows/ -->\n';
+
+/** What older versions installed: no longer in the manifest, still undone. */
+const RETIRED_TARGETS = [
+  'CLAUDE.md',
+  '.claude/settings.json',
+  '.claude/plugins/mandrel',
+];
 
 describe('every installed target has an undo step', () => {
   it('covers the manifest and the retired targets, and nothing else', () => {

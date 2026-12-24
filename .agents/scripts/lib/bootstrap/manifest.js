@@ -1,7 +1,7 @@
 /**
  * The one list of what Mandrel installs. Bootstrap filters it into the install
  * ledger; `mandrel uninstall` must have an undo step for every reversible
- * target here and in {@link RETIRED_TARGETS}, which a test holds it to.
+ * target here, which a test holds it to.
  * Describes intent only: whether a mutation is a no-op is decided by the
  * idempotent `ensure*` steps, and whether it is undone by what is on disk.
  *
@@ -37,13 +37,6 @@ export const PHASE_GROUPS = Object.freeze({
 export const DOC_PLACEHOLDERS_TARGET = 'docs placeholders';
 
 export const MERGE_DRIVER_CONFIG_TARGET = `git config ${BASELINE_MERGE_DRIVER_SECTION}`;
-
-/** Targets older versions installed, which an uninstall still undoes. */
-export const RETIRED_TARGETS = Object.freeze([
-  'CLAUDE.md',
-  '.claude/settings.json',
-  '.claude/plugins/mandrel',
-]);
 
 const rel = (...parts) => path.posix.join(...parts);
 

@@ -14,7 +14,7 @@ import path from 'node:path';
 import { before, describe, it } from 'node:test';
 
 import {
-  ledgerPath,
+  LEDGER_RELATIVE_PATH,
   readInstallLedger,
 } from '../../.agents/scripts/lib/bootstrap/install-ledger.js';
 import {
@@ -217,7 +217,7 @@ describe('uninstall after a real install', () => {
 
   it('works in a checkout with no install ledger, keeping .agentrc.json', () => {
     const root = copyOf(installed);
-    fs.rmSync(ledgerPath(root));
+    fs.rmSync(path.join(root, LEDGER_RELATIVE_PATH));
     const result = uninstall(root);
     assert.equal(result.code, 0);
     const { '.agentrc.json': agentrc, ...rest } = snapshot(root);

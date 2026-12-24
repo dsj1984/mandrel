@@ -6,12 +6,14 @@ import { describe, it } from 'node:test';
 import {
   buildLedgerRecord,
   hashFile,
+  LEDGER_RELATIVE_PATH,
   LEDGER_SCHEMA_VERSION,
-  ledgerPath,
   readInstallLedger,
   writeInstallLedger,
 } from '../../.agents/scripts/lib/bootstrap/install-ledger.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
+
+const ledgerPath = (root) => path.join(root, LEDGER_RELATIVE_PATH);
 
 const record = () =>
   buildLedgerRecord({

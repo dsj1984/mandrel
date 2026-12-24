@@ -52,7 +52,7 @@ export function hashFile(file) {
   return `sha256:${createHash('sha256').update(fs.readFileSync(file)).digest('hex')}`;
 }
 
-export function ledgerPath(projectRoot) {
+function ledgerPath(projectRoot) {
   return path.join(projectRoot, '.agents', '.install-manifest.json');
 }
 
