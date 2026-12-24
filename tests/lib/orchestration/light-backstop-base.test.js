@@ -72,7 +72,7 @@ async function measure(cwd, seams) {
     storyId: 1,
     cwd,
     injectedRules: { sensitivePaths: {} },
-    handleBlockedFn: async () => null,
+    emitFn: async () => true,
     preserveFn: () => null,
     ...seams,
   });
@@ -108,5 +108,31 @@ describe('the backstop measures against the remote base', () => {
     const result = await measure(cwd, { baseBranch: 'trunk' });
     assert.equal(result.blocked, false, result.reasons.join(' '));
     assert.equal(result.magnitude.implAdded, 7);
+  });
+});
+
+describe('a refused scope is preserved in the real repository', () => {
+  test('the refused branch reaches origin, and a failed push keeps the refusal', async () => {
+    const cwd = storyBranchAfterBaseMoved('main');
+    commitLines(cwd, 'big.js', 1200);
+    const head = git(cwd, 'rev-parse', 'HEAD').trim();
+    const refuse = () =>
+      resolveBackstopOutcome({
+        storyId: 1,
+        cwd,
+        injectedRules: { sensitivePaths: {} },
+        emitFn: async () => true,
+      });
+    const refused = await refuse();
+    assert.equal(refused.nextCommand, '/mandrel-plan 1');
+    assert.equal(refused.preservation.preserved, true);
+    const remote = git(cwd, 'ls-remote', 'origin', 'refs/heads/story-1');
+    assert.equal(remote.split('\t')[0], head);
+
+    git(cwd, 'remote', 'set-url', 'origin', path.join(cwd, 'gone.git'));
+    const unpushed = await refuse();
+    assert.equal(unpushed.nextCommand, '/mandrel-plan 1');
+    assert.equal(unpushed.preservation.preserved, false);
+    assert.match(unpushed.preservation.detail, /LOCAL ONLY/);
   });
 });

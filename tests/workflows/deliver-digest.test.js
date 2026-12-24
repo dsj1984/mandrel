@@ -385,6 +385,11 @@ describe('the worker tail is story-handoff.js', () => {
     for (const status of ['ready', 'fix-required', 'blocked']) {
       assertDocMentions(section, new RegExp(`\`${status}\``));
     }
+    // The one block a re-run cannot clear must say so beside the others.
+    assertDocMentions(
+      section,
+      /`light-scope` is .*?run\s+the envelope's `nextCommand` \(`\/mandrel-plan <id>`\), not the handoff again/s,
+    );
   });
 });
 

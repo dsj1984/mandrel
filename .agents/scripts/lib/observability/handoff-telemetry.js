@@ -16,6 +16,7 @@ const HANDOFF_CAUSES = Object.freeze(
   new Set([
     'precheck',
     'story-body',
+    'light-scope',
     'app-check',
     'merge-driver-unregistered',
     'base-branch-unconfirmed',

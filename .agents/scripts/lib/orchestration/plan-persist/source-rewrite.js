@@ -8,6 +8,7 @@
  */
 
 import { AGENT_LABELS, TYPE_LABELS } from '../../label-constants.js';
+import { LIGHT_RECEIPT_MARKER } from '../light-suitability.js';
 import {
   findStructuredComment,
   upsertStructuredComment,
@@ -108,7 +109,10 @@ export async function resolveRewriteTarget({
 
 /** One HTML comment filling the whole line, and nothing after its close. */
 const SINGLE_COMMENT_LINE_RE = /^<!--(?:(?!-->)[\s\S])*-->$/;
-/** Mandrel's own markers: a carried stale fingerprint would shadow the new one. */
+/**
+ * Mandrel's own markers, never carried: a stale fingerprint would shadow the
+ * new one, and a planned Story is no light receipt.
+ */
 const MANDREL_MARKER_RE = /^<!--\s*(?:plan-story:|ap:structured-comment\b)/;
 
 /**
@@ -123,7 +127,8 @@ function trailingMarkerOf(body) {
     .filter((line) => line !== '')
     .at(-1);
   if (!last || !SINGLE_COMMENT_LINE_RE.test(last)) return null;
-  return MANDREL_MARKER_RE.test(last) ? null : last;
+  const own = last === LIGHT_RECEIPT_MARKER || MANDREL_MARKER_RE.test(last);
+  return own ? null : last;
 }
 
 /**

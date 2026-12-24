@@ -331,9 +331,11 @@ execution while keeping every gate
    `/mandrel-plan` command that owns the work, and creates nothing.
 2. Otherwise it authors a minimal **receipt Story**, and the work runs through
    the same `single-story-init.js` engine and `story-handoff.js`.
-3. A **diff backstop** (`deliver-light.js --backstop`) re-checks the actual
-   committed diff against `LIGHT_DIFF_CEILINGS`; an over-ceiling or sensitive
-   diff blocks and recycles the receipt into `/mandrel-plan <storyId>`.
+3. The receipt's body is marked, so its handoff first runs a **diff backstop**:
+   on every run, `story-handoff.js` measures the actual committed diff against
+   `LIGHT_DIFF_CEILINGS`. An over-ceiling or sensitive diff blocks (cause
+   `light-scope`), and the envelope's `nextCommand`, `/mandrel-plan <storyId>`,
+   recycles the receipt.
 4. Close is the unchanged `single-story-close.js`.
 
 ### State sync
@@ -466,7 +468,7 @@ blocker resolution. PR merge is autonomous via armed auto-merge.
   progress.
 - A CRITICAL review finding, an unmet acceptance criterion included, that
   survives the fix loop.
-- A light-path diff backstop refusal.
+- A light-path diff backstop refusal in the handoff.
 
 ### What is *not* gated at runtime
 

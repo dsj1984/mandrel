@@ -431,15 +431,13 @@
       "<anon buildPredictedChanges/map(path)#0>": 1,
       "<anon parseCsvPaths/filter(s)#0>": 1,
       "<anon parseCsvPaths/map(s)#0>": 1,
-      "<anon runBackstopMode/provider()#0>": 1,
       "buildNextCommands": 1,
       "buildPredictedChanges": 1,
       "createLightReceipt": 3.047341168735103,
       "emit": 2,
       "main": 3.01382567137005,
+      "markReceipt": 1,
       "parseCsvPaths": 3,
-      "requireGateText": 2,
-      "runBackstopMode": 5.474074074074075,
       "runGateMode": 4.001903243002718,
       "runLightGate": 1
     },
@@ -5489,26 +5487,21 @@
       "resolveOperatorFromCandidates": 3
     },
     ".agents/scripts/lib/orchestration/light-backstop.js": {
-      "describeBlockedTail": 2,
-      "isUncommittedRefusal": 1,
       "resolveBackstopOutcome": 3,
       "runDiffBackstop": 3
     },
     ".agents/scripts/lib/orchestration/light-escalation.js": {
       "<anon preserveRefusedWork/unpreserved(detail)#0>": 1,
-      "blockAndRecycle": 2,
-      "buildRecycleCommand": 1,
-      "buildRerunBackstopCommand": 1,
-      "handleBlockedBackstop": 2,
       "normalizeAmendsId": 4,
       "preserveRefusedWork": 3,
+      "recordDiffRefusal": 1,
       "recordGateRefusal": 1,
-      "recordScopeFriction": 1,
-      "scopeBlock": 1
+      "recordScopeFriction": 1
     },
     ".agents/scripts/lib/orchestration/light-suitability.js": {
       "<anon checkLightDiffBackstop/changedFiles.filter(f)#0>": 2,
       "<anon checkLightDiffBackstop/objections.map(objection)#0>": 1,
+      "<anon isLightReceipt/some(line)#0>": 1,
       "<anon selectRefusingClasses/classes.filter(c)#0>": 1,
       "buildReceiptStoryTicket": 4,
       "checkLightDiffBackstop": 10,
@@ -5517,15 +5510,15 @@
       "deriveUnwaivableRisk": 4,
       "describeLineCeiling": 3,
       "describeMagnitude": 4,
+      "describeNoFiles": 2,
       "describeSensitivity": 3,
-      "describeStoryBranch": 3,
+      "isLightReceipt": 1,
       "normalizeAmends": 8.233045061447429,
       "normalizeCeiling": 4,
       "normalizeMagnitude": 5,
       "overCeiling": 1,
       "resolveDiffCeilings": 1,
       "resolveImplAdded": 4,
-      "resolveLedgeredVerdict": 3,
       "resolveLightGateOutcome": 3,
       "selectRefusingClasses": 2,
       "slugifyPrompt": 1,
@@ -7579,6 +7572,9 @@
       "parseHostResources": 4,
       "settleHostResources": 3
     },
+    ".agents/scripts/lib/orchestration/story-handoff/light-scope.js": {
+      "lightScopeStop": 4
+    },
     ".agents/scripts/lib/orchestration/story-handoff/lock-progress.js": {
       "<anon durations/seconds(ms)#0>": 1,
       "<anon withLockProgress/()#0>": 3,
@@ -7732,8 +7728,8 @@
       "createContext": 1,
       "defaultBlock": 1.0021482998220939,
       "evidenceWriters": 1,
-      "handoffBlock": 1,
       "readState": 1,
+      "resumeText": 2,
       "sharedDeps": 1
     },
     ".agents/scripts/lib/orchestration/story-handoff/seat-commit.js": {
@@ -7964,12 +7960,6 @@
       "usesModuleMocks": 2,
       "verifyInvocation": 3,
       "withModuleMockFlag": 4
-    },
-    ".agents/scripts/lib/orchestration/worktree-dirty.js": {
-      "<anon resolveBranchCheckout/find(record)#0>": 1,
-      "hasUncommittedWork": 3,
-      "readableStdout": 3,
-      "resolveBranchCheckout": 3
     },
     ".agents/scripts/lib/path-security.js": {
       "assertPathContainment": 5
