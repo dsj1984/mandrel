@@ -2468,22 +2468,8 @@
       "summarizeLockEvents": 2,
       "timingsOf": 1
     },
-    ".agents/scripts/lib/close-validation/base-sync-revalidation.js": {
-      "<anon applyBaseSyncCiDeferral/gates.map(gate)#0>": 4,
-      "<anon ciIneligibility/gates.find(g)#0>": 3,
-      "<anon ciIneligibility/gates.find(g)#1>": 2,
-      "<anon isLive(gate)#0>": 1,
-      "<anon mergeIneligibility/incoming.find(path)#0>": 1,
-      "applyBaseSyncCiDeferral": 4,
-      "ciIneligibility": 6,
-      "hasPassAt": 1,
-      "mergeIneligibility": 6,
-      "revalidationMode": 2
-    },
     ".agents/scripts/lib/close-validation/ci-deferral.js": {
-      "deferToChecks": 1,
-      "presetCiDeferral": 3,
-      "presetSuiteOfRecord": 3
+      "presetCiDeferral": 3
     },
     ".agents/scripts/lib/close-validation/commands.js": {
       "buildFormatHint": 3,
@@ -2530,7 +2516,6 @@
       "probeBaselinesGate": 5,
       "resolveCreditedDepositor": 3,
       "resolveTestCredited": 2,
-      "runsIndependently": 2,
       "scopesSkipBranch": 2,
       "suiteOfRecord": 1,
       "suiteOfRecordFlag": 2,
@@ -2604,21 +2589,9 @@
       "skipBranchDeposit": 2
     },
     ".agents/scripts/lib/close-validation/test-delta.js": {
-      "<anon applyTestDelta/credited()#0>": 2,
-      "<anon applyTestDelta/gates.findIndex(g)#0>": 1,
-      "<anon applyTestDelta/gates.map(g,i)#0>": 2,
-      "<anon applyTestDelta/storyFiles()#0>": 1,
-      "<anon carriedFlags/CARRIED_FLAGS.filter(key)#0>": 1,
-      "<anon carriedFlags/map(key)#0>": 1,
       "<anon substituteChangedSince/args.map(a)#0>": 2,
-      "applyTestDelta": 3,
-      "buildTestDeltaGate": 1,
-      "carriedFlags": 1,
-      "keptRun": 2,
-      "readStoryFiles": 4,
       "resolveTestChangedCommand": 3,
-      "substituteChangedSince": 1,
-      "testDeltaIneligibility": 5
+      "substituteChangedSince": 1
     },
     ".agents/scripts/lib/codex/agents-projection.js": {
       "<anon inlineImports/map(line)#0>": 2.0521066558111136,
@@ -3254,7 +3227,6 @@
       "classifyCommittedDelta": 4,
       "classifyDeltaRefresh": 6,
       "classifySuperseded": 3,
-      "closeDeltaIneligibility": 1,
       "configRule": 3,
       "deltaCounts": 2,
       "deltaIneligibility": 7,
@@ -6773,7 +6745,6 @@
       "deriveCloseNote": 5
     },
     ".agents/scripts/lib/orchestration/single-story-close/failed-terminal.js": {
-      "baselinesGatesObserved": 2,
       "failedTerminalFor": 3.072,
       "failureFor": 2,
       "gatesForFailedPhase": 5,
@@ -6858,7 +6829,6 @@
     },
     ".agents/scripts/lib/orchestration/single-story-close/phases/close-validation.js": {
       "<anon teeLockLines/(line)#0>": 2,
-      "buildGateList": 1,
       "coverageDeferralReason": 1,
       "gateOutcomes": 1,
       "isDeferredLockWait": 2,
@@ -8589,7 +8559,6 @@
       "depositConfig": 2.0625,
       "depositTestRunCredit": 6,
       "gitLine": 3.072,
-      "hasTestCreditAt": 2,
       "predictsTestEvidenceCredit": 7,
       "reportTestRunCredit": 2,
       "resolveEvidenceRoot": 3,
