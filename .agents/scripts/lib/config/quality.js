@@ -1,6 +1,6 @@
 /**
  * `delivery.quality` resolver. Every `gates.<tier>` shares `enabled`,
- * `baselinePath`, `tolerance` (`{ kind, value }`) and the
+ * `baselinePath` (all but duplication), `tolerance` (`{ kind, value }`) and the
  * component-keyed `floors` / `components` pair (threshold and membership); the resolver flattens them into the legacy bag callers read
  * (scalar `tolerance`, `crap.coveragePath` cross-read from the coverage gate).
  */
@@ -320,6 +320,7 @@ function resolveGateDefaults(gates) {
       ...block,
       tolerance: block.tolerance ?? tolerance,
       ...defaultedFloors(kind, block),
+      ...(kind === 'duplication' ? defaultedTargetDirs(block) : {}),
     };
   }
   return out;
@@ -330,6 +331,13 @@ function defaultedFloors(kind, block) {
   return defaults
     ? { floors: mergeFloorsWithDefaults(block.floors, defaults) }
     : {};
+}
+
+/** The published default folders, as the CRAP gate resolves its own. */
+function defaultedTargetDirs({ targetDirs }) {
+  return {
+    targetDirs: resolveListValue(CRAP_GATE_DEFAULTS.targetDirs, targetDirs),
+  };
 }
 
 function resolveRatchets(userBlock) {
@@ -368,7 +376,6 @@ const BASELINE_EPSILON = Object.freeze({
   coverage: 0.1,
   mutation: 0.5,
   'bundle-size': 1,
-  duplication: 0.5,
 });
 
 export function getBaselineEpsilon(kind) {

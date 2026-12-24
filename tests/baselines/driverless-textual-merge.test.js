@@ -160,11 +160,6 @@ const KERNEL_CASES = [
     bump: (r) => ({ ...r, score: 90, killed: 9, survived: 1 }),
   },
   {
-    kind: 'duplication',
-    rowFor: (p) => ({ path: p, duplicatedLines: 4, totalLines: 100 }),
-    bump: (r) => ({ ...r, duplicatedLines: 2 }),
-  },
-  {
     kind: 'crap',
     rowFor: (p) => ({ path: p, method: 'run', crap: 4 }),
     bump: (r) => ({ ...r, crap: 3 }),

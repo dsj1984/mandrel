@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import fc from 'fast-check';
+import { load } from 'js-yaml';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 import {
   checkRulesetDrift,
@@ -108,4 +109,26 @@ test('diffContexts: no drift exactly when the sets are equal, and the sides rebu
 test('the usage block names the command and its exit codes', () => {
   assert.match(USAGE, /^Usage: node scripts\/check-ruleset-drift\.js/);
   assert.match(USAGE, /Exits 0 when the sets match, 1 when they differ/);
+});
+
+test('a nightly workflow runs the comparison, can file its issue, and reds on drift', () => {
+  const workflow = load(
+    readFileSync(
+      new URL('../../.github/workflows/ruleset-drift.yml', import.meta.url),
+      'utf8',
+    ),
+  );
+  // YAML 1.1 reads a bare `on` as the boolean `true`.
+  const triggers = workflow[true] ?? workflow.on;
+  assert.deepEqual(Object.keys(triggers).sort(), [
+    'schedule',
+    'workflow_dispatch',
+  ]);
+  assert.equal(workflow.permissions.issues, 'write');
+  const { steps } = workflow.jobs['ruleset-drift'];
+  const compare = steps.find((s) => s.id === 'drift');
+  assert.match(compare.run, /node scripts\/check-ruleset-drift\.js/);
+  assert.match(compare.run, /code=\$code" >> "\$GITHUB_OUTPUT"/);
+  const fail = steps.find((s) => /exit 1/.test(s.run ?? ''));
+  assert.match(fail.if, /steps\.drift\.outputs\.code != '0'/);
 });

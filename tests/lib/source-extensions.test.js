@@ -198,7 +198,7 @@ describe('the scorable-source selectors agree', () => {
     const { fileFilterFor } = await import(
       '../../.agents/scripts/lib/baselines/refresh-service.js'
     );
-    for (const kind of ['crap', 'coverage', 'duplication']) {
+    for (const kind of ['crap', 'coverage']) {
       const accepted = [...EXPECTED, ...NOT_SCORABLE].filter((ext) =>
         fileFilterFor(kind)(sampleFor(ext)),
       );

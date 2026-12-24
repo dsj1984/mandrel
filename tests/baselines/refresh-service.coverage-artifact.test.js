@@ -109,6 +109,39 @@ describe('coverage + CRAP refresh from the configured artifact (Story #5672)', (
     assert.equal(written.rows[0].lines, 100);
   });
 
+  it('the coverage scorer narrows to the scoped files, and to all without any', () => {
+    workDir = seedRepo({ withArtifact: true });
+    const scorer = resolveDefaultScorer('coverage', { cwd: workDir });
+    const paths = (files) =>
+      scorer(files, { cwd: workDir, fullScope: false }).map((r) => r.path);
+    assert.deepEqual(paths(['src/a.js']), ['src/a.js']);
+    assert.deepEqual(paths(['src/other.js']), []);
+    assert.deepEqual(paths([]), ['src/a.js']);
+  });
+
+  it('refuses a kind without a default scorer, and a scorer that returns no rows array', async () => {
+    workDir = seedRepo({ withArtifact: true });
+    assert.equal(
+      resolveDefaultScorer('duplication', { cwd: workDir }),
+      undefined,
+    );
+    const writePath = path.join(workDir, 'baselines', 'coverage.json');
+    await assert.rejects(
+      refreshBaseline({
+        kind: 'coverage',
+        cwd: workDir,
+        fullScope: true,
+        writePath,
+        scorer: () => ({ rows: [] }),
+      }),
+      /scorer for kind "coverage" must return an array of rows/,
+    );
+    await assert.rejects(
+      refreshBaseline({ kind: 'duplication', cwd: workDir, writePath }),
+      /unknown kind "duplication" \(supported: crap, coverage, bundle-size\)/,
+    );
+  });
+
   it('the CRAP refresh completes from the same artifact', async () => {
     workDir = seedRepo({ withArtifact: true });
     const scorer = resolveDefaultScorer('crap', { cwd: workDir });

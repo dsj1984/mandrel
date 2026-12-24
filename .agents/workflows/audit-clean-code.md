@@ -48,14 +48,16 @@ run the tools first.
 
 2. **Committed baselines (codebase-wide mode).** Read the committed metric
    baselines under `baselines/` — `baselines/cyclomatic.json`,
-   `baselines/duplication.json`, `baselines/crap.json`,
-   `baselines/dead-exports.json` — and cite the outlier rows as evidence
+   `baselines/crap.json`, `baselines/dead-exports.json` — and cite the outlier rows as evidence
    rather than re-deriving them. These are the same artifacts the delivery
    gates read, so a finding that quotes a baseline row is reproducible.
 
 3. **Duplication.** Run the shipped duplication checker
-   (`node .agents/scripts/check-baselines.js --gate duplication`, backed by
-   jscpd) and lift its clone clusters into the DRY dimension.
+   (`node .agents/scripts/check-baselines.js --gate duplication`, which scans
+   the checkout and the merge base with jscpd 5) and lift its clone clusters
+   into the DRY dimension: every file with a clone is an entry of the report's
+   `regressions`, `improvements`, `unchanged` or `additions`, its `head` naming
+   the duplicated lines and, under `partners`, the files it shares them with.
 
 4. **Dead code.** Run the shipped dead-export checker
    (`node .agents/scripts/check-dead-exports.js`); it is backed by `knip`.

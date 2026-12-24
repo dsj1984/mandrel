@@ -60,8 +60,6 @@
     "crap:update": "node .agents/scripts/update-crap-baseline.js",
     "crap:reanchor": "node .agents/scripts/update-crap-baseline.js --full-scope",
     "duplication:check": "node .agents/scripts/check-baselines.js --gate duplication",
-    "duplication:update": "node .agents/scripts/update-duplication-baseline.js",
-    "duplication:reanchor": "node .agents/scripts/update-duplication-baseline.js --full-scope",
     "bundle-size:check": "node .agents/scripts/check-baselines.js --gate bundle-size",
     "bundle-size:update": "node .agents/scripts/update-bundle-size-baseline.js",
     "quality:preview": "node .agents/scripts/check-dead-exports.js && node .agents/scripts/quality-preview.js",
@@ -124,7 +122,7 @@
   },
   "peerDependencies": {
     "@cucumber/gherkin": ">=32.0.0",
-    "jscpd": "^4.0.0 || ^5.0.0",
+    "jscpd": "^5.0.0",
     "typescript": ">=5.0.0 <7"
   },
   "peerDependenciesMeta": {

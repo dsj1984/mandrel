@@ -710,8 +710,8 @@ access. Only a confirmed not-logged-in or HTTP 401 says `gh auth login`.
 ## Baselines
 
 The framework's quality gates compare against per-kind baseline files under
-`baselines/<kind>.json`, one per gate the project enables (coverage, crap,
-duplication and the like), all sharing one envelope and funnelled through a
+`baselines/<kind>.json`, one per gate the project enables (coverage, crap and
+the like; duplication scans the branch and its merge base instead), all sharing one envelope and funnelled through a
 shared reader / writer
 ([`reader.js`](scripts/lib/baselines/reader.js) /
 [`writer.js`](scripts/lib/baselines/writer.js)). The full reference — envelope
