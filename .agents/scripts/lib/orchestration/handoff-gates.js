@@ -99,57 +99,22 @@ function isWholeTreeLint(gate, run) {
   );
 }
 
-/** The duplication part of the compare, when it waits for the re-score. */
-export const DUPLICATION_COMPARE = `${BASELINES_GATE_NAMES.independent}-duplication`;
-
-/**
- * Close's artifact-free baseline compare, as preflight checks: one, or under
- * an overlapped re-score its duplication kind apart, waiting for the join.
- */
+/** Close's artifact-free baseline compare, as a preflight check. */
 export function baselineComparePreflight(ctx) {
   return closeGates(ctx)
     .filter((g) => g.name === BASELINES_GATE_NAMES.independent && !g.skip)
-    .flatMap((gate) =>
-      compareParts(ctx, gate).map(({ kinds, ...part }) =>
-        compareCheck(gate, withKinds(gate, kinds), part),
-      ),
-    );
-}
-
-function compareParts(ctx, gate) {
-  const kinds = gateKinds(gate).split(',');
-  if (!ctx.overlapRescore || !scoresDuplication(gate)) {
-    return [{ key: gate.name, kinds }];
-  }
-  const free = kinds.filter((kind) => kind !== 'duplication');
-  return [
-    ...(free.length > 0 ? [{ key: gate.name, kinds: free }] : []),
-    { key: DUPLICATION_COMPARE, kinds: ['duplication'], awaitsRescore: true },
-  ];
-}
-
-function withKinds(gate, kinds) {
-  const args = [...gate.args];
-  args[args.indexOf('--gate') + 1] = kinds.join(',');
-  return { ...gate, args };
-}
-
-/** `closeGate` is the unsplit gate, whose evidence close looks up. */
-function compareCheck(closeGate, run, part) {
-  return {
-    ...part,
-    label: describeGate(run),
-    cmd: run.cmd,
-    args: run.args,
-    env: run.env,
-    scoresDuplication: scoresDuplication(run),
-    baselineRef: run.env?.BASELINE_REF,
-    closeGate,
-  };
+    .map((gate) => ({
+      key: gate.name,
+      label: describeGate(gate),
+      cmd: gate.cmd,
+      args: gate.args,
+      env: gate.env,
+      closeGate: gate,
+    }));
 }
 
 /**
- * Deposit the compare as close's one gate at HEAD, once every part passed.
+ * Deposit the compare as close's gate at HEAD, once it passed.
  * `kinds` names the rows it read, so a commit that moves one voids it.
  *
  * @param {Array<{ closeGate?: object }>} checks the preflight's checks.
@@ -192,13 +157,11 @@ export function creditedPreflight(ctx) {
 
 /**
  * Record a passed carryable check's credit, hashed as close hashes it.
- *
- * @param {string} head the commit the check started at.
  */
-export function recordPreflightCredit(ctx, check, head) {
+export function recordPreflightCredit(ctx, check) {
   if (!CARRYABLE_GATES.has(check.key)) return;
   ctx.state.preflightCredits[check.key] = {
-    head,
+    head: ctx.head,
     configHash: hashCommandConfig({ ...check.deposit, cwd: ctx.cwd }),
   };
 }
@@ -344,19 +307,11 @@ function describeGate(gate) {
   return kinds ? `${gate.name} (kinds: ${kinds})` : gate.name;
 }
 
-/** Does a baselines entry score duplication? (No `--gate` scores every kind.) */
-function scoresDuplication(gate) {
-  if (gate.name === QUALITY_PREVIEW_CRAP_GATE) return false;
-  return (gateKinds(gate) ?? 'duplication').includes('duplication');
-}
-
 function failure(gate, res) {
   return {
     gate: gate.name,
     finding: `${describeGate(gate)} finding (exit ${res.status})${quoteFailureRows(res.output)} — fix and commit, then re-run`,
     evidencePath: res.evidencePath,
-    scoresDuplication: scoresDuplication(gate),
-    baselineRef: gate.env?.BASELINE_REF,
   };
 }
 
