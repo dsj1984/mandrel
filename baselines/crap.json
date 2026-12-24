@@ -1787,9 +1787,7 @@
       "aheadStampOf": 2,
       "classifyScoringSemantics": 5,
       "loadCrapBaseline": 6.027047332832457,
-      "projectBaselineRow": 1,
-      "readCrapBaselineFromTree": 4,
-      "shapeCheckedAtRef": 5
+      "projectBaselineRow": 1
     },
     ".agents/scripts/lib/baselines/kinds/_shared-metric.js": {
       "<anon makeAggregate/aggregate/map(r)#0>": 1,
@@ -2393,14 +2391,8 @@
     },
     ".agents/scripts/lib/bootstrap/quality-bootstrap.js": {
       "applyQualityBootstrap": 1,
-      "ensureGuardrailsHelper": 3,
       "ensurePreCommitHook": 4,
-      "ensureQualityConfigDefaults": 7.000892987315935,
-      "ensureQualityNpmScripts": 6,
-      "mergeMissingKeys": 4,
-      "mergeNestedKey": 5,
-      "pruneLegacyEpicBaselines": 2,
-      "seedLeafKey": 2.0625
+      "ensureQualityNpmScripts": 6
     },
     ".agents/scripts/lib/bootstrap/questions.js": {
       "<anon buildQuestionList/pickerOver(o)#0>": 1,
@@ -3312,7 +3304,6 @@
       "listOr": 2,
       "mergeFloorsWithDefaults": 5,
       "nonEmptyString": 3,
-      "resolveAutoRefresh": 2,
       "resolveBaselinesFromGates": 1,
       "resolveCoverageGate": 4,
       "resolveCrapCoverageSource": 4,
@@ -4463,11 +4454,7 @@
       "waitInLine": 2
     },
     ".agents/scripts/lib/gates/baseline-store.js": {
-      "absPath": 4.25,
-      "defaultReadFromTree": 2,
-      "loadBaseline": 4,
-      "readJsonBaseline": 3,
-      "writeBaseline": 1
+      "readJsonBaseline": 3
     },
     ".agents/scripts/lib/gates/friction.js": {
       "emitFrictionSignal": 6.0703125
