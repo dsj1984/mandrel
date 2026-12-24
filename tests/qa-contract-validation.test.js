@@ -7,7 +7,6 @@ import { fileURLToPath } from 'node:url';
 import { QA_SCHEMA } from '../.agents/scripts/lib/config-settings-schema.js';
 import {
   QA_CONTRACT_DEFAULTS,
-  QA_REQUIRED_FIELDS,
   resolveQaContract,
   resolveQaEnvironment,
 } from '../.agents/scripts/lib/qa/resolve-qa-contract.js';
@@ -56,7 +55,7 @@ const MULTI_ENV = Object.freeze({
 describe('resolveQaContract — present (well-formed, environment-keyed)', () => {
   it('returns the normalized contract with environments and defaultEnvironment', () => {
     const out = resolveQaContract({ qa: { ...WELL_FORMED } });
-    assert.equal(out.featureRoot, 'tests/features');
+    assert.deepEqual(out.featureRoots, ['tests/features']);
     assert.equal(out.fixturesManifest, 'tests/fixtures/personas.json');
     assert.deepEqual(out.environments, {
       local: {
@@ -81,7 +80,7 @@ describe('resolveQaContract — present (well-formed, environment-keyed)', () =>
 
   it('accepts a bare qa bag (not wrapped in config)', () => {
     const out = resolveQaContract({ ...WELL_FORMED });
-    assert.equal(out.featureRoot, 'tests/features');
+    assert.deepEqual(out.featureRoots, ['tests/features']);
   });
 
   it('defaults defaultEnvironment to local when present among many', () => {
@@ -333,10 +332,73 @@ describe('resolveQaContract — malformed (actionable, names field)', () => {
     );
   });
 
-  it('exposes the canonical required-field list', () => {
-    assert.deepEqual(
-      [...QA_REQUIRED_FIELDS],
-      ['featureRoot', 'fixturesManifest', 'environments', 'personas'],
+  it('names every missing field at once', () => {
+    assert.throws(
+      () =>
+        resolveQaContract({ qa: { environments: WELL_FORMED.environments } }),
+      /missing required fields `featureRoot` \(or .*`gherkinLint\.scopes`\), `fixturesManifest`, `personas`/,
+    );
+  });
+});
+
+describe('resolveQaContract — each mode asks only for what it reads', () => {
+  const ENV_ONLY = { environments: WELL_FORMED.environments };
+  const PER_APP = {
+    environments: WELL_FORMED.environments,
+    fixturesManifest: WELL_FORMED.fixturesManifest,
+    personas: ['admin'],
+    gherkinLint: {
+      scopes: {
+        web: { featureRoots: ['apps/web/f', 'shared/f'], stepRoots: ['s'] },
+        admin: { featureRoots: ['apps/admin/f', 'shared/f'], stepRoots: ['s'] },
+      },
+    },
+  };
+
+  for (const mode of ['explore', 'assist']) {
+    it(`${mode} needs only environments`, () => {
+      const out = resolveQaContract({ qa: ENV_ONLY }, { mode });
+      assert.equal(out.defaultEnvironment, 'local');
+      assert.deepEqual(out.featureRoots, []);
+      assert.deepEqual(out.personas, {});
+      assert.equal(out.fixturesManifest, null);
+      assert.throws(
+        () => resolveQaContract({ qa: { personas: ['admin'] } }, { mode }),
+        /missing required field `environments`/,
+      );
+    });
+
+    it(`${mode} still stops loudly without a qa block`, () => {
+      assert.throws(
+        () => resolveQaContract({ project: {} }, { mode }),
+        /has not bound the QA harness — add a `qa` block/,
+      );
+    });
+  }
+
+  it('a sweep reads the feature folders of every app when featureRoot is unset', () => {
+    assert.deepEqual(resolveQaContract({ qa: PER_APP }).featureRoots, [
+      'apps/admin/f',
+      'shared/f',
+      'apps/web/f',
+    ]);
+  });
+
+  it('featureRoot wins over the per-app folders', () => {
+    const qa = { ...PER_APP, featureRoot: 'tests/features' };
+    assert.deepEqual(resolveQaContract({ qa }).featureRoots, [
+      'tests/features',
+    ]);
+  });
+
+  it('a project that only lints its Gherkin has not bound the harness', () => {
+    assert.throws(
+      () =>
+        resolveQaContract(
+          { qa: { gherkinLint: PER_APP.gherkinLint } },
+          { mode: 'explore' },
+        ),
+      /has not bound the QA harness/,
     );
   });
 });

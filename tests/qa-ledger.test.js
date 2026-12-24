@@ -232,6 +232,29 @@ describe('qa-ledger.schema.json — captured-but-untriaged lifecycle (Story #373
   });
 });
 
+describe('qa-ledger.schema.json — optional finding fields', () => {
+  const validate = compile();
+  const FIELDS = {
+    title: 'Save stays disabled',
+    locus: 'src/invoices/form.js:42',
+    environment: 'staging',
+    method: 'drive',
+    notes: 'Repro: fill the form.\nLook at Save.',
+  };
+
+  it('accepts all of them, and an older item with none', () => {
+    assert.equal(validate(validLedgerItem(FIELDS)), true);
+    assert.equal(validate(validLedgerItem()), true);
+  });
+
+  for (const field of Object.keys(FIELDS)) {
+    it(`rejects an empty or non-string ${field}`, () => {
+      assert.equal(validate(validLedgerItem({ [field]: '' })), false);
+      assert.equal(validate(validLedgerItem({ [field]: 7 })), false);
+    });
+  }
+});
+
 describe('qa-ledger.schema.json — routedTo finding-to-issue link (Story #3808)', () => {
   const validate = compile();
 

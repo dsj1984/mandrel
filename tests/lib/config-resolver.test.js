@@ -248,7 +248,7 @@ describe('config-resolver — qa block round-trip (Story #3312)', () => {
     writeAgentrc({ qa: BOUND_QA });
     const config = resolveConfig({ bustCache: true });
     const contract = resolveQaContract(config);
-    assert.equal(contract.featureRoot, BOUND_QA.featureRoot);
+    assert.deepEqual(contract.featureRoots, [BOUND_QA.featureRoot]);
     assert.equal(contract.fixturesManifest, BOUND_QA.fixturesManifest);
     assert.deepEqual(contract.environments, BOUND_QA.environments);
     assert.equal(contract.defaultEnvironment, 'local');

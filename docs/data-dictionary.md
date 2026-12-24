@@ -308,17 +308,17 @@ and overwrites the record on success.
 
 ## QA Session & Ledger Artifacts
 
-`/qa-assist` (human-led) and `/qa-explore` (agent-led) share a persistent,
-resumable rolling-session substrate under `<tempRoot>/qa/` (default
-`temp/qa/`), owned by `lib/qa/qa-session.js`. Each session writes exactly
-one append-only ndjson ledger; resume runs with the same session-id append
-to — never overwrite — the existing file. Evidence MUST be scrubbed of
-secrets/PII per `rules/security-baseline.md` (via `lib/qa/redact-evidence.js`)
-before it reaches disk.
+`/qa-run`, `/qa-explore` and `/qa-assist` share a persistent, resumable
+session substrate under `<tempRoot>/qa/` (default `temp/qa/`), owned by
+`.agents/scripts/qa-ledger.js`. Each session has exactly one ndjson ledger;
+`add` appends to it, and a triage call rewrites it atomically, keeping any line
+it cannot parse. Every text field is scrubbed of secrets/PII per
+`rules/security-baseline.md` before it reaches disk.
 
 | Term                                     | Kind          | Definition                                                                                                                                                |
 | ---------------------------------------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `temp/qa/<sessionId>.ndjson`             | Temp artefact | The session ledger: one `QaLedgerItem` JSON object per line, validated by `.agents/schemas/qa-ledger.schema.json`. Append-only; malformed lines are skipped on read so a crashed run still resumes. |
-| `resolveQaSession({ sessionId, config, env })` | Helper  | `lib/qa/qa-session.js`. Resolves `{ sessionId, ledgerPath, reused, untriaged }`. Session-id precedence: explicit `--session-id` → `QA_SESSION_ID` env var → derived `qa-<YYYY-MM-DD>-<hex8>`. Ids are slugified (path-traversal safe). `reused: true` signals an existing ledger that must be appended to. |
-| `QaLedgerItem`                           | Record shape  | Required: `id` (`L1`, `L2`, … in capture order), `class` (`product-bug` \| `environment-setup` \| `tooling-dx` \| `test-gap` \| `enhancement`), `severity` (`critical` \| `high` \| `medium` \| `low` \| `info`), `evidence` (one-line, scrubbed), `coverage` (surface/scenario label, `unknown` fallback), `missingTest` (string or `null`). Optional: `disposition`, `relates` (ids of folded-in items). |
-| `disposition`                            | Field         | Two-phase lifecycle marker. Capture phase: absent, `null`, or a `pending`/`untriaged` sentinel — these items form the rolling backlog (`untriaged`) a resume run carries forward. Triage phase: `file` (promote to follow-up ticket), `defer` (park), or `dismiss` (non-actionable). `TRIAGED_DISPOSITIONS` in `qa-session.js` is the SSOT. |
+| `temp/qa/<sessionId>.ndjson`             | Temp artefact | The session ledger: one `QaLedgerItem` JSON object per line, validated by `.agents/schemas/qa-ledger.schema.json`. A line that does not parse is skipped on read and kept on rewrite, so a crashed run still resumes. |
+| `temp/qa/<sessionId>-seed-<hash>.md`     | Temp artefact | The redacted plan seed one `triage --decide` call writes for the items to file, read by `/mandrel-plan --seed-file`. Each item carries its own dedup footer and `audit-finding` record. |
+| `sessionId`                              | Session key   | Precedence: explicit `--session-id` → `QA_SESSION_ID` env var → derived `qa-<YYYY-MM-DD>-<hex8>` (`start` only; `add` and `triage` require one). Ids are slugified (path-traversal safe). `resumed: true` in the `start` envelope signals an existing ledger. |
+| `QaLedgerItem`                           | Record shape  | Required: `id` (`L1`, `L2`, … in capture order), `class` (`product-bug` \| `environment-setup` \| `tooling-dx` \| `test-gap` \| `enhancement`), `severity` (`critical` \| `high` \| `medium` \| `low` \| `info`), `evidence` (one-line, scrubbed), `coverage` (surface/scenario label, `unknown` fallback), `missingTest` (string or `null`). Optional: `title` (required by `add`), `locus` (root cause as `file:line`), `environment`, `method` (`drive` \| `static`), `notes`, `relates` (ids of related items), `disposition`, `routedTo` (the Story it became). Identity is title, surface, root-cause file and class. |
+| `disposition`                            | Field         | Triage outcome. Absent, `null`, `pending` or `untriaged` while undecided; then `file` (plan a Story), `defer` (keep), or `dismiss` (non-actionable). An item stays in the backlog until it is dismissed, or filed with `routedTo` recorded; `isBacklog` in `qa-session.js` is the SSOT. |

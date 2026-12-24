@@ -10,11 +10,11 @@ import {
  * Console-allowlist instrumentation filter.
  *
  * The QA harness captures per-surface console messages and turns
- * non-allowlisted console errors into structured findings while suppressing
+ * non-allowlisted console errors into ledger items while suppressing
  * benign noise matched by `qa.consoleAllowlist`. These tests pin the two
  * load-bearing behaviours:
  *
- *   1. a console error not matched by any allowlist pattern → a finding;
+ *   1. a console error not matched by any allowlist pattern → an item;
  *   2. a console message matched by an allowlist pattern → suppressed.
  */
 
@@ -56,47 +56,52 @@ describe('isAllowlisted', () => {
   });
 });
 
-describe('filterConsoleMessages — non-allowlisted error becomes a finding', () => {
-  it('emits exactly one finding for a console error with no allowlist match', () => {
-    const messages = [
-      { level: 'error', text: 'Uncaught TypeError: cannot read foo of null' },
-    ];
-
-    const findings = filterConsoleMessages(messages, ['ResizeObserver'], {
-      surface: 'dashboard',
-    });
-
-    assert.equal(findings.length, 1);
-    const [finding] = findings;
-    assert.equal(finding.id, 'F1');
-    assert.equal(finding.classification, 'console-error');
-    assert.equal(finding.surface, 'dashboard');
-    assert.equal(
-      finding.symptom,
-      'Uncaught TypeError: cannot read foo of null',
+describe('filterConsoleMessages — non-allowlisted error becomes an item', () => {
+  it('emits exactly one item for a console error with no allowlist match', () => {
+    const items = filterConsoleMessages(
+      [{ level: 'error', text: 'TypeError: foo is null\n  at a.js:1' }],
+      ['ResizeObserver'],
+      { coverage: 'dashboard' },
     );
-    assert.deepEqual(finding.evidence.console, [
-      { level: 'error', text: 'Uncaught TypeError: cannot read foo of null' },
+
+    assert.deepEqual(items, [
+      {
+        class: 'product-bug',
+        severity: 'medium',
+        coverage: 'dashboard',
+        title: 'TypeError: foo is null',
+        evidence: 'TypeError: foo is null\n  at a.js:1',
+        missingTest: null,
+      },
     ]);
-    assert.deepEqual(finding.evidence.network, []);
   });
 
-  it('escalates a severe-level message and assigns sequential ids', () => {
-    const messages = [
+  it('records what the caller says over the defaults', () => {
+    const [item] = filterConsoleMessages([{ level: 'error', text: 'x' }], [], {
+      class: 'tooling-dx',
+      severity: 'low',
+      environment: 'staging',
+    });
+    assert.equal(item.class, 'tooling-dx');
+    assert.equal(item.severity, 'low');
+    assert.equal(item.environment, 'staging');
+    assert.equal(item.coverage, 'unknown');
+  });
+
+  it('escalates a severe-level message and keeps capture order', () => {
+    const items = filterConsoleMessages([
       { level: 'error', text: 'first failure' },
       { type: 'severe', message: 'second failure' },
-    ];
-
-    const findings = filterConsoleMessages(messages, []);
-
+    ]);
     assert.deepEqual(
-      findings.map((f) => f.id),
-      ['F1', 'F2'],
-    );
-    assert.deepEqual(
-      findings.map((f) => f.symptom),
+      items.map((i) => i.evidence),
       ['first failure', 'second failure'],
     );
+  });
+
+  it('keeps an error that carries no text', () => {
+    const [item] = filterConsoleMessages([{ level: 'error', text: ' ' }]);
+    assert.equal(item.title, 'Console error with no text');
   });
 
   it('never escalates non-error levels', () => {
@@ -111,37 +116,30 @@ describe('filterConsoleMessages — non-allowlisted error becomes a finding', ()
 });
 
 describe('filterConsoleMessages — allowlisted message is suppressed', () => {
-  it('produces no finding for an error matched by an allowlist pattern', () => {
+  it('produces nothing for an error matched by an allowlist pattern', () => {
     const messages = [
       { level: 'error', text: 'ResizeObserver loop limit exceeded' },
     ];
 
-    const findings = filterConsoleMessages(messages, [
-      'ResizeObserver loop limit exceeded',
-    ]);
-
-    assert.deepEqual(findings, []);
+    assert.deepEqual(
+      filterConsoleMessages(messages, ['ResizeObserver loop limit exceeded']),
+      [],
+    );
   });
 
   it('suppresses only the allowlisted error and keeps the rest', () => {
-    const messages = [
-      { level: 'error', text: 'ResizeObserver loop limit exceeded' },
-      { level: 'error', text: 'Uncaught ReferenceError: bar is not defined' },
-    ];
-
-    const findings = filterConsoleMessages(
-      messages,
+    const items = filterConsoleMessages(
+      [
+        { level: 'error', text: 'ResizeObserver loop limit exceeded' },
+        { level: 'error', text: 'Uncaught ReferenceError: bar is not defined' },
+      ],
       ['ResizeObserver loop limit exceeded'],
-      { surface: 'checkout' },
+      { coverage: 'checkout' },
     );
 
-    assert.equal(findings.length, 1);
-    assert.equal(findings[0].id, 'F1');
-    assert.equal(
-      findings[0].symptom,
-      'Uncaught ReferenceError: bar is not defined',
-    );
-    assert.equal(findings[0].surface, 'checkout');
+    assert.equal(items.length, 1);
+    assert.equal(items[0].title, 'Uncaught ReferenceError: bar is not defined');
+    assert.equal(items[0].coverage, 'checkout');
   });
 });
 
@@ -149,6 +147,10 @@ describe('filterConsoleMessages — defensive input handling', () => {
   it('returns an empty array for a non-array input', () => {
     assert.deepEqual(filterConsoleMessages(null), []);
     assert.deepEqual(filterConsoleMessages(undefined), []);
+  });
+
+  it('ignores an entry it cannot read a level from', () => {
+    assert.deepEqual(filterConsoleMessages([null, 'text', {}]), []);
   });
 
   it('is deterministic across repeated runs over the same input', () => {
@@ -164,7 +166,7 @@ describe('filterConsoleMessages — defensive input handling', () => {
 
     assert.deepEqual(first, second);
     assert.deepEqual(
-      first.map((f) => f.symptom),
+      first.map((i) => i.title),
       ['error A', 'error C'],
     );
   });

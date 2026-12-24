@@ -1,7 +1,7 @@
 /**
- * console-allowlist.js — deterministic console-message → finding filter.
- * Each non-allowlisted console error becomes one `F#` finding (console-derived
- * subset); `qa.consoleAllowlist` patterns suppress expected noise.
+ * console-allowlist.js — deterministic console-message → ledger-item filter.
+ * Each console error the allowlist does not match becomes one item;
+ * `qa.consoleAllowlist` patterns suppress expected noise.
  */
 
 /**
@@ -43,51 +43,50 @@ export function isAllowlisted(text, allowlist) {
   });
 }
 
+/** What a console error is recorded as unless the caller says otherwise. */
+const CONSOLE_ITEM_DEFAULTS = Object.freeze({
+  class: 'product-bug',
+  severity: 'medium',
+  coverage: 'unknown',
+});
+
+const EMPTY_MESSAGE = 'Console error with no text';
+
 /**
- * @param {{ level: string, text: string }} message Normalised console error.
- * @param {{ surface?: string, index: number }} ctx
+ * The title is the first line, so a stack trace below it does not decide the
+ * item's identity.
+ *
+ * @param {string} text
+ * @param {object} fields
  */
-function buildFinding(message, ctx) {
+function buildItem(text, fields) {
+  const evidence = text.trim() || EMPTY_MESSAGE;
   return {
-    id: `F${ctx.index}`,
-    classification: 'console-error',
-    surface: ctx.surface ?? 'unknown',
-    symptom: message.text,
-    likelyRootCause: null,
-    disposition: 'follow-up',
-    acceptance: null,
-    evidence: {
-      console: [{ level: message.level, text: message.text }],
-      network: [],
-    },
+    ...CONSOLE_ITEM_DEFAULTS,
+    ...fields,
+    title: evidence.split('\n', 1)[0].trim(),
+    evidence,
+    missingTest: null,
   };
 }
 
 /**
- * Findings in capture order, ids `F1`, `F2`, …
+ * Ledger items in capture order, without the id the ledger assigns. The text
+ * is not redacted here: the allowlist has to match what was logged.
  *
  * @param {Array<unknown>} messages Captured console messages.
- * @param {{ surface?: string }} [opts]
+ * @param {string[]} [allowlist]
+ * @param {{ class?: string, severity?: string, coverage?: string, environment?: string }} [fields]
+ *   Recorded on every item, over the defaults.
+ * @returns {Array<object>}
  */
-export function filterConsoleMessages(messages, allowlist = [], opts = {}) {
+export function filterConsoleMessages(messages, allowlist = [], fields = {}) {
   if (!Array.isArray(messages)) {
     return [];
   }
-  const findings = [];
-  for (const raw of messages) {
-    const message = normaliseMessage(raw);
-    if (!ERROR_LEVELS.has(message.level)) {
-      continue;
-    }
-    if (isAllowlisted(message.text, allowlist)) {
-      continue;
-    }
-    findings.push(
-      buildFinding(message, {
-        surface: opts.surface,
-        index: findings.length + 1,
-      }),
-    );
-  }
-  return findings;
+  return messages
+    .map(normaliseMessage)
+    .filter(({ level }) => ERROR_LEVELS.has(level))
+    .filter(({ text }) => !isAllowlisted(text, allowlist))
+    .map(({ text }) => buildItem(text, fields));
 }
