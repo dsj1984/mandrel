@@ -203,18 +203,18 @@ describe('a package with no resolvable compiler fails loud', () => {
     const probe = path.join(root, 'probe.mjs');
     fs.writeFileSync(
       probe,
-      `import { transpileIfNeeded, isCompilerMissing } from ${JSON.stringify(
+      `import { transpileIfNeeded } from ${JSON.stringify(
         pathToFileURL(path.join(SCRIPTS, 'lib', 'transpile.js')).href,
       )};
 const src = 'const x: number = 1;';
 const out = [${JSON.stringify(apiFile)}, ${JSON.stringify(webFile)}, ${JSON.stringify(apiFile)}]
-  .map((f) => { const r = transpileIfNeeded(f, src); return isCompilerMissing(r) ? 'missing' : typeof r; });
+  .map((f) => typeof transpileIfNeeded(f, src));
 process.stdout.write(JSON.stringify(out));
 `,
     );
     const res = run([probe]);
     assert.equal(res.status, 0, res.stderr);
-    assert.deepEqual(JSON.parse(res.stdout), ['missing', 'string', 'missing']);
+    assert.deepEqual(JSON.parse(res.stdout), ['object', 'string', 'object']);
   });
 
   it('report callers fall back to a parse error with one diagnostic, never the sentinel', () => {

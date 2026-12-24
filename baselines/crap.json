@@ -1944,19 +1944,6 @@
       "makeBaselineKind/worsening": 3,
       "priorStillHolds": 2
     },
-    ".agents/scripts/lib/baselines/kinds/maintainability.js": {
-      "<anon aggregate/map(r)#0>": 1,
-      "<anon aggregate/sort(a,b)#0>": 1,
-      "<anon buildMaintainabilityReport/map(r)#0>": 1,
-      "<anon filterExcludedRows/rows.filter(row)#0>": 2,
-      "<anon loadMaintainabilityBaseline/readFromTree(baselinePath,p)#0>": 1,
-      "<anon when(b)#0>": 1,
-      "aggregate": 3,
-      "buildMaintainabilityReport": 3,
-      "filterExcludedRows": 2,
-      "loadMaintainabilityBaseline": 12.2247314453125,
-      "projectRow": 1
-    },
     ".agents/scripts/lib/baselines/kinds/mutation.js": {
       "<anon when(b)#0>": 1,
       "aggregate": 1,
@@ -1966,10 +1953,6 @@
       "projectRow": 1,
       "sumOf": 1,
       "weightedScore": 2
-    },
-    ".agents/scripts/lib/baselines/maintainability-baseline-io.js": {
-      "getBaseline": 5,
-      "projectMaintainabilityEnvelopeToFlat": 9
     },
     ".agents/scripts/lib/baselines/merge-envelopes.js": {
       "<anon mergeBaselineTheirsWins/conflicts.filter(c)#0>": 1,
@@ -4924,11 +4907,6 @@
       "scorePrepared": 3,
       "scoreSource": 2,
       "unscorable": 1
-    },
-    ".agents/scripts/lib/maintainability-unscorable.js": {
-      "<anon reportUnscorable/filter(entry)#0>": 1,
-      "isScored": 2,
-      "reportUnscorable": 2
     },
     ".agents/scripts/lib/maintainability-utils.js": {
       "<anon assertCompilersResolved/map(entry)#0>": 1,
@@ -8383,29 +8361,6 @@
       "assertStoryBodiesParse": 3,
       "parseStoryBodyOrThrow": 3
     },
-    ".agents/scripts/lib/orchestration/story-close/baseline-upward-writeback.js": {
-      "<anon buildCommitBody/map(row)#0>": 1,
-      "<anon persist/improved.map(row)#0>": 1,
-      "<anon persist/scorer()#0>": 1,
-      "<anon runBaselineUpwardWriteback/git(args,opts)#0>": 1,
-      "<anon selectImprovedRows/filter(row)#0>": 1,
-      "<anon selectImprovedRows/scoredRows.map(row)#0>": 1,
-      "buildCommitBody": 1,
-      "buildCommitSubject": 1,
-      "commitBaseline": 1,
-      "defaultLoadBaselineRows": 2,
-      "defaultResolveWritePath": 1,
-      "isDirty": 1,
-      "persist": 2,
-      "precheck": 5,
-      "projectRows": 2.0185185185185186,
-      "resolveGate": 1.0233236151603498,
-      "resolveScopeBase": 1,
-      "resolveTolerance": 3,
-      "runBaselineUpwardWriteback": 11,
-      "selectImprovedRows": 5,
-      "skip": 1
-    },
     ".agents/scripts/lib/orchestration/story-close/commit-body.js": {
       "<anon boundBody/flatMap(line)#0>": 4,
       "<anon closeGitSync/args.map(arg,i)#0>": 2,
@@ -10171,10 +10126,6 @@
       "okReply": 1,
       "reportFromSource": 2
     },
-    ".agents/scripts/lib/workers/maintainability-worker.js": {
-      "<anon serveWorkerMessages(msg)#0>": 1,
-      "handleMaintainabilityWorkerMessage": 7
-    },
     ".agents/scripts/lib/workers/serve-worker-messages.js": {
       "<anon serveWorkerMessages/port.on:message(msg)#0>": 2,
       "deliver": 2,
@@ -11135,12 +11086,6 @@
       "resolveAbsBaselinePath": 2,
       "resolveDuplicationGate": 1,
       "resolveScopeSelection": 3.576
-    },
-    ".agents/scripts/update-maintainability-baseline.js": {
-      "<anon onError(err)#0>": 1,
-      "main": 8.77025462962963,
-      "parseFullScopeFlag": 1,
-      "seat": 2
     },
     ".agents/scripts/update-ticket-state.js": {
       "<anon runAsCli()#0>": 1,

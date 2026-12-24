@@ -140,10 +140,6 @@
       "symbol": "relativisePath"
     },
     {
-      "file": ".agents/scripts/lib/baselines/env-overrides.js",
-      "symbol": "resolveMaintainabilityEnvOverrides"
-    },
-    {
       "file": ".agents/scripts/lib/baselines/exit-codes.js",
       "symbol": "EXIT_CODES"
     },
@@ -190,18 +186,6 @@
     {
       "file": ".agents/scripts/lib/baselines/kinds/crap.js",
       "symbol": "printViolation"
-    },
-    {
-      "file": ".agents/scripts/lib/baselines/kinds/maintainability.js",
-      "symbol": "MI_REPORT_KERNEL_VERSION"
-    },
-    {
-      "file": ".agents/scripts/lib/baselines/preview-gates.js",
-      "symbol": "MI_PREVIEW_DEFAULT_TOLERANCE"
-    },
-    {
-      "file": ".agents/scripts/lib/baselines/preview-gates.js",
-      "symbol": "resolvePreviewTolerance"
     },
     {
       "file": ".agents/scripts/lib/baselines/reader.js",
@@ -798,14 +782,6 @@
     {
       "file": ".agents/scripts/lib/Logger.js",
       "symbol": "setLevel"
-    },
-    {
-      "file": ".agents/scripts/lib/maintainability-engine.js",
-      "symbol": "calculateForFile"
-    },
-    {
-      "file": ".agents/scripts/lib/maintainability-engine.js",
-      "symbol": "scoreSource"
     },
     {
       "file": ".agents/scripts/lib/mandrel-catalog.js",
@@ -1538,6 +1514,10 @@
     {
       "file": ".agents/scripts/lib/ticket-body-sections.js",
       "symbol": "upsertTicketSection"
+    },
+    {
+      "file": ".agents/scripts/lib/transpile.js",
+      "symbol": "transpileIfNeeded"
     },
     {
       "file": ".agents/scripts/lib/validation-evidence.js",
