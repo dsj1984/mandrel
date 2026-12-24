@@ -2419,7 +2419,6 @@
       "optionalBooleanFlag": 2.0625,
       "parseGateArgv": 3,
       "parseMergeWatchMode": 3,
-      "parseNonNegativeInt": 5,
       "parseOverrideReviewBlock": 4,
       "parsePositiveInt": 5,
       "parseSprintArgs": 6,
@@ -3005,10 +3004,6 @@
       "getBaselines": 1
     },
     ".agents/scripts/lib/config/ci.js": {
-      "<anon autoMerge(value)#0>": 2,
-      "<anon blockOnAdvisoryFailure(value)#0>": 1,
-      "<anon getCiDelivery/ci.advisoryAllowlist.filter(entry)#0>": 2,
-      "<anon rerunAdvisory(value)#0>": 2,
       "getCiDelivery": 3
     },
     ".agents/scripts/lib/config/commands.js": {
@@ -4751,18 +4746,12 @@
       "reportBoardGraphqlBlocked": 2
     },
     ".agents/scripts/lib/orchestration/cancelled-run-discount.js": {
-      "<anon createCancelledRunDiscount/discount/filter(name)#0>": 1,
       "createCancelledRunDiscount": 1,
       "createCancelledRunDiscount/discount": 3,
       "createCancelledRunDiscount/discountOne": 4,
       "createCancelledRunDiscount/readCancelledRun": 3,
-      "defaultGhApi": 1,
-      "lastEntryByName": 1,
       "parseCancelledRun": 6,
-      "pickLiveSibling": 6,
-      "readJson": 3,
-      "repoSegment": 2,
-      "siblingOutcome": 3
+      "readJson": 3
     },
     ".agents/scripts/lib/orchestration/change-set.js": {
       "computeChangeSet": 8,
@@ -4896,9 +4885,7 @@
     ".agents/scripts/lib/orchestration/check-state.js": {
       "checkVerdict": 3,
       "classifyCheckState": 1,
-      "classifyRequiredCheck": 3,
-      "classifyRollupEntry": 4,
-      "isRerunPermitted": 2
+      "classifyRollupEntry": 4
     },
     ".agents/scripts/lib/orchestration/ci-gap-intake.js": {
       "<anon appendOccurrence/lines.findIndex(l)#0>": 1,
@@ -4923,7 +4910,6 @@
       "recordRequiredRed": 2
     },
     ".agents/scripts/lib/orchestration/ci-rerun-guard.js": {
-      "<anon clearedAdvisoryFailures/failures.every(f)#0>": 2,
       "<anon failureSignature/find(l)#0>": 1,
       "<anon failureSignature/map(l)#0>": 1,
       "<anon pickEntry/rows.find(e)#0>": 1,
@@ -4934,22 +4920,17 @@
       "<anon resolveFailingCheckRun/filter(e)#0>": 1,
       "<anon resolveFailingCheckRun/parsed.filter(e)#0>": 1,
       "<anon resolvePassingCheckRun/parsed.filter(e)#0>": 4.809327846364883,
-      "<anon sameHeadVerdict/cleared.map(f)#0>": 1,
       "<anon writeCiDigest/failures.map(f)#0>": 1.000125,
       "allowanceFor": 6,
-      "blockStoryDelivery": 2,
       "carryPriorReds": 5,
       "ciDigestPaths": 3,
       "classifyFailure": 5,
       "classifyGreenVerdict": 5,
-      "clearedAdvisoryFailures": 6,
       "describeFailure": 2,
       "evidenceField": 2,
       "failureSignature": 1,
       "formatRerunViolation": 1,
-      "frictionHeading": 1,
       "ghRunLogTail": 3,
-      "isRequiredFailure": 1,
       "pickEntry": 2,
       "prNumberOfRef": 2,
       "readCheckLinks": 3,
@@ -4966,7 +4947,6 @@
       "retireCiDigest": 2,
       "runIdOf": 2,
       "runIdOfLink": 3,
-      "sameHeadVerdict": 3,
       "summarizeRed": 1,
       "writeCiDigest": 2.0005
     },
@@ -5641,25 +5621,14 @@
       "textIncludesAny": 1
     },
     ".agents/scripts/lib/orchestration/merge-poll.js": {
-      "<anon classifyAdvisoryRedRun/INCONCLUSIVE_MARKERS.some(marker)#0>": 1,
-      "<anon deriveAdvisoryGateClass/runs.every(run)#0>": 1,
       "<anon deriveRequiredRunEvidence/statusCheckRollup.some(c)#0>": 1,
-      "<anon formatAdvisoryGateReason/runs.map(run)#0>": 1,
-      "<anon selectBlockingRedRuns/filter(entry)#0>": 2,
-      "<anon selectBlockingRedRuns/map(entry)#0>": 1,
-      "<anon selectBlockingRedRuns/redHeadRuns.filter(run)#0>": 2,
-      "advisoryCheckFailedBlocksArm": 2,
       "checksFailedVerdict": 1,
-      "classifyAdvisoryRedRun": 5,
-      "decideAdvisoryGateBlock": 3,
       "decideInfraFailFast": 4,
       "decideMergeWaitFailFast": 6,
-      "deriveAdvisoryGateClass": 3,
       "deriveChecksStatus": 6,
       "deriveRedHeadRuns": 7,
       "deriveRequiredRunEvidence": 3,
       "failingChecksBlockMerge": 2,
-      "formatAdvisoryGateReason": 4,
       "formatChecksFailedReason": 2,
       "isPrMerged": 2,
       "isRunInFlight": 3,
@@ -5668,13 +5637,9 @@
       "pollIntervalMs": 2,
       "probeSettlesAsyncWait": 2,
       "readRunName": 3,
-      "readRunSummary": 4,
       "redConclusionOf": 5,
-      "reportsViolations": 2,
       "requiredCheckFailedBlocksMerge": 6,
-      "resolveAdvisoryGateVerdict": 2,
-      "reviewOwnsBlockedState": 1,
-      "selectBlockingRedRuns": 5
+      "reviewOwnsBlockedState": 1
     },
     ".agents/scripts/lib/orchestration/merge-queue.js": {
       "<anon byNewest(a,b)#0>": 1,
@@ -6196,7 +6161,6 @@
       "deriveUnscopedEvidence": 3,
       "parseRequiredNames": 7,
       "readBaseRequiredNames": 3,
-      "readProbeRunEvidence": 5,
       "readProtectionContexts": 2.0054869684499312,
       "readRequiredCheckNames": 5,
       "readRequiredNamesGraphql": 1,
@@ -6850,7 +6814,6 @@
       "disableNativeAutoMerge": 1,
       "disarmAutoMerge": 3,
       "enableAutoMergeWith": 3,
-      "evaluateAdvisoryGate": 4,
       "isAutoMergeUnavailable": 6,
       "isLocalCleanupOnlyFailure": 1,
       "isOperatorMergeReason": 1,
@@ -6858,7 +6821,6 @@
       "makeDefaultGhAutoMergeRunner/defaultGhAutoMergeRunner": 6.011808602238714,
       "manualArmCommand": 2,
       "mergeOnGreen": 2,
-      "readAdvisoryProbe": 2,
       "rearmAutoMerge": 1,
       "reportArmed": 1,
       "reportNotArmed": 2,
@@ -6930,7 +6892,6 @@
       "blockWith": 1,
       "boundEndsAtMs": 2,
       "closeOwnsMerge": 4,
-      "isCleanAndGreen": 6,
       "isGreenOnRestQueue": 4,
       "landConfirmed": 1,
       "maybeMergeOnGreen": 4,
@@ -6954,8 +6915,7 @@
       "settleProvisional": 3,
       "settleQueueEjected": 2.002630064929728,
       "settleUnrecognisedChecks": 1,
-      "settleVerdict": 3,
-      "waitPolicyOf": 1
+      "settleVerdict": 3
     },
     ".agents/scripts/lib/orchestration/single-story-close/phases/conventional-subject.js": {
       "<anon blankFencedLines/lines.map(line)#0>": 5,
@@ -7036,7 +6996,6 @@
       "parseTimestampMs": 4,
       "pausedMsSince": 1,
       "provisionalVerdict": 4,
-      "resolveAdvisoryRerunAllowance": 3,
       "resolveBudgetAnchorMs": 2,
       "resolveMergeWaitConfig": 4,
       "settledVerdictOf": 5,
@@ -7053,7 +7012,6 @@
       "<anon withGhTimeout/promise.catch()#0>": 1,
       "<anon withGhTimeout/Promise(resolve,reject)#0/setTimeout()#0>": 1,
       "<anon withGhTimeout/Promise(resolve,reject)#0>": 1,
-      "deriveCheckStates": 4,
       "failedProbe": 1,
       "maybeUpdateBehindPr": 1,
       "readAutoMergeArmed": 3,
@@ -7090,7 +7048,6 @@
       "maybeRearmPr": 7,
       "mergeWaitRecoverySeams": 1,
       "pushSynced": 1,
-      "rearmGuard": 1,
       "refuseWrongTree": 2,
       "resolveDirtyWorktree": 2,
       "settleDirtyPr": 6,
@@ -7099,12 +7056,9 @@
     },
     ".agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-render.js": {
       "<anon describeFailures/failures.map(f)#0>": 1,
-      "<anon disarmedOn/failures.map(f)#0>": 1,
-      "advisoryGateRemedy": 2,
       "checksFailedRemedy": 3,
       "describeFailures": 1,
       "digestLineOf": 2,
-      "disarmedOn": 2,
       "failureOfRun": 1,
       "formatFlipFailedFriction": 4,
       "formatUnlandedFriction": 4,
@@ -7540,7 +7494,6 @@
       "<anon recover(storyId)#0>": 1,
       "<anon resumeLand(storyId)#0>": 1,
       "<anon resync(storyId)#0>": 1,
-      "<anon watchCi(storyId,prNumber)#0>": 1,
       "blockedFromWaitOutcome": 3,
       "buildEscalationTerminal": 5,
       "buildTerminalEnvelope": 5,
