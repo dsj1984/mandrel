@@ -73,20 +73,6 @@ Ephemeral record held by `WorktreeManager` during a dispatch run.
 
 ---
 
-## `GcCandidate` (in-memory)
-
-Shape returned during `WorktreeManager.gc` evaluation.
-
-| Field    | Type      | Description                                                                     |
-| -------- | --------- | ------------------------------------------------------------------------------- |
-| `path`   | `string`  | Absolute worktree path from `git worktree list --porcelain`.                    |
-| `branch` | `string`  | Checked-out branch.                                                             |
-| `clean`  | `boolean` | `true` if `git status --porcelain` is empty.                                    |
-| `merged` | `boolean` | `true` if `git merge-base --is-ancestor branch epicBranch` exits 0.             |
-| `safe`   | `boolean` | `clean && merged`. Gates `git worktree remove`.                                 |
-
----
-
 ## Gherkin Tag Taxonomy
 
 Canonical tag set enforced by `.agents/rules/gherkin-standards.md`. Tags
