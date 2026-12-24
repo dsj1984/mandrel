@@ -112,7 +112,7 @@ describe('story-worker boot context carries every delivery MUST (default-true ga
       'lint',
       'test',
       'format',
-      'maintainability',
+      'baselines',
       'coverage',
       'crap',
     ]) {

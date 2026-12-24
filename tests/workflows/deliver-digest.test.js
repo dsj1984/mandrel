@@ -250,7 +250,11 @@ describe('deliver-digest § 5 — the one credited run (#5174, #5313, #5324)', (
       /post-capture checks: close's `quality-preview-crap` and `check-baselines`/,
       'the digest must name the post-capture checks after the seat',
     );
-    assertDocMentions(doc, /MI before step 2/, 'the static MI seat');
+    assertDocMentions(
+      doc,
+      /stale CRAP rows go before step 2/,
+      'the static prune',
+    );
     assertDocMentions(doc, /MANDREL_HANDOFF_STEP/, 'the step env contract');
     assertDocMentions(
       doc,
