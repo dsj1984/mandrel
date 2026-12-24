@@ -41,16 +41,15 @@ function fakeDiff(stdout, status = 0) {
   };
 }
 
-test('classifyChangedFile: critical tier yields a critical Finding with file attribution', () => {
+test('classifyChangedFile: the lowest tier yields a medium Finding with file attribution', () => {
   const out = classifyChangedFile('foo.js', {
     reportFn: () => ({ moduleScore: 5, worstMethod: 12 }),
     classifier: () => 'critical',
   });
-  assert.equal(out.criticalFinding.severity, 'critical');
-  assert.equal(out.criticalFinding.file, 'foo.js');
-  assert.equal(out.criticalFinding.category, 'maintainability');
-  assert.match(out.criticalFinding.body, /worst method 12.0/);
-  assert.equal(out.mediumFinding, null);
+  assert.equal(out.finding.severity, 'medium');
+  assert.equal(out.finding.file, 'foo.js');
+  assert.equal(out.finding.category, 'maintainability');
+  assert.match(out.finding.body, /worst method 12.0/);
 });
 
 test('classifyChangedFile: warning tier yields a medium Finding', () => {
@@ -58,9 +57,8 @@ test('classifyChangedFile: warning tier yields a medium Finding', () => {
     reportFn: () => ({ moduleScore: 60.5, worstMethod: 30.3 }),
     classifier: () => 'warning',
   });
-  assert.equal(out.criticalFinding, null);
-  assert.equal(out.mediumFinding.severity, 'medium');
-  assert.match(out.mediumFinding.body, /worst method 30.3/);
+  assert.equal(out.finding.severity, 'medium');
+  assert.match(out.finding.body, /worst method 30.3/);
 });
 
 test('classifyChangedFile: swallows file-deleted reportFn errors', () => {
@@ -70,11 +68,7 @@ test('classifyChangedFile: swallows file-deleted reportFn errors', () => {
     },
     classifier: () => 'healthy',
   });
-  assert.deepEqual(out, {
-    row: null,
-    criticalFinding: null,
-    mediumFinding: null,
-  });
+  assert.deepEqual(out, { row: null, finding: null });
 });
 
 test('analyzeChangedFiles: only JS files contribute to maintainability counts', async () => {
@@ -101,18 +95,21 @@ test('analyzeChangedFiles: only JS files contribute to maintainability counts', 
   );
   assert.equal(out.totalFiles, 5);
   assert.equal(out.jsFiles, 3);
-  assert.equal(out.criticalFindings.length, 1);
-  assert.equal(out.mediumFindings.length, 1);
+  assert.deepEqual(
+    out.findings.map((f) => [f.file, f.severity]),
+    [
+      ['b.mjs', 'medium'],
+      ['c.cjs', 'medium'],
+    ],
+  );
 });
 
 test('analyzeChangedFiles: serial and pooled paths produce identical rows and findings', async () => {
-  // Acceptance: row / criticalFinding / mediumFinding parity between the
+  // Acceptance: row / finding parity between the
   // serial (in-process) and pooled (worker-pool) scoring paths on a fixed
   // fixture set. The pooled branch is selected by the `serialThreshold` seam
-  // rather than by out-sizing the cutover — Story #5109 raised
-  // SERIAL_THRESHOLD to 256 and a size-based fixture would have silently
-  // stopped exercising the pool. The fixture mixes every tier so all finding
-  // buckets are populated.
+  // rather than by out-sizing the cutover, which a size-based fixture would
+  // silently stop doing when the cutover moves. The fixture mixes every tier.
   const reportByName = new Map([
     [
       'critical.js',
@@ -198,8 +195,7 @@ test('analyzeChangedFiles: serial and pooled paths produce identical rows and fi
   });
 
   assert.deepEqual(pooled.maintainability, serial.maintainability);
-  assert.deepEqual(pooled.criticalFindings, serial.criticalFindings);
-  assert.deepEqual(pooled.mediumFindings, serial.mediumFindings);
+  assert.deepEqual(pooled.findings, serial.findings);
   assert.equal(pooled.jsFiles, serial.jsFiles);
   assert.equal(pooled.totalFiles, serial.totalFiles);
 });
@@ -227,10 +223,10 @@ test('analyzeChangedFiles: pooled path drops files with null report or pool erro
         };
       }),
   });
-  // 10 JS files, 2 dropped (pool error + null report) → 8 critical rows.
+  // 10 JS files, 2 dropped (pool error + null report) → 8 rows.
   assert.equal(pooled.jsFiles, 10);
   assert.equal(pooled.maintainability.length, 8);
-  assert.equal(pooled.criticalFindings.length, 8);
+  assert.equal(pooled.findings.length, 8);
 });
 
 test('runReview: empty diff returns []', async () => {
@@ -256,16 +252,14 @@ test('runReview: returns Finding[] with severities in the canonical set for a mi
       totalFiles: 3,
       jsFiles: 2,
       maintainability: [],
-      criticalFindings: [
+      findings: [
         {
-          severity: 'critical',
+          severity: 'medium',
           title: 'Low Maintainability',
-          body: 'crit',
+          body: 'low',
           file: 'a.js',
           category: 'maintainability',
         },
-      ],
-      mediumFindings: [
         {
           severity: 'medium',
           title: 'Size/Volume Warning',
@@ -296,9 +290,8 @@ test('runReview: returns Finding[] with severities in the canonical set for a mi
     assert.equal(typeof f.title, 'string');
     assert.equal(typeof f.body, 'string');
   }
-  // Canonical ordering: critical before medium; no lint finding joins them.
   const severities = findings.map((f) => f.severity);
-  assert.deepEqual(severities, ['critical', 'medium']);
+  assert.deepEqual(severities, ['medium', 'medium']);
   assert.equal(
     findings.some((f) => f.category === 'lint'),
     false,
@@ -315,8 +308,7 @@ test('runReview: never invokes a GitHub provider method', async () => {
       totalFiles: 1,
       jsFiles: 1,
       maintainability: [],
-      criticalFindings: [],
-      mediumFindings: [],
+      findings: [],
     }),
     shouldSkipFn: () => ({ skip: false }),
     recordPassFn: () => {},
@@ -427,8 +419,7 @@ test('analyzeChangedFiles: scores head content, not the on-disk base copy', asyn
   });
   assert.equal(showRef, 'story-3696:big.js');
   assert.equal(out.jsFiles, 1);
-  assert.equal(out.criticalFindings.length, 0);
-  assert.equal(out.mediumFindings.length, 0);
+  assert.equal(out.findings.length, 0);
   assert.equal(out.maintainability[0].tier, 'healthy');
 });
 
@@ -444,8 +435,26 @@ test('analyzeChangedFiles: drops a file deleted at head (null head source)', asy
   });
   assert.equal(out.jsFiles, 1);
   assert.equal(out.maintainability.length, 0);
-  assert.equal(out.criticalFindings.length, 0);
-  assert.equal(out.mediumFindings.length, 0);
+  assert.equal(out.findings.length, 0);
+});
+
+// A CRITICAL halts the handoff, and nothing gates on this score.
+test('runReview: a file on the lowest tier is a medium finding, never a CRITICAL', async () => {
+  const provider = createNativeProvider({
+    gitSpawnFn: fakeDiff('huge.js\n'),
+    analyzeChangedFilesFn: (files, opts) =>
+      analyzeChangedFiles(files, { ...opts, classifier: () => 'critical' }),
+  });
+  const findings = await provider.runReview({
+    scope: 'story',
+    ticketId: 6451,
+    baseRef: 'main',
+    headRef: 'story-6451',
+  });
+  assert.deepEqual(
+    findings.map((f) => [f.file, f.title, f.severity]),
+    [['huge.js', 'Low Maintainability', 'medium']],
+  );
 });
 
 test('runReview: MI-improving change emits no size/volume warning (head MI healthy)', async () => {

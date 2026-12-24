@@ -60,15 +60,15 @@ describe('extractFailureRows', () => {
 
   it('quotes quality-preview body rows and Totals, not header or placeholder', () => {
     const out = [
-      '| file | MI delta | worst CRAP delta | n |',
-      '| --- | --- | --- | --- |',
-      '| a.js | -1.00 | +2.00 | 0 |',
-      '| _(no per-file regressions)_ | — | — | — |',
-      'Totals: MI regressions=1 · CRAP violations=0',
+      '| file | worst CRAP delta | n |',
+      '| --- | --- | --- |',
+      '| a.js | +2.00 | 0 |',
+      '| _(no per-file regressions)_ | — | — |',
+      'Totals: CRAP violations=1',
     ].join('\n');
     assert.deepEqual(extractFailureRows(out), [
-      '| a.js | -1.00 | +2.00 | 0 |',
-      'Totals: MI regressions=1 · CRAP violations=0',
+      '| a.js | +2.00 | 0 |',
+      'Totals: CRAP violations=1',
     ]);
   });
 

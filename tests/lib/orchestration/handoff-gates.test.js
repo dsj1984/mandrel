@@ -21,7 +21,7 @@ const ctx = (overrides = {}) => ({
     delivery: {
       quality: {
         gates: {
-          maintainability: { enabled: true },
+          mutation: { enabled: true },
           crap: { enabled: true },
         },
       },
@@ -32,7 +32,7 @@ const ctx = (overrides = {}) => ({
   evidenceCwd: '/work',
   storyId: 1,
   scripts: { test: 'x', 'test:coverage': 'y' },
-  presentBaselines: ['maintainability', 'crap'],
+  presentBaselines: ['mutation', 'crap'],
   depositor: 'coverage-capture',
   head: 'h',
   state: {},
@@ -45,7 +45,7 @@ describe('handoff gates', () => {
     const [check, ...rest] = baselineComparePreflight(ctx());
     assert.deepEqual(rest, []);
     assert.equal(check.key, 'check-baselines-independent');
-    assert.match(check.label, /kinds: maintainability/);
+    assert.match(check.label, /kinds: mutation/);
     const { gates } = await scorePostCapture(ctx(), async () => ({
       status: 0,
     }));
@@ -56,7 +56,7 @@ describe('handoff gates', () => {
   });
 
   it('sets the duplication kind apart only when it waits for the re-score', () => {
-    const both = ctx({ presentBaselines: ['maintainability', 'duplication'] });
+    const both = ctx({ presentBaselines: ['mutation', 'duplication'] });
     const { gates } = both.config.delivery.quality;
     gates.duplication = { enabled: true };
     const parts = (c) =>
@@ -65,15 +65,13 @@ describe('handoff gates', () => {
         Boolean(p.awaitsRescore),
         p.scoresDuplication,
       ]);
-    assert.deepEqual(parts(both), [
-      ['maintainability,duplication', false, true],
-    ]);
+    assert.deepEqual(parts(both), [['mutation,duplication', false, true]]);
     both.overlapRescore = true;
     assert.deepEqual(parts(both), [
-      ['maintainability', false, false],
+      ['mutation', false, false],
       ['duplication', true, true],
     ]);
-    gates.maintainability.enabled = false;
+    gates.mutation.enabled = false;
     assert.deepEqual(parts(both), [['duplication', true, true]]);
   });
 
@@ -177,7 +175,7 @@ describe('the compare credit', () => {
   const closeGate = {
     name: NAME,
     cmd: 'node',
-    args: ['check-baselines.js', '--gate', 'maintainability,duplication'],
+    args: ['check-baselines.js', '--gate', 'mutation,duplication'],
   };
   const deposited = () => {
     const c = { ...creditCtx(''), state: { preflightCredits: {} } };
@@ -200,7 +198,7 @@ describe('the compare credit', () => {
     const NEXT = 'c'.repeat(40);
     for (const [kinds, sha] of [
       [['crap', 'coverage'], NEXT],
-      [['maintainability'], HEAD],
+      [['mutation'], HEAD],
       [['duplication'], HEAD],
     ]) {
       const c = deposited();

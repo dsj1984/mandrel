@@ -179,23 +179,24 @@ describe('TypeScript installed only in a nested package (no NODE_PATH)', () => {
 });
 
 describe('a package with no resolvable compiler fails loud', () => {
-  for (const [kind, script] of [['crap', 'update-crap-baseline.js']]) {
-    it(`the ${kind} refresh exits non-zero naming the package and leaves the baseline byte-identical`, () => {
-      seed({ withCompilerless: true });
-      const committed = '{"sentinel":"committed bytes"}\n';
-      fs.mkdirSync(path.join(root, 'baselines'), { recursive: true });
-      const baselinePath = path.join(root, 'baselines', `${kind}.json`);
-      fs.writeFileSync(baselinePath, committed);
+  it('the crap refresh exits non-zero naming the package and leaves the baseline byte-identical', () => {
+    seed({ withCompilerless: true });
+    const committed = '{"sentinel":"committed bytes"}\n';
+    fs.mkdirSync(path.join(root, 'baselines'), { recursive: true });
+    const baselinePath = path.join(root, 'baselines', 'crap.json');
+    fs.writeFileSync(baselinePath, committed);
 
-      const res = run([path.join(SCRIPTS, script), '--full-scope']);
-      const output = `${res.stdout}${res.stderr}`;
-      assert.notEqual(res.status, 0, output);
-      assert.match(output, /1 package\(s\): packages\/api\./);
-      assert.match(output, /npm install --save-dev typescript/);
-      assert.doesNotMatch(output, /\n\s+at /, 'no stack trace');
-      assert.equal(fs.readFileSync(baselinePath, 'utf8'), committed);
-    });
-  }
+    const res = run([
+      path.join(SCRIPTS, 'update-crap-baseline.js'),
+      '--full-scope',
+    ]);
+    const output = `${res.stdout}${res.stderr}`;
+    assert.notEqual(res.status, 0, output);
+    assert.match(output, /1 package\(s\): packages\/api\./);
+    assert.match(output, /npm install --save-dev typescript/);
+    assert.doesNotMatch(output, /\n\s+at /, 'no stack trace');
+    assert.equal(fs.readFileSync(baselinePath, 'utf8'), committed);
+  });
 
   it('a miss in one package never stops resolution in another', () => {
     const [webFile, apiFile] = seed({ withCompilerless: true });

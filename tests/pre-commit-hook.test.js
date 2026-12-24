@@ -60,7 +60,7 @@ test('quality-preview invocation appears AFTER lint-staged so format fixes land 
   assert.ok(lintIdx >= 0 && previewIdx >= 0, 'both lines must be present');
   assert.ok(
     previewIdx > lintIdx,
-    'quality:preview must run after lint-staged so format/lint fixes are applied before MI/CRAP scoring',
+    'quality:preview must run after lint-staged so format/lint fixes are applied before CRAP scoring',
   );
 });
 

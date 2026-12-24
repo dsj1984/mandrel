@@ -11,17 +11,44 @@ import { signalsFile } from '../../../.agents/scripts/lib/config/temp-paths.js';
 import { acknowledgeCrapFloor } from '../../../.agents/scripts/lib/orchestration/handoff-state.js';
 import { runStoryHandoff } from '../../../.agents/scripts/lib/orchestration/story-handoff.js';
 import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
+import { runCli as runPreview } from '../../../.agents/scripts/quality-preview.js';
 
 const STORY = 6238;
 const HEAD = 'a'.repeat(40);
 const NEXT_HEAD = 'd'.repeat(40);
 
-const FLOOR_OUTPUT = [
-  '| file | MI delta | worst CRAP delta | new-method count over c=10 |',
-  '[crap-floor] src/a.js::busy (line 3) complexity 7 > baseline CRAP 4.00',
-  '[crap-floor] src/b.js::fresh (line 9) complexity 31 > new method over newMethodCeiling 30',
-  '[quality:preview] gate exits: mi=0 crap=1',
-].join('\n');
+/** What the real preview prints when its CRAP runner settles `result`. */
+async function previewOutput(result) {
+  const out = [];
+  const stream = { write: (s) => out.push(s) };
+  await runPreview({
+    argv: ['--changed-since', 'origin/main', '--crap-floor'],
+    stdout: stream,
+    stderr: stream,
+    runCrap: async () => result,
+  });
+  return out.join('');
+}
+
+const FLOOR_OUTPUT = await previewOutput({
+  exitCode: 1,
+  envelope: {
+    summary: { regressions: 1, newViolations: 1 },
+    violations: [],
+    diagnostics: [
+      {
+        name: 'crap-floor',
+        message: 'src/a.js::busy (line 3) complexity 7 > baseline CRAP 4.00',
+      },
+      {
+        name: 'crap-floor',
+        message:
+          'src/b.js::fresh (line 9) complexity 31 > new method over newMethodCeiling 30',
+      },
+    ],
+  },
+});
+const NO_FLOOR_OUTPUT = await previewOutput({ exitCode: 1, envelope: null });
 
 let tempRoot;
 beforeEach(() => {
@@ -167,12 +194,10 @@ describe('handoff — the CRAP complexity floor', () => {
     assert.equal(judged.envelope.headSha, NEXT_HEAD);
   });
 
-  test('AC-6: a floor beside an MI regression is a quality-preview finding, never accepted', async () => {
-    const mixed = () => ({
-      status: 1,
-      stdout: FLOOR_OUTPUT.replace('mi=0', 'mi=1'),
+  test('AC-6: a preview that fails without a floor is a quality-preview finding, never accepted', async () => {
+    const h = harness({
+      preview: () => ({ status: 1, stdout: NO_FLOOR_OUTPUT }),
     });
-    const h = harness({ preview: mixed });
     assert.equal((await h.run()).envelope.cause, 'quality-preview');
     assert.equal((await h.run()).envelope.cause, 'quality-preview');
     assert.equal(h.spawned('coverage-capture.js'), 0);

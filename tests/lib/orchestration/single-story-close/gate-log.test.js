@@ -163,7 +163,7 @@ describe('createGateLogSink — failing baselines kinds (Story #5956)', () => {
     for (let i = 0; i < REPLAY_TAIL_LINES + 5; i += 1) sink.log(`[lint] ${i}`);
     sink.log('  - crap: FAIL (breaches=1, regressions=0)');
     sink.log('  - duplication: FAIL (breaches=0, regressions=2)');
-    sink.log('  - maintainability: PASS');
+    sink.log('  - mutation: PASS');
     assert.deepEqual(sink.baselinesKinds(), ['duplication', 'crap']);
   });
 
@@ -180,7 +180,7 @@ describe('createGateLogSink — failing baselines kinds (Story #5956)', () => {
     });
     const text = formatReport(
       {
-        gates: [gate('duplication', 1), gate('maintainability', 0)],
+        gates: [gate('duplication', 1), gate('mutation', 0)],
         totalBreaches: 0,
         totalRegressions: 1,
         kernelDriftCount: 2,

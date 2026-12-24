@@ -16,7 +16,7 @@ import {
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
 import {
   computeExitCode,
-  mergeEnvelopes,
+  foldEnvelope,
   parseChangedSinceArg,
   parseJsonFlag,
   parseStagedFlag,
@@ -30,21 +30,6 @@ import {
   writeAheadCrapBaseline,
 } from './fixtures/baselines/crap-ahead.js';
 import { seedGitIdentity } from './fixtures/git-fixture.js';
-
-function makeMiEnvelope(violations = [], regressions = violations.length) {
-  return {
-    kernelVersion: '1.1.0',
-    summary: {
-      total: 1,
-      regressions,
-      newFiles: 0,
-      improvements: 0,
-      scope: 'diff',
-      diffRef: 'HEAD',
-    },
-    violations,
-  };
-}
 
 function makeCrapEnvelope({
   regressionViolations = [],
@@ -149,34 +134,13 @@ test('parseJsonFlag / parseStagedFlag — flag detection', () => {
   assert.equal(parseStagedFlag([]), false);
 });
 
-test('mergeEnvelopes — passing pair yields zero rows and clean totals', () => {
-  const merged = mergeEnvelopes(makeMiEnvelope([], 0), makeCrapEnvelope());
+test('foldEnvelope — a clean envelope yields zero rows and clean totals', () => {
+  const merged = foldEnvelope(makeCrapEnvelope());
   assert.deepEqual(merged.rows, []);
-  assert.equal(merged.totals.miRegressions, 0);
   assert.equal(merged.totals.crapViolations, 0);
 });
 
-test('mergeEnvelopes — MI-only failure surfaces miDrop on the offending file', () => {
-  const mi = makeMiEnvelope([
-    {
-      file: 'lib/a.js',
-      current: 70.1,
-      baseline: 75.0,
-      drop: 4.9,
-      kind: 'regression',
-    },
-  ]);
-  const merged = mergeEnvelopes(mi, makeCrapEnvelope());
-  assert.equal(merged.rows.length, 1);
-  assert.equal(merged.rows[0].file, 'lib/a.js');
-  assert.equal(merged.rows[0].miDrop, 4.9);
-  assert.equal(merged.rows[0].worstCrapDelta, 0);
-  assert.equal(merged.rows[0].newOverCeilingMethods, 0);
-  assert.equal(merged.totals.miRegressions, 1);
-  assert.equal(merged.totals.crapViolations, 0);
-});
-
-test('mergeEnvelopes — CRAP-only failure surfaces worstCrapDelta and new-method count', () => {
+test('foldEnvelope — a failure surfaces worstCrapDelta and new-method count', () => {
   const crap = makeCrapEnvelope({
     regressionViolations: [
       {
@@ -207,11 +171,10 @@ test('mergeEnvelopes — CRAP-only failure surfaces worstCrapDelta and new-metho
       },
     ],
   });
-  const merged = mergeEnvelopes(makeMiEnvelope([], 0), crap);
+  const merged = foldEnvelope(crap);
   assert.equal(merged.rows.length, 1);
   const [row] = merged.rows;
   assert.equal(row.file, 'lib/b.js');
-  assert.equal(row.miDrop, 0);
   // worstCrapDelta = max(crap-baseline=12, crap-ceiling=20) = 20
   assert.equal(row.worstCrapDelta, 20);
   // new-method with cyclomatic=12 (>8) → 1 over ceiling.
@@ -219,75 +182,71 @@ test('mergeEnvelopes — CRAP-only failure surfaces worstCrapDelta and new-metho
   assert.equal(merged.totals.crapViolations, 2);
 });
 
-test('mergeEnvelopes — mixed-fail combines per-file rows from both gates', () => {
-  const mi = makeMiEnvelope([
-    { file: 'lib/a.js', drop: 1.5, kind: 'regression' },
-  ]);
-  const crap = makeCrapEnvelope({
-    newViolations: [
-      {
-        file: 'lib/b.js',
-        cyclomatic: 9,
-        crap: 35,
-        baseline: null,
-        ceiling: 30,
-        kind: 'new',
-      },
-    ],
+test('foldEnvelope — rows are one per file, sorted by path', () => {
+  const violation = (file, crap) => ({
+    file,
+    cyclomatic: 9,
+    crap,
+    baseline: null,
+    ceiling: 30,
+    kind: 'new',
   });
-  const merged = mergeEnvelopes(mi, crap);
-  assert.equal(merged.rows.length, 2);
-  const a = merged.rows.find((r) => r.file === 'lib/a.js');
-  const b = merged.rows.find((r) => r.file === 'lib/b.js');
-  assert.equal(a.miDrop, 1.5);
-  assert.equal(b.worstCrapDelta, 5);
-  assert.equal(b.newOverCeilingMethods, 1);
+  const { rows } = foldEnvelope(
+    makeCrapEnvelope({
+      newViolations: [
+        violation('lib/b.js', 35),
+        violation('lib/a.js', 31),
+        violation('lib/b.js', 33),
+      ],
+    }),
+  );
+  assert.deepEqual(rows, [
+    { file: 'lib/a.js', worstCrapDelta: 1, newOverCeilingMethods: 1 },
+    { file: 'lib/b.js', worstCrapDelta: 5, newOverCeilingMethods: 2 },
+  ]);
 });
 
-test('mergeEnvelopes — null envelopes treated as empty', () => {
-  const merged = mergeEnvelopes(null, null);
+test('foldEnvelope — a null envelope is treated as empty', () => {
+  const merged = foldEnvelope(null);
   assert.deepEqual(merged.rows, []);
-  assert.equal(merged.totals.miRegressions, 0);
   assert.equal(merged.totals.crapViolations, 0);
 });
 
 test('computeExitCode — clean → 0', () => {
-  const merged = { rows: [], totals: { miRegressions: 0, crapViolations: 0 } };
-  assert.equal(computeExitCode(merged, 0, 0), 0);
+  const merged = { rows: [], totals: { crapViolations: 0 } };
+  assert.equal(computeExitCode(merged, 0), 0);
 });
 
-test('computeExitCode — non-zero gate exit → 1 even with empty merge', () => {
-  const merged = { rows: [], totals: { miRegressions: 0, crapViolations: 0 } };
-  assert.equal(computeExitCode(merged, 1, 0), 1);
-  assert.equal(computeExitCode(merged, 0, 1), 1);
+test('computeExitCode — non-zero gate exit → 1 even with no rows', () => {
+  const merged = { rows: [], totals: { crapViolations: 0 } };
+  assert.equal(computeExitCode(merged, 1), 1);
 });
 
-test('computeExitCode — violations in merged rows → 1', () => {
+test('computeExitCode — violation rows → 1', () => {
   const merged = {
     rows: [
       {
         file: 'a.js',
-        miDrop: 1,
-        worstCrapDelta: 0,
+        worstCrapDelta: 1,
         newOverCeilingMethods: 0,
       },
     ],
-    totals: { miRegressions: 1, crapViolations: 0 },
+    totals: { crapViolations: 1 },
   };
-  assert.equal(computeExitCode(merged, 0, 0), 1);
+  assert.equal(computeExitCode(merged, 0), 1);
 });
 
 test('renderTable — header columns match the AC verbatim', () => {
-  const merged = mergeEnvelopes(makeMiEnvelope([], 0), makeCrapEnvelope());
+  const merged = foldEnvelope(makeCrapEnvelope());
   const out = renderTable(merged);
   assert.match(
     out,
-    /\| file \| MI delta \| worst CRAP delta \| new-method count over c=8 \|/,
+    /\| file \| worst CRAP delta \| new-method count over c=8 \|/,
   );
   assert.match(out, /no per-file regressions/);
 });
 
-test('mergeEnvelopes — the over-ceiling count uses the supplied cyclomaticFlag', () => {
+test('foldEnvelope — the over-ceiling count uses the supplied cyclomaticFlag', () => {
   const crap = makeCrapEnvelope({
     newViolations: [
       {
@@ -300,11 +259,8 @@ test('mergeEnvelopes — the over-ceiling count uses the supplied cyclomaticFlag
       },
     ],
   });
-  assert.equal(
-    mergeEnvelopes(makeMiEnvelope([], 0), crap).rows[0].newOverCeilingMethods,
-    0,
-  );
-  const tuned = mergeEnvelopes(makeMiEnvelope([], 0), crap, {
+  assert.equal(foldEnvelope(crap).rows[0].newOverCeilingMethods, 0);
+  const tuned = foldEnvelope(crap, {
     cyclomaticFlag: 5,
   });
   assert.equal(tuned.rows[0].newOverCeilingMethods, 1);
@@ -312,7 +268,7 @@ test('mergeEnvelopes — the over-ceiling count uses the supplied cyclomaticFlag
 });
 
 test('renderTable — the header names the flag the count was taken against', () => {
-  const merged = mergeEnvelopes(makeMiEnvelope([], 0), makeCrapEnvelope(), {
+  const merged = foldEnvelope(makeCrapEnvelope(), {
     cyclomaticFlag: 5,
   });
   assert.match(renderTable(merged), /new-method count over c=5/);
@@ -320,12 +276,12 @@ test('renderTable — the header names the flag the count was taken against', ()
 
 test('renderTable — a merge result with no flag falls back to the default', () => {
   assert.match(
-    renderTable({ rows: [], totals: { miRegressions: 0, crapViolations: 0 } }),
+    renderTable({ rows: [], totals: { crapViolations: 0 } }),
     /new-method count over c=8/,
   );
 });
 
-test('mergeEnvelopes — a non-numeric flag falls back to the framework default', () => {
+test('foldEnvelope — a non-numeric flag falls back to the framework default', () => {
   const crap = makeCrapEnvelope({
     newViolations: [
       {
@@ -338,14 +294,14 @@ test('mergeEnvelopes — a non-numeric flag falls back to the framework default'
       },
     ],
   });
-  const merged = mergeEnvelopes(makeMiEnvelope([], 0), crap, {
+  const merged = foldEnvelope(crap, {
     cyclomaticFlag: 'not-a-number',
   });
   assert.equal(merged.cyclomaticFlag, 8);
   assert.equal(merged.rows[0].newOverCeilingMethods, 1);
 });
 
-test('mergeEnvelopes — an unusable CRAP delta never becomes a worst delta', () => {
+test('foldEnvelope — an unusable CRAP delta never becomes a worst delta', () => {
   const crap = makeCrapEnvelope({
     regressionViolations: [
       {
@@ -358,7 +314,7 @@ test('mergeEnvelopes — an unusable CRAP delta never becomes a worst delta', ()
       },
     ],
   });
-  const merged = mergeEnvelopes(makeMiEnvelope([], 0), crap);
+  const merged = foldEnvelope(crap);
   assert.equal(merged.rows[0].worstCrapDelta, 0);
 });
 
@@ -382,17 +338,12 @@ test('runCli — counts against the fixed cyclomatic flag, whatever the config s
     cwd: root,
     stdout: out,
     stderr: makeStreamCapture(),
-    runMi: makeMiStub(makeMiEnvelope([], 0)),
     runCrap: makeCrapStub(makeCrapEnvelope()),
   });
   assert.equal(merged.cyclomaticFlag, 8);
   assert.match(out.lines.join(''), /new-method count over c=8/);
   fs.rmSync(root, { recursive: true, force: true });
 });
-
-function makeMiStub(envelope, exitCode = 0) {
-  return async () => ({ exitCode, envelope });
-}
 
 function makeCrapStub(envelope, exitCode = 0) {
   return async () => ({ exitCode, envelope });
@@ -410,7 +361,6 @@ test('runCli — an unreadable config does not stop the report', async () => {
     cwd: root,
     stdout: out,
     stderr: err,
-    runMi: makeMiStub(makeMiEnvelope([], 0)),
     runCrap: makeCrapStub(makeCrapEnvelope()),
   });
   assert.equal(exitCode, 0);
@@ -419,7 +369,7 @@ test('runCli — an unreadable config does not stop the report', async () => {
   fs.rmSync(root, { recursive: true, force: true });
 });
 
-test('runCli — passing pair returns empty envelopes and exits 0', async () => {
+test('runCli — a clean run returns no rows and exits 0', async () => {
   const out = makeStreamCapture();
   const err = makeStreamCapture();
   const { exitCode, merged } = await runCli({
@@ -427,17 +377,16 @@ test('runCli — passing pair returns empty envelopes and exits 0', async () => 
     cwd: process.cwd(),
     stdout: out,
     stderr: err,
-    runMi: makeMiStub(makeMiEnvelope([], 0)),
     runCrap: makeCrapStub(makeCrapEnvelope()),
   });
   assert.equal(exitCode, 0);
   assert.equal(merged.rows.length, 0);
   const joined = out.lines.join('');
   assert.match(joined, /quality:preview/);
-  assert.match(joined, /file \| MI delta/);
+  assert.match(joined, /file \| worst CRAP delta/);
 });
 
-test('runCli — MI-only failure flips exit to 1 and prints the offending row', async () => {
+test('runCli — a CRAP failure flips exit to 1 and prints the offending row', async () => {
   const out = makeStreamCapture();
   const err = makeStreamCapture();
   const { exitCode, merged } = await runCli({
@@ -445,35 +394,6 @@ test('runCli — MI-only failure flips exit to 1 and prints the offending row', 
     cwd: process.cwd(),
     stdout: out,
     stderr: err,
-    runMi: makeMiStub(
-      makeMiEnvelope([
-        {
-          file: 'lib/a.js',
-          current: 70.1,
-          baseline: 75.0,
-          drop: 4.9,
-          kind: 'regression',
-        },
-      ]),
-      1,
-    ),
-    runCrap: makeCrapStub(makeCrapEnvelope()),
-  });
-  assert.equal(exitCode, 1);
-  assert.equal(merged.rows.length, 1);
-  assert.equal(merged.rows[0].file, 'lib/a.js');
-  assert.match(out.lines.join(''), /lib\/a\.js/);
-});
-
-test('runCli — CRAP-only failure flips exit to 1', async () => {
-  const out = makeStreamCapture();
-  const err = makeStreamCapture();
-  const { exitCode, merged } = await runCli({
-    argv: ['--changed-since', 'HEAD'],
-    cwd: process.cwd(),
-    stdout: out,
-    stderr: err,
-    runMi: makeMiStub(makeMiEnvelope([], 0)),
     runCrap: makeCrapStub(
       makeCrapEnvelope({
         newViolations: [
@@ -493,38 +413,8 @@ test('runCli — CRAP-only failure flips exit to 1', async () => {
   assert.equal(exitCode, 1);
   assert.equal(merged.rows.length, 1);
   assert.equal(merged.rows[0].file, 'lib/b.js');
-});
-
-test('runCli — mixed-fail surfaces both files and exits 1', async () => {
-  const out = makeStreamCapture();
-  const err = makeStreamCapture();
-  const { exitCode, merged } = await runCli({
-    argv: ['--changed-since', 'HEAD'],
-    cwd: process.cwd(),
-    stdout: out,
-    stderr: err,
-    runMi: makeMiStub(
-      makeMiEnvelope([{ file: 'lib/a.js', drop: 2.0, kind: 'regression' }]),
-      1,
-    ),
-    runCrap: makeCrapStub(
-      makeCrapEnvelope({
-        newViolations: [
-          {
-            file: 'lib/b.js',
-            cyclomatic: 9,
-            crap: 35,
-            baseline: null,
-            ceiling: 30,
-            kind: 'new',
-          },
-        ],
-      }),
-      1,
-    ),
-  });
-  assert.equal(exitCode, 1);
-  assert.equal(merged.rows.length, 2);
+  assert.match(out.lines.join(''), /lib\/b\.js/);
+  assert.match(err.lines.join(''), /gate exit: crap=1/);
 });
 
 test('runCli — --json mode emits structured envelope to stdout', async () => {
@@ -535,40 +425,32 @@ test('runCli — --json mode emits structured envelope to stdout', async () => {
     cwd: process.cwd(),
     stdout: out,
     stderr: err,
-    runMi: makeMiStub(makeMiEnvelope([], 0)),
     runCrap: makeCrapStub(makeCrapEnvelope()),
   });
   assert.equal(exitCode, 0);
   const payload = JSON.parse(out.lines.join(''));
   assert.equal(payload.ref, 'HEAD');
-  assert.ok(payload.mi.envelope);
-  assert.ok(payload.crap.envelope);
+  assert.equal('mi' in payload, false);
+  assert.deepEqual(payload.crap, { exit: 0, envelope: makeCrapEnvelope() });
   assert.deepEqual(payload.merged.rows, []);
 });
 
 test('runCli — --staged forwards staged mode to preview runners', async () => {
   const out = makeStreamCapture();
   const err = makeStreamCapture();
-  let miOpts;
   let crapOpts;
   const { exitCode } = await runCli({
     argv: ['--staged'],
     cwd: process.cwd(),
     stdout: out,
     stderr: err,
-    runMi: async (opts) => {
-      miOpts = opts;
-      return { exitCode: 0, envelope: makeMiEnvelope([], 0) };
-    },
     runCrap: async (opts) => {
       crapOpts = opts;
       return { exitCode: 0, envelope: makeCrapEnvelope() };
     },
   });
   assert.equal(exitCode, 0);
-  assert.equal(miOpts.staged, true);
   assert.equal(crapOpts.staged, true);
-  assert.equal(miOpts.changedSinceRef, null);
   assert.equal(crapOpts.changedSinceRef, null);
   assert.match(out.lines.join(''), /scope=staged \(git diff --cached\)/);
 });
@@ -576,20 +458,19 @@ test('runCli — --staged forwards staged mode to preview runners', async () => 
 test('runCli — --changed-since without --staged keeps ref-based diff mode', async () => {
   const out = makeStreamCapture();
   const err = makeStreamCapture();
-  let miOpts;
+  let crapOpts;
   await runCli({
     argv: ['--changed-since', 'main'],
     cwd: process.cwd(),
     stdout: out,
     stderr: err,
-    runMi: async (opts) => {
-      miOpts = opts;
-      return { exitCode: 0, envelope: makeMiEnvelope([], 0) };
+    runCrap: async (opts) => {
+      crapOpts = opts;
+      return { exitCode: 0, envelope: makeCrapEnvelope() };
     },
-    runCrap: makeCrapStub(makeCrapEnvelope()),
   });
-  assert.equal(miOpts.staged, false);
-  assert.equal(miOpts.changedSinceRef, 'main');
+  assert.equal(crapOpts.staged, false);
+  assert.equal(crapOpts.changedSinceRef, 'main');
   assert.match(out.lines.join(''), /scope=diff ref=main/);
 });
 
@@ -915,17 +796,13 @@ describe('runCrapPreview — a previous-layout baseline is refused (AC-8)', () =
 });
 
 test('renderDiagnostics — a suppressed gate is never silent', () => {
-  assert.equal(renderDiagnostics([{ envelope: null }, { envelope: {} }]), null);
-  const rendered = renderDiagnostics([
-    { envelope: null },
-    {
-      envelope: {
-        diagnostics: [
-          { name: 'crap-unsound-comparison-basis', message: 're-seed me' },
-        ],
-      },
-    },
-  ]);
+  assert.equal(renderDiagnostics(null), null);
+  assert.equal(renderDiagnostics({}), null);
+  const rendered = renderDiagnostics({
+    diagnostics: [
+      { name: 'crap-unsound-comparison-basis', message: 're-seed me' },
+    ],
+  });
   assert.match(rendered, /\[crap-unsound-comparison-basis\] re-seed me/);
 });
 
@@ -938,10 +815,6 @@ test('runCli — prints the diagnostic even though the gate exits 0', async () =
     cwd: process.cwd(),
     stdout: { write: (s) => out.push(s) },
     stderr: { write: () => {} },
-    runMi: async () => ({
-      exitCode: 0,
-      envelope: { violations: [], summary: { regressions: 0 } },
-    }),
     runCrap: async () => ({
       exitCode: 0,
       envelope: {
@@ -965,7 +838,7 @@ test('runCli — prints the diagnostic even though the gate exits 0', async () =
 // A method at cyclomatic 12 or above is an ADVISORY: reported,
 // never a verdict. The ratchet in check-cyclomatic.js owns enforcement.
 
-test('AC-9: mergeEnvelopes carries the scan advisories and computeExitCode ignores them', () => {
+test('AC-9: foldEnvelope carries the scan advisories and computeExitCode ignores them', () => {
   const crap = {
     ...makeCrapEnvelope(),
     cyclomaticAdvisories: [
@@ -973,13 +846,13 @@ test('AC-9: mergeEnvelopes carries the scan advisories and computeExitCode ignor
       { file: 'lib/b.js', method: 'worse', startLine: 3, cyclomatic: 19 },
     ],
   };
-  const merged = mergeEnvelopes(makeMiEnvelope([], 0), crap);
+  const merged = foldEnvelope(crap);
   assert.equal(merged.rows.length, 0, 'an advisory is not a regression row');
   assert.deepEqual(
     merged.advisories.map((a) => a.cyclomatic),
     [12, 19],
   );
-  assert.equal(computeExitCode(merged, 0, 0), 0);
+  assert.equal(computeExitCode(merged, 0), 0);
 });
 
 test('AC-9: runCli reports a c=12 method as an advisory and exits 0 on it', async () => {
@@ -989,7 +862,6 @@ test('AC-9: runCli reports a c=12 method as an advisory and exits 0 on it', asyn
     cwd: process.cwd(),
     stdout: out,
     stderr: makeStreamCapture(),
-    runMi: makeMiStub(makeMiEnvelope([], 0)),
     runCrap: makeCrapStub({
       ...makeCrapEnvelope(),
       cyclomaticAdvisories: [
@@ -1008,118 +880,82 @@ test('AC-9: runCli reports a c=12 method as an advisory and exits 0 on it', asyn
 test('renderAdvisories is silent without advisories and tolerates a missing list', () => {
   assert.equal(renderAdvisories([]), null);
   assert.equal(renderAdvisories(undefined), null);
-  assert.deepEqual(
-    mergeEnvelopes(makeMiEnvelope([], 0), makeCrapEnvelope()).advisories,
-    [],
-  );
+  assert.deepEqual(foldEnvelope(makeCrapEnvelope()).advisories, []);
 });
 
-describe('runCli — --only selects one half (Story #5471)', () => {
-  const failingMi = () =>
-    makeMiStub(
-      makeMiEnvelope([{ file: 'lib/a.js', drop: 2.0, kind: 'regression' }]),
-      1,
-    );
-  const failingCrap = () =>
-    makeCrapStub(
-      makeCrapEnvelope({
-        newViolations: [
-          {
-            file: 'lib/b.js',
-            cyclomatic: 9,
-            crap: 35,
-            baseline: null,
-            ceiling: 30,
-            kind: 'new',
-          },
-        ],
-      }),
-      1,
-    );
-  const run = (argv, { runMi = failingMi(), runCrap = failingCrap() } = {}) => {
-    const calls = [];
+describe('runCli — --only', () => {
+  const failing = makeCrapEnvelope({
+    newViolations: [
+      {
+        file: 'lib/b.js',
+        cyclomatic: 9,
+        crap: 35,
+        baseline: null,
+        ceiling: 30,
+        kind: 'new',
+      },
+    ],
+  });
+  const run = async (argv, runCrap = makeCrapStub(failing, 1)) => {
+    let calls = 0;
     const out = makeStreamCapture();
     const err = makeStreamCapture();
-    const track = (label, runner) => async (opts) => {
-      calls.push(label);
-      return runner(opts);
-    };
-    return runCli({
+    const result = await runCli({
       argv,
       cwd: process.cwd(),
       stdout: out,
       stderr: err,
-      runMi: track('mi', runMi),
-      runCrap: track('crap', runCrap),
-    }).then((result) => ({ ...result, calls, out, err }));
+      runCrap: (opts) => {
+        calls += 1;
+        return runCrap(opts);
+      },
+    });
+    return {
+      ...result,
+      calls,
+      out: out.lines.join(''),
+      err: err.lines.join(''),
+    };
   };
 
-  it('AC-5: with no --only, runs MI then CRAP and reports both, exactly as before', async () => {
-    const { exitCode, merged, calls, out } = await run([
-      '--changed-since',
-      'origin/main',
-    ]);
-    assert.deepEqual(calls, ['mi', 'crap']);
-    assert.equal(exitCode, 1);
+  it('--only crap scores what the default run scores', async () => {
+    const scope = ['--changed-since', 'origin/main'];
+    const plain = await run(scope);
+    const only = await run(['--only', 'crap', ...scope]);
+    assert.equal(plain.exitCode, 1);
+    assert.equal(only.exitCode, 1);
+    assert.equal(only.calls, 1);
+    assert.equal(only.out, plain.out);
     assert.deepEqual(
-      merged.rows.map((r) => r.file),
-      ['lib/a.js', 'lib/b.js'],
-    );
-    const text = out.lines.join('');
-    assert.ok(
-      text.startsWith(
-        '\n--- quality:preview ---\nscope=diff ref=origin/main\n\n',
-      ),
-      'the default header carries no half line',
-    );
-    assert.doesNotMatch(text, /half=/);
-  });
-
-  it('--only mi never spawns the CRAP half and scores MI alone', async () => {
-    const { exitCode, merged, calls, out } = await run([
-      '--only',
-      'mi',
-      '--changed-since',
-      'origin/main',
-    ]);
-    assert.deepEqual(calls, ['mi']);
-    assert.equal(exitCode, 1);
-    assert.deepEqual(
-      merged.rows.map((r) => r.file),
-      ['lib/a.js'],
-    );
-    assert.match(out.lines.join(''), /half=mi only/);
-  });
-
-  it('--only crap never runs the MI half and scores CRAP alone', async () => {
-    const { exitCode, merged, calls } = await run(['--only', 'crap']);
-    assert.deepEqual(calls, ['crap']);
-    assert.equal(exitCode, 1);
-    assert.deepEqual(
-      merged.rows.map((r) => r.file),
+      only.merged.rows.map((r) => r.file),
       ['lib/b.js'],
     );
+    const clean = await run(
+      ['--only', 'crap'],
+      makeCrapStub(makeCrapEnvelope()),
+    );
+    assert.equal(clean.exitCode, 0);
   });
 
-  it('a clean selected half exits 0 even when the other half would fail', async () => {
-    const { exitCode } = await run(['--only', 'crap'], {
-      runCrap: makeCrapStub(makeCrapEnvelope()),
-    });
-    assert.equal(exitCode, 0);
+  it('--json keeps naming the selection beside an unchanged crap object', async () => {
+    const { out } = await run(['--only', 'crap', '--json']);
+    const payload = JSON.parse(out);
+    assert.equal(payload.only, 'crap');
+    assert.deepEqual(payload.crap, { exit: 1, envelope: failing });
   });
 
-  it('--json names the selected half', async () => {
-    const { out } = await run(['--only', 'mi', '--json']);
-    const payload = JSON.parse(out.lines.join(''));
-    assert.equal(payload.only, 'mi');
-    assert.equal(payload.crap.envelope, null);
+  it('refuses the retired --only mi with exit 2, says so, and runs nothing', async () => {
+    const { exitCode, calls, err } = await run(['--only', 'mi']);
+    assert.equal(exitCode, 2);
+    assert.equal(calls, 0);
+    assert.match(err, /maintainability preview was retired/);
   });
 
-  it('refuses an unknown half with exit 2 and runs nothing', async () => {
+  it('refuses any other name with exit 2 and runs nothing', async () => {
     const { exitCode, calls, err } = await run(['--only', 'both']);
     assert.equal(exitCode, 2);
-    assert.deepEqual(calls, []);
-    assert.match(err.lines.join(''), /--only takes mi or crap/);
+    assert.equal(calls, 0);
+    assert.match(err, /--only takes crap/);
   });
 });
 
@@ -1210,7 +1046,7 @@ describe('runCli — --coverage-artifact scores a named artifact read-only', () 
     }
   });
 
-  it('AC-3: a bare flag or an unloadable file exits 2 before either half runs', async () => {
+  it('AC-3: a bare flag or an unloadable file exits 2 before anything runs', async () => {
     const dir = artifactFixture();
     try {
       fs.writeFileSync(path.join(dir, 'ci', 'bad.json'), '[1]');
@@ -1222,17 +1058,15 @@ describe('runCli — --coverage-artifact scores a named artifact read-only', () 
       ]) {
         const calls = [];
         const err = makeStreamCapture();
-        const track = (label) => async () => {
-          calls.push(label);
-          return { exitCode: 0, envelope: null };
-        };
         const { exitCode } = await runCli({
           argv: ['--coverage-artifact', ...tail],
           cwd: dir,
           stdout: makeStreamCapture(),
           stderr: err,
-          runMi: track('mi'),
-          runCrap: track('crap'),
+          runCrap: async () => {
+            calls.push('crap');
+            return { exitCode: 0, envelope: null };
+          },
         });
         assert.equal(exitCode, 2);
         assert.deepEqual(calls, []);
@@ -1286,6 +1120,20 @@ describe('quality-preview CLI — piped --json past 64 KiB (Story #5686)', () =>
     Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
   );
 
+  /** An Istanbul entry for the file's one function, never called. */
+  function uncovered(file, i) {
+    const loc = { start: { line: 1, column: 0 }, end: { line: 1, column: 60 } };
+    return {
+      path: file,
+      fnMap: { 0: { name: `f${i}`, decl: loc, loc } },
+      f: { 0: 0 },
+      statementMap: { 0: loc },
+      s: { 0: 0 },
+      branchMap: {},
+      b: {},
+    };
+  }
+
   function setupRegressedRepo(root) {
     const git = (...args) =>
       execFileSync('git', args, {
@@ -1304,17 +1152,28 @@ describe('quality-preview CLI — piped --json past 64 KiB (Story #5686)', () =>
     fs.mkdirSync(path.join(root, 'src'));
     fs.mkdirSync(path.join(root, 'baselines'));
     const rows = [];
+    const coverage = {};
     for (let i = 0; i < FILE_COUNT; i += 1) {
       const rel = `src/module-with-a-long-name-${String(i).padStart(4, '0')}.js`;
       fs.writeFileSync(
         path.join(root, rel),
-        `export function f${i}(a) { return a + ${i}; }\n`,
+        `export function f${i}(a) { return a ? ${i} : a; }\n`,
       );
-      rows.push({ path: rel, mi: 999 });
+      rows.push({ path: rel, method: `f${i}`, crap: 0 });
+      coverage[path.join(root, rel)] = uncovered(path.join(root, rel), i);
     }
     fs.writeFileSync(
-      path.join(root, 'baselines', 'maintainability.json'),
-      JSON.stringify({ $schema: 'x', kernelVersion: '0.1.0', rows }),
+      path.join(root, 'baselines', 'crap.json'),
+      JSON.stringify({
+        $schema: '.agents/schemas/baselines/crap.schema.json',
+        kernelVersion: '0.1.0',
+        scoringSemantics: envelopeExtras().scoringSemantics,
+        files: encodeCrapFiles(rows),
+      }),
+    );
+    fs.writeFileSync(
+      path.join(root, 'coverage-final.json'),
+      JSON.stringify(coverage),
     );
     fs.writeFileSync(
       path.join(root, '.agentrc.json'),
@@ -1324,7 +1183,7 @@ describe('quality-preview CLI — piped --json past 64 KiB (Story #5686)', () =>
         },
         github: { owner: 'x', repo: 'y', operatorHandle: '@ci' },
         delivery: {
-          quality: { gates: { maintainability: { targetDirs: ['src'] } } },
+          quality: { gates: { crap: { targetDirs: ['src'] } } },
         },
       }),
     );
@@ -1339,7 +1198,14 @@ describe('quality-preview CLI — piped --json past 64 KiB (Story #5686)', () =>
       const base = setupRegressedRepo(root);
       const result = spawnSync(
         process.execPath,
-        [CLI, '--only', 'mi', '--json', '--changed-since', base],
+        [
+          CLI,
+          '--json',
+          '--changed-since',
+          base,
+          '--coverage-artifact',
+          'coverage-final.json',
+        ],
         {
           cwd: root,
           env: CLEAN_ENV,
@@ -1353,7 +1219,7 @@ describe('quality-preview CLI — piped --json past 64 KiB (Story #5686)', () =>
         `fixture must exceed one pipe buffer (stderr: ${result.stderr})`,
       );
       const report = JSON.parse(result.stdout);
-      assert.equal(report.mi.envelope.summary.regressions, FILE_COUNT);
+      assert.equal(report.crap.envelope.summary.regressions, FILE_COUNT);
       assert.equal(result.status, 1, 'the violation exit code propagates');
     } finally {
       fs.rmSync(root, { recursive: true, force: true });

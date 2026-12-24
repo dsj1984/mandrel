@@ -1,6 +1,6 @@
 /**
- * Unit tests for `review-providers/mi-exemptions.js` — the maintainability
- * gate's exemption list as the native review provider reads it.
+ * Unit tests for `review-providers/mi-exemptions.js` — the CRAP gate's
+ * exemption list as the native review provider reads it.
  *
  * The bar here: the resolver reads the same gate key the ratchet reads, and it
  * fails OPEN — never closed — when the config cannot be resolved.
@@ -23,7 +23,7 @@ const EXEMPT_GLOB = '.agents/scripts/lib/config-settings-schema*.js';
 function configWithIgnoreGlobs(globs) {
   return () => ({
     delivery: {
-      quality: { gates: { maintainability: { ignoreGlobs: globs } } },
+      quality: { gates: { crap: { ignoreGlobs: globs } } },
     },
   });
 }
@@ -113,19 +113,18 @@ test('scopeMaintainabilityFiles: matches dot-prefixed roots like .agents/', () =
 test('scopeMaintainabilityFiles: the notice names every exempt file and the gate key', () => {
   const { notice } = scopeWith(EXEMPT_FILES, [EXEMPT_GLOB]);
   assert.match(notice, /3 changed file\(s\) exempt via/);
-  assert.match(
-    notice,
-    /delivery\.quality\.gates\.maintainability\.ignoreGlobs/,
-  );
+  assert.match(notice, /delivery\.quality\.gates\.crap\.ignoreGlobs/);
   for (const file of EXEMPT_FILES) assert.ok(notice.includes(file));
 });
 
 test('scopeMaintainabilityFiles: reads the gate key when no resolver is injected', () => {
-  // The production default path — no `resolveIgnoreGlobsFn`. This repo's own
-  // .agentrc.json exempts config-settings-schema*.js, so the real read must
-  // exempt all three.
-  const { ignored } = scopeMaintainabilityFiles(EXEMPT_FILES, {
-    cwd: process.cwd(),
-  });
-  assert.deepEqual(ignored, EXEMPT_FILES);
+  // The production default path — no `resolveIgnoreGlobsFn`. This repo's CRAP
+  // gate ignores the generated tree and scores the config schemas.
+  const generated = '.agents/scripts/lib/generated/agentrc-validator.js';
+  const { scored, ignored } = scopeMaintainabilityFiles(
+    [...EXEMPT_FILES, generated],
+    { cwd: process.cwd() },
+  );
+  assert.deepEqual(ignored, [generated]);
+  assert.deepEqual(scored, EXEMPT_FILES);
 });

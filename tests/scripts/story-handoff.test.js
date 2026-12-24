@@ -195,7 +195,6 @@ function commandDouble(world, outputs = {}) {
     'evidence-gate.js': { status: 0, stdout: '[evidence-gate] ✓ test passed' },
     'update-crap-baseline.js': { status: 0, stdout: 'seated: 0' },
     'update-coverage-baseline.js': { status: 0, stdout: 'seated: 0' },
-    'update-maintainability-baseline.js': { status: 0, stdout: 'seated: 0' },
     git: { status: 0, stdout: '' },
   };
   const run = async (cmd, args, opts) => {
@@ -340,7 +339,6 @@ describe('story-handoff — the happy path (AC-1)', () => {
       suggestion: 2,
     });
     assert.deepEqual(spawned(h.runCommand), [
-      'update-maintainability-baseline.js',
       'typecheck',
       'lint',
       'quality-preview.js',
@@ -548,7 +546,7 @@ describe('story-handoff — the preflight runs the standalone ratchets (#5528)',
     const h = harness({ cwd: seededWorktree() });
     const { envelope, exitCode } = await h.run();
     assert.equal(exitCode, 0);
-    assert.deepEqual(spawned(h.runCommand).slice(1, 8), [
+    assert.deepEqual(spawned(h.runCommand).slice(0, 7), [
       'typecheck',
       'lint',
       'quality-preview.js',
@@ -1269,7 +1267,7 @@ describe('story-handoff — fix-required hands the failure back (AC-4)', () => {
         'quality-preview.js': {
           status: 1,
           stdout:
-            '| file | MI delta | worst CRAP delta | n |\n| --- | --- | --- | --- |\n| src/a.js | -2.00 | +0.00 | 0 |',
+            '| file | worst CRAP delta | n |\n| --- | --- | --- |\n| src/a.js | +4.00 | 0 |',
         },
       },
     });
@@ -1282,7 +1280,7 @@ describe('story-handoff — fix-required hands the failure back (AC-4)', () => {
     assert.ok(lint.evidencePath);
     assert.equal(
       preview.detail,
-      'quality-preview finding: | src/a.js | -2.00 | +0.00 | 0 | — fix and commit, then re-run',
+      'quality-preview finding: | src/a.js | +4.00 | 0 | — fix and commit, then re-run',
     );
   });
 
@@ -1856,6 +1854,10 @@ describe('story-handoff — the story-progress record (Story #5553)', () => {
     h.deps.runCommand = async (...args) => {
       peek();
       return runCommand(...args);
+    };
+    h.deps.pruneStaleCrap = async () => {
+      peek();
+      return { pruned: 0 };
     };
     h.deps.syncFromBase = async (...args) => {
       peek();
@@ -2908,7 +2910,7 @@ describe('story-handoff — close-identity deposits and post-capture scoring (St
   test('AC-3: typecheck deposits first, with close typecheck argv and command hash', async () => {
     const h = harness();
     await h.run();
-    assert.equal(spawned(h.runCommand)[1], 'typecheck');
+    assert.equal(spawned(h.runCommand)[0], 'typecheck');
     const closeTypecheck = buildDefaultGates({
       config: configFor(),
       baseBranch: 'main',
@@ -3024,9 +3026,7 @@ describe('story-handoff — close-identity deposits and post-capture scoring (St
       stopStep(envelope).detail,
       /typecheck\/lint\/format gates: bad ref/,
     );
-    assert.deepEqual(spawned(h.runCommand), [
-      'update-maintainability-baseline.js',
-    ]);
+    assert.deepEqual(spawned(h.runCommand), []);
   });
 
   test('AC-5: a baselines-only seat commit carries the lint and typecheck credits to the seated head', async () => {
@@ -3109,7 +3109,7 @@ describe('story-handoff — close-identity deposits and post-capture scoring (St
       delivery: {
         quality: {
           gates: {
-            maintainability: { enabled: true },
+            mutation: { enabled: true },
             crap: { enabled: true },
           },
         },
@@ -3117,7 +3117,7 @@ describe('story-handoff — close-identity deposits and post-capture scoring (St
     });
 
   for (const [gate, kind, step] of [
-    ['check-baselines-independent', 'maintainability', 'preflight'],
+    ['check-baselines-independent', 'mutation', 'preflight'],
     ['check-baselines-coverage', 'crap', 'post-capture'],
   ]) {
     test(`AC-5: a ${kind} baselines breach names ${gate} and pushes nothing`, async () => {
@@ -3125,7 +3125,7 @@ describe('story-handoff — close-identity deposits and post-capture scoring (St
         config: baselinesConfig(),
         outputs: { [`check-baselines.js ${kind}`]: { status: 1 } },
       });
-      h.deps.presentBaselines = ['maintainability', 'crap'];
+      h.deps.presentBaselines = ['mutation', 'crap'];
       const { envelope, exitCode } = await h.run();
       assert.equal(exitCode, 2);
       assert.equal(envelope.failedStep, step);
@@ -3146,7 +3146,7 @@ describe('story-handoff — close-identity deposits and post-capture scoring (St
       config: baselinesConfig(),
       outputs: { 'check-baselines.js crap': { status: 1, stdout } },
     });
-    h.deps.presentBaselines = ['maintainability', 'crap'];
+    h.deps.presentBaselines = ['mutation', 'crap'];
     const { envelope } = await h.run();
     assert.equal(
       stopStep(envelope).detail,
@@ -3159,15 +3159,12 @@ describe('story-handoff — close-identity deposits and post-capture scoring (St
       outputs: {
         'quality-preview.js --only crap': {
           status: 1,
-          stdout: '| file | a | b | c |\n| src/a.js | -0.00 | +4.00 | 1 |',
+          stdout: '| file | a | b |\n| src/a.js | +4.00 | 1 |',
         },
       },
     });
     const quoted = stopStep((await rows.run()).envelope).detail;
-    assert.match(
-      quoted,
-      /\(exit 1\): \| src\/a\.js \| -0\.00 \| \+4\.00 \| 1 \| — fix/,
-    );
+    assert.match(quoted, /\(exit 1\): \| src\/a\.js \| \+4\.00 \| 1 \| — fix/);
     const bare = harness({
       outputs: { 'quality-preview.js --only crap': { status: 1 } },
     });
@@ -3179,7 +3176,7 @@ describe('story-handoff — close-identity deposits and post-capture scoring (St
 
   test('AC-6: post-capture runs once after depositor and seat, lock-free, and skips at an unchanged head', async () => {
     const h = harness({ config: baselinesConfig() });
-    h.deps.presentBaselines = ['maintainability', 'crap'];
+    h.deps.presentBaselines = ['mutation', 'crap'];
     const { envelope } = await h.run();
     const post = envelope.steps.find((s) => s.name === 'post-capture');
     assert.equal(post.outcome, 'ran');
@@ -3190,7 +3187,7 @@ describe('story-handoff — close-identity deposits and post-capture scoring (St
       'git',
     ]);
     assert.ok(
-      keys.indexOf('check-baselines.js maintainability') <
+      keys.indexOf('check-baselines.js mutation') <
         keys.indexOf('coverage-capture.js'),
       'the artifact-free compare runs at preflight',
     );
@@ -3213,12 +3210,12 @@ describe('story-handoff — close-identity deposits and post-capture scoring (St
 
   test('AC-7: without a coverage capture no post-capture CRAP runs, but baselines still do', async () => {
     const h = harness({ scripts: { test: 'x' }, config: baselinesConfig() });
-    h.deps.presentBaselines = ['maintainability', 'crap'];
+    h.deps.presentBaselines = ['mutation', 'crap'];
     const { envelope } = await h.run();
     assert.equal(envelope.depositor, 'test');
     const keys = spawned(h.runCommand);
     assert.ok(!keys.includes('quality-preview.js --only crap'));
-    assert.ok(keys.includes('check-baselines.js maintainability'));
+    assert.ok(keys.includes('check-baselines.js mutation'));
     assert.ok(keys.includes('check-baselines.js crap'));
   });
 });
@@ -3229,7 +3226,7 @@ describe('story-handoff — an over-budget capture (exit 76, Story #5949)', () =
       delivery: {
         quality: {
           gates: {
-            maintainability: { enabled: true },
+            mutation: { enabled: true },
             crap: { enabled: true },
             ...(onOverBudget ? { coverage: { onOverBudget } } : {}),
           },
@@ -3243,7 +3240,7 @@ describe('story-handoff — an over-budget capture (exit 76, Story #5949)', () =
       config: overBudgetConfig('defer-to-ci'),
       outputs: overBudget,
     });
-    h.deps.presentBaselines = ['maintainability', 'crap'];
+    h.deps.presentBaselines = ['mutation', 'crap'];
     const { envelope, exitCode } = await h.run();
     assert.equal(exitCode, 0);
     assert.equal(envelope.status, 'ready');
@@ -3256,8 +3253,7 @@ describe('story-handoff — an over-budget capture (exit 76, Story #5949)', () =
     assert.equal(credited.outcome, 'deferred');
     assert.match(credited.detail, /deferred to CI/);
     const keys = spawned(h.runCommand);
-    assert.ok(keys.includes('check-baselines.js maintainability'));
-    assert.ok(keys.includes('update-maintainability-baseline.js'));
+    assert.ok(keys.includes('check-baselines.js mutation'));
     for (const reader of [
       'quality-preview.js --only crap',
       'check-baselines.js crap',
@@ -3314,7 +3310,7 @@ describe('story-handoff — CI is the suite of record (Story #5955)', () => {
       delivery: {
         quality: {
           gates: {
-            maintainability: { enabled: true },
+            mutation: { enabled: true },
             crap: { enabled: true },
             coverage,
           },
@@ -3337,7 +3333,7 @@ describe('story-handoff — CI is the suite of record (Story #5955)', () => {
         ciRatchetCheck: 'coverage-ratchet',
       }),
     });
-    h.deps.presentBaselines = ['maintainability', 'crap'];
+    h.deps.presentBaselines = ['mutation', 'crap'];
     const channels = withChannelSpy(h);
     const { envelope, exitCode } = await h.run();
     assert.equal(exitCode, 0);
@@ -3352,7 +3348,7 @@ describe('story-handoff — CI is the suite of record (Story #5955)', () => {
     assert.equal(channels(), 0, 'no full-suite lock channel opened');
     const keys = spawned(h.runCommand);
     assert.ok(!keys.includes('coverage-capture.js'));
-    assert.ok(keys.includes('check-baselines.js maintainability'));
+    assert.ok(keys.includes('check-baselines.js mutation'));
     for (const reader of [
       'quality-preview.js --only crap',
       'check-baselines.js crap',
@@ -4044,42 +4040,31 @@ describe('story-handoff — seat order, step env and post-seat checks (Story #59
     }
   });
 
-  test('AC-6: the MI seat runs after the base merge and before preflight, commits, and skips at the same HEAD', async () => {
-    const h = harness({
-      outputs: {
-        'update-maintainability-baseline.js': {
-          status: 0,
-          stdout: '[Maintainability] seated: 1',
-        },
-      },
-    });
+  test('AC-6: the CRAP prune runs before preflight, commits, and skips at the same HEAD', async () => {
+    const h = harness();
+    const order = [];
+    h.deps.pruneStaleCrap = async () => {
+      order.push('prune');
+      h.world.dirty = ['baselines/crap.json'];
+      return { pruned: 1 };
+    };
+    const { runCommand } = h.deps;
+    h.deps.runCommand = async (cmd, args, opts) => {
+      order.push(commandKey(cmd, args));
+      return runCommand(cmd, args, opts);
+    };
     const { envelope } = await h.run();
     assert.equal(envelope.status, 'ready');
     const staticSeat = envelope.steps.find((s) => s.name === 'seat-static');
     assert.equal(staticSeat.outcome, 'ran');
-    assert.deepEqual(spawned(h.runCommand).slice(0, 2), [
-      'update-maintainability-baseline.js',
-      'typecheck',
-    ]);
+    assert.deepEqual(order.slice(0, 2), ['prune', 'typecheck']);
     assert.equal(readState().staticSeatHead, SEATED_HEAD);
     assert.equal(readState().preflightHead, SEATED_HEAD);
-    h.runCommand.calls.length = 0;
+    order.length = 0;
     const again = await h.run();
     const rerun = again.envelope.steps.find((s) => s.name === 'seat-static');
     assert.equal(rerun.outcome, 'skipped');
-    assert.ok(
-      !spawned(h.runCommand).includes('update-maintainability-baseline.js'),
-    );
-  });
-
-  test('AC-6: a disabled maintainability gate spawns no MI seat', async () => {
-    const h = harness({
-      config: gatesConfig({ maintainability: { enabled: false } }),
-    });
-    await h.run();
-    assert.ok(
-      !spawned(h.runCommand).includes('update-maintainability-baseline.js'),
-    );
+    assert.ok(!order.includes('prune'));
   });
 
   test('AC-7: every child gets MANDREL_HANDOFF_STEP for its step, over an inherited value', async () => {
@@ -4088,10 +4073,6 @@ describe('story-handoff — seat order, step env and post-seat checks (Story #59
     await h.run();
     const stepOf = (key) =>
       h.runCommand.calls.find((c) => c.key === key).opts.env;
-    assert.equal(
-      stepOf('update-maintainability-baseline.js').MANDREL_HANDOFF_STEP,
-      'seat-static',
-    );
     assert.equal(stepOf('npm').MANDREL_HANDOFF_STEP, 'preflight');
     assert.equal(
       stepOf('coverage-capture.js').MANDREL_HANDOFF_STEP,
@@ -4309,7 +4290,7 @@ describe('story-handoff — admitted preflight lanes (Story #5997)', () => {
       assert.equal(calls.length, 0);
       assert.equal(envelope.status, 'ready');
       assert.ok(!('concurrency' in preflightOf(envelope)));
-      assert.deepEqual(spawned(h.runCommand).slice(1, 4), [
+      assert.deepEqual(spawned(h.runCommand).slice(0, 3), [
         'typecheck',
         'lint',
         'quality-preview.js',
@@ -4405,7 +4386,7 @@ describe('story-handoff — admitted preflight lanes (Story #5997)', () => {
         assert.equal(keys.filter((k) => k === key).length, 1, key);
         assert.equal(reservationOf(h, key), undefined, key);
       }
-      assert.deepEqual(keys.slice(1, 4), ['typecheck', 'lint', 'format']);
+      assert.deepEqual(keys.slice(0, 3), ['typecheck', 'lint', 'format']);
       assert.ok(
         lines.some(
           (l) =>
@@ -4486,7 +4467,7 @@ describe('story-handoff — admitted preflight lanes (Story #5997)', () => {
       );
       assert.equal(named.length, 1);
       assert.match(named[0].msg, why);
-      assert.deepEqual(spawned(h.runCommand).slice(1, 4), [
+      assert.deepEqual(spawned(h.runCommand).slice(0, 3), [
         'typecheck',
         'lint',
         'quality-preview.js',
@@ -4738,7 +4719,7 @@ describe('story-handoff — per-run telemetry (Story #5970)', () => {
       'a refused seat',
       {
         outputs: {
-          'update-maintainability-baseline.js': { status: 1, stdout: '' },
+          'update-crap-baseline.js': { status: 1, stdout: '' },
         },
       },
       'seat-refused',
@@ -4747,10 +4728,7 @@ describe('story-handoff — per-run telemetry (Story #5970)', () => {
       'a failed seat commit',
       {
         outputs: {
-          'update-maintainability-baseline.js': {
-            status: 0,
-            stdout: 'seated: 1',
-          },
+          'update-crap-baseline.js': { status: 0, stdout: 'seated: 1' },
         },
       },
       'seat-commit-failed',
@@ -4873,7 +4851,7 @@ describe('story-handoff — every finding in one run (Story #6031)', () => {
       delivery: {
         quality: {
           gates: {
-            maintainability: { enabled: true },
+            mutation: { enabled: true },
             duplication: { enabled: true },
             crap: { enabled: true },
           },
@@ -4887,13 +4865,13 @@ describe('story-handoff — every finding in one run (Story #6031)', () => {
       config: twoGateConfig(),
       outputs: {
         lint: failing,
-        'check-baselines.js maintainability,duplication': {
+        'check-baselines.js mutation,duplication': {
           status: 1,
           stdout: '- duplication: FAIL (lib/a.js 1% → 9%)',
         },
       },
     });
-    h.deps.presentBaselines = ['maintainability', 'duplication'];
+    h.deps.presentBaselines = ['mutation', 'duplication'];
     const { envelope, exitCode } = await h.run();
     assert.equal(exitCode, 2);
     assert.equal(envelope.failedStep, 'preflight');
@@ -4938,7 +4916,7 @@ describe('story-handoff — every finding in one run (Story #6031)', () => {
     const config = twoGateConfig();
     config.delivery.quality.gates.coverage = { onOverBudget: 'defer-to-ci' };
     const h = harness({ config });
-    h.deps.presentBaselines = ['maintainability', 'crap'];
+    h.deps.presentBaselines = ['mutation', 'crap'];
     const { runCommand } = h.deps;
     h.deps.runCommand = async (cmd, args, opts) =>
       commandKey(cmd, args) === 'coverage-capture.js'
@@ -4946,7 +4924,7 @@ describe('story-handoff — every finding in one run (Story #6031)', () => {
         : runCommand(cmd, args, opts);
     const { envelope } = await h.run();
     const keys = spawned(h.runCommand);
-    assert.ok(keys.some((k) => /check-baselines\.js maintainability/.test(k)));
+    assert.ok(keys.some((k) => /check-baselines\.js mutation/.test(k)));
     assert.ok(!keys.includes('check-baselines.js crap'));
     assert.ok(envelope.steps.some((s) => s.name === 'post-capture'));
   });
@@ -4965,7 +4943,8 @@ describe('story-handoff — every finding in one run (Story #6031)', () => {
     const commit = h.world.calls.find((c) => c[0] === 'commit');
     assert.match(commit[2], /^chore\(baselines\): baseline-refresh: /);
     const seat = envelope.steps.find((s) => s.name === 'seat-static');
-    assert.match(seat.detail, /seated 2 row/);
+    assert.match(commit[2], /drop rows of removed methods/);
+    assert.match(seat.detail, /pruned 2 row/);
   });
 
   test('a prune refusal is fix-required at seat-static; a disabled gate never prunes', async () => {
@@ -5155,13 +5134,13 @@ describe('story-handoff — the re-score overlaps preflight under admitted lanes
   const hashOf = (script) =>
     hashCommandConfig({ cmd: 'npm', args: ['run', script], cwd: '/work' });
 
-  const FREE_COMPARE = 'check-baselines.js maintainability';
+  const FREE_COMPARE = 'check-baselines.js mutation';
   /** Both compare parts, and any extra quality or handoff config. */
   const splitHarness = ({ quality = {}, delivery = {}, project, ...opts }) => {
     const config = overlapConfig({
       quality: {
         gates: {
-          maintainability: { enabled: true },
+          mutation: { enabled: true },
           duplication: { enabled: true },
         },
         ...quality,
@@ -5170,7 +5149,7 @@ describe('story-handoff — the re-score overlaps preflight under admitted lanes
     });
     Object.assign(config.project, project);
     const h = overlapHarness({ config, ...opts });
-    h.deps.presentBaselines = ['maintainability', 'duplication'];
+    h.deps.presentBaselines = ['mutation', 'duplication'];
     return { ...h, config };
   };
   /**
@@ -5244,7 +5223,7 @@ describe('story-handoff — the re-score overlaps preflight under admitted lanes
       assert.ok(held.before.includes(key), `${key} does not wait`);
     }
     assert.ok(!held.before.includes(COMPARE), 'the duplication part waits');
-    assert.deepEqual(held.before.slice(1, 3), ['pre-screen', FREE_COMPARE]);
+    assert.deepEqual(held.before.slice(0, 2), ['pre-screen', FREE_COMPARE]);
     const rescore = stepOf(envelope, 'duplication-rescore');
     assert.deepEqual(
       {
@@ -5884,7 +5863,6 @@ describe('story-handoff — the review-first retry (Story #6099)', () => {
     'typecheck',
     'lint',
     'quality-preview.js',
-    'update-maintainability-baseline.js',
     'coverage-capture.js',
   ];
 
@@ -6025,6 +6003,10 @@ describe('story-handoff — the review-first retry (Story #6099)', () => {
         events.push(commandKey(cmd, args));
         return runCommand(cmd, args, opts);
       };
+      h.deps.pruneStaleCrap = async () => {
+        events.push('prune');
+        return { pruned: 0 };
+      };
       const { computeReview } = h.deps;
       h.deps.computeReview = async (input) => {
         events.push('review');
@@ -6039,8 +6021,8 @@ describe('story-handoff — the review-first retry (Story #6099)', () => {
       ]);
       assert.equal(envelope.failedStep, 'review');
       assert.ok(
-        events.indexOf('review') >
-          events.indexOf('update-maintainability-baseline.js'),
+        events.indexOf('review') > events.indexOf('prune') &&
+          events.includes('prune'),
         'the review starts after the static seat',
       );
     }
@@ -6266,12 +6248,7 @@ describe('story-handoff — the preflight fast lane (Story #6099)', () => {
     const { envelope } = await h.run();
     assert.equal(envelope.status, 'ready');
     const keys = spawned(h.runCommand);
-    assert.deepEqual(keys.slice(0, 4), [
-      'update-maintainability-baseline.js',
-      'pre-a',
-      'pre-b',
-      'typecheck',
-    ]);
+    assert.deepEqual(keys.slice(0, 3), ['pre-a', 'pre-b', 'typecheck']);
     assert.ok(!keys.includes('pre-x') && !keys.includes(''));
     const call = h.runCommand.calls.find((c) => c.key === 'pre-b');
     assert.deepEqual(call.args, ['--y']);
@@ -6295,7 +6272,7 @@ describe('story-handoff — the preflight fast lane (Story #6099)', () => {
         handoff: { firstChecks: [{ cmd: 'pre-screen' }] },
         quality: {
           gates: {
-            maintainability: { enabled: true },
+            mutation: { enabled: true },
             duplication: { enabled: true },
           },
         },
@@ -6306,11 +6283,11 @@ describe('story-handoff — the preflight fast lane (Story #6099)', () => {
       config,
       outputs: {
         'pre-screen': failing,
-        'check-baselines.js maintainability,duplication': failing,
+        'check-baselines.js mutation,duplication': failing,
         npm: failing,
       },
     });
-    h.deps.presentBaselines = ['maintainability', 'duplication'];
+    h.deps.presentBaselines = ['mutation', 'duplication'];
     const { envelope } = await runStoryHandoff(
       { storyId: STORY, cwd: '/work', config, reportAll: true },
       h.deps,
