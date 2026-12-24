@@ -1,5 +1,5 @@
-// What the run found: the summary, the Excuse report in the audit
-// finding-block shape, the ADR candidates, and the per-area delivery plan.
+// What the run found: the summary, the Excuse findings as an audit report,
+// the ADR candidates, and the per-area delivery plan.
 
 const MAX_AREA_FILES = 200;
 const SAMPLES_PER_CATEGORY = 5;
@@ -58,23 +58,22 @@ export function findingsOf(records, verdicts, match) {
     });
 }
 
-function findingBlock(group, members) {
-  const [primary] = members;
-  const file = primary.location.replace(/:\d+$/, '');
+const fileOf = ({ location }) => location.replace(/:\d+$/, '');
+
+function findingOf(group, members) {
   const quoted = members
     .map((m) => `\`${m.location}\` — "${oneLine(m.text)}"`)
     .join('; ');
-  return [
-    `### \`${file}\` — ${oneLine(group.title)}`,
-    '',
-    '- **Dimension:** Excuse',
-    `- **Severity:** ${group.severity}`,
-    `- **Location:** \`${primary.location}\``,
-    `- **Current State:** ${oneLine(group.rootCause)} Comments admitting it: ${quoted}.`,
-    `- **Recommendation & Rationale:** ${oneLine(group.recommendation)}`,
-    `- **Acceptance signal:** ${oneLine(group.acceptance)}`,
-    '',
-  ].join('\n');
+  return {
+    title: oneLine(group.title),
+    severity: group.severity.toLowerCase(),
+    dimension: 'Excuse',
+    files: [...new Set(members.map(fileOf))],
+    location: members[0].location,
+    currentState: `${oneLine(group.rootCause)} Comments admitting it: ${quoted}.`,
+    recommendation: oneLine(group.recommendation),
+    acceptance: oneLine(group.acceptance),
+  };
 }
 
 const GROUP_TEXT = [
@@ -88,7 +87,7 @@ const GROUP_TEXT = [
 function shapeProblems(group) {
   const name = group?.group ?? '(unnamed group)';
   const problems = GROUP_TEXT.filter(
-    (field) => typeof group?.[field] !== 'string' || group[field] === '',
+    (field) => typeof group?.[field] !== 'string' || group[field].trim() === '',
   ).map((field) => `${name}: ${field} is required`);
   if (!SEVERITIES.includes(group?.severity)) {
     problems.push(`${name}: severity must be one of ${SEVERITIES}`);
@@ -116,44 +115,34 @@ function groupProblems(groups, excuseIds) {
 }
 
 /**
- * The Excuse report `/audit-to-stories` reads: one finding per root-cause
- * group, highest severity first.
+ * The Excuse report `/audit-to-stories` reads, in the shape of
+ * `audit-report.schema.json`: one finding per root-cause group, highest
+ * severity first.
  *
  * @param {Array<{ group: string, title: string, severity: string, rootCause: string, recommendation: string, acceptance: string, ids: string[] }>} groups
  * @param {ReturnType<typeof findingsOf>} excuses
- * @returns {{ markdown: string | null, problems: string[], ungrouped: string[] }}
+ * @returns {{ report: object | null, problems: string[], ungrouped: string[] }}
  */
-export function renderExcuseReport(groups, excuses) {
+export function buildExcuseReport(groups, excuses) {
   const byId = new Map(excuses.map((e) => [e.id, e]));
   const { problems, ungrouped } = groupProblems(groups, new Set(byId.keys()));
-  if (problems.length > 0) return { markdown: null, problems, ungrouped };
+  if (problems.length > 0) return { report: null, problems, ungrouped };
   const ordered = [...groups].sort(
     (a, b) => SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity),
   );
-  const tally = SEVERITIES.map(
-    (s) => `${s} ${ordered.filter((g) => g.severity === s).length}`,
-  ).join(' / ');
-  const markdown = [
-    '# Code comment audit — Excuse findings',
-    '',
-    '## Executive Summary',
-    '',
-    `${excuses.length - ungrouped.length} comments admit a shortcut the code takes, in ${ordered.length} root-cause groups. Each finding is the defect, not the comment.`,
-    '',
-    `Self-cross-check: kept ${ordered.length} / dropped 0.`,
-    '',
-    `Severity tally: ${tally}`,
-    '',
-    '## Detailed Findings',
-    '',
-    ...ordered.map((g) =>
-      findingBlock(
+  const report = {
+    lens: 'code-comments',
+    summary: `${excuses.length - ungrouped.length} comments admit a shortcut the code takes, in ${ordered.length} root-cause groups. Each finding is the defect, not the comment.`,
+    findings: ordered.map((g) =>
+      findingOf(
         g,
         g.ids.map((id) => byId.get(id)),
       ),
     ),
-  ].join('\n');
-  return { markdown, problems, ungrouped };
+    dropped: [],
+    sections: [],
+  };
+  return { report, problems, ungrouped };
 }
 
 function chunk(label, files, max) {

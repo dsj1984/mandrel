@@ -5,7 +5,11 @@
 
 import { auditFindingRecord } from '../findings/audit-finding-record.js';
 import { semanticKeyFor } from '../findings/route-finding.js';
-import { SEVERITIES, sortBySeverity } from '../findings/severity.js';
+import {
+  SEVERITIES,
+  sortBySeverity,
+  tallyBySeverity,
+} from '../findings/severity.js';
 import {
   auditLabelFooterForFindings,
   definesAuditLabel,
@@ -34,16 +38,6 @@ const DIMENSION_LABEL = {
   architecture: 'Architecture',
 };
 
-const SEVERITY_ORDER = SEVERITIES;
-
-function tallySeverities(findings) {
-  const tally = Object.fromEntries(SEVERITIES.map((s) => [s, 0]));
-  for (const f of findings) {
-    if (Object.hasOwn(tally, f.severity)) tally[f.severity] += 1;
-  }
-  return tally;
-}
-
 function tallyDimensions(findings) {
   const tally = new Map();
   for (const f of findings) {
@@ -54,8 +48,8 @@ function tallyDimensions(findings) {
 
 /** `2 High, 1 Medium` — non-zero levels only, highest first. */
 function formatTally(findings) {
-  const sev = tallySeverities(findings);
-  return SEVERITY_ORDER.filter((k) => sev[k] > 0)
+  const sev = tallyBySeverity(findings);
+  return SEVERITIES.filter((k) => sev[k] > 0)
     .map((k) => `${sev[k]} ${k.charAt(0).toUpperCase() + k.slice(1)}`)
     .join(', ');
 }

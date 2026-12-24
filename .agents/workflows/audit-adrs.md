@@ -15,10 +15,8 @@ outgrown teaches a wrong contract: that is this lens's central target.
 
 The shared lens machinery lives in
 [`helpers/audit-lens-core.md`](helpers/audit-lens-core.md). Write the report to
-`{{auditResultsDir}}/audit-adrs-results.md`. Dimension values:
-`Decision Drift | Supersede-Chain Integrity | Structure & Status Hygiene |
-Missing Decision | Layout Conformance | Consolidation`; the report adds
-**Decision Coverage**.
+`{{auditResultsDir}}/audit-adrs-results.json` and run
+`node .agents/scripts/audit-report.js` on it before you return.
 
 ## Applicability & layout detection
 
@@ -29,7 +27,9 @@ Policy Capsule owns the two layouts. **Both layouts keep the same entry file**,
 and detect in order:
 
 1. **Neither `<docsRoot>/decisions.md` nor `<docsRoot>/decisions/` exists** →
-   emit the not-applicable report below and stop. Never infer decisions from
+   write the core's
+   [not-applicable report](helpers/audit-lens-core.md#not-applicable), saying
+   that the project keeps no decisions log, and stop. Never infer decisions from
    commit history.
 2. **`decisions.md` only** → **single-file dated-entry layout** (the default).
 3. **`decisions.md` + a `decisions/` directory** → an entry file that is
@@ -164,7 +164,7 @@ exist.
 
 Every task that loads the docs context pays for the entry file, so report where
 the same decisions fit in fewer bytes. Name the entries and their Step 1 sizes
-in Current State.
+in `currentState`.
 
 - **Roll-up cluster.** Three or more `Accepted` entries recording successive
   settings of one parameter or successive amendments to one decision (a ceiling
@@ -192,27 +192,6 @@ lens.
 Severity: **Medium** — an outgrown log, or a roll-up cluster of five or more
 entries; **Low** — every other. A Consolidation finding is never High.
 
-## Not-applicable report
-
-With no decisions log and no `--paths` / `--dir` override, emit this and stop:
-
-```text
-# Decisions-Log (ADR) Audit Report
-
-## Executive Summary
-
-**Not applicable** — this project keeps no decisions log (no `decisions.md`
-entry file and no `decisions/` directory under the configured docs root), so
-the ADR lens has nothing to inspect and was skipped.
-
-Self-cross-check: kept 0 / dropped 0.
-Severity tally: Critical 0 / High 0 / Medium 0 / Low 0
-
-## Detailed Findings
-
-_None — lens not applicable._
-```
-
 ## Constraint (lens-specific carve-out)
 
 The single write is the report: never edit, supersede, collapse, move,
@@ -224,15 +203,12 @@ decision still matches the tree, never whether it was a good one.
 
 ## Report additions
 
-Added to the core's skeleton, to show what was claim-checked versus only
-chain-checked:
+`dimension`: `Decision Drift | Supersede-Chain Integrity | Structure & Status Hygiene | Missing Decision | Layout Conformance | Consolidation`
 
-```markdown
-# Decisions-Log (ADR) Audit Report
+`sections`, to show what was claim-checked versus only chain-checked:
 
-## Decision Coverage
+### Decision Coverage
 
 | ADR | Status | Checked |
 | --- | --- | --- |
 | [id, title] | [Accepted · Superseded · Deprecated · Reverted] | [Claims + chain · Chain only] |
-```

@@ -11,11 +11,13 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 
 import { __testing } from '../../.agents/scripts/audit-to-stories.js';
+import { plantReport } from '../../.agents/scripts/lib/audit-to-stories/__tests__/fixtures/audit-report.js';
 import { AUDIT_LABEL_TAXONOMY } from '../../.agents/scripts/lib/audit-to-stories/audit-label-taxonomy.js';
 import {
   AUDIT_LENSES,
   auditLabelsForFindings,
 } from '../../.agents/scripts/lib/audit-to-stories/audit-lenses.js';
+import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 
 const WORKFLOWS = path.join(
   import.meta.dirname,
@@ -27,22 +29,6 @@ const WORKFLOWS = path.join(
 
 /** `audit-to-stories` consumes reports; it is not a lens. */
 const NOT_A_LENS = new Set(['to-stories']);
-
-const ADRS_REPORT = `# ADR Audit Report
-
-Severity tally: Critical 0 / High 0 / Medium 1 / Low 0
-
-## Detailed Findings
-
-#### \`docs/decisions.md\` — Accepted ADR the tree has outgrown
-
-- **Dimension:** Claim drift
-- **Severity:** Medium
-- **Location:** \`docs/decisions.md:10\`
-- **Current State:** The ADR names a module that no longer exists.
-- **Recommendation & Rationale:** Supersede it with the current design.
-- **Acceptance signal:** The ADR names only modules that exist.
-`;
 
 describe('AUDIT_LENSES', () => {
   it('names every shipped audit-<lens> workflow, in sorted order', () => {
@@ -60,18 +46,13 @@ describe('AUDIT_LENSES', () => {
   });
 });
 
-describe('an audit-adrs-results.md report', () => {
+describe('an audit-adrs-results.json report', () => {
   it('is labelled audit::adrs with no custom-lens warning', async () => {
-    const sourceReport = 'temp/audits/audit-results/audit-adrs-results.md';
+    const glob = plantReport(makeTempDir('audit-adrs-'), { lens: 'adrs' });
     const warnings = [];
     const plan = await __testing.buildPlan(
-      { glob: 'unused', useProvider: false },
-      {
-        collectReportPathsImpl: async () => [sourceReport],
-        readReportsImpl: (paths) =>
-          paths.map((p) => ({ sourceReport: p, markdown: ADRS_REPORT })),
-        logger: { warn: (m) => warnings.push(m) },
-      },
+      { glob, useProvider: false },
+      { logger: { warn: (m) => warnings.push(m) } },
     );
 
     assert.equal(plan.findings.length, 1);

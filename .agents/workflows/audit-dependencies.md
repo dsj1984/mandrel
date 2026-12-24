@@ -9,14 +9,11 @@ You are a DevOps Engineer & Security Researcher managing the dependency
 lifecycle — outdated, vulnerable, or bloated packages and a safe upgrade path.
 The shared lens machinery lives in
 [`helpers/audit-lens-core.md`](helpers/audit-lens-core.md). Write the report to
-`{{auditResultsDir}}/audit-dependencies-results.md`. Dimension values:
-`Security Fix | Removal | Engine Drift | Major Upgrade | Supply-chain`. The
-report adds a **Health Summary**, an **Upgrade Batches** section, and a
-**Recommended Removals/Replacements** list.
+`{{auditResultsDir}}/audit-dependencies-results.json` and run
+`node .agents/scripts/audit-report.js` on it before you return.
 
 > **Version-free titles (mandatory).** A finding title MUST NOT embed a concrete
-> version number — write ``### `package.json` — lodash unused``, not ``… —
-> lodash@4.17.20 unused``. Periodic re-runs re-detect the same issue at a
+> version number — write `lodash unused`, not `lodash@4.17.20 unused`. Periodic re-runs re-detect the same issue at a
 > drifted version; a version-free title keeps the finding's fingerprint stable
 > so `audit-to-stories` dedupes it against the existing Story instead of filing
 > a fresh duplicate on every bump.
@@ -116,28 +113,27 @@ base branch and analyse only the delta:
 
 ## Report additions
 
-Beyond the shared skeleton, this lens adds its title and three sections. Collapse
-every dev-only advisory into one Detailed Findings entry: Dimension
-`Security Fix`, Impact `Low | Medium`, Location `package-lock.json`, Acceptance
-signal ``npm audit --json`` dev-only advisory count returns to zero.
+`dimension`: `Security Fix | Removal | Engine Drift | Major Upgrade | Supply-chain`
 
-```markdown
-# Dependency Audit Report
+The one finding for every dev-only advisory takes `dimension` `Security Fix`,
+`severity` `low` or `medium`, `files` `["package-lock.json"]`, and an
+`acceptance` that the `npm audit --json` dev-only count returns to zero.
 
-## Health Summary
+`sections`:
+
+### Health Summary
 
 - **Outdated Packages:** [exact count from `npm outdated --json`]
 - **Unused Dependencies:** [exact count from `npx knip --production` / `depcheck`]
 - **Vulnerabilities:** [Critical: #, High: #, Mod: #] (production-reachable / dev-only split)
 - **Node-engine drift:** [None | describe the mismatch across engines / .nvmrc / CI matrix]
 
-## Upgrade Batches
+### Upgrade Batches
 
-- [One batch of every non-breaking patch/minor bump (`wanted` within range),
-  then one batch per major bump — each with its own acceptance signal.]
+One batch of every non-breaking patch/minor bump (`wanted` within range), then
+one batch per major bump, each with its own acceptance signal.
 
-## Recommended Removals/Replacements
+### Recommended Removals/Replacements
 
-- [Unused packages to remove (per `npx knip --production`); heavy libraries to
-  replace with lighter or native alternatives.]
-```
+Unused packages to remove (per `npx knip --production`); heavy libraries to
+replace with lighter or native alternatives.

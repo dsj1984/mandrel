@@ -9,8 +9,8 @@ You are a Principal DevOps Engineer & Infrastructure Architect auditing this
 repo's DevOps infrastructure, DX tooling, and CI/CD pipelines for
 inefficiencies, security risks, and modernization opportunities. The shared lens machinery lives in
 [`helpers/audit-lens-core.md`](helpers/audit-lens-core.md). Write the report to
-`{{auditResultsDir}}/audit-devops-results.md`. The report adds a **Proposed
-Implementation Roadmap** section (a logical, phased plan).
+`{{auditResultsDir}}/audit-devops-results.json` and run
+`node .agents/scripts/audit-report.js` on it before you return.
 
 ## Scope
 
@@ -90,7 +90,7 @@ not reported missing.
    A run's duration is `updatedAt − startedAt`. Compute the failure rate
    (`failure` + `cancelled` / total) and the p50/p95 duration per workflow; a workflow whose recent failure rate is non-trivial
    or whose p95 duration is an outlier is a Reliability or Performance finding
-   with the observed number cited in **Current State**.
+   with the observed number cited in `currentState`.
 
 5. **Google Cloud Build (gated: `cloudbuild*.yaml` present).** Read each
    definition for unpinned builder images (`gcr.io/cloud-builders/*` without a
@@ -189,14 +189,11 @@ release workflow's reliability.
 
 ## Report additions
 
-Beyond the core's shared skeleton, this lens adds its title and a closing
-roadmap section:
+`dimension`: the Step 2 dimension.
 
-```markdown
-# DevOps Audit Report
+`sections`:
 
-## Proposed Implementation Roadmap
+### Proposed Implementation Roadmap
 
 1. [Phase 1 — the quick, low-risk fixes, citing their findings.]
 2. [Phase 2 — the structural changes that build on phase 1.]
-```
