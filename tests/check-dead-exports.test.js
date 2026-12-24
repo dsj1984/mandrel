@@ -14,6 +14,9 @@ import {
   runKnip,
 } from '../.agents/scripts/lib/dead-exports-knip.js';
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
+import knipConfig from '../knip.config.js';
+
+const REPO_ROOT = path.join(import.meta.dirname, '..');
 
 test('parseArgv: returns defaults when no flags supplied', () => {
   const out = parseArgv([]);
@@ -222,6 +225,22 @@ test('renderDiff: summary includes (ok) when only removals (baseline shrinking)'
     removed: [{ file: 'b.js', symbol: 'bar' }],
   });
   assert.match(out, /\(ok\)/);
+});
+
+test('renderDiff: an added whole-file row for a top-level command says nothing runs it', () => {
+  const hint = /nothing runs this command by its literal path/g;
+  const hints = (row) =>
+    (renderDiff({ added: [row], removed: [] }).match(hint) ?? []).length;
+  assert.equal(hints({ file: '.agents/scripts/orphan.js', symbol: '*' }), 1);
+  for (const row of [
+    { file: '.agents/scripts/orphan.js', symbol: 'helper' },
+    { file: '.agents/scripts/lib/orphan.js', symbol: '*' },
+    { file: 'lib/orphan.js', symbol: '*' },
+  ]) {
+    assert.equal(hints(row), 0, `${row.file}: ${row.symbol}`);
+  }
+  const removed = [{ file: '.agents/scripts/orphan.js', symbol: '*' }];
+  assert.doesNotMatch(renderDiff({ added: [], removed }), hint);
 });
 
 function captureStream() {
@@ -530,66 +549,46 @@ test('runCli: a knip spawn failure fails the gate closed (exit 2)', async () => 
 // gate keeps its meaning and the production gate can carry its own (larger)
 // starting set.
 
-// A blanket `.agents/scripts/*.js!` entry glob declared every top-level CLI
-// live by construction, so knip could never report one as unreachable however
-// long nothing had invoked it. The entry set is now an explicit list; these
-// tests keep it from regressing to a glob and from going stale.
+// A blanket `.agents/scripts/*.js!` entry glob would declare every top-level
+// CLI live by construction, so knip could never report one as unreachable.
+// These tests keep the loaded config from regressing to one.
 
-const knipConfig = JSON.parse(
-  fs.readFileSync(path.join(import.meta.dirname, '..', 'knip.json'), 'utf-8'),
-);
-
-test('knip.json: no entry glob can reach a top-level .agents/scripts CLI', () => {
+test('knip config: no entry glob can reach a top-level .agents/scripts CLI', () => {
   // The only wildcards permitted under `.agents/scripts` are scoped to a
-  // `__tests__` subtree — a colocated test can never be a top-level CLI, so
-  // those globs cannot re-declare one live behind the maintainer's back.
+  // `__tests__` subtree — a colocated test can never be a top-level CLI.
   const blanket = knipConfig.entry.filter(
     (p) =>
       p.startsWith('.agents/scripts/') &&
       p.includes('*') &&
       !p.includes('__tests__/'),
   );
-  assert.deepEqual(
-    blanket,
-    [],
-    `entry must name .agents/scripts CLIs explicitly; found ${blanket.join(', ')}`,
-  );
+  assert.deepEqual(blanket, []);
 });
 
-test('knip.json: the explicit entry list omits at least one top-level CLI', () => {
-  // The list is only load-bearing if it is narrower than the directory —
-  // an entry per file on disk would be the old blanket glob spelled out.
-  const repoRoot = path.join(import.meta.dirname, '..');
+test('knip config: the entries omit at least one top-level CLI', () => {
+  // The entries are only load-bearing if narrower than the directory — one per
+  // file on disk would be the blanket glob spelled out.
   const onDisk = fs
-    .readdirSync(path.join(repoRoot, '.agents', 'scripts'))
+    .readdirSync(path.join(REPO_ROOT, '.agents', 'scripts'))
     .filter((f) => f.endsWith('.js'));
-  const declared = new Set(
-    knipConfig.entry
-      .filter((p) => p.startsWith('.agents/scripts/') && !p.includes('*'))
-      .map((p) => path.basename(p.replace(/!$/, ''))),
-  );
-  const omitted = onDisk.filter((f) => !declared.has(f));
+  const declared = new Set(knipConfig.entry);
+  const omitted = onDisk.filter((f) => !declared.has(`.agents/scripts/${f}!`));
   assert.ok(
     omitted.length > 0,
-    'every top-level CLI is declared an entry — the ratchet cannot see an uninvoked one',
+    'every top-level CLI is an entry — the ratchet cannot see an uninvoked one',
   );
 });
 
-test('knip.json: every explicit .agents/scripts entry exists on disk', () => {
-  const repoRoot = path.join(import.meta.dirname, '..');
+test('knip config: every literal .agents/scripts entry exists on disk', () => {
   const missing = knipConfig.entry
     .filter((p) => p.startsWith('.agents/scripts/') && !p.includes('*'))
     .map((p) => p.replace(/!$/, ''))
-    .filter((p) => !fs.existsSync(path.join(repoRoot, p)));
-  assert.deepEqual(
-    missing,
-    [],
-    `stale knip entry paths: ${missing.join(', ')}`,
-  );
+    .filter((p) => !fs.existsSync(path.join(REPO_ROOT, p)));
+  assert.deepEqual(missing, []);
 });
 
-test('knip.json: the files rule is enabled so whole-file death is reported', () => {
-  assert.notEqual(knipConfig.rules.files, 'off');
+test('knip config: the files rule is enabled so whole-file death is reported', () => {
+  assert.equal(knipConfig.rules.files, 'error');
 });
 
 test('parseArgv: production defaults to false', () => {
