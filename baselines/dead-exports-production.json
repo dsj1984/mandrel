@@ -616,10 +616,6 @@
       "symbol": "renderCatalog"
     },
     {
-      "file": ".agents/scripts/lib/observability/metrics-ledger.js",
-      "symbol": "PLAN_METRICS_BASENAME"
-    },
-    {
       "file": ".agents/scripts/lib/orchestration/auto-merge-cwd.js",
       "symbol": "parseWorktreeList"
     },
@@ -634,6 +630,10 @@
     {
       "file": ".agents/scripts/lib/orchestration/deliver-recover.js",
       "symbol": "decideRecovery"
+    },
+    {
+      "file": ".agents/scripts/lib/orchestration/file-assumptions.js",
+      "symbol": "collectStoryAssumptionEntries"
     },
     {
       "file": ".agents/scripts/lib/orchestration/file-assumptions.js",
@@ -684,14 +684,6 @@
       "symbol": "PLAN_CONTEXT_ENVELOPE_BYTE_CEILING"
     },
     {
-      "file": ".agents/scripts/lib/orchestration/plan-metrics.js",
-      "symbol": "appendPlanMetric"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/plan-metrics.js",
-      "symbol": "PLAN_METRICS_KIND_CRITIC_SKIP"
-    },
-    {
       "file": ".agents/scripts/lib/orchestration/plan-persist/external-deps.js",
       "symbol": "collectExternalDependencyIds"
     },
@@ -708,28 +700,12 @@
       "symbol": "reapStalePlanDirs"
     },
     {
-      "file": ".agents/scripts/lib/orchestration/plan-persist/story-identity.js",
-      "symbol": "normalizePlanRunId"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/plan-persist/story-ops.js",
-      "symbol": "derivePlanRunId"
-    },
-    {
       "file": ".agents/scripts/lib/orchestration/plan-persist/story-ops.js",
       "symbol": "foldSpecIntoStoryBody"
     },
     {
       "file": ".agents/scripts/lib/orchestration/plan-persist/story-ops.js",
-      "symbol": "normalizePlanRunId"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/plan-persist/story-ops.js",
       "symbol": "normalizeStoryTicket"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/plan-persist/story-ops.js",
-      "symbol": "planRunLabel"
     },
     {
       "file": ".agents/scripts/lib/orchestration/plan-persist/story-ops.js",
@@ -754,10 +730,6 @@
     {
       "file": ".agents/scripts/lib/orchestration/plan-persist/supersede-ops.js",
       "symbol": "SUPERSEDE_CLOSE_REASON"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/plan-run-labels/reap.js",
-      "symbol": "__testing"
     },
     {
       "file": ".agents/scripts/lib/orchestration/remote-verifier.js",
@@ -962,10 +934,6 @@
     {
       "file": ".agents/scripts/lib/orchestration/task-body-validator.js",
       "symbol": "validateTaskBodyShape"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/ticket-validator-conflicts.js",
-      "symbol": "_internal"
     },
     {
       "file": ".agents/scripts/lib/orchestration/ticket-validator.js",
@@ -1322,10 +1290,6 @@
     {
       "file": ".agents/scripts/providers/github/labels.js",
       "symbol": "isLabelAlreadyExistsError"
-    },
-    {
-      "file": ".agents/scripts/providers/github/labels.js",
-      "symbol": "isLabelNotFoundError"
     },
     {
       "file": ".agents/scripts/providers/github/merge-methods.js",

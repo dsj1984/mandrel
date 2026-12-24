@@ -1,6 +1,6 @@
 /**
  * wave-collision-gate.js — the split gate: decides whether an N>1 draft may
- * be created at all, where `wave-serialisation.js` only predicts.
+ * be created at all.
  *
  * @module lib/orchestration/plan-persist/wave-collision-gate
  */
@@ -42,21 +42,22 @@ function formatCollision({ wave, source, ...collision }) {
 /**
  * Refuse an N>1 draft with any same-wave collision. The gate is the
  * dispatcher's own predicate: a pair it names will never co-dispatch, so the
- * split buys no parallelism. Collisions are returned so the summary receipt
- * reuses them rather than recomputing (and disagreeing).
+ * split buys no parallelism. It is the only cross-Story overlap check persist
+ * runs.
  *
- * @param {ReturnType<typeof import('./summary.js').buildWaveTable>} waveTable
+ * @param {ReturnType<typeof import('./wave-serialisation.js').buildWaveTable>} waveTable
  * @param {Array<object>} stories The assembled Stories, in draft order.
- * @returns {ReturnType<typeof predictWaveSerialisation>}
+ * @returns {void}
  * @throws {Error} When an N>1 draft has at least one colliding same-wave pair.
  */
 export function assertNoWaveCollisions(waveTable, stories) {
   const list = Array.isArray(stories) ? stories : [];
+  if (list.length <= 1) return;
   const collisions = predictWaveSerialisation(
     waveTable,
     list.map(withDeclaredFootprint),
   );
-  if (list.length <= 1 || collisions.length === 0) return collisions;
+  if (collisions.length === 0) return;
   throw new Error(
     `[plan-persist] ${collisions.length} same-wave collision(s) — the ` +
       'dispatcher will refuse to co-dispatch these pairs, so the split buys ' +

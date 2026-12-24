@@ -29,7 +29,6 @@ if (new RegExp(process.env.REFUSE).test(line)) {
   console.error('gh: API rate limit exceeded for user ID 1. (HTTP 403)');
   process.exit(1);
 }
-if (/labels/.test(line) && !/issues/.test(line)) out([{ name: 'plan-run::abc' }]);
 if (/issues\\/7/.test(line)) {
   out({ number: 7, node_id: 'I_7', state: 'open', title: 't', body: '',
     labels: [{ name: 'type::story' }, { name: 'agent::ready' }], assignees: [] });
@@ -83,7 +82,6 @@ describe('a command that swallows a used-up limit still ends on it', {
   }
 
   for (const [script, args, refuse] of [
-    ['prune-plan-run-labels.js', ['--include-unreferenced'], 'DELETE|delete'],
     ['resync-status-column.js', ['--ticket', '7'], 'graphql'],
     ['pr-watch-with-update.js', ['--pr', '7'], '.'],
   ]) {

@@ -280,7 +280,7 @@ describe('runPostLandTail — real cross-process serialization (Story #4622)', (
     );
   });
 
-  it('Story #5417: GitHub steps run concurrently; purge and lease release wait for all of them', async () => {
+  it('the Epic rollup and the local steps run concurrently; purge and lease release wait for both', async () => {
     const events = [];
     let inFlight = 0;
     let peak = 0;
@@ -300,9 +300,9 @@ describe('runPostLandTail — real cross-process serialization (Story #4622)', (
       provider: {},
       ...baseSeams(events),
       rollUpEpicForStoryFn: slow('epicRollup', { epics: [], closed: [] }),
-      reapPlanRunLabelsForStoryFn: slow('reap', { deleted: [], failed: [] }),
+      reapWorktreePhaseFn: slow('worktreeReap', { skipped: true }),
     });
-    assert.equal(peak, 2, 'every GitHub step was in flight at once');
+    assert.equal(peak, 2, 'the rollup and the local steps overlapped');
     assert.equal(events.at(-1), 'leaseRelease', 'lease release runs last');
     assert.equal(events.at(-2), 'tempPurge', 'purge follows every reader');
   });
@@ -318,7 +318,6 @@ describe('runPostLandTail — real cross-process serialization (Story #4622)', (
       rollUpEpicForStoryFn: async () => {
         throw new Error('boom');
       },
-      reapPlanRunLabelsForStoryFn: async () => ({ deleted: [], failed: [] }),
     });
     assert.equal(tail.epicRollup, false);
     assert.equal(tail.details.epicRollup, 'boom');
@@ -330,6 +329,37 @@ describe('runPostLandTail — real cross-process serialization (Story #4622)', (
     ]) {
       assert.equal(tail[key], true, key);
     }
+  });
+});
+
+describe('runPostLandTail — grouping labels (Story #6460)', () => {
+  it('makes no request about the labels of a Story that still carries an old one', async () => {
+    const requests = [];
+    const ticket = {
+      id: 6460,
+      labels: ['type::story', 'agent::done', 'plan-run::0ldc0h0r'],
+    };
+    const provider = new Proxy(
+      {},
+      {
+        get:
+          (_target, method) =>
+          async (...args) => {
+            requests.push([String(method), ...args]);
+            return method === 'getTicket' ? ticket : [];
+          },
+      },
+    );
+    await runPostLandTail({
+      storyId: 6460,
+      storyBranch: 'story-6460',
+      baseBranch: 'main',
+      cwd: tmpDir,
+      provider,
+      ...baseSeams([]),
+      rollUpEpicForStoryFn: async () => ({ epics: [], closed: [] }),
+    });
+    assert.deepEqual(requests, []);
   });
 });
 
@@ -349,7 +379,6 @@ describe('runPostLandTail — the board (Story #6465)', () => {
       cwd: tmpDir,
       provider,
       ...baseSeams([]),
-      reapPlanRunLabelsForStoryFn: async () => ({ deleted: [], failed: [] }),
     });
     assert.equal('statusResync' in tail, false);
     assert.equal('statusResync' in tail.details, false);
@@ -393,7 +422,6 @@ describe('runPostLandTail — friction is left as it is', () => {
       provider: { postComment: async (...args) => posted.push(args) },
       ...baseSeams(),
       recordStoryDispositionsFn: async () => ({ ok: true }),
-      reapPlanRunLabelsForStoryFn: async () => ({ deleted: [], failed: [] }),
     });
 
     assert.equal(Object.hasOwn(tail, 'followUps'), false);
@@ -467,7 +495,6 @@ describe('runPostLandTail — the worktree reap (Story #5533)', () => {
       provider: {},
       config: { delivery: { worktreeIsolation: { root: '.worktrees' } } },
       ...baseSeams([]),
-      reapPlanRunLabelsForStoryFn: async () => ({ deleted: [], failed: [] }),
       ...seams,
     });
   }
@@ -520,7 +547,6 @@ describe('runPostLandTail — the worktree reap (Story #5533)', () => {
         },
       },
       ...baseSeams([]),
-      reapPlanRunLabelsForStoryFn: async () => ({ deleted: [], failed: [] }),
       ...repo.seams,
     });
     assert.equal(fs.existsSync(repo.wtPath), true);

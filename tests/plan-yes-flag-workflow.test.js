@@ -170,7 +170,7 @@ describe('/mandrel-plan --yes headless flag — gate #1', () => {
 describe('/mandrel-plan --yes headless flag — gate #2', () => {
   const persist = section('### 3\\. Persist');
 
-  it('anchors gate #2 at the --force-review pre-persist review', () => {
+  it('anchors gate #2 at the pre-persist review, raised by the agent and not a flag', () => {
     assert.ok(persist, 'plan.md must carry the persist step');
     assertDocMentions(
       persist,
@@ -180,9 +180,10 @@ describe('/mandrel-plan --yes headless flag — gate #2', () => {
     assertDocOmits(persist, /risk routing/i, 'gate #2 is not risk-routed');
     assertDocMentions(
       persist,
-      /`--force-review`/,
-      'gate #2 must be raised by --force-review',
+      /the operator asked to review: stop here/i,
+      'gate #2 must be raised by a review request',
     );
+    assertDocOmits(persist, /--force-review/, 'no flag carries the request');
     assertDocMentions(
       persist,
       /before persist/i,
