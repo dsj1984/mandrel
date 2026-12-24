@@ -5199,6 +5199,12 @@
       "functions": 100
     },
     {
+      "path": "lib/migrations/steps/retire-maintainability-gate.js",
+      "lines": 100,
+      "branches": 90.7,
+      "functions": 100
+    },
+    {
       "path": "lib/migrations/steps/strip-removed-agentrc-keys.js",
       "lines": 100,
       "branches": 89.66,

@@ -202,6 +202,7 @@
     },
     ".agents/scripts/check-cyclomatic.js": {
       "parseArgv": 1,
+      "refuseEmptyScope": 2,
       "renderJsonReport": 1,
       "runCli": 5,
       "warnAboutBaseline": 4,
@@ -3838,6 +3839,7 @@
       "breachRowFor": 5,
       "buildCyclomaticEnvelope": 1,
       "diffCyclomaticRows": 6,
+      "emptyScopeFinding": 4,
       "renderCyclomaticDiff": 2,
       "resolveCyclomaticPolicy": 3,
       "scanCyclomatic": 5
@@ -4773,16 +4775,21 @@
       "cachedGitFetch": 4
     },
     ".agents/scripts/lib/git/sync-from-base.js": {
+      "<anon baselinesDeletedByBase/baselines.filter(f)#0>": 1,
+      "<anon baselinesDeletedByBase/files.filter(f)#0>": 1,
       "<anon diffPaths/filter(s)#0>": 1,
       "<anon diffPaths/map(s)#0>": 1,
       "<anon probeOrRegisterDriver/probe()#0/runGit(args)#0>": 1,
       "<anon probeOrRegisterDriver/probe()#0>": 1,
+      "<anon resolveBaselineOnlyConflict/conflictFiles.filter(f)#0>": 1,
+      "<anon resolveBaselineOnlyConflict/surviving.every(f)#0>": 2,
       "<anon resolveBaselinesToBase/steps.every(args)#0>": 1,
       "<anon resolveBaselinesToBase/wholeFile.map(file)#0>": 1,
       "<anon syncBranchFromBase/failureOf(res)#0>": 2,
       "<anon syncBranchFromBase/retryTransient()#0>": 1,
       "<anon unmergedPaths/filter(s)#0>": 1,
       "<anon unmergedPaths/map(s)#0>": 1,
+      "baselinesDeletedByBase": 3,
       "defaultRegisterMergeDriver": 1,
       "diffPaths": 3,
       "failedMergeResult": 2,
@@ -8114,6 +8121,7 @@
       "<anon runPreGateSteps/run()#1/describe(w)#0>": 1,
       "<anon runPreGateSteps/run()#1>": 1,
       "<anon runPreGateSteps/run()#2/describe(w)#0>": 1,
+      "<anon runPreGateSteps/run()#2/run(args)#0>": 1,
       "<anon runPreGateSteps/run()#2>": 1,
       "<anon runPreGateSteps/run()#3/describe(w)#0>": 1,
       "<anon runPreGateSteps/run()#3/run(args)#0>": 1,
@@ -8785,13 +8793,18 @@
       "sharedDeps": 1
     },
     ".agents/scripts/lib/orchestration/story-handoff/seat-commit.js": {
+      "<anon commitWrittenRows/paths.every(p)#0>": 1,
+      "commitRowsOf": 4,
+      "commitWrittenRows": 6,
       "runSeats": 4
     },
     ".agents/scripts/lib/orchestration/story-handoff/seat-static.js": {
+      "<anon stepSeatStatic/commitRowsOf()#0>": 1,
       "pruneCrapRows": 3,
       "stepSeatStatic": 1
     },
     ".agents/scripts/lib/orchestration/story-handoff/seat.js": {
+      "<anon stepSeat/commitRowsOf()#0>": 1,
       "isCoverageGateEnabled": 3,
       "seatKinds": 3,
       "seatsCoverage": 2,
@@ -10703,7 +10716,10 @@
       "runSweep": 4
     },
     ".agents/scripts/quality-preview.js": {
+      "<anon foldEnvelope/map(file,agg)#0>": 1,
+      "<anon foldEnvelope/sort(a,b)#0>": 1,
       "<anon renderAdvisories/list.map(a)#0>": 1,
+      "<anon renderDiagnostics/map(d)#0>": 1,
       "<anon renderTable/header.map()#0>": 1,
       "<anon runAsCli()#0>": 1,
       "<anon runGateSafely/catch(err)#0>": 1.125,
@@ -10713,6 +10729,7 @@
       "coverageArtifactField": 2,
       "emitReport": 6,
       "foldCrapViolation": 7,
+      "foldEnvelope": 3,
       "gateArgs": 1,
       "normalizeFlag": 2,
       "parseChangedSinceArg": 5,
@@ -11823,6 +11840,25 @@
     "lib/migrations/steps/2.97.0-retire-quality-navigability.js": {
       "<anon map(key)#0>": 1,
       "reportLines": 6
+    },
+    "lib/migrations/steps/retire-maintainability-gate.js": {
+      "<anon baselineFiles/blocks.map(block)#0>": 1,
+      "<anon baselineFiles/filter(p)#0>": 2,
+      "<anon baselineFiles/filter(rel)#0>": 3,
+      "<anon dirList(dirs)#0>": 2,
+      "<anon fsOf(ctx)#0>": 1,
+      "<anon gatesOf(config)#0>": 1,
+      "<anon readConfigs/AGENTRC_FILENAMES.map(name)#0>": 1,
+      "<anon retiredBlocks/configs.map(c)#0>": 1,
+      "<anon rootOf(ctx)#0>": 1,
+      "<anon scriptLines/filter(cmd)#0/REMOVED_COMMANDS.some(re)#0>": 1,
+      "<anon scriptLines/filter(cmd)#0>": 1,
+      "<anon scriptLines/map(name,cmd)#0>": 1,
+      "baselineFiles": 1,
+      "readConfigs": 1,
+      "retiredBlocks": 1,
+      "scopeLine": 4,
+      "scriptLines": 1
     },
     "lib/migrations/steps/strip-removed-agentrc-keys.js": {
       "<anon AGENTRC_FILENAMES.some(filename)#0>": 1,
