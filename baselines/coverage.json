@@ -3369,12 +3369,6 @@
       "functions": 92.86
     },
     {
-      "path": ".agents/scripts/lib/orchestration/worktree-dirty.js",
-      "lines": 100,
-      "branches": 93.33,
-      "functions": 100
-    },
-    {
       "path": ".agents/scripts/lib/path-security.js",
       "lines": 100,
       "branches": 85.71,
