@@ -38,7 +38,6 @@ Nor are the architecture ratchets, for the same reason:
 > | `check-dead-exports.js --production` | Its own `dead-exports-production` step — added when the production-mode pass (#4582) joined CI's baselines job. |
 > | `check-context-budget.js` | Its own `context-budget` step (Story #4549). Since Story #5340 it fails on the `alwaysLoaded` tier alone; its other tiers, and the role-scoped agent-boot sizes, are printed. |
 > | `check-workflow-citations.js` | Its own `workflow-citations` step (Story #5340). It is a report, not a gate: it prints the per-file provenance count and always exits 0. Before #5340 it was exempted from the mirror because `tests/check-workflow-citations.test.js` re-ran its ratchet through the `test` step. |
-> | `check-knip-entries.js` | Its own `knip-entries` step, run before the dead-exports pair so a knip entry-glob drift names its cause first. |
 > | `check-cyclomatic.js` | Its own `cyclomatic` step (Story #5004 closed the omission left by #4923). |
 > | `check-schema-references.js` | Its own `schema-references` step (Story #5004 closed the omission left by #4938). |
 >

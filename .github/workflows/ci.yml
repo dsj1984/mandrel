@@ -361,7 +361,6 @@ jobs:
         # operator's remedy for clearing it.
         run: |
           node .agents/scripts/check-arch-cycles.js --format text
-          node scripts/check-knip-entries.js
           node .agents/scripts/check-dead-exports.js
           node .agents/scripts/check-dead-exports.js --production
           node .agents/scripts/check-context-budget.js

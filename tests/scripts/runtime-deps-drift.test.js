@@ -59,9 +59,8 @@ describe('runtime-deps drift', () => {
     );
   });
 
-  it('declares knip as an optional dependency (the entry gate degrades without it)', () => {
-    // `check-knip-entries.js` imports `knip/session` behind a try/catch and
-    // skips cleanly when it does not resolve. Promoting it to
+  it('declares knip as an optional dependency (only the dead-exports check runs it)', () => {
+    // `check-dead-exports.js` spawns knip; nothing imports it. Promoting it to
     // `dependencies` would make the preflight guard fail-fast, forcing every
     // consumer — including those that do not run knip at all — to install it
     // just to have `.agents/` materialized.
@@ -72,7 +71,7 @@ describe('runtime-deps drift', () => {
     );
     assert.ok(
       !Object.hasOwn(dependencies, 'knip'),
-      'knip must never be preflight-blocked — the gate is opt-in by absence',
+      'knip must never be preflight-blocked — the dead-exports check is opt-in',
     );
   });
 

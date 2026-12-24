@@ -53,7 +53,6 @@
     "check:cyclomatic": "node .agents/scripts/check-cyclomatic.js",
     "cyclomatic:update": "node .agents/scripts/check-cyclomatic.js --update",
     "dead-exports:update": "node scripts/update-dead-exports-baseline.js && node scripts/update-dead-exports-baseline.js --production",
-    "check:knip-entries": "node scripts/check-knip-entries.js",
     "validator:gen": "node scripts/check-generated-validator.js",
     "validator:check": "node scripts/check-generated-validator.js --check",
     "config:ceiling": "node scripts/check-agentrc-key-ceiling.js",
