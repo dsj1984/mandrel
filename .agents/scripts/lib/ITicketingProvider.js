@@ -135,27 +135,6 @@ export class ITicketingProvider {
   }
 
   /**
-   * MUST paginate: a page cap silently truncates, and callers decide
-   * deletions from this list.
-   *
-   * @returns {Promise<Array<{ name: string, color: string|null, description: string|null }>>}
-   */
-  async listLabels() {
-    throw new Error('Not implemented: listLabels');
-  }
-
-  /**
-   * An absent label MUST resolve `{ deleted: false, reason: 'not-found' }`,
-   * never throw, so sweeps are idempotent.
-   *
-   * @param {string} _name
-   * @returns {Promise<{ deleted: boolean, reason: string|null }>}
-   */
-  async deleteLabel(_name) {
-    throw new Error('Not implemented: deleteLabel');
-  }
-
-  /**
    * Idempotent; only applicable when `projectNumber` is configured.
    *
    * @param {Array<{

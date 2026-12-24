@@ -23,7 +23,7 @@ close-and-land tail; Stories are implemented via
 
 The dependency graph is **discovered, not declared** — `resolve-stories.js`
 reads it from live state, so you can deliver Stories **across plan runs and over
-time**. `plan-run::<id>` is filter metadata, never a resolution input.
+time**.
 
 ## Inputs
 

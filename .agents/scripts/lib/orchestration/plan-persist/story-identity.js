@@ -1,53 +1,15 @@
 /**
- * Plan-persist identities: the `plan-run::` cohort label and the per-Story
- * content fingerprint the resume path adopts by.
+ * Plan-persist identities: the per-Story content fingerprint the resume path
+ * adopts by, and the retired `plan-run::` label prefix.
  */
 
 import { createHash } from 'node:crypto';
 
 /**
- * Label prefix grouping the Stories one plan-persist run authored. Metadata
- * only: delivery never reads it as an ordering input.
+ * Retired grouping label. Nothing applies one; persist drops an authored one
+ * and strips an old one from a ticket it rewrites, so leftovers do not spread.
  */
 export const PLAN_RUN_LABEL_PREFIX = 'plan-run::';
-
-export const PLAN_RUN_LABEL_COLOR = '#C5DEF5';
-
-const PLAN_RUN_ID_LENGTH = 8;
-
-export function normalizePlanRunId(id) {
-  const token = String(id ?? '')
-    .trim()
-    .toLowerCase()
-    .replace(/^plan-run::/, '')
-    .replace(/[^a-z0-9._-]+/g, '-');
-  if (!token) {
-    throw new Error('plan-run id requires a non-empty planRunId');
-  }
-  return token;
-}
-
-/**
- * Never mints a random token — that would split a resumed persist's cohort
- * across two labels; derive the id via {@link derivePlanRunId}.
- */
-export function planRunLabel(id) {
-  return `${PLAN_RUN_LABEL_PREFIX}${normalizePlanRunId(id)}`;
-}
-
-/**
- * Hash of the sorted per-Story fingerprints, so a resumed persist derives the
- * same label its adopted Stories already carry, independent of creation order.
- */
-export function derivePlanRunId(fingerprints) {
-  const sorted = (Array.isArray(fingerprints) ? fingerprints : [])
-    .map(String)
-    .sort();
-  return createHash('sha256')
-    .update(sorted.join(' '))
-    .digest('hex')
-    .slice(0, PLAN_RUN_ID_LENGTH);
-}
 
 /**
  * Marker prefix stamped into every created body; the resume path adopts an

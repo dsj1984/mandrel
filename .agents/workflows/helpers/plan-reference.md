@@ -20,7 +20,7 @@ terminal level.
 | an argument resolving to an existing file | seed-file | `--seed-file <path>` |
 | ids, none of them a delivered Story | tickets | `--tickets <ids>` |
 | one id that is an `agent::done` Story | amends | `--amends '#<id>'` |
-| "…but let me review before you file" | (any) | `--force-review` |
+| "…but let me review before you file" | (any) | — (stop at Gate #2, before running persist) |
 
 **Order matters.** Test *file exists* before *looks like prose*, or a bare
 `notes.md` becomes a one-word seed. Test *all args are `^#?\d+$`* before
@@ -56,7 +56,7 @@ co-dispatched, so the split buys no parallelism and costs a delivery session
 per Story. **N=1 can never trip the refusal.**
 
 A draft of more than one Story also stops at **Gate #2** for operator
-approval, `--force-review` or not: a split always earns eyes. `--yes`
+approval, asked for or not: a split always earns eyes. `--yes`
 auto-proceeds, as at every other gate.
 
 ## Unknown triage — AFK vs HITL
@@ -239,18 +239,11 @@ records the seed carries beside its per-group footers — see
 [`audit-to-stories`](../audit-to-stories.md). A `--seed`
 or `--tickets` plan has nothing to attribute and omits the field.
 
-## Cross-Story conflict analysis at persist
+## Cross-Story overlap at persist
 
-When the conflict passes run and where a `shared-editor` finding is rendered
-are in `plan-persist.js --help`. Every conflict class is advisory:
-co-editing one file is routine and often correct — the delivery scheduler
-already serializes file-overlapping Stories — and a path reference matched by
-substring can read as a dependency a prose mention never meant. A finding
-names the Stories and the fix (a `depends_on` edge, or folding the shared
-edit into one Story) for the operator to weigh. The rendering sits beneath
-the wave table on purpose: the table promises which Stories can run
-together, and a path two same-wave Stories both write is exactly where that
-promise breaks.
+The same-wave collision refusal (above) is the only cross-Story overlap check.
+Two unordered Stories in different waves that share a path persist without a
+note: the dispatcher holds the second one back at delivery.
 
 ## Tickets mode — the source ticket is evidence
 
@@ -421,9 +414,13 @@ state.
 
 `agent::ready` is the **terminal** step, not part of the creating POST; the
 write order is in `plan-persist.js --help`. This is what lets `/mandrel-deliver` trust the
-label: a Story carrying `agent::ready` always has the operator's delivery
-instructions on the ticket, so nothing can pick it up mid-write and act on a
+label: when a Story carries `agent::ready`, every Story and dependency edge of
+its plan is on GitHub, so nothing can pick it up mid-write and act on a
 half-persisted plan.
+
+Persist leaves no summary on the tickets. Its stderr and its JSON result name
+every Story id in delivery order, with the deliver command: keep that output
+when a plan has no container Epic, because it is how the plan is found again.
 
 ## Resuming a failed persist
 
@@ -437,7 +434,7 @@ So if a transient GitHub failure strands the run at Story `k` of `N`:
 | | Behaviour |
 | --- | --- |
 | The `1..k-1` Stories | Live, but **not** `agent::ready` — invisible to `/mandrel-deliver`, not half-delivered. |
-| Re-running persist | Adopts them by fingerprint, creates only the missing ones, then flips the whole cohort ready. |
+| Re-running persist | Adopts them by fingerprint, creates only the missing ones, then flips them all ready. |
 | Editing `stories.json` first | Changing a slug or title changes the fingerprint — the old issue is orphaned rather than adopted. Close it by hand. |
 
 Just re-run the same command. Do not hand-delete the stranded issues first.

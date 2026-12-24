@@ -22,7 +22,6 @@ import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
 /** Seams that let every OTHER tail step succeed quietly. */
 function quietSeams() {
   return {
-    reapPlanRunLabelsForStoryFn: async () => ({ deleted: [], failed: [] }),
     gitSpawnFn: () => ({ status: 0 }),
     planFastForwardFn: () => ({
       runnable: false,

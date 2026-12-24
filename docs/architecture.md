@@ -231,7 +231,7 @@ graph TB
 | Script                           | Responsibility                                                                                                                                                                              |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `plan-context.js`                | Single authoring-envelope emitter for `/mandrel-plan`: seed or source tickets, docs digest, duplicate check, Epic and dependency candidates, prior feedback and rendered system prompts. |
-| `plan-persist.js`                | Single GitHub-write surface for `/mandrel-plan`: section gate, ticket validator + file-assumption + DAG + budget gates, Story creation, terminal `agent::ready` flip, one `story-plan-state` comment per Story (the plan summary). |
+| `plan-persist.js`                | Single GitHub-write surface for `/mandrel-plan`: section gate, ticket validator + file-assumption + DAG + budget gates, Story creation, terminal `agent::ready` flip. |
 | `single-story-init.js`           | Validates a standalone Story, branches from `main`, creates the worktree, flips `agent::executing`. |
 | `stories-wave-tick.js`           | Ready-set planner for multi-Story `/mandrel-deliver` (shared `planReadySet` core; default concurrency 3). |
 | `single-story-close.js`          | Close-validation gate chain, opens PR to `main` with auto-merge armed, rests Story at `agent::closing`. |
@@ -270,9 +270,8 @@ write `errorJournal?.record(...)`; nothing can inject it. Two file-based
 surfaces carry failure auditability instead: the append-only signals stream
 (`lib/observability/signals-writer.js`, written by `diagnose-friction.js`) and
 the per-script logs under `temp/orchestration/`. Live Story progress surfaces
-via structured comments (`story-plan-state`, `friction`,
-`verification-results`) posted by the single-story init/close
-path. History:
+via structured comments (`friction`, `verification-results`) posted by the
+single-story init/close path. History:
 [Failure auditability — what `ErrorJournal` was](archive/architecture-2026-08.md#failure-auditability--what-errorjournal-was).
 
 #### Spec grounding (no codebase snapshot)
@@ -875,13 +874,10 @@ changing its shape (full per-field reference:
 
 The framework uses a **Story-only** GitHub Issue model with
 label-based typing. Optional `depends_on` / `blocked by #NNN` edges order
-rare multi-Story plans. Each plan-persist run also applies a shared
-`plan-run::<id>` grouping label to the Stories it creates (Story #4692) —
-**metadata only**, for filtering and traceability; `/mandrel-deliver` takes ids and
-resolves the graph from live state, never the label — which is what lets an
-edge point at a Story planned in an earlier run. The folded
-Tech Spec lives inline on the Story body (`## Spec` only — over-budget
-Specs fail closed as a sizing smell, never spill to `docs/`):
+rare multi-Story plans. `/mandrel-deliver` takes ids and resolves the graph from
+live state, which is what lets an edge point at a Story planned in an earlier
+run. The folded Tech Spec lives inline on the Story body (`## Spec` only —
+over-budget Specs fail closed as a sizing smell, never spill to `docs/`):
 
 ```text
 Story (type::story)              ← ## Spec + acceptance[] + verify[]

@@ -46,7 +46,7 @@ function probeSkipWarnings(baseBranch, baseBranchRef) {
   return [
     `base branch ${baseBranch} does not resolve in this checkout (tried ` +
       `${baseBranch} and origin/${baseBranch}) — footprint probes skipped; ` +
-      'the plan summary reports its references as ambiguous, not stale.',
+      'nothing checked the paths this plan names.',
   ];
 }
 
@@ -82,7 +82,7 @@ function repairTickets(tickets, opts) {
  *
  * @param {object[]} tickets Mutated in place.
  * @param {{ cwd?: string, gitRunner?: Function }} [opts]
- * @returns {object[] & { findings: object[], errors: string[], warnings: string[], normalizations: object[], repairs: object[], probeRef: string|null }}
+ * @returns {object[] & { errors: string[], warnings: string[], normalizations: object[], repairs: object[] }}
  */
 export function validateTickets(tickets, config, opts = {}) {
   const baseBranch = resolveBaseBranchRef(config);
@@ -96,6 +96,6 @@ export function validateTickets(tickets, config, opts = {}) {
   });
   validated.warnings.push(...probeSkipWarnings(baseBranch, baseBranchRef));
   validateTaskBodies(validated);
-  defineHidden(validated, { repairs, probeRef: baseBranchRef });
+  defineHidden(validated, { repairs });
   return validated;
 }

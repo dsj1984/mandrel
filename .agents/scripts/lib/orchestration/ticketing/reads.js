@@ -37,9 +37,6 @@ export const STRUCTURED_COMMENT_TYPES = Object.freeze([
   'notification',
   // Single findings contract for code review and lens findings.
   'verification-results',
-  // The only comment persist posts on each Story; the marker makes a
-  // re-persist upsert in place.
-  'story-plan-state',
   // Posted before closing a superseded source issue; the marker keeps
   // re-runs from double-commenting.
   'superseded-by',

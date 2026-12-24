@@ -29,7 +29,6 @@ import {
   renderStoriesTemplate,
   STORIES_TEMPLATE_FILENAME,
 } from './lib/orchestration/plan-context.js';
-import { recordPlanInvocation } from './lib/orchestration/plan-metrics.js';
 import { stageTitle } from './lib/orchestration/run-session-title.js';
 import { createProvider } from './lib/provider-factory.js';
 import { slugifyLabel } from './lib/util/slug.js';
@@ -326,26 +325,18 @@ async function main() {
   }
   const provider = createProvider(config);
 
-  await recordPlanInvocation(
-    {
-      cli: 'plan-context',
-      mode,
-      config,
-    },
-    () =>
-      emitPlanContext({
-        mode,
-        seedFilePath: hasSeedFile ? seedFilePath : undefined,
-        seedText: hasSeed ? seedText : undefined,
-        ticketIds,
-        amendsId,
-        provider,
-        config,
-        settings,
-        pretty: values.pretty,
-        outPath: values.out || null,
-      }),
-  );
+  await emitPlanContext({
+    mode,
+    seedFilePath: hasSeedFile ? seedFilePath : undefined,
+    seedText: hasSeed ? seedText : undefined,
+    ticketIds,
+    amendsId,
+    provider,
+    config,
+    settings,
+    pretty: values.pretty,
+    outPath: values.out || null,
+  });
 }
 
 runAsCli(import.meta.url, main, {
