@@ -754,8 +754,9 @@ large diff is reviewed in chunks, and one chunk would report criteria met in
 another as unmet. Each unmet criterion is a CRITICAL that takes the normal
 path — verification, history, the `delivery.codeReview.maxRounds` cap,
 override. Its id is the criterion text alone; the file and line the reviewer
-names only tell a second raise of the same gap from one at another place. Handoff and close both compute through `computeStoryScopeReview`,
-so neither can skip it; a missing CLI or verdict is a degradation under
+names only tell a second raise of the same gap from one at another place.
+Handoff and close both compute through `computeStoryScopeReview`, so neither
+can skip it; a missing CLI or verdict is a degradation under
 `delivery.codeReview.onNoVerdict`. ADR
 [`20261221-6410`](decisions/20261221-6410.md) records why.
 
