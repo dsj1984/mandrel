@@ -633,21 +633,6 @@
       "renderType": 4,
       "spliceRegion": 12.579122839969946
     },
-    ".agents/scripts/generate-lens-checklists.js": {
-      "<anon buildExpected/filter(name)#0>": 1,
-      "<anon buildExpected/onDisk.filter(name)#0>": 1,
-      "<anon buildExpected/planChecklists(lens)#0>": 1,
-      "<anon buildExpected/planChecklists(lens)#1>": 1,
-      "<anon buildExpected/workflowPath(lens)#0>": 1,
-      "<anon runGenerateLensChecklists/drifted.map(p)#0>": 1,
-      "<anon runGenerateLensChecklists/rel(basename)#0>": 1,
-      "<anon runGenerateLensChecklists/strays.map(s)#0>": 1,
-      "buildExpected": 2,
-      "main": 2,
-      "planChecklists": 2,
-      "relChecklist": 1,
-      "runGenerateLensChecklists": 9
-    },
     ".agents/scripts/generate-skills-index.js": {
       "<anon buildManifestBody/skillFiles.map(absPath)#0>": 1,
       "<anon parseArgs/argv.some(t)#0>": 2.011661807580175,
@@ -1155,29 +1140,6 @@
     ".agents/scripts/lib/audit-suite/audit-rules-reader.js": {
       "readAuditRulesSync": 2.0521066558111136
     },
-    ".agents/scripts/lib/audit-suite/checklist-threading.js": {
-      "<anon normalizeFootprint/footprint.filter(p)#0>": 1,
-      "<anon normalizeFootprint/map(p)#0>": 1,
-      "buildChecklistPayload": 5.025,
-      "checklistsDir": 1,
-      "estimateTokens": 1,
-      "filePatternsFor": 1,
-      "lensKeyFor": 1,
-      "matchLocalLenses": 7,
-      "normalizeFootprint": 2,
-      "readAuditRules": 1,
-      "readChecklistFile": 1.015625,
-      "triggerFor": 1
-    },
-    ".agents/scripts/lib/audit-suite/dispatch-checklist.js": {
-      "<anon footprintFromEntries/entries.map(entry)#0>": 2,
-      "<anon footprintFromEntries/filter(p)#0>": 2,
-      "<anon footprintFromEntries/map(p)#0>": 1,
-      "buildDispatchChecklist": 5,
-      "defaultWriteFile": 1,
-      "deriveDispatchFootprint": 1,
-      "footprintFromEntries": 2
-    },
     ".agents/scripts/lib/audit-suite/findings.js": {
       "<anon aggregateBaselineDelta/entries.sort(a,b)#0>": 3,
       "<anon hasSurvivingCritical/input.some(finding)#0>": 1.0233236151603498,
@@ -1185,19 +1147,6 @@
       "diffAxes": 8,
       "hasSurvivingCritical": 3.2099125364431487,
       "resolveRollup": 4.592592592592593
-    },
-    ".agents/scripts/lib/audit-suite/frontmatter.js": {
-      "clampSummary": 4,
-      "extractFrontmatter": 7
-    },
-    ".agents/scripts/lib/audit-suite/lens-checklist.js": {
-      "<anon renderLensChecklist/items.map(c)#0>": 1,
-      "<anon renderLensChecklist/map(c)#0>": 1,
-      "<anon resolveDescription/lines.findIndex(line)#0>": 1.0008638375985315,
-      "dedupePreserveOrder": 2,
-      "extractLensConcerns": 11,
-      "renderLensChecklist": 6,
-      "resolveDescription": 7.042328042328042
     },
     ".agents/scripts/lib/audit-suite/selector.js": {
       "_resetExternalDependenciesCache": 1,
@@ -1263,10 +1212,6 @@
     },
     ".agents/scripts/lib/audit-suite/sensitive-paths.js": {
       "resolveSensitivePaths": 2
-    },
-    ".agents/scripts/lib/audit-suite/story-checklist.js": {
-      "buildStoryChecklist": 1,
-      "footprintOf": 1.0046296296296295
     },
     ".agents/scripts/lib/audit-to-stories/audit-label-taxonomy.js": {
       "<anon AUDIT_LABEL_TAXONOMY.map(l)#0>": 1,
@@ -3838,12 +3783,6 @@
     },
     ".agents/scripts/lib/dead-exports-mode.js": {
       "resolveDeadExportsMode": 2
-    },
-    ".agents/scripts/lib/degraded-mode.js": {
-      "degraded": 1,
-      "isDegraded": 5,
-      "isGateMode": 5,
-      "softFailOrThrow": 2
     },
     ".agents/scripts/lib/dependency-parser.js": {
       "<anon METADATA_FIELD_KEYS.map(k)#0>": 1,
