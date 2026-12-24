@@ -11,6 +11,7 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { createLightReceipt } from '../../.agents/scripts/deliver-light.js';
 import { Logger } from '../../.agents/scripts/lib/Logger.js';
 import {
   AGENT_LABELS,
@@ -462,6 +463,20 @@ describe('what a plan leaves on GitHub (AC-4, AC-6)', () => {
     );
     assert.match(comments[0].body, new RegExp(`Superseded by #${blocker}`));
     assert.equal(issues.get(40).state, 'closed');
+  });
+
+  it('opens a light receipt in one write, with no grouping label', async () => {
+    const { provider, issues, writes } = recordingProvider();
+    const { storyId } = await createLightReceipt({
+      provider,
+      prompt: 'Add a --json flag to doctor',
+      changedFiles: [PATHS.alpha],
+    });
+    assert.deepEqual(
+      writes.map((w) => w.name),
+      ['createIssue'],
+    );
+    assert.deepEqual(issues.get(storyId).labels, [TYPE_LABELS.STORY]);
   });
 
   it('files the same bodies for the same artifacts', async () => {
