@@ -48,6 +48,15 @@ function reportPatterns(pattern) {
   return [pattern, pattern.replace(/\.md$/, '.json')];
 }
 
+/** A matched `.md` file is a rendered view: it stands for its JSON. */
+function reportOf(file) {
+  return file.replace(/\.md$/, '.json');
+}
+
+function isViewAlone(file) {
+  return file.endsWith('.md') && !fs.existsSync(reportOf(file));
+}
+
 /** One line without a stack: the message is the whole answer. */
 function markdownOnlyError(views) {
   const error = new Error(
@@ -58,24 +67,18 @@ function markdownOnlyError(views) {
 }
 
 /**
- * The JSON reports `pattern` names. A matched `.md` file is the rendered view
- * of a report, so it stands for the JSON of the same name.
+ * The JSON reports `pattern` names, by themselves or through their views.
  *
  * @param {string} pattern
  * @returns {Promise<string[]>} sorted, each report once.
  * @throws {Error} naming every matched `.md` file with no JSON beside it.
  */
 export async function collectReportPaths(pattern) {
-  const reports = new Set();
-  const views = [];
-  for await (const entry of glob(reportPatterns(pattern))) {
-    if (IGNORED_REPORT.test(path.basename(entry))) continue;
-    const report = entry.replace(/\.md$/, '.json');
-    if (report !== entry && !fs.existsSync(report)) views.push(entry);
-    else reports.add(report);
-  }
+  const matched = await Array.fromAsync(glob(reportPatterns(pattern)));
+  const files = matched.filter((f) => !IGNORED_REPORT.test(path.basename(f)));
+  const views = files.filter(isViewAlone);
   if (views.length > 0) throw markdownOnlyError(views);
-  return [...reports].sort();
+  return [...new Set(files.map(reportOf))].sort();
 }
 
 /**
