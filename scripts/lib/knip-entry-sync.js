@@ -1,41 +1,25 @@
 /**
- * knip-entry-sync.js — derive which top-level `.agents/scripts/*.js` CLIs are
- * actually invoked, and diff that set against the `entry` array of whatever
- * configuration knip itself would load.
+ * knip-entry-sync.js — derive which top-level `.agents/scripts/*.js` CLIs
+ * something actually runs. `knip.config.js` emits the result as production
+ * entry points, so a CLI missing here surfaces as a whole-file dead row.
  *
- *   missing — invoked by a real caller but absent from `entry`: knip will call
- *     it dead and the ratchet will offer to record the lie.
- *   stale — listed in `entry` but invoked by nothing: a declared entry point
- *     is immortal, so its death can never surface.
- *
- * Deliberately NOT a filesystem-derived list. Restoring `.agents/scripts/*.js!`
- * — or regenerating the array from `readdirSync` — would make every file live
- * by construction. Liveness here means *invoked*, not *present*.
+ * Deliberately NOT a filesystem-derived list. A `.agents/scripts/*.js!` glob,
+ * or entries built from `readdirSync`, would make every file live by
+ * construction. Liveness here means *invoked*, not *present*.
  *
  * Deliberately NOT conferred by documentation prose. `.agents/docs/**` and
  * `docs/**` describe operator-run commands; a paragraph naming a CLI is not a
  * caller.
  *
  * A CLI that is only *imported* by another script (`cleanup-repo-test-temp.js`,
- * imported by `run-tests.js` and `run-coverage.js`) is correctly neither: it is
- * reachable through the module graph from a real entry, so knip already sees it
- * and it must not be declared an entry point of its own.
+ * imported by `run-tests.js` and `run-coverage.js`) is correctly left out: knip
+ * already reaches it through the module graph from a real entry.
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { stripJsComments } from '../../.agents/scripts/lib/source-text/strip-js-comments.js';
 import { toPosix, walkFiles } from '../../.agents/scripts/lib/util/paths.js';
-import {
-  resolveKnipEntryPatterns,
-  __testing as resolverTesting,
-} from './knip-config-resolver.js';
-
-// Everything else is module-private and
-// reached by the suite through the `__testing` bundle at the foot of this file,
-// the same seam `source-classifier.js` and five sibling modules use. Exporting
-// the internals individually would put seven test-only symbols on the
-// production dead-export baseline and make private helpers look like API.
 
 const SCRIPTS_DIR = path.join('.agents', 'scripts');
 
@@ -173,238 +157,31 @@ function listTopLevelClis({ repoRoot, fsImpl = fs }) {
 }
 
 /**
- * Read the `.agents/scripts/*.js` basenames declared as knip entry points.
+ * The top-level CLIs under `.agents/scripts/` that an executable surface runs.
+ * A script naming itself does not count.
  *
- * Resolution goes through knip's own loader — see
- * `knip-config-resolver.js` for why, and for the skipped / error / resolved
- * contract this forwards. All this adds is the projection onto top-level CLI
- * basenames: glob-bearing patterns are dropped.
- *
- * The trailing `!` is knip's production-mode marker and is load-bearing, not
- * decoration: in a `--production` run knip keeps only the suffixed entries and
- * *negates* the rest (`WorkspaceWorker`'s `hasProductionSuffix` /
- * `hasNoProductionSuffix` split). So an entry written without it leaves the CLI
- * unreachable in exactly the pass that emits whole-file rows.
- * Reading it as satisfied would point the operator
- * away from the cause, so unsuffixed entries are reported as their own
- * divergence rather than silently normalized. `createOptions` preserves the
- * suffix, so the marker survives resolution.
- *
- * @param {{ repoRoot: string, loadKnipSession?: () => Promise<object> }} opts
- * @returns {Promise<{
- *   entries: string[],
- *   unsuffixed: string[],
- *   configFilePath: string | null,
- *   skipped: string | null,
- *   error: string | null,
- * }>}
+ * @param {{ repoRoot: string, fsImpl?: typeof fs }} opts
+ * @returns {string[]} sorted basenames
  */
-async function readKnipEntries({ repoRoot, loadKnipSession }) {
-  const { patterns, configFilePath, skipped, error } =
-    await resolveKnipEntryPatterns({ repoRoot, loadKnipSession });
-  if (skipped || error) {
-    return { entries: [], unsuffixed: [], configFilePath, skipped, error };
-  }
-
-  const prefix = '.agents/scripts/';
-  const declared = patterns
-    .filter((e) => e.startsWith(prefix) && !e.includes('*'))
-    .map((e) => ({
-      cli: e.slice(prefix.length).replace(/!$/, ''),
-      suffixed: e.endsWith('!'),
-    }))
-    .filter((e) => !e.cli.includes('/'));
-
-  return {
-    entries: [...new Set(declared.map((e) => e.cli))].sort(),
-    unsuffixed: [
-      ...new Set(declared.filter((e) => !e.suffixed).map((e) => e.cli)),
-    ].sort(),
-    configFilePath,
-    skipped: null,
-    error: null,
-  };
-}
-
-/**
- * Resolve the full entry-sync report for a repository.
- *
- * Async because knip's config loader is: a `knip.config.ts` has to be
- * *evaluated*, not read. `EntrySync` names entry-list synchronization, not
- * synchronous I/O, so the name still describes what this returns.
- *
- * @param {{
- *   repoRoot: string,
- *   fsImpl?: typeof fs,
- *   loadKnipSession?: () => Promise<object>,
- * }} opts
- * @returns {Promise<{
- *   error: string | null,
- *   skipped: string | null,
- *   configFilePath: string | null,
- *   clis: string[],
- *   declared: string[],
- *   missing: Array<{ cli: string, invokers: string[] }>,
- *   stale: string[],
- *   phantom: string[],
- *   unsuffixed: string[],
- * }>}
- *   `skipped` — nothing to check; the caller passes rather than failing.
- *   `missing` — invoked but not declared.
- *   `stale` — declared but invoked by nothing.
- *   `phantom` — declared but no such file on disk (a rename left the list behind).
- *   `unsuffixed` — declared without the `!` production marker, which knip's
- *     production pass negates rather than honours.
- */
-export async function resolveEntrySync({
-  repoRoot,
-  fsImpl = fs,
-  loadKnipSession,
-}) {
-  const {
-    entries: declared,
-    unsuffixed,
-    configFilePath,
-    skipped,
-    error,
-  } = await readKnipEntries({ repoRoot, loadKnipSession });
-  const empty = {
-    skipped: null,
-    configFilePath,
-    clis: [],
-    declared,
-    missing: [],
-    stale: [],
-    phantom: [],
-    unsuffixed: [],
-  };
-  if (skipped) return { error: null, ...empty, skipped };
-  if (error) return { error, ...empty };
-
-  const clis = listTopLevelClis({ repoRoot, fsImpl });
-  if (clis.length === 0) {
-    return { error: `no CLIs found under ${SCRIPTS_DIR}`, ...empty };
-  }
+export function listInvokedClis({ repoRoot, fsImpl = fs }) {
   const surfaces = collectInvocationSurfaces({ repoRoot, fsImpl });
-  const declaredSet = new Set(declared);
-
-  const missing = [];
-  const stale = [];
-  for (const cli of clis) {
+  return listTopLevelClis({ repoRoot, fsImpl }).filter((cli) => {
     const self = `${toPosix(SCRIPTS_DIR)}/${cli}`;
     const { pathLiteral, joinedSpawn } = buildInvocationPatterns(cli);
-    const invokers = surfaces
-      .filter(
-        (s) =>
-          s.path !== self &&
-          (pathLiteral.test(s.text) ||
-            (s.path.endsWith('.js') && joinedSpawn.test(s.text))),
-      )
-      .map((s) => s.path);
-    const isDeclared = declaredSet.has(cli);
-    if (invokers.length > 0 && !isDeclared) missing.push({ cli, invokers });
-    if (invokers.length === 0 && isDeclared) stale.push(cli);
-  }
-
-  const onDisk = new Set(clis);
-  const phantom = declared.filter((cli) => !onDisk.has(cli));
-
-  return {
-    error: null,
-    skipped: null,
-    configFilePath,
-    clis,
-    declared,
-    missing,
-    stale,
-    phantom,
-    unsuffixed,
-  };
+    return surfaces.some(
+      (s) =>
+        s.path !== self &&
+        (pathLiteral.test(s.text) ||
+          (s.path.endsWith('.js') && joinedSpawn.test(s.text))),
+    );
+  });
 }
 
 /**
- * Total divergences across every direction. Single source of the gate's
- * pass/fail arithmetic so a newly added direction cannot be counted in the
- * report but missed by the exit code.
- *
- * @param {ReturnType<typeof resolveEntrySync>} report
- */
-export function countDivergences(report) {
-  return (
-    report.missing.length +
-    report.stale.length +
-    report.phantom.length +
-    report.unsuffixed.length
-  );
-}
-
-/**
- * Render the human-readable report. Each divergence names its own remedy —
- * the whole point of the gate is that the *wrong* remedy (accepting the
- * dead-exports ratchet's diff) is the tempting one.
- *
- * @param {ReturnType<typeof resolveEntrySync>} report
- */
-export function renderEntrySyncReport(report) {
-  const lines = [];
-  for (const { cli, invokers } of report.missing) {
-    lines.push(
-      `+ ${cli} — invoked by ${invokers.slice(0, 3).join(', ')}${
-        invokers.length > 3 ? ` (+${invokers.length - 3} more)` : ''
-      }`,
-    );
-    lines.push(
-      `    add ".agents/scripts/${cli}!" to knip.json "entry" — until you do, knip`,
-    );
-    lines.push(
-      '    reads it as unreachable and check-dead-exports will offer a false whole-file row.',
-    );
-  }
-  for (const cli of report.stale) {
-    lines.push(
-      `- ${cli} — declared in knip.json "entry" but nothing invokes it`,
-    );
-    lines.push(
-      '    remove the entry so its death can surface, or wire up the caller.',
-    );
-  }
-  for (const cli of report.phantom) {
-    lines.push(`? ${cli} — declared in knip.json "entry" but not on disk`);
-    lines.push('    drop the stale path (the file was renamed or removed).');
-  }
-  for (const cli of report.unsuffixed) {
-    lines.push(`! ${cli} — declared in knip.json "entry" without a "!" suffix`);
-    lines.push(
-      `    write it as ".agents/scripts/${cli}!" — the production pass negates an`,
-    );
-    lines.push(
-      '    unsuffixed entry, so knip still reads the CLI as unreachable.',
-    );
-  }
-  const total = countDivergences(report);
-  lines.push(
-    `[knip-entries] clis=${report.clis.length} declared=${report.declared.length} ` +
-      `missing=${report.missing.length} stale=${report.stale.length} ` +
-      `phantom=${report.phantom.length} unsuffixed=${report.unsuffixed.length} ` +
-      `${total > 0 ? '(gate fail)' : '(ok)'}`,
-  );
-  return lines.join('\n');
-}
-
-/**
- * Test-only seam. Not API: these helpers are exercised directly by
- * `tests/check-knip-entries.test.js` so the recognizers can be pinned
+ * Test-only seam. Not API: `tests/knip-config.test.js` pins the recognizers
  * independently of a full fixture tree.
  */
 export const __testing = Object.freeze({
   buildInvocationPatterns,
-  // Re-exported from `knip-config-resolver.js` so the suite reaches the whole
-  // gate through one seam rather than importing two modules to test one gate.
-  collectEntryPatterns: resolverTesting.collectEntryPatterns,
   collectInvocationSurfaces,
-  INVOCATION_SURFACES,
-  listTopLevelClis,
-  readKnipEntries,
-  SCRIPTS_DIR,
-  stripJsComments,
 });

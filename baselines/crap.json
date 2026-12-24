@@ -214,6 +214,7 @@
       "<anon diffRows/sortFn(a,b)#0>": 2,
       "diffRows": 1,
       "gateExitCode": 3,
+      "isUnrunCommand": 2,
       "parseArgv": 1,
       "renderDiff": 2,
       "runCli": 7,
@@ -12122,12 +12123,6 @@
       "stripAnnotations": 4,
       "stripKeywordValue": 3
     },
-    "scripts/check-knip-entries.js": {
-      "<anon runAsCli()#0>": 1,
-      "exitCodeFor": 4,
-      "parseArgs": 4,
-      "runCli": 4
-    },
     "scripts/check-lifecycle-lint.js": {
       "<anon findMergeLockoutViolations/allExempt.some(suffix)#0>": 1,
       "<anon main/v1.map(v)#0>": 1,
@@ -12421,28 +12416,6 @@
       "validate": 3,
       "viaList": 2
     },
-    "scripts/lib/audit-report-contracts/architecture-report-contract.js": {
-      "assertReportContract": 1
-    },
-    "scripts/lib/audit-report-contracts/clean-code-report-contract.js": {
-      "assertReportContract": 1
-    },
-    "scripts/lib/audit-report-contracts/documentation-report-contract.js": {
-      "assertReportContract": 1
-    },
-    "scripts/lib/audit-report-contracts/performance-report-contract.js": {
-      "assertReportContract": 1
-    },
-    "scripts/lib/audit-report-contracts/quality-report-contract.js": {
-      "assertReportContract": 1
-    },
-    "scripts/lib/audit-report-contracts/report-contract-core.js": {
-      "<anon assertSectionsContract/requiredSections.filter(heading)#0>": 1,
-      "assertSectionsContract": 3
-    },
-    "scripts/lib/audit-report-contracts/security-report-contract.js": {
-      "assertReportContract": 1
-    },
     "scripts/lib/baselines/drift-detector.js": {
       "<anon detectBaselineDrift/results.every(r)#0>": 1.0088564516790357,
       "<anon formatDriftTable/drifted.map(d)#0>": 1,
@@ -12534,35 +12507,18 @@
       "resolveBase": 3,
       "tryGit": 1
     },
-    "scripts/lib/knip-config-resolver.js": {
-      "<anon collectEntryPatterns/addAll(entry,prefix)#0>": 2,
-      "<anon collectEntryPatterns/push(value,prefix)#0>": 4,
-      "collectEntryPatterns": 5,
-      "importKnipSession": 1,
-      "resolveKnipEntryPatterns": 4
-    },
     "scripts/lib/knip-entry-sync.js": {
       "<anon collectInvocationSurfaces/push(absolute)#0>": 4.03125,
+      "<anon listInvokedClis/filter(cli)#0/surfaces.some(s)#0>": 4,
+      "<anon listInvokedClis/filter(cli)#0>": 1,
       "<anon listTopLevelClis/filter(_abs,d)#0>": 2,
       "<anon listTopLevelClis/map(abs)#0>": 1,
       "<anon listTopLevelClis/skipDirs()#0>": 1,
-      "<anon readKnipEntries/declared.filter(e)#0>": 1,
-      "<anon readKnipEntries/declared.map(e)#0>": 1,
-      "<anon readKnipEntries/filter(e)#0>": 1,
-      "<anon readKnipEntries/map(e)#0>": 1,
-      "<anon readKnipEntries/map(e)#1>": 1,
-      "<anon readKnipEntries/patterns.filter(e)#0>": 2,
-      "<anon resolveEntrySync/declared.filter(cli)#0>": 1.000029130632681,
-      "<anon resolveEntrySync/map(s)#0>": 1.000029130632681,
-      "<anon resolveEntrySync/surfaces.filter(s)#0>": 4.000466090122895,
       "<anon walk/onError()#0>": 1,
       "buildInvocationPatterns": 1,
       "collectInvocationSurfaces": 4.003561788685755,
-      "countDivergences": 1,
+      "listInvokedClis": 1,
       "listTopLevelClis": 1,
-      "readKnipEntries": 3,
-      "renderEntrySyncReport": 3.002666666666667,
-      "resolveEntrySync": 8.00186436049158,
       "stripStaticImports": 1,
       "walk": 1
     },

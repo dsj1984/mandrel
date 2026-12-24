@@ -45,10 +45,6 @@ const STEPS = [
   { label: 'lint', cmd: 'npm', args: ['run', 'lint'] },
   { label: 'test', cmd: 'npm', args: ['test'] },
   gate('baselines', '.agents/scripts/check-baselines.js'),
-  // Ordered ahead of the dead-exports pair deliberately. When a new CLI is
-  // missing from knip.json's entry list, both gates fail — but only this one
-  // names the cause.
-  gate('knip-entries', 'scripts/check-knip-entries.js'),
   gate('dead-exports', '.agents/scripts/check-dead-exports.js'),
   gate(
     'dead-exports-production',

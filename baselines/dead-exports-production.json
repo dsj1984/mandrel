@@ -1796,34 +1796,6 @@
       "symbol": "addSubIssueEdges"
     },
     {
-      "file": "scripts/lib/audit-report-contracts/architecture-report-contract.js",
-      "symbol": "*"
-    },
-    {
-      "file": "scripts/lib/audit-report-contracts/clean-code-report-contract.js",
-      "symbol": "*"
-    },
-    {
-      "file": "scripts/lib/audit-report-contracts/documentation-report-contract.js",
-      "symbol": "*"
-    },
-    {
-      "file": "scripts/lib/audit-report-contracts/performance-report-contract.js",
-      "symbol": "*"
-    },
-    {
-      "file": "scripts/lib/audit-report-contracts/quality-report-contract.js",
-      "symbol": "*"
-    },
-    {
-      "file": "scripts/lib/audit-report-contracts/report-contract-core.js",
-      "symbol": "*"
-    },
-    {
-      "file": "scripts/lib/audit-report-contracts/security-report-contract.js",
-      "symbol": "*"
-    },
-    {
       "file": "scripts/lib/baselines/orphan-pruner.js",
       "symbol": "planPrune"
     },
