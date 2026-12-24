@@ -6,7 +6,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Logger } from '../Logger.js';
-import { buildLedgerRecord, writeInstallLedger } from './install-ledger.js';
+import {
+  buildLedgerRecord,
+  hashFile,
+  writeInstallLedger,
+} from './install-ledger.js';
 import { buildMutationManifest, PHASE_GROUPS } from './manifest.js';
 
 function githubSubMutationsSucceeded(gh) {
@@ -75,12 +79,24 @@ export function resolveBoardDecoration(state) {
   return false;
 }
 
+/**
+ * Taken here rather than at seeding, because storing the project number edits
+ * the file in between.
+ */
+function seededAgentrcHash(state) {
+  const { action, path: file } = state.report.agentrc ?? {};
+  return action === 'seeded' && file && fs.existsSync(file)
+    ? { '.agentrc.json': hashFile(file) }
+    : {};
+}
+
 export function recordLedger(state) {
   const appliedGroups = resolveAppliedGroups(state.report);
   const manifestCtx = {
     answers: state.answers,
     skipGithub: Boolean(state.flags['skip-github']),
     withQuality: state.withQuality === true,
+    withIssueForms: state.withIssueForms === true,
   };
   const entries = buildMutationManifest(manifestCtx).filter((e) =>
     appliedGroups.has(e.phaseGroup),
@@ -92,6 +108,7 @@ export function recordLedger(state) {
     // Records `already-present` vs `seeded`, so uninstall never deletes a
     // pre-existing `.agentrc.json`.
     report: state.report,
+    installedHashes: seededAgentrcHash(state),
   });
   const result = writeInstallLedger(state.projectRoot, record);
   state.report.ledger = { ...result, approvedGroups: [...appliedGroups] };

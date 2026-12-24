@@ -247,8 +247,7 @@ describe('mandrel sync — real-binary copy + prune (e2e)', () => {
 
   it('bootstrap → sync → uninstall: uninstall finds its ledger and reverses (Story #4534)', () => {
     // The end-to-end chain the registry exists to protect. Before the fix,
-    // sync pruned the ledger and uninstall printed "No install ledger found —
-    // nothing to uninstall.", exited 0, and left every mutation applied.
+    // sync pruned the ledger, and uninstall lost what only the ledger records.
     //
     // A `.gitignore` merge entry is used as the reversible mutation because it
     // is a pure local-file reversal: no network, no GitHub admin surface.
@@ -285,12 +284,17 @@ describe('mandrel sync — real-binary copy + prune (e2e)', () => {
 
     const uninstall = runMandrel(consumer.dir, ['uninstall']);
 
-    assert.doesNotMatch(
+    assert.match(
       uninstall.stdout,
-      /No install ledger found/,
+      /reverted\s+\.agents\/\.install-manifest\.json/,
       'uninstall must find the ledger after a sync — this is the #4532 regression',
     );
     assert.equal(uninstall.status, 0, `uninstall failed: ${uninstall.stderr}`);
+    assert.equal(
+      fs.existsSync(consumer.agentsDir),
+      false,
+      'the synced payload must go with the ledger',
+    );
 
     assert.match(uninstall.stdout, /reverted\s+\.gitignore/);
     const gitignoreAfter = fs.readFileSync(gitignorePath, 'utf8');
