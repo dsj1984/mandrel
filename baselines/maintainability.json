@@ -948,7 +948,7 @@
     },
     {
       "path": ".agents/scripts/lib/config/agentrc-overlay.js",
-      "mi": 110.716
+      "mi": 111.225
     },
     {
       "path": ".agents/scripts/lib/config/baselines.js",
@@ -3368,7 +3368,7 @@
     },
     {
       "path": "lib/cli/guarded-sync.js",
-      "mi": 102.081
+      "mi": 103.894
     },
     {
       "path": "lib/cli/init.js",
@@ -3376,7 +3376,7 @@
     },
     {
       "path": "lib/cli/migrate.js",
-      "mi": 94.74
+      "mi": 96.912
     },
     {
       "path": "lib/cli/registry.js",
@@ -3464,7 +3464,7 @@
     },
     {
       "path": "lib/migrations/helpers/retire-agentrc-key.js",
-      "mi": 102.395
+      "mi": 103.734
     },
     {
       "path": "lib/migrations/index.js",
