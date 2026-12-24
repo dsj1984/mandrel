@@ -1,12 +1,10 @@
 /**
- * Degrade paths of the merge wait's sibling modules: the advisory gate's
- * enrich and rerun fallbacks, the best-effort blocking terminals, and the
+ * Degrade paths of the merge wait's sibling modules: the best-effort blocking terminals, and the
  * friction text for partial red records.
  */
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { resolveAdvisoryUnlanded } from '../../../../.agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-advisory.js';
 import {
   blockNeverArmed,
   blockOnUnlanded,
@@ -23,135 +21,6 @@ const progressLog = () => {
   const lines = [];
   return { lines, progress: (_tag, line) => lines.push(line) };
 };
-
-function advisoryCtx({ api, allowance = 0, progress } = {}) {
-  return {
-    storyId: 7,
-    prNumber: 9,
-    cwd: '/repo',
-    config: {},
-    blockOnAdvisoryFailure: true,
-    advisoryAllowlist: [],
-    rerunState: { allowance, remaining: allowance, issued: new Set() },
-    ghTimeoutMs: 1000,
-    progress,
-    injectedGh: { api },
-    disarmAutoMergeFn: async () => ({ disarmed: true }),
-    recordRequiredRedFn: async () => ({ digestPaths: null }),
-  };
-}
-
-const unstable = (runs, headSha = 'abc') => ({
-  mergeStateStatus: 'UNSTABLE',
-  redHeadRuns: runs,
-  headSha,
-});
-
-describe('merge-wait-advisory', () => {
-  it('keeps polling when the advisory gate is off', async () => {
-    const ctx = { ...advisoryCtx(), blockOnAdvisoryFailure: false };
-    assert.equal(
-      await resolveAdvisoryUnlanded(ctx, unstable([{ name: 'a' }]), 1),
-      null,
-    );
-  });
-
-  it('blocks from the rollup alone when the check-run read throws', async () => {
-    const { lines, progress } = progressLog();
-    const ctx = advisoryCtx({
-      progress,
-      api: async () => {
-        throw new Error('api down');
-      },
-    });
-    const out = await resolveAdvisoryUnlanded(
-      ctx,
-      unstable([{ conclusion: 'FAILURE' }]),
-      3,
-    );
-    assert.match(out.blockClassOverride, /^advisory-gate-/);
-    assert.ok(lines.some((l) => l.includes('Could not read the advisory')));
-  });
-
-  it('blocks without enriching when the probe has no head sha', async () => {
-    let called = false;
-    const ctx = advisoryCtx({
-      api: async () => {
-        called = true;
-      },
-    });
-    const out = await resolveAdvisoryUnlanded(
-      ctx,
-      unstable([{ name: 'a', conclusion: 'FAILURE' }], null),
-      1,
-    );
-    assert.equal(called, false);
-    assert.equal(out.redRecord.failures[0].name, 'a');
-  });
-
-  it('tolerates an empty check-run payload', async () => {
-    const ctx = advisoryCtx({ api: async () => ({}) });
-    const out = await resolveAdvisoryUnlanded(
-      ctx,
-      unstable([{ name: 'a', conclusion: 'FAILURE' }]),
-      1,
-    );
-    assert.equal(out.redRecord.failures.length, 1);
-  });
-
-  it('blocks when an allowance exists but no run id is readable', async () => {
-    const { lines, progress } = progressLog();
-    const ctx = advisoryCtx({
-      allowance: 1,
-      progress,
-      api: async () => ({
-        stdout: JSON.stringify({ check_runs: [{ name: '' }, { name: 'a' }] }),
-      }),
-    });
-    const out = await resolveAdvisoryUnlanded(
-      ctx,
-      unstable([{ name: 'a', conclusion: 'FAILURE' }]),
-      1,
-    );
-    assert.ok(out);
-    assert.equal(ctx.rerunState.remaining, 1);
-    assert.ok(lines.some((l) => l.includes('no workflow run id')));
-  });
-
-  it('blocks when the rerun POST fails', async () => {
-    const ctx = advisoryCtx({
-      allowance: 1,
-      api: async ({ method }) => {
-        if (method === 'POST') throw new Error('forbidden');
-        return { stdout: '{}' };
-      },
-    });
-    const out = await resolveAdvisoryUnlanded(
-      ctx,
-      unstable([{ name: 'a', conclusion: 'FAILURE', runId: 5 }]),
-      1,
-    );
-    assert.ok(out);
-    assert.equal(ctx.rerunState.remaining, 1);
-  });
-
-  it('spends one rerun, then ignores the stale snapshot it re-ran', async () => {
-    const ctx = advisoryCtx({
-      allowance: 1,
-      api: async () => ({ stdout: '{}' }),
-    });
-    const probe = unstable([
-      {
-        name: 'a',
-        conclusion: 'FAILURE',
-        detailsUrl: 'https://github.com/o/r/actions/runs/12/job/3',
-      },
-    ]);
-    assert.equal(await resolveAdvisoryUnlanded(ctx, probe, 1), null);
-    assert.equal(ctx.rerunState.remaining, 0);
-    assert.equal(await resolveAdvisoryUnlanded(ctx, probe, 2), null);
-  });
-});
 
 function failingProvider({ comment = true, update = true } = {}) {
   return {

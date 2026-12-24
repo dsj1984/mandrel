@@ -91,9 +91,9 @@ export async function pendOnFlipFailed({
 }
 
 /**
- * A `checks-failed` fail-fast or an advisory block gets the same first-red
- * handling as the watcher: disarm, then write the CI digest `file-ci-gap.js`
- * and the re-arm guard read. Never throws — the block stands regardless.
+ * The first-red handling: disarm, then write the CI digest that
+ * `file-ci-gap.js` and the no-rerun guard read. Never throws — the block
+ * stands regardless.
  */
 export async function recordRed(ctx, probe, failures, run = null) {
   const {
@@ -144,7 +144,10 @@ export async function recordRed(ctx, probe, failures, run = null) {
 function pinnedRun(run) {
   if (!run) return {};
   const checkRunFn = () => ({ runId: String(run.id), url: run.url });
-  return { writeDigestFn: (args) => writeCiDigest({ ...args, checkRunFn }) };
+  return {
+    writeDigestFn: (args) =>
+      writeCiDigest({ ...args, checkRunFn, queueRun: run }),
+  };
 }
 
 function closeBlock(reason, phase, prUrl) {
@@ -199,10 +202,10 @@ export async function blockOnUnlanded({
   blockClassOverride,
   reasonOverride,
   redRecord,
+  frictionBody,
 }) {
-  // A verdict decided at detection stands as-is, never re-derived (the
-  // classifier reads an advisory-gate PR as healthy); the classifier runs
-  // only for arm-failure and budget exhaustion.
+  // A verdict decided at detection stands as-is, never re-derived; the
+  // classifier runs only for arm-failure and budget exhaustion.
   const { blockClass, reason } = blockClassOverride
     ? {
         blockClass: blockClassOverride,
@@ -218,15 +221,17 @@ export async function blockOnUnlanded({
   const frictionCommentId = await postFriction({
     provider,
     storyId,
-    body: formatUnlandedFriction({
-      storyId,
-      prNumber,
-      prUrl,
-      blockClass,
-      reason,
-      elapsedSeconds,
-      redRecord,
-    }),
+    body:
+      frictionBody ??
+      formatUnlandedFriction({
+        storyId,
+        prNumber,
+        prUrl,
+        blockClass,
+        reason,
+        elapsedSeconds,
+        redRecord,
+      }),
     progress,
   });
 
@@ -251,13 +256,11 @@ export async function blockOnUnlanded({
   };
 }
 
-/** Carries the arm phase's advisory class rather than a generic `arm-failure`. */
 export function blockNeverArmed({
   storyId,
   prNumber,
   prUrl,
   autoMergeReason,
-  advisoryGate,
   provider,
   progress,
   classifyMergeBlockFn,
@@ -275,18 +278,12 @@ export function blockNeverArmed({
     provider,
     progress,
     classifyMergeBlockFn,
-    ...neverArmedOverride(autoMergeReason, advisoryGate),
+    ...neverArmedOverride(autoMergeReason),
   });
 }
 
 /** An arm refusal that names its own class rather than a generic `arm-failure`. */
-function neverArmedOverride(autoMergeReason, advisoryGate) {
-  if (autoMergeReason === 'advisory-gate-red') {
-    return {
-      blockClassOverride: advisoryGate?.blockClass ?? 'advisory-gate-red',
-      reasonOverride: advisoryGate?.reason,
-    };
-  }
+function neverArmedOverride(autoMergeReason) {
   if (autoMergeReason === MERGE_QUEUE_REST_BLOCK_CLASS) {
     return {
       blockClassOverride: MERGE_QUEUE_REST_BLOCK_CLASS,

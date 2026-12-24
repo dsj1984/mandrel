@@ -7,25 +7,18 @@
  */
 
 import { getCiDelivery } from '../../../config/ci.js';
-import { tempRootFrom } from '../../../config/temp-paths.js';
 import { syncBranchFromBase as defaultSyncBranchFromBase } from '../../../git/sync-from-base.js';
 import { gitSpawn } from '../../../git-utils.js';
 import {
-  classifyGreenVerdict,
   readCiDigest as defaultReadCiDigest,
+  retireCiDigest as defaultRetireCiDigest,
 } from '../../ci-rerun-guard.js';
+import { gateStatusOf } from '../../merge-poll.js';
 import { rearmAutoMerge as defaultRearmAutoMerge } from './auto-merge.js';
 import { handleSyncFailure as defaultHandleSyncFailure } from './base-sync.js';
+import { readGreenVerdict } from './merge-wait-green.js';
 import { pushStoryBranch as defaultPushStoryBranch } from './push.js';
 import { integrateRemoteStoryBranch as defaultIntegrateRemote } from './story-branch-catch-up.js';
-
-/** The red-fix guard verdicts that admit a head: it may be re-armed or merged. */
-const ADMITTING_VERDICTS = Object.freeze([
-  'advisory-cleared',
-  'clean',
-  'fix-at-source',
-  'rerun-permitted',
-]);
 
 function defaultCurrentBranch(cwd) {
   const head = gitSpawn(cwd, 'rev-parse', '--abbrev-ref', 'HEAD');
@@ -39,6 +32,7 @@ export function mergeWaitRecoverySeams({
   handleSyncFailureFn = defaultHandleSyncFailure,
   rearmAutoMergeFn = defaultRearmAutoMerge,
   readCiDigestFn = defaultReadCiDigest,
+  retireCiDigestFn = defaultRetireCiDigest,
   integrateRemoteFn = defaultIntegrateRemote,
   currentBranchFn = defaultCurrentBranch,
 } = {}) {
@@ -50,6 +44,7 @@ export function mergeWaitRecoverySeams({
     handleSyncFailureFn,
     rearmAutoMergeFn,
     readCiDigestFn,
+    retireCiDigestFn,
     rearmedHeads: new Set(),
   };
 }
@@ -252,32 +247,11 @@ function isUnarmedOpenPr(probe, ctx) {
     !probe?.mergedAt &&
     probe?.inMergeQueue !== true &&
     probe?.autoMergeArmed === false &&
-    probe?.checksStatus !== 'failure'
+    gateStatusOf(probe) !== 'failure'
   );
 }
 
-/**
- * The red-fix guard, the one rule both transports merge by: a CI digest
- * recorded against this head refuses it, unless every recorded failure is
- * advisory and the probe reads each green.
- *
- * @returns {{ verdict: string, reason: string, admitted: boolean }}
- */
-export function readGreenVerdict(ctx, probe) {
-  const digest = ctx.readCiDigestFn({
-    storyId: ctx.storyId,
-    tempRoot: tempRootFrom(ctx.config),
-    cwd: ctx.cwd,
-  });
-  const guard = classifyGreenVerdict({
-    digest,
-    headSha: probe.headSha,
-    checks: probe.checkStates,
-  });
-  return { ...guard, admitted: ADMITTING_VERDICTS.includes(guard.verdict) };
-}
-
-/** Re-arm an open, un-armed, not-red PR once per head and verdict; never a terminal. */
+/** Re-arm an open, un-armed PR with no gating red once per head and verdict; never a terminal. */
 export async function maybeRearmPr(ctx, probe) {
   const headSha = probe?.headSha;
   if (!isUnarmedOpenPr(probe, ctx) || !headSha) return;

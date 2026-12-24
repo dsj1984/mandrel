@@ -25,7 +25,7 @@
  * The landed leaf-key count. Raise it only in a change that also records why
  * the new key earns its place (docs/decisions.md).
  */
-const AGENTRC_LEAF_KEY_CEILING = 166;
+const AGENTRC_LEAF_KEY_CEILING = 163;
 
 /**
  * The raise-and-record rule, stated once so the gate's failure text and this

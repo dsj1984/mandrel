@@ -1,199 +1,417 @@
 /**
- * The CI digest records whether each failure was a required or an advisory
- * check, and the green-verdict classifier admits `advisory-cleared` only when
- * every recorded failure is advisory and the probe reads each green on the
- * same head.
+ * The CI digest and the verdict on a green against it: the head SHA decides,
+ * a recorded allowance admits one green on the same head, and a digest that
+ * records only advisory reds is no digest.
  */
 
 import { strict as assert } from 'node:assert';
-import { readFileSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
-import { recordRequiredRed } from '../../../.agents/scripts/lib/orchestration/ci-red-handling.js';
+import { setGraphqlAvailability } from '../../../.agents/scripts/lib/gh-exec.js';
+import { Logger } from '../../../.agents/scripts/lib/Logger.js';
 import {
   classifyGreenVerdict,
+  formatRerunViolation,
   readCiDigest,
   recordRerunAllowance,
+  resolvePrHeadSha,
+  retireCiDigest,
   writeCiDigest,
 } from '../../../.agents/scripts/lib/orchestration/ci-rerun-guard.js';
 import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
 
-const STORY = 5876;
-const HEAD = 'abc1234def';
-
-function writeDigest(tempRoot, failures) {
-  return writeCiDigest({
-    storyId: STORY,
-    prNumber: 1,
-    headSha: HEAD,
-    failures,
-    tempRoot,
-    cwd: tempRoot,
-    prRef: '1',
-    checkRunFn: () => ({ runId: '9', url: 'https://example/runs/9' }),
-    logTailFn: () => '',
-  });
+async function withTempRoot(fn) {
+  const dir = makeTempDir('mandrel-rerun-guard-');
+  try {
+    await fn(dir);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
-describe('writeCiDigest — the required flag', () => {
-  let tempRoot;
-  beforeEach(() => {
-    tempRoot = makeTempDir('mandrel-5876-');
-  });
-  afterEach(() => rmSync(tempRoot, { recursive: true, force: true }));
+/** A digest as the red path would have written it. */
+function seedDigest(tempRoot, storyId, digest) {
+  const file = path.join(tempRoot, `story-${storyId}-ci-digest.json`);
+  writeFileSync(file, JSON.stringify(digest, null, 2));
+  writeFileSync(path.join(tempRoot, `story-${storyId}-ci-digest.md`), '# seed');
+  return file;
+}
 
-  it('records required:false for an advisory red and true otherwise, absent reading as true', () => {
-    const paths = writeDigest(tempRoot, [
-      { name: 'policy-impact', outcome: 'failure', required: false },
-      { name: 'validate', outcome: 'failure', required: true },
-      { name: 'lint', outcome: 'failure' },
-    ]);
-    const digest = readCiDigest({ storyId: STORY, tempRoot, cwd: tempRoot });
-    assert.deepEqual(
-      digest.allFailures.map((f) => f.required),
-      [false, true, true],
-    );
-    const md = readFileSync(paths.mdPath, 'utf8');
-    assert.match(md, /`policy-impact`=failure \(advisory\)/);
-    assert.match(md, /`validate`=failure \(required\)/);
-    assert.match(md, /`lint`=failure \(required\)/);
-  });
+function readDigest(tempRoot, storyId) {
+  return JSON.parse(
+    readFileSync(
+      path.join(tempRoot, `story-${storyId}-ci-digest.json`),
+      'utf8',
+    ),
+  );
+}
 
-  it('recordRequiredRed disarms first, then passes the flag through to the digest', async () => {
-    const order = [];
-    await recordRequiredRed({
-      storyId: STORY,
-      prNumber: 1,
-      prRef: '1',
-      failures: [
-        { name: 'policy-impact', outcome: 'failure', required: false },
-      ],
-      tempRoot,
-      cwd: tempRoot,
-      headSha: HEAD,
-      disarmFn: async () => {
-        order.push('disarm');
-        return { disarmed: true, detail: 'ok' };
-      },
-      writeDigestFn: (args) => {
-        order.push('digest');
-        return writeDigest(tempRoot, args.failures);
-      },
-    });
-    assert.deepEqual(order, ['disarm', 'digest']);
-    const digest = readCiDigest({ storyId: STORY, tempRoot, cwd: tempRoot });
-    assert.equal(digest.allFailures[0].required, false);
-  });
-});
-
-describe('classifyGreenVerdict — advisory-cleared', () => {
-  const advisory = {
-    headSha: HEAD,
-    allFailures: [
-      { name: 'policy-impact', outcome: 'failure', required: false },
-    ],
-  };
-
-  it('returns advisory-cleared when the only recorded failures are advisory and now green on the same head', () => {
-    const result = classifyGreenVerdict({
-      digest: advisory,
-      headSha: HEAD,
-      checks: { 'policy-impact': 'success', validate: 'success' },
-    });
-    assert.equal(result.verdict, 'advisory-cleared');
-    assert.match(result.reason, /`policy-impact`/);
-  });
-
-  it('keeps today’s verdict for a still-red, pending or unread advisory check', () => {
-    for (const checks of [
-      { 'policy-impact': 'failure' },
-      { 'policy-impact': 'pending' },
-      {},
-      null,
-      undefined,
-    ]) {
-      assert.equal(
-        classifyGreenVerdict({ digest: advisory, headSha: HEAD, checks })
-          .verdict,
-        'rerun',
-        JSON.stringify(checks),
-      );
-    }
-  });
-
-  it('never clears a required red, even with every check green', () => {
-    const digest = {
-      headSha: HEAD,
-      allFailures: [
-        { name: 'policy-impact', outcome: 'failure', required: false },
-        { name: 'validate', outcome: 'failure', required: true },
-      ],
-    };
-    const checks = { 'policy-impact': 'success', validate: 'success' };
+describe('ci-rerun-guard units', () => {
+  it('classifyGreenVerdict discriminates on the head SHA', () => {
     assert.equal(
-      classifyGreenVerdict({ digest, headSha: HEAD, checks }).verdict,
-      'rerun',
+      classifyGreenVerdict({ digest: null, headSha: 'a' }).verdict,
+      'clean',
     );
-  });
-
-  it('reads a digest without the flag as required (pre-#5876 digests behave as before)', () => {
-    const digest = {
-      headSha: HEAD,
-      allFailures: [{ name: 'policy-impact', outcome: 'failure' }],
-    };
     assert.equal(
-      classifyGreenVerdict({
-        digest,
-        headSha: HEAD,
-        checks: { 'policy-impact': 'success' },
-      }).verdict,
+      classifyGreenVerdict({ digest: { headSha: 'a' }, headSha: 'a' }).verdict,
       'rerun',
     );
     assert.equal(
-      classifyGreenVerdict({
-        digest: { headSha: HEAD },
-        headSha: HEAD,
-        checks: {},
-      }).verdict,
-      'rerun',
-    );
-  });
-
-  it('a recorded allowance still yields rerun-permitted when the advisory check is not cleared', () => {
-    const digest = {
-      ...advisory,
-      rerunAllowance: { verdict: 'capacity', headSha: HEAD },
-    };
-    assert.equal(
-      classifyGreenVerdict({ digest, headSha: HEAD, checks: {} }).verdict,
-      'rerun-permitted',
-    );
-  });
-
-  it('leaves the head-moved and unverifiable verdicts unchanged', () => {
-    const checks = { 'policy-impact': 'success' };
-    assert.equal(
-      classifyGreenVerdict({ digest: advisory, headSha: 'other', checks })
-        .verdict,
+      classifyGreenVerdict({ digest: { headSha: 'a' }, headSha: 'b' }).verdict,
       'fix-at-source',
     );
     assert.equal(
-      classifyGreenVerdict({ digest: advisory, headSha: null, checks }).verdict,
+      classifyGreenVerdict({ digest: { headSha: 'a' }, headSha: null }).verdict,
       'unverifiable',
     );
     assert.equal(
-      classifyGreenVerdict({ digest: null, headSha: HEAD, checks }).verdict,
-      'clean',
+      classifyGreenVerdict({ digest: {}, headSha: 'a' }).verdict,
+      'unverifiable',
     );
+  });
+
+  it('the digest steers the operator to a coarse bucket', async () => {
+    await withTempRoot(async (tempRoot) => {
+      const scope = { storyId: 6469, tempRoot, cwd: tempRoot };
+      for (const [name, bucket] of [
+        ['lint', 'lint'],
+        ['baselines', 'baseline'],
+        ['Validate and Test', 'test'],
+        ['typecheck', 'build'],
+        ['mystery-gate', 'unknown'],
+      ]) {
+        writeCiDigest({
+          ...scope,
+          prNumber: 1,
+          prRef: '1',
+          failures: [{ name, outcome: 'failure' }],
+          checkRunFn: () => null,
+          logTailFn: () => '',
+        });
+        assert.equal(readCiDigest(scope).classification, bucket);
+      }
+    });
+  });
+
+  it('resolvePrHeadSha reads headRefOid and degrades to null', () => {
+    assert.equal(
+      resolvePrHeadSha({
+        prRef: '1',
+        cwd: '.',
+        spawnFn: () => ({
+          status: 0,
+          stdout: JSON.stringify({ headRefOid: 'abc' }),
+        }),
+      }),
+      'abc',
+    );
+    assert.equal(
+      resolvePrHeadSha({
+        prRef: '1',
+        cwd: '.',
+        spawnFn: () => ({ status: 1, stdout: '', stderr: 'boom' }),
+      }),
+      null,
+    );
+    assert.equal(
+      resolvePrHeadSha({
+        prRef: '1',
+        cwd: '.',
+        spawnFn: () => ({ status: 0, stdout: 'not json' }),
+      }),
+      null,
+    );
+  });
+});
+
+describe('the digest file', () => {
+  const read = (tempRoot) =>
+    readCiDigest({ storyId: 6469, tempRoot, cwd: tempRoot });
+
+  it('an older digest recording only advisory reds reads as absent (Story #6469)', async () => {
+    await withTempRoot(async (tempRoot) => {
+      const advisory = { name: 'bundle', outcome: 'failure', required: false };
+      const required = { name: 'ci', outcome: 'failure', required: true };
+      seedDigest(tempRoot, 6469, { headSha: 'a', allFailures: [advisory] });
+      assert.equal(read(tempRoot), null);
+      for (const allFailures of [[advisory, required], [{ name: 'ci' }], []]) {
+        seedDigest(tempRoot, 6469, { headSha: 'a', allFailures });
+        assert.equal(read(tempRoot).headSha, 'a', JSON.stringify(allFailures));
+      }
+    });
+  });
+
+  it('is retired as a pair, and retiring an absent one is not an error', async () => {
+    await withTempRoot(async (tempRoot) => {
+      const file = seedDigest(tempRoot, 6469, { headSha: 'a' });
+      const scope = { storyId: 6469, tempRoot, cwd: tempRoot };
+      const { mdPath } = retireCiDigest(scope);
+      assert.equal(existsSync(file), false);
+      assert.equal(existsSync(mdPath), false);
+      assert.ok(retireCiDigest(scope));
+      assert.equal(retireCiDigest({ ...scope, storyId: null }), null);
+    });
+  });
+});
+
+describe('formatRerunViolation', () => {
+  const body = (overrides) =>
+    formatRerunViolation({
+      digest: {
+        failingCheck: 'test',
+        runUrl: 'https://github.com/o/r/actions/runs/9',
+        classification: 'test',
+        logTail: '\n  AssertionError: expected 1 to equal 2\nmore\n',
+      },
+      headSha: 'sha',
+      prNumber: 12,
+      storyId: 6469,
+      reason: 'green on the SAME head SHA',
+      resumeCommand: 'node resume.js',
+      ...overrides,
+    });
+
+  it('carries the run link, the failure signature and the way on', () => {
+    const text = body();
+    assert.match(text, /Forbidden CI re-run detected/);
+    assert.match(text, /runs\/9/);
+    assert.match(text, /AssertionError: expected 1 to equal 2/);
+    assert.match(text, /file-ci-gap\.js --story 6469/);
+    assert.match(text, /pre-existing\|capacity\|unreproducible-tier/);
+    assert.match(text, /governance-label/);
+    assert.match(text, /```bash\nnode resume\.js\n```/);
+    assert.match(text, /so nothing merged/);
+  });
+
+  it('says so when the head could not be disarmed', () => {
+    const text = body({
+      digest: { failingCheck: 'test', runId: '9' },
+      headSha: null,
+      disarm: { disarmed: false, detail: 'HTTP 403' },
+    });
+    assert.match(text, /could \*\*not\*\* be disarmed \(HTTP 403\)/);
+    assert.doesNotMatch(text, /nothing merged/);
+    assert.match(text, /run id 9/);
+    assert.match(text, /Head SHA:\*\* unresolved/);
   });
 });
 
 /**
- * Two same-name checks on one head (an earlier failed run and a
- * later green one a governance label started): the digest blames the failed
- * run, never the green one.
+ * The one rerun a recorded verdict buys. `capacity` and
+ * `unreproducible-tier` name proven *environmental* failures, so no commit on
+ * the branch can move the head SHA to clear them. The allowance is earned by the
+ * FILING, not by the claim, and it is spent the moment it is honoured.
  */
+describe('one rerun after a recorded verdict (Story #5343)', () => {
+  const ALLOWED = {
+    storyId: 5343,
+    prNumber: 5343,
+    headSha: 'same-sha',
+    failingCheck: 'Validate and Test',
+    runId: '9001',
+    runUrl: 'https://github.com/o/r/actions/runs/9001',
+    classification: 'test',
+    logTail: 'forkpty/sudo: Device not configured',
+    priorReds: [],
+    rerunAllowance: {
+      verdict: 'capacity',
+      headSha: 'same-sha',
+      recordedAt: '2026-09-17T00:00:00.000Z',
+    },
+  };
+
+  it('classifies a same-SHA green as rerun-permitted when the allowance matches', () => {
+    for (const verdict of ['capacity', 'unreproducible-tier']) {
+      const out = classifyGreenVerdict({
+        digest: {
+          headSha: 'a',
+          rerunAllowance: { verdict, headSha: 'a' },
+        },
+        headSha: 'a',
+      });
+      assert.equal(out.verdict, 'rerun-permitted');
+      assert.match(out.reason, new RegExp(verdict));
+    }
+  });
+
+  it('refuses an allowance that is not one', () => {
+    const cases = [
+      // Earned on a different head — the red being adjudicated is not the one
+      // that was filed for.
+      { verdict: 'capacity', headSha: 'other' },
+      // pre-existing reproduces on main: a real defect, not an environment.
+      { verdict: 'pre-existing', headSha: 'a' },
+      { verdict: 'defect-in-diff', headSha: 'a' },
+      null,
+      'capacity',
+    ];
+    for (const rerunAllowance of cases) {
+      assert.equal(
+        classifyGreenVerdict({
+          digest: { headSha: 'a', rerunAllowance },
+          headSha: 'a',
+        }).verdict,
+        'rerun',
+        `expected a block for ${JSON.stringify(rerunAllowance)}`,
+      );
+    }
+  });
+
+  it('recordRerunAllowance stamps the digest only for the two verdicts', async () => {
+    await withTempRoot(async (tempRoot) => {
+      seedDigest(tempRoot, 5343, { ...ALLOWED, rerunAllowance: undefined });
+
+      assert.equal(
+        recordRerunAllowance({
+          storyId: 5343,
+          verdict: 'pre-existing',
+          tempRoot,
+          cwd: process.cwd(),
+        }),
+        null,
+      );
+      assert.equal(readDigest(tempRoot, 5343).rerunAllowance, undefined);
+
+      const stamped = recordRerunAllowance({
+        storyId: 5343,
+        verdict: 'capacity',
+        tempRoot,
+        cwd: process.cwd(),
+      });
+      assert.equal(stamped.verdict, 'capacity');
+      // Keyed on the digest's OWN head, never on a head the caller asserts.
+      assert.equal(stamped.headSha, 'same-sha');
+      const onDisk = readDigest(tempRoot, 5343);
+      assert.deepEqual(onDisk.rerunAllowance, stamped);
+      assert.equal(onDisk.failingCheck, 'Validate and Test', 'digest intact');
+    });
+  });
+
+  it('a truncated digest reads as absent with a warning, and the stamp leaves it alone', async (t) => {
+    await withTempRoot(async (tempRoot) => {
+      const file = seedDigest(tempRoot, 5343, ALLOWED);
+      writeFileSync(file, '{"headSha":"same-');
+      const warn = t.mock.method(Logger, 'warn', () => {});
+
+      assert.equal(
+        readCiDigest({ storyId: 5343, tempRoot, cwd: process.cwd() }),
+        null,
+      );
+      assert.equal(
+        recordRerunAllowance({
+          storyId: 5343,
+          verdict: 'capacity',
+          tempRoot,
+          cwd: process.cwd(),
+        }),
+        null,
+      );
+      assert.equal(warn.mock.callCount(), 2);
+      assert.match(
+        warn.mock.calls[0].arguments[0],
+        /unreadable CI digest .*story-5343-ci-digest\.json/,
+      );
+      assert.equal(readFileSync(file, 'utf8'), '{"headSha":"same-');
+    });
+  });
+
+  it('records nothing when there is no digest to stamp', async () => {
+    await withTempRoot(async (tempRoot) => {
+      assert.equal(
+        recordRerunAllowance({
+          storyId: 5343,
+          verdict: 'capacity',
+          tempRoot,
+          cwd: process.cwd(),
+        }),
+        null,
+      );
+    });
+  });
+});
+
+/**
+ * With GraphQL blocked the guard's `gh` reads go over REST:
+ * `gh pr view` / `gh pr checks` need GraphQL, so neither is spawned.
+ */
+describe('ci-rerun-guard over the REST transport (Story #5793)', () => {
+  function restSpawn() {
+    const argvs = [];
+    const spawnFn = (_cmd, args) => {
+      argvs.push(args);
+      if (args[1] === 'repos/{owner}/{repo}/pulls/12') {
+        return {
+          status: 0,
+          stdout: JSON.stringify({ head: { sha: 'sha12' } }),
+        };
+      }
+      if (
+        args[1] === 'repos/{owner}/{repo}/commits/sha12/check-runs?per_page=100'
+      ) {
+        return {
+          status: 0,
+          stdout: JSON.stringify({
+            check_runs: [
+              {
+                name: 'test',
+                conclusion: 'failure',
+                details_url: 'https://github.com/o/r/actions/runs/4242/job/1',
+              },
+            ],
+          }),
+        };
+      }
+      return { status: 1, stdout: '', stderr: `unexpected ${args.join(' ')}` };
+    };
+    return { argvs, spawnFn };
+  }
+
+  it('reads the head SHA and the failing run without a gh pr subcommand', (t) => {
+    t.after(() => setGraphqlAvailability(null));
+    setGraphqlAvailability({ verdict: 'unavailable' });
+    const { argvs, spawnFn } = restSpawn();
+    assert.equal(
+      resolvePrHeadSha({
+        prRef: 'https://github.com/o/r/pull/12',
+        cwd: '.',
+        spawnFn,
+      }),
+      'sha12',
+    );
+    assert.equal(
+      resolvePrHeadSha({ prRef: 'story-12', cwd: '.', spawnFn }),
+      null,
+    );
+    const tempRoot = makeTempDir('mandrel-rest-digest-');
+    try {
+      const out = writeCiDigest({
+        storyId: 5793,
+        prNumber: 12,
+        headSha: 'sha12',
+        failures: [{ name: 'test', outcome: 'failure' }],
+        tempRoot,
+        cwd: tempRoot,
+        prRef: '12',
+        logTailFn: () => '',
+        spawnFn,
+      });
+      const digest = JSON.parse(readFileSync(out.jsonPath, 'utf8'));
+      assert.equal(digest.runId, '4242');
+    } finally {
+      rmSync(tempRoot, { recursive: true, force: true });
+    }
+    assert.ok(
+      argvs.every((a) => a[0] === 'api'),
+      'no gh pr subcommand',
+    );
+  });
+});
+
 describe('writeCiDigest — same-name check attribution', () => {
+  const STORY = 5945;
+  const HEAD = 'abc1234def';
   const RUNS = 'https://github.com/o/r/actions/runs';
   let tempRoot;
   beforeEach(() => {

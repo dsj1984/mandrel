@@ -85,7 +85,6 @@ describe('a command that swallows a used-up limit still ends on it', {
   for (const [script, args, refuse] of [
     ['prune-plan-run-labels.js', ['--include-unreferenced'], 'DELETE|delete'],
     ['resync-status-column.js', ['--ticket', '7'], 'graphql'],
-    ['pr-watch-with-update.js', ['--pr', '7'], '.'],
   ]) {
     it(`${script} names the reset once and exits 79`, () => {
       const { status, stderr } = run(script, args, refuse);

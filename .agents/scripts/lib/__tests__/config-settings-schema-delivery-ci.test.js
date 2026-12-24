@@ -37,14 +37,7 @@ function withCi(ci) {
 describe('delivery.ci.* runtime AJV schema (Story #4356)', () => {
   it('accepts a fully-populated delivery.ci block', () => {
     const validate = makeValidator();
-    const ok = validate(
-      withCi({
-        autoMerge: 'strict',
-        blockOnAdvisoryFailure: false,
-        advisoryAllowlist: ['codeql'],
-        rerunAdvisory: 1,
-      }),
-    );
+    const ok = validate(withCi({ autoMerge: 'strict' }));
     assert.equal(ok, true, JSON.stringify(validate.errors));
   });
 
@@ -62,6 +55,13 @@ describe('delivery.ci.* runtime AJV schema (Story #4356)', () => {
       validate.errors.some((e) => e.keyword === 'additionalProperties'),
       'expected an additionalProperties violation',
     );
+  });
+
+  it('rejects the retired advisory-gate keys (Story #6469)', () => {
+    const validate = makeValidator();
+    assert.equal(validate(withCi({ blockOnAdvisoryFailure: false })), false);
+    assert.equal(validate(withCi({ advisoryAllowlist: [] })), false);
+    assert.equal(validate(withCi({ rerunAdvisory: 1 })), false);
   });
 
   it('rejects retired earlyPr / requireChecks keys', () => {

@@ -1109,30 +1109,6 @@ describe('merge wait — async mode (Story #4698)', () => {
     assert.equal(probes, 1);
   });
 
-  it('Story #5479 AC-2: a blocking advisory red on the first async probe disarms and blocks', async () => {
-    const disarms = [];
-    const outcome = await runConfirmMergePhase(
-      phaseArgs({
-        config: { delivery: { mergeWatch: { mode: 'async' } } },
-        readPrWaitProbeFn: async () =>
-          openProbe({
-            mergeStateStatus: 'UNSTABLE',
-            checksStatus: 'failure',
-            redHeadRuns: [
-              { name: 'Bundle-size ratchet', conclusion: 'FAILURE' },
-            ],
-          }),
-        disarmAutoMergeFn: async (a) => {
-          disarms.push(a.prNumber);
-          return true;
-        },
-      }),
-    );
-    assert.equal(outcome.terminal, 'blocked');
-    assert.deepEqual(disarms, [99]);
-    assert.equal(outcome.blockClass, 'advisory-gate-red');
-  });
-
   it('Story #5479 AC-3: a green first probe keeps polling at the green cadence and lands on the merge', async () => {
     const states = [
       openProbe({ checksStatus: 'success' }),
@@ -1568,42 +1544,6 @@ describe('resolveMergeWaitConfig / resolveBudgetAnchorMs', () => {
 });
 
 describe('readPrWaitProbe — one probe carries every field the loop needs', () => {
-  it('Story #5876: carries each check’s state by name, a repeated name keeping its worst', async () => {
-    const probe = await readPrWaitProbe({
-      prNumber: 99,
-      gh: {
-        pr: {
-          view: async () => ({
-            state: 'OPEN',
-            statusCheckRollup: [
-              { name: 'validate', status: 'COMPLETED', conclusion: 'SUCCESS' },
-              {
-                name: 'policy-impact',
-                status: 'COMPLETED',
-                conclusion: 'FAILURE',
-              },
-              {
-                name: 'policy-impact',
-                status: 'COMPLETED',
-                conclusion: 'SUCCESS',
-              },
-              { name: 'docs', status: 'IN_PROGRESS' },
-              { context: 'legacy/status', state: 'SUCCESS' },
-              { status: 'COMPLETED', conclusion: 'SUCCESS' },
-            ],
-          }),
-        },
-      },
-      readRequiredCheckNamesFn: async () => null,
-    });
-    assert.deepEqual(probe.checkStates, {
-      validate: 'success',
-      'policy-impact': 'failure',
-      docs: 'pending',
-      'legacy/status': 'success',
-    });
-  });
-
   it('asks for the merge state, the checks rollup, and the budget anchor in one call', async () => {
     let fields = null;
     const probe = await readPrWaitProbe({
@@ -2472,433 +2412,61 @@ describe('argv path — --merge-watch-mode (Story #4959)', () => {
   }
 });
 
-// ---------------------------------------------------------------------------
-// Close arms immediately after
-// opening the PR, while the advisory gate is still QUEUED, so the pre-arm
-// refusal sees a healthy PR; the gate reddens mid-wait and native auto-merge
-// lands it the moment the REQUIRED contexts go green. The wait must disarm
-// FIRST — an armed PR can merge out from under the block being recorded —
-// then block as `advisory-gate-red`.
-// ---------------------------------------------------------------------------
-
-describe('runConfirmMergePhase — in-poll advisory disarm (Story #5096)', () => {
-  const advisoryProbe = (overrides = {}) =>
+/**
+ * Required checks are the only merge gate, so an advisory check that fails or
+ * is still running never stops, disarms or reports on the pull request.
+ */
+describe('merge wait — an advisory check never gates (Story #6469)', () => {
+  const advisoryRed = (overrides = {}) =>
     openProbe({
       mergeStateStatus: 'UNSTABLE',
       checksStatus: 'failure',
+      autoMergeArmed: true,
       redHeadRuns: [{ name: 'Bundle-size ratchet', conclusion: 'FAILURE' }],
       ...overrides,
     });
 
-  function runWith(overrides = {}) {
+  async function wait(probes, overrides = {}) {
     const disarms = [];
-    const lines = [];
-    const args = {
-      cwd: '/repo',
-      storyId: 5096,
-      prNumber: 1850,
-      prUrl: 'https://github.com/o/r/pull/1850',
-      autoMergeEnabled: true,
-      provider: makeFakeProvider(),
-      config: { delivery: { mergeWatch: { intervalSeconds: 5 } } },
-      progress: (tag, msg) => lines.push(`${tag} ${msg}`),
-      confirmStoryMergedFn: async () => ({ merged: true, action: 'flipped' }),
-      runPostLandTailFn: async () => ({}),
-      disarmAutoMergeFn: async (a) => {
-        disarms.push(a.prNumber);
-        return true;
+    const args = phaseArgs({
+      closeArmed: true,
+      disarmAutoMergeFn: async ({ prNumber }) => {
+        disarms.push(prNumber);
+        return { disarmed: true, alreadyUnarmed: false, detail: 'disarmed' };
       },
-      recordRequiredRedFn: fakeRecordRequiredRed,
-      sleepFn: async () => {},
-      nowMsFn: makeClock(0),
-      ...overrides,
-    };
-    return { args, disarms, lines };
-  }
-
-  it('disarms and blocks when an advisory gate reddens AFTER the arm', async () => {
-    // Poll 1 healthy (the gate is still running) — exactly the state the
-    // pre-arm gate would have seen. Poll 2 is red.
-    const probes = [openProbe(), advisoryProbe()];
-    let i = 0;
-    const ctx = runWith({
-      readPrWaitProbeFn: async () => probes[i++] ?? advisoryProbe(),
-    });
-    const outcome = await runConfirmMergePhase(ctx.args);
-
-    assert.equal(outcome.confirmed, false);
-    assert.deepEqual(ctx.disarms, [1850], 'auto-merge must be disarmed');
-    assert.equal(ctx.args.provider._comments().length, 1);
-    assert.equal(outcome.blockClass, 'advisory-gate-red');
-    assert.match(outcome.reason, /Bundle-size ratchet → FAILURE/);
-  });
-
-  it('disarms BEFORE recording the block, so GitHub cannot land underneath it', async () => {
-    const order = [];
-    const ctx = runWith({
-      provider: {
-        ...makeFakeProvider(),
-        postComment: async () => {
-          order.push('comment');
-          return { id: 'c' };
-        },
-      },
-      readPrWaitProbeFn: async () => advisoryProbe(),
-      disarmAutoMergeFn: async () => {
-        order.push('disarm');
-        return true;
-      },
-    });
-    await runConfirmMergePhase(ctx.args);
-    assert.deepEqual(order, ['disarm', 'comment']);
-  });
-
-  it('leaves the PR open — no merge, no post-land tail', async () => {
-    let tailRan = false;
-    const ctx = runWith({
-      readPrWaitProbeFn: async () => advisoryProbe(),
-      runPostLandTailFn: async () => {
-        tailRan = true;
-        return {};
-      },
-    });
-    const outcome = await runConfirmMergePhase(ctx.args);
-    assert.equal(tailRan, false);
-    assert.equal(outcome.confirmed, false);
-  });
-
-  it('keeps waiting when the red run is allowlisted', async () => {
-    const probes = [advisoryProbe(), { state: 'MERGED' }];
-    let i = 0;
-    const ctx = runWith({
-      config: {
-        delivery: {
-          mergeWatch: { intervalSeconds: 5 },
-          ci: { advisoryAllowlist: ['Bundle-size ratchet'] },
-        },
-      },
-      readPrWaitProbeFn: async () => probes[i++] ?? { state: 'MERGED' },
-    });
-    const outcome = await runConfirmMergePhase(ctx.args);
-    assert.equal(outcome.confirmed, true);
-    assert.deepEqual(ctx.disarms, []);
-  });
-
-  it('keeps waiting when the knob is disabled — pre-#5096 behaviour verbatim', async () => {
-    const probes = [advisoryProbe(), { state: 'MERGED' }];
-    let i = 0;
-    const ctx = runWith({
-      config: {
-        delivery: {
-          mergeWatch: { intervalSeconds: 5 },
-          ci: { blockOnAdvisoryFailure: false },
-        },
-      },
-      readPrWaitProbeFn: async () => probes[i++] ?? { state: 'MERGED' },
-    });
-    const outcome = await runConfirmMergePhase(ctx.args);
-    assert.equal(outcome.confirmed, true);
-    assert.deepEqual(ctx.disarms, []);
-  });
-
-  it('a PR GitHub is already gating stays checks-failed, disarmed once by the red handling', async () => {
-    const ctx = runWith({
-      readPrWaitProbeFn: async () =>
-        advisoryProbe({
-          mergeStateStatus: 'BLOCKED',
-          requiredRunEvidence: {
-            requiredRunFailed: true,
-            requiredRunInFlight: false,
-          },
-        }),
-    });
-    const outcome = await runConfirmMergePhase(ctx.args);
-    // The required-check path owns this case and disarms through
-    // the shared first-red handling, not the advisory branch.
-    assert.deepEqual(ctx.disarms, [1850]);
-    assert.equal(outcome.blockClass, 'checks-failed');
-  });
-
-  it('an UNKNOWN merge state never disarms, so a healthy PR still lands', async () => {
-    const probes = [
-      advisoryProbe({ mergeStateStatus: 'UNKNOWN' }),
-      { state: 'MERGED' },
-    ];
-    let i = 0;
-    const ctx = runWith({
-      readPrWaitProbeFn: async () => probes[i++] ?? { state: 'MERGED' },
-    });
-    const outcome = await runConfirmMergePhase(ctx.args);
-    assert.equal(outcome.confirmed, true);
-    assert.deepEqual(ctx.disarms, []);
-  });
-
-  it('still blocks when the disarm itself fails, and says the merge may land', async () => {
-    const ctx = runWith({
-      readPrWaitProbeFn: async () => advisoryProbe(),
-      disarmAutoMergeFn: async () => false,
-    });
-    const outcome = await runConfirmMergePhase(ctx.args);
-    assert.equal(outcome.confirmed, false);
-    assert.equal(outcome.blockClass, 'advisory-gate-red');
-  });
-
-  // A scan that never FINISHED is not a scan that found
-  // something. Same block, different class, different remedies.
-
-  const NAV_TIMEOUT = 'Navigation timeout of 30000 ms exceeded';
-
-  function makeGh({ checkRuns = [], rerunThrows = false } = {}) {
-    const calls = [];
-    return {
-      calls,
-      api: async ({ method = 'GET', endpoint }) => {
-        calls.push(`${method} ${endpoint}`);
-        if (endpoint.includes('/rerun-failed-jobs')) {
-          if (rerunThrows) throw new Error('rerun refused');
-          return { stdout: '{}', stderr: '', code: 0 };
-        }
-        return {
-          stdout: JSON.stringify({ check_runs: checkRuns }),
-          stderr: '',
-          code: 0,
-        };
-      },
-    };
-  }
-
-  const timedOutProbe = (overrides = {}) =>
-    advisoryProbe({
-      headSha: 'deadbeef',
-      redHeadRuns: [
-        {
-          name: 'a11y scan',
-          conclusion: 'FAILURE',
-          runId: 1234,
-          completedAt: '2026-09-10T10:00:00Z',
-        },
-      ],
+      readPrWaitProbeFn: async () => probes.shift(),
+      confirmStoryMergedFn: async () => ({ action: 'done', merged: true }),
       ...overrides,
     });
-
-  const timedOutCheckRuns = [
-    {
-      name: 'a11y scan',
-      output: { title: 'Scan failed', summary: NAV_TIMEOUT },
-    },
-  ];
-
-  it('blocks a timed-out scan as advisory-gate-inconclusive, reading the check-run output', async () => {
-    const gh = makeGh({ checkRuns: timedOutCheckRuns });
-    const ctx = runWith({
-      injectedGh: gh,
-      readPrWaitProbeFn: async () => timedOutProbe(),
-    });
-    const outcome = await runConfirmMergePhase(ctx.args);
-
-    assert.equal(outcome.confirmed, false);
-    assert.equal(outcome.blockClass, 'advisory-gate-inconclusive');
-    assert.match(outcome.reason, /FAILED WITHOUT FINISHING/);
-    assert.match(outcome.reason, /a11y scan → FAILURE/);
-    assert.deepEqual(ctx.disarms, [1850], 'the gate still blocks and disarms');
-    assert.ok(
-      gh.calls.some((c) => c.includes('/commits/deadbeef/check-runs')),
-      'the head check-run output is what makes the classification possible',
-    );
-  });
-
-  it('keeps advisory-gate-red when the run reported a real violation', async () => {
-    const gh = makeGh({
-      checkRuns: [
-        { name: 'a11y scan', output: { summary: '3 violations found' } },
-      ],
-    });
-    const ctx = runWith({
-      injectedGh: gh,
-      readPrWaitProbeFn: async () => timedOutProbe(),
-    });
-    const outcome = await runConfirmMergePhase(ctx.args);
-    assert.equal(outcome.blockClass, 'advisory-gate-red');
-    assert.match(outcome.reason, /concluded red on the PR head/);
-  });
-
-  it('falls back to advisory-gate-red when the output cannot be read', async () => {
-    const gh = {
-      calls: [],
-      api: async () => {
-        throw new Error('api down');
-      },
-    };
-    const ctx = runWith({
-      injectedGh: gh,
-      readPrWaitProbeFn: async () => timedOutProbe(),
-    });
-    const outcome = await runConfirmMergePhase(ctx.args);
-    assert.equal(outcome.blockClass, 'advisory-gate-red');
-  });
-
-  it('reruns NOTHING and mutates no GitHub state with no flag and no config (AC-6)', async () => {
-    const gh = makeGh({ checkRuns: timedOutCheckRuns });
-    const ctx = runWith({
-      injectedGh: gh,
-      readPrWaitProbeFn: async () => timedOutProbe(),
-    });
-    await runConfirmMergePhase(ctx.args);
-    assert.deepEqual(
-      gh.calls.filter((c) => c.startsWith('POST')),
-      [],
-      'the default allowance is 0 — close spends no CI minutes unasked',
-    );
-    assert.equal(ctx.args.provider._comments().length, 1, 'it still blocks');
-  });
-
-  it('at --rerun-advisory 1 it reruns once, re-polls, and lands on the green re-run (AC-7)', async () => {
-    const gh = makeGh({ checkRuns: timedOutCheckRuns });
-    // Poll 1 red → rerun; poll 2 is the STALE pre-rerun snapshot (identical
-    // signature), which must not re-block; poll 3 sees the merge.
-    const probes = [timedOutProbe(), timedOutProbe(), { state: 'MERGED' }];
-    let i = 0;
-    const ctx = runWith({
-      rerunAdvisory: 1,
-      injectedGh: gh,
-      readPrWaitProbeFn: async () => probes[i++] ?? { state: 'MERGED' },
-    });
-    const outcome = await runConfirmMergePhase(ctx.args);
-
-    assert.deepEqual(
-      gh.calls.filter((c) => c.startsWith('POST')),
-      ['POST /repos/{owner}/{repo}/actions/runs/1234/rerun-failed-jobs'],
-      'exactly one rerun, of the workflow run behind the failed job',
-    );
-    assert.equal(outcome.confirmed, true, 'the re-poll landed the PR');
-    assert.deepEqual(ctx.disarms, [], 'nothing was disarmed on the way');
-  });
-
-  it('spends the allowance once: a fresh red observation after it blocks', async () => {
-    const gh = makeGh({ checkRuns: timedOutCheckRuns });
-    // The re-run finished and is red again — a NEW completedAt, so a new
-    // observation, and the (now exhausted) allowance cannot suppress it.
-    const probes = [
-      timedOutProbe(),
-      timedOutProbe({
-        redHeadRuns: [
-          {
-            name: 'a11y scan',
-            conclusion: 'FAILURE',
-            runId: 1234,
-            completedAt: '2026-09-10T11:00:00Z',
-          },
-        ],
-      }),
-    ];
-    let i = 0;
-    const ctx = runWith({
-      rerunAdvisory: 1,
-      injectedGh: gh,
-      readPrWaitProbeFn: async () => probes[i++] ?? probes[1],
-    });
-    const outcome = await runConfirmMergePhase(ctx.args);
-    assert.equal(
-      gh.calls.filter((c) => c.startsWith('POST')).length,
-      1,
-      'the allowance is spent across the wait, not per poll',
-    );
-    assert.equal(outcome.blockClass, 'advisory-gate-inconclusive');
-    assert.match(outcome.reason, /rerun allowance \(1\) is already spent/);
-  });
-
-  it('blocks rather than silently skipping when the rerun request fails', async () => {
-    const gh = makeGh({ checkRuns: timedOutCheckRuns, rerunThrows: true });
-    const ctx = runWith({
-      rerunAdvisory: 1,
-      injectedGh: gh,
-      readPrWaitProbeFn: async () => timedOutProbe(),
-    });
-    await runConfirmMergePhase(ctx.args);
-    assert.equal(ctx.args.provider._comments().length, 1);
-    assert.deepEqual(ctx.disarms, [1850]);
-  });
-
-  it('carries the pre-arm INCONCLUSIVE class through instead of relabelling it red', async () => {
-    const ctx = runWith({
-      autoMergeEnabled: false,
-      autoMergeReason: 'advisory-gate-red',
-      advisoryGate: {
-        blockClass: 'advisory-gate-inconclusive',
-        reason: 'Unfinished advisory job(s): a11y scan → FAILURE.',
-      },
-      readPrWaitProbeFn: async () => timedOutProbe(),
-    });
-    const outcome = await runConfirmMergePhase(ctx.args);
-    assert.equal(outcome.blockClass, 'advisory-gate-inconclusive');
-  });
-
-  it('carries the pre-arm refusal through as advisory-gate-red, not arm-failure', async () => {
-    const ctx = runWith({
-      autoMergeEnabled: false,
-      autoMergeReason: 'advisory-gate-red',
-      advisoryGate: {
-        reason: 'Red advisory job(s): Bundle-size ratchet → FAILURE.',
-      },
-      readPrWaitProbeFn: async () => advisoryProbe(),
-    });
-    const outcome = await runConfirmMergePhase(ctx.args);
-    assert.equal(outcome.blockClass, 'advisory-gate-red');
-    assert.match(outcome.reason, /Bundle-size ratchet/);
-  });
-
-  // Both advisory classes used to fall through to the generic remedy, whose
-  // opening line sends the operator to "branch protection, required checks,
-  // or a manual merge". An advisory gate blocks precisely BECAUSE none of
-  // those is broken: GitHub reports the PR mergeable over a NON-required red
-  // check, and close refused to let auto-merge land it. Asserted against the
-  // block class the run produced, not against the comment's own wording.
-
-  async function frictionBodyFor(overrides) {
-    const provider = makeFakeProvider();
-    const ctx = runWith({ provider, ...overrides });
-    const outcome = await runConfirmMergePhase(ctx.args);
-    const posted = provider._comments();
-    assert.equal(posted.length, 1, 'exactly one friction comment');
-    return {
-      body: posted[0].payload.body,
-      blockClass: outcome.blockClass,
-    };
+    const outcome = await runConfirmMergePhase(args);
+    return { outcome, disarms, comments: args.provider._comments() };
   }
 
-  it('AC-3: the inconclusive friction names --rerun-advisory and says the PR is mergeable regardless', async () => {
-    const { body, blockClass } = await frictionBodyFor({
-      injectedGh: makeGh({ checkRuns: timedOutCheckRuns }),
-      readPrWaitProbeFn: async () => timedOutProbe(),
-    });
-    assert.equal(blockClass, 'advisory-gate-inconclusive');
-    assert.match(body, /--rerun-advisory/);
-    assert.match(body, /mergeable regardless/i);
-    assert.match(body, /advisory/i);
-    assert.match(body, /failed without finishing/i);
-    assert.doesNotMatch(
-      body,
-      /Resolve the underlying condition \(branch protection/,
-    );
+  it('waits past a red one for the native merge, posting nothing', async () => {
+    for (const mergeStateStatus of ['UNSTABLE', 'UNKNOWN']) {
+      const run = await wait([
+        openProbe(),
+        advisoryRed({ mergeStateStatus }),
+        { state: 'MERGED' },
+      ]);
+      assert.equal(run.outcome.terminal, 'landed');
+      assert.deepEqual(run.disarms, []);
+      assert.deepEqual(run.comments, []);
+    }
   });
 
-  it('AC-3: the red-advisory friction also says the PR is mergeable regardless, but implicates the change', async () => {
-    const { body, blockClass } = await frictionBodyFor({
-      injectedGh: makeGh({
-        checkRuns: [
-          { name: 'a11y scan', output: { summary: '3 violations found' } },
-        ],
+  it('a red GitHub gates on stays checks-failed, disarmed once', async () => {
+    const run = await wait([
+      advisoryRed({
+        mergeStateStatus: 'BLOCKED',
+        requiredRunEvidence: {
+          requiredRunFailed: true,
+          requiredRunInFlight: false,
+        },
       }),
-      readPrWaitProbeFn: async () => timedOutProbe(),
-    });
-    assert.equal(blockClass, 'advisory-gate-red');
-    assert.match(body, /mergeable regardless/i);
-    assert.match(body, /reported a real violation/i);
-    assert.match(body, /advisoryAllowlist/);
-    assert.doesNotMatch(
-      body,
-      /Resolve the underlying condition \(branch protection/,
-    );
+    ]);
+    assert.equal(run.outcome.blockClass, 'checks-failed');
+    assert.deepEqual(run.disarms, [99]);
   });
 });
 
@@ -3077,41 +2645,6 @@ describe('merge wait — decisions made once (Story #5383)', () => {
     const envelope = envelopeFor(outcome);
     assert.equal(envelope.pr.state, 'CLOSED');
     assert.equal(envelope.pr.checksStatus, 'success');
-  });
-
-  it('AC-5: a required red is never re-run by the wait, even with an advisory rerun allowance', async () => {
-    const posts = [];
-    const gh = {
-      api: async ({ method = 'GET', endpoint }) => {
-        if (method === 'POST') posts.push(endpoint);
-        return { stdout: '{}', stderr: '', code: 0 };
-      },
-    };
-    const outcome = await runConfirmMergePhase(
-      phaseArgs({
-        rerunAdvisory: 3,
-        injectedGh: gh,
-        readPrWaitProbeFn: async () =>
-          openProbe({
-            checksStatus: 'failure',
-            mergeStateStatus: 'BLOCKED',
-            requiredRunEvidence: {
-              requiredRunFailed: true,
-              requiredRunInFlight: false,
-            },
-            redHeadRuns: [
-              {
-                name: 'test',
-                conclusion: 'FAILURE',
-                runId: 77,
-                completedAt: '2026-09-18T00:00:00Z',
-              },
-            ],
-          }),
-      }),
-    );
-    assert.equal(outcome.blockClass, 'checks-failed');
-    assert.deepEqual(posts, [], 'no rerun request for a required red');
   });
 
   it('AC-4: readPrMergeState is the one gh read the standalone confirm spends', async () => {
@@ -3325,7 +2858,10 @@ describe('runConfirmMergePhase — checks-failed writes the CI digest (Story #54
       );
       const friction = ctx.provider._comments()[0].payload.body;
       assert.match(friction, /No CI digest was written \(EACCES/);
-      assert.match(friction, /pr-watch-with-update\.js --pr 3032 --story 5405/);
+      assert.match(
+        friction,
+        /single-story-confirm-merge\.js --story 5405 --wait/,
+      );
     } finally {
       rmSync(tempRoot, { recursive: true, force: true });
     }
@@ -3395,48 +2931,6 @@ describe('runConfirmMergePhase — checks-failed writes the CI digest (Story #54
       await runConfirmMergePhase(ctx.args);
       const friction = ctx.provider._comments()[0].payload.body;
       assert.match(friction, /Auto-merge was already un-armed\./);
-    } finally {
-      rmSync(tempRoot, { recursive: true, force: true });
-    }
-  });
-
-  it('an advisory-gate block writes an advisory CI digest and names the disarming check', async () => {
-    const tempRoot = makeTempDir('mandrel-5405-');
-    try {
-      let recorded = 0;
-      const ctx = run({
-        tempRoot,
-        overrides: {
-          readPrWaitProbeFn: async () =>
-            openProbe({
-              mergeStateStatus: 'UNSTABLE',
-              checksStatus: 'failure',
-              redHeadRuns: [
-                { name: 'Bundle-size ratchet', conclusion: 'FAILURE' },
-              ],
-            }),
-          recordRequiredRedFn: async (args) => {
-            recorded += 1;
-            return realRecordRed(args);
-          },
-        },
-      });
-      const outcome = await runConfirmMergePhase(ctx.args);
-      assert.equal(outcome.blockClass, 'advisory-gate-red');
-      assert.equal(recorded, 1);
-      const digest = readCiDigest({ storyId: STORY, tempRoot, cwd: tempRoot });
-      assert.deepEqual(digest.allFailures, [
-        { name: 'Bundle-size ratchet', outcome: 'failure', required: false },
-      ]);
-      assert.match(
-        outcome.reason,
-        /Disarming check\(s\): Bundle-size ratchet=failure\./,
-      );
-      const friction = ctx.provider._comments()[0].payload.body;
-      assert.match(
-        friction,
-        /\*\*Disarming check\(s\):\*\* `Bundle-size ratchet`=failure\./,
-      );
     } finally {
       rmSync(tempRoot, { recursive: true, force: true });
     }

@@ -10,11 +10,13 @@
 
 import path from 'node:path';
 
+import { tempRootFrom } from '../../../config/temp-paths.js';
 import { gitSpawn as defaultGitSpawn } from '../../../git-utils.js';
 import { Logger } from '../../../Logger.js';
 import { recordStoryDispositions as defaultRecordStoryDispositions } from '../../../observability/review-dispositions.js';
 import { acquireLockWithWait as defaultAcquireLockWithWait } from '../../../single-story-sweep/sweep-lock.js';
 import { purgeStoryTempArtifacts as defaultPurgeStoryTempArtifacts } from '../../../temp-retention.js';
+import { retireCiDigest } from '../../ci-rerun-guard.js';
 import { rollUpEpicForStory as defaultRollUpEpicForStory } from '../../epic-rollup.js';
 import {
   executeFastForward as defaultExecuteFastForward,
@@ -163,8 +165,17 @@ async function stepBaseFastForward({
   };
 }
 
-/** Only errors degrade; a config-disabled purge is success. */
-async function stepTempPurge({ storyId, config, purgeStoryTempArtifactsFn }) {
+/**
+ * Only errors degrade; a config-disabled purge is success. The CI digest is
+ * no log: a landed Story's red is resolved, so it goes either way.
+ */
+async function stepTempPurge({
+  storyId,
+  cwd,
+  config,
+  purgeStoryTempArtifactsFn,
+}) {
+  retireCiDigest({ storyId, tempRoot: tempRootFrom(config), cwd });
   const result = await purgeStoryTempArtifactsFn({ storyId, config });
   const errors = result?.errors ?? [];
   return { ok: errors.length === 0, detail: errors.join('; ') || null };
@@ -444,7 +455,7 @@ export async function runPostLandTail({
 
   // After every step that reads the temp artifacts; `signals.ndjson` survives.
   const tempPurge = await step(
-    () => stepTempPurge({ storyId, config, purgeStoryTempArtifactsFn }),
+    () => stepTempPurge({ storyId, cwd, config, purgeStoryTempArtifactsFn }),
     { name: 'temp purge', progress },
   );
 

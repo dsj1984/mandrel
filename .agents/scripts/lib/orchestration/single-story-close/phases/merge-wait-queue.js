@@ -7,24 +7,24 @@
 import { prTransportOf } from '../../../gh-exec.js';
 import { BRANCH_RULES } from '../../../gh-pr-rest.js';
 import { findPrimaryLimit } from '../../../gh-rate-limit.js';
-import { pollIntervalMs } from '../../merge-poll.js';
+import { landingStatusOf, pollIntervalMs } from '../../merge-poll.js';
 
 /**
- * `inMergeQueue` and `mergeQueueEnqueuedAt` for a green open PR, the only
- * state GitHub enqueues from; both `undefined` otherwise, so the common poll
+ * `inMergeQueue` and `mergeQueueEnqueuedAt` for an open PR whose gate is
+ * green, the only state GitHub enqueues from; both `undefined` otherwise, so the common poll
  * pays no extra call, and over REST, which cannot answer. An enqueued PR has
  * no auto-merge request and can read BLOCKED — neither is a disarm. The
  * enqueue time is `null` when unreadable.
  */
 export async function readMergeQueueMembership({
   view,
-  checksStatus,
+  gateStatus,
   gh,
   ghTimeoutMs,
   readMergeQueueStateFn,
 }) {
   const prNodeId = view?.id;
-  if (view?.state !== 'OPEN' || checksStatus !== 'success' || !prNodeId) {
+  if (view?.state !== 'OPEN' || gateStatus !== 'success' || !prNodeId) {
     return {};
   }
   if ((await prTransportOf(gh)) === 'rest') return {};
@@ -66,7 +66,7 @@ function queuedPollIntervalMs({ slowPolls, intervalSeconds, leftMs, random }) {
 /**
  * The wait's next interval; `slowPolls` counts the slow ones in a row.
  *
- * @param {{ state: { slowPolls: number }, probe: { checksStatus?: string },
+ * @param {{ state: { slowPolls: number }, probe: object,
  *   waitedMs: number, cumulativeMs: number, limits: object,
  *   slowSpread: number|null }} args
  * @returns {{ intervalMs: number, slowPolls: number }}
@@ -81,7 +81,7 @@ export function nextCadence({
 }) {
   const { intervalSeconds } = limits;
   if (slowSpread === null) {
-    const intervalMs = pollIntervalMs(probe.checksStatus, intervalSeconds);
+    const intervalMs = pollIntervalMs(landingStatusOf(probe), intervalSeconds);
     return { intervalMs, slowPolls: 0 };
   }
   const { slowPolls } = state;

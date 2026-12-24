@@ -1,43 +1,19 @@
 /**
- * `delivery.ci`. `autoMerge: 'strict'` also requires a clean review gate.
- * Native auto-merge waits on required checks only, so
- * `blockOnAdvisoryFailure` stops a red advisory gate being merged past
- * (`advisoryAllowlist` exempts named jobs). `rerunAdvisory` defaults to 0
- * deliberately: a rerun spends CI minutes and mutates GitHub state.
+ * `delivery.ci`. `autoMerge: 'strict'` leaves the merge to the operator. The
+ * branch's required checks are the only merge gate, so nothing else is set
+ * here.
  */
 
-export const CI_DELIVERY_DEFAULTS = Object.freeze({
-  autoMerge: 'trust-ci',
-  blockOnAdvisoryFailure: true,
-  advisoryAllowlist: Object.freeze([]),
-  rerunAdvisory: 0,
-});
-
-/** An invalid value degrades to the same-keyed default. */
-const CI_KNOB_VALIDATORS = Object.freeze({
-  autoMerge: (value) => value === 'trust-ci' || value === 'strict',
-  blockOnAdvisoryFailure: (value) => typeof value === 'boolean',
-  rerunAdvisory: (value) => Number.isInteger(value) && value >= 0,
-});
+export const CI_DELIVERY_DEFAULTS = Object.freeze({ autoMerge: 'trust-ci' });
 
 /**
- * Accepts the full config, the `delivery` bag, or the `ci` bag.
+ * Accepts the full config, the `delivery` bag, or the `ci` bag; an invalid
+ * value degrades to the default.
  *
- * @returns {{ autoMerge: 'trust-ci' | 'strict', blockOnAdvisoryFailure: boolean,
- *   advisoryAllowlist: string[], rerunAdvisory: number }}
+ * @returns {{ autoMerge: 'trust-ci' | 'strict' }}
  */
 export function getCiDelivery(config) {
   const ci = config?.delivery?.ci ?? config?.ci ?? config ?? {};
-  const knobs = {};
-  for (const [key, isValid] of Object.entries(CI_KNOB_VALIDATORS)) {
-    knobs[key] = isValid(ci[key]) ? ci[key] : CI_DELIVERY_DEFAULTS[key];
-  }
-  return {
-    ...knobs,
-    advisoryAllowlist: Array.isArray(ci.advisoryAllowlist)
-      ? ci.advisoryAllowlist.filter(
-          (entry) => typeof entry === 'string' && entry,
-        )
-      : [...CI_DELIVERY_DEFAULTS.advisoryAllowlist],
-  };
+  const known = ci.autoMerge === 'trust-ci' || ci.autoMerge === 'strict';
+  return { autoMerge: known ? ci.autoMerge : CI_DELIVERY_DEFAULTS.autoMerge };
 }

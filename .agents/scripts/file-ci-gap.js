@@ -37,6 +37,7 @@ import {
   recordRerunAllowance,
   resolvePassingCheckRun,
 } from './lib/orchestration/ci-rerun-guard.js';
+import { NEXT_COMMANDS } from './lib/orchestration/story-deliver-terminal.js';
 import {
   STATE_LABELS,
   transitionTicketState,
@@ -81,7 +82,7 @@ const USAGE = {
     ['--dry-run', 'Compose the filing and print it; write nothing.'],
   ],
   notes: [
-    'Requires a CI digest at temp/story-<id>-ci-digest.json — pr-watch-with-update.js --story <id> writes it on the first red.',
+    'Requires a CI digest at temp/story-<id>-ci-digest.json — the merge wait of close, or of single-story-confirm-merge.js --story <id> --wait, writes it on the first red.',
     'A repeat occurrence of a known signature UPDATES the existing intake issue rather than opening a second one.',
     'The issue it files is intake, not an executable Story: graduate it with /mandrel-plan <issue number>.',
   ],
@@ -157,7 +158,7 @@ function loadCiDigest({ sid, digest, digestRoot, cwd }) {
     digest ?? readCiDigest({ storyId: sid, tempRoot: digestRoot, cwd });
   if (!ciDigest) {
     throw new Error(
-      `no CI digest for Story #${sid}. The digest is written by \`pr-watch-with-update.js --story ${sid}\` on the first red; without it there is no run link or failure signature to file.`,
+      `no CI digest for Story #${sid}. The merge wait (\`${NEXT_COMMANDS.resumeLand(sid)}\`) writes it on the first red; without it there is no run link or failure signature to file.`,
     );
   }
   return ciDigest;

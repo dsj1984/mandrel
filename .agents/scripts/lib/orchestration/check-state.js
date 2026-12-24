@@ -1,7 +1,7 @@
 /**
- * The one CI check-state classifier and rerun rule; the
- * merge wait and recovery watch keep separate sources but adapt through here
- * so a GitHub state means the same on both sides. Pure.
+ * The one CI check-state classifier: the merge wait, the recovery probe and
+ * the cancelled-run discount read a GitHub state through it, so it means the
+ * same to each. Pure.
  */
 
 /** A `Map` so a key like `constructor` cannot hit a prototype member. */
@@ -62,23 +62,4 @@ export function classifyRollupEntry(check) {
   const status = String(check?.status ?? '').trim();
   if (status && status.toUpperCase() !== 'COMPLETED') return 'pending';
   return classifyCheckState(check?.state ?? status);
-}
-
-/**
- * @param {{ state?: string, bucket?: string }} [entry]
- */
-export function classifyRequiredCheck(entry) {
-  return classifyCheckState(entry?.state || entry?.bucket || '');
-}
-
-/**
- * A red required check is never re-run by automation (fix on a new head)
- * unless a `file-ci-gap.js` verdict is recorded for this head; an advisory
- * check may be. Anything not `required: false` counts as required.
- *
- * @param {{ required?: boolean, allowanceRecorded?: boolean }} [check]
- */
-export function isRerunPermitted({ required, allowanceRecorded = false } = {}) {
-  if (required === false) return true;
-  return allowanceRecorded === true;
 }

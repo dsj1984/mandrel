@@ -7,8 +7,12 @@
 import { GhNotFoundError, prTransportOf } from '../gh-exec.js';
 import { parseApiJson, readBranchRules } from '../gh-pr-rest.js';
 import { rethrowPrimaryLimit } from '../gh-rate-limit.js';
+import { createCancelledRunDiscount } from './cancelled-run-discount.js';
+import { checkVerdict, classifyRollupEntry } from './check-state.js';
 import { deriveSettledInfraConclusion } from './infra-conclusion.js';
 import {
+  deriveChecksStatus,
+  deriveRedHeadRuns,
   deriveRequiredRunEvidence,
   failingChecksBlockMerge,
   isRunInFlight,
@@ -17,36 +21,69 @@ import {
   redConclusionOf,
 } from './merge-poll.js';
 
+/** No start time: an unstarted run is the newest, a settled one the oldest. */
+function startOrder(check) {
+  const at = Date.parse(check?.startedAt || check?.completedAt || '');
+  if (!Number.isNaN(at)) return at;
+  return isRunInFlight(check) ? Number.POSITIVE_INFINITY : 0;
+}
+
+const SEVERITY = Object.freeze({ pass: 0, pending: 1, fail: 2 });
+const verdictOf = (check) => checkVerdict(classifyRollupEntry(check));
+const severityOf = (check) => SEVERITY[verdictOf(check)];
+
+function supersedes(check, held) {
+  const order = startOrder(check) - startOrder(held);
+  // Infinity - Infinity: neither has started, so neither supersedes.
+  if (order > 0) return true;
+  return order === 0 && severityOf(check) > severityOf(held);
+}
+
+/**
+ * The runs that count for the required set: a head keeps its superseded ones,
+ * so only the newest per name, and per workflow where the rollup names it.
+ *
+ * @param {Array<object>} rollup
+ * @param {Set<string>} requiredNames
+ * @returns {Array<object>}
+ */
+function currentRequiredRuns(rollup, requiredNames) {
+  const newest = new Map();
+  for (const check of rollup) {
+    const name = readRunName(check);
+    if (!requiredNames.has(name)) continue;
+    const key = JSON.stringify([name, check.workflowName ?? null]);
+    const held = newest.get(key);
+    if (!held || supersedes(check, held)) newest.set(key, check);
+  }
+  return [...newest.values()];
+}
+
 /**
  * A required run is red and no re-run of that same check is in flight; or,
  * separately, a required check settled on an infrastructure conclusion.
  *
- * @param {Array<object>} statusCheckRollup non-empty
+ * @param {Array<object>} rollup non-empty
  * @param {Set<string>} requiredNames
  */
-function deriveAttributedEvidence(statusCheckRollup, requiredNames) {
-  const failedRequired = new Set();
-  for (const check of statusCheckRollup) {
-    const name = readRunName(check);
-    if (name && requiredNames.has(name) && redConclusionOf(check)) {
-      failedRequired.add(name);
-    }
-  }
-  let requiredRunInFlight = false;
-  let runInFlight = false;
-  for (const check of statusCheckRollup) {
-    if (!isRunInFlight(check)) continue;
-    runInFlight = true;
-    if (failedRequired.has(readRunName(check))) requiredRunInFlight = true;
-  }
+function deriveAttributedEvidence(rollup, requiredNames) {
+  const redNames = new Set(
+    rollup
+      .filter((check) => redConclusionOf(check))
+      .map(readRunName)
+      .filter((name) => requiredNames.has(name)),
+  );
+  const inFlight = rollup.filter(isRunInFlight);
   return {
-    requiredRunFailed: failedRequired.size > 0,
-    requiredRunInFlight,
+    requiredRunFailed: currentRequiredRuns(rollup, requiredNames).some(
+      (check) => redConclusionOf(check),
+    ),
+    requiredRunInFlight: inFlight.some((c) => redNames.has(readRunName(c))),
     requiredRunInfraConclusion: deriveSettledInfraConclusion(
-      statusCheckRollup,
+      rollup,
       (name) => Boolean(name) && requiredNames.has(name),
     ),
-    runInFlight,
+    runInFlight: inFlight.length > 0,
     attribution: 'github',
   };
 }
@@ -148,29 +185,38 @@ async function readRequiredNamesGraphql({ prNodeId, prNumber, gh, timeoutMs }) {
 
 const requiredNamesCache = new Map();
 
+/** GraphQL names only the checks that have reported, so a new one is a new read. */
+function namesCacheKey({ prNodeId, headSha, transport, rollup }) {
+  const head = `${prNodeId}@${headSha}`;
+  if (transport === 'rest') return head;
+  const reported = new Set(rollup.map(readRunName));
+  return JSON.stringify([head, ...[...reported].sort()]);
+}
+
 /**
  * Required check names, cached per PR head. `null` on any failure but a
  * used-up rate limit, which throws: unscoped evidence could block the Story.
  *
  * @param {{ prNodeId?: string, prNumber: number|string, headSha?: string,
- *   gh: { api: Function }, timeoutMs?: number }} args
+ *   rollup: object[], transport: string, gh: { api: Function },
+ *   timeoutMs?: number }} args
  * @returns {Promise<Set<string>|null>}
  */
 async function readRequiredCheckNames({
   prNodeId,
   prNumber,
   headSha,
+  rollup,
+  transport,
   gh,
   timeoutMs = MERGE_WAIT_GH_TIMEOUT_MS,
 }) {
   if (!prNodeId || !headSha) return null;
-  const key = `${prNodeId}@${headSha}`;
+  const key = namesCacheKey({ prNodeId, headSha, transport, rollup });
   if (requiredNamesCache.has(key)) return requiredNamesCache.get(key);
   try {
     const read =
-      (await prTransportOf(gh)) === 'rest'
-        ? readRequiredNamesRest
-        : readRequiredNamesGraphql;
+      transport === 'rest' ? readRequiredNamesRest : readRequiredNamesGraphql;
     const names = await read({ prNodeId, prNumber, gh, timeoutMs });
     requiredNamesCache.set(key, names);
     return names;
@@ -181,38 +227,103 @@ async function readRequiredCheckNames({
 }
 
 /**
- * Scoped evidence when a red gates the merge and attribution reads; else
- * the unscoped rule.
- *
- * @param {{ view?: object, checksStatus?: string, prNumber: number|string,
- *   gh: object, ghTimeoutMs?: number, readFn?: Function }} args
+ * Whether this poll can act on the required set: a red gates the merge, or
+ * nothing holds an auto-merge request, so the wait itself merges, re-arms or
+ * refuses. All green needs no GraphQL read, which names no missing check.
  */
-export async function readProbeRunEvidence({
+function needsRequiredNames({ view, checksStatus, transport }) {
+  const { mergeStateStatus } = view;
+  if (failingChecksBlockMerge({ checksStatus, mergeStateStatus })) return true;
+  if (view.state !== 'OPEN' || view.autoMergeRequest !== null) return false;
+  return transport === 'rest' || checksStatus !== 'success';
+}
+
+/** A required check that has not reported yet is pending, never green. */
+function requiredStatusOf(current, requiredNames) {
+  const verdicts = current.map(verdictOf);
+  if (verdicts.includes('fail')) return 'failure';
+  const reported = new Set(current.map(readRunName));
+  const settled =
+    reported.size === requiredNames.size && !verdicts.includes('pending');
+  return settled ? 'success' : 'pending';
+}
+
+/**
+ * The checks of a PR head as the merge wait and the recovery probe judge
+ * them: reds of cancelled runs read from the run that replaced them, and the
+ * required checks told from the advisory ones.
+ *
+ * @param {{ view: object, prNumber: number|string, gh: object,
+ *   timeoutMs?: number, readFn?: Function, discountFn?: Function }} args
+ * @returns {Promise<{ checksStatus: string, requiredStatus?: string,
+ *   requiredSetComplete: boolean, requiredRunEvidence: object|null,
+ *   redHeadRuns: object[] }>} `requiredStatus` is absent without a required
+ *   set; `requiredSetComplete`: the set also names checks yet to report.
+ */
+export async function readCheckGate({
   view,
-  checksStatus,
   prNumber,
   gh,
-  ghTimeoutMs,
+  timeoutMs,
   readFn = readRequiredCheckNames,
+  discountFn = createCancelledRunDiscount({ api: gh.api, timeoutMs }),
 }) {
-  const rollup = view?.statusCheckRollup;
-  const gated = failingChecksBlockMerge({
-    checksStatus,
-    mergeStateStatus: view?.mergeStateStatus,
-  });
-  const names = gated
-    ? await readFn({
-        prNodeId: view?.id,
-        prNumber,
-        headSha: view?.headRefOid,
-        gh,
-        timeoutMs: ghTimeoutMs,
-      })
-    : null;
-  if (names instanceof Set && Array.isArray(rollup) && rollup.length > 0) {
-    return deriveAttributedEvidence(rollup, names);
+  const reported = Array.isArray(view?.statusCheckRollup)
+    ? view.statusCheckRollup
+    : [];
+  const checksStatus = deriveChecksStatus(reported);
+  const transport = await prTransportOf(gh);
+  if (!needsRequiredNames({ view: view ?? {}, checksStatus, transport })) {
+    return everyCheckGate(reported);
   }
-  return deriveUnscopedEvidence(rollup);
+  const names = await readFn({
+    prNodeId: view.id,
+    headSha: view.headRefOid,
+    rollup: reported,
+    transport,
+    prNumber,
+    gh,
+    timeoutMs,
+  });
+  const required = names?.size > 0 ? names : null;
+  const rollup = await discountFn(
+    reported,
+    (name) => required?.has(name) ?? true,
+  );
+  if (required) {
+    const complete = transport === 'rest';
+    return requiredGate({ rollup, names: required, complete });
+  }
+  // Every check counts for a green, but none of them fails a merge fast.
+  const nothingRequired = names && rollup.length > 0;
+  return {
+    ...everyCheckGate(rollup),
+    ...(nothingRequired
+      ? { requiredRunEvidence: deriveAttributedEvidence(rollup, names) }
+      : {}),
+  };
+}
+
+/** No required set: every check counts. */
+function everyCheckGate(rollup) {
+  return {
+    checksStatus: deriveChecksStatus(rollup),
+    requiredSetComplete: false,
+    requiredRunEvidence: deriveUnscopedEvidence(rollup),
+    redHeadRuns: deriveRedHeadRuns(rollup),
+  };
+}
+
+function requiredGate({ rollup, names, complete }) {
+  const current = currentRequiredRuns(rollup, names);
+  return {
+    checksStatus: deriveChecksStatus(rollup),
+    requiredStatus: requiredStatusOf(current, names),
+    requiredSetComplete: complete,
+    requiredRunEvidence:
+      rollup.length > 0 ? deriveAttributedEvidence(rollup, names) : null,
+    redHeadRuns: deriveRedHeadRuns(current),
+  };
 }
 
 /** The unscoped rule: any run in flight may be the re-run, so none may be. */

@@ -3,13 +3,13 @@
  * budget anchor, and the per-poll verdict.
  */
 
-import { getCiDelivery } from '../../../config/ci.js';
 import {
   CHECKS_STATUSES,
   DEFAULT_INTERVAL_SECONDS,
   DEFAULT_MAX_BUDGET_SECONDS,
   decideMergeWaitFailFast,
   isPrMerged,
+  landingStatusOf,
   probeSettlesAsyncWait,
 } from '../../merge-poll.js';
 import { nextCadence } from './merge-wait-queue.js';
@@ -100,17 +100,6 @@ export function resolveBudgetAnchorMs({ fallbackMs, ...times }) {
 }
 
 /**
- * `--rerun-advisory` beats `delivery.ci.rerunAdvisory`; both default 0
- * because a rerun spends CI minutes. An invalid override falls back to config.
- *
- * @returns {number} allowance ≥ 0
- */
-export function resolveAdvisoryRerunAllowance(config, override) {
-  if (Number.isInteger(override) && override >= 0) return override;
-  return getCiDelivery(config).rerunAdvisory;
-}
-
-/**
  * @param {{ startedAtMs: number, intervalSeconds: number,
  *   pauses?: Array<{ fromMs: number, toMs: number }> }} args
  * @returns {{ startedAtMs: number, polls: number, intervalMs: number,
@@ -194,7 +183,7 @@ function settledVerdictOf(probe) {
 /**
  * Pure: state + probe + clock → next state and verdict. `merged`, `closed`,
  * `checks-status-unrecognised` and `checks-failed` are definitive; `budget-exhausted`, `wait-bound`,
- * `single-probe` and `continue` hold only if the loop's advisory check does not block first.
+ * `single-probe` and `continue` hold only if the loop does not settle the open PR first.
  * The two clock reads (wait bound, then budget) keep a stepping test clock's
  * call sequence.
  *
@@ -263,7 +252,7 @@ export function decideMergeWaitPoll({
     verdict: provisionalVerdict(
       { ...next, ...clock },
       limits,
-      probe.checksStatus,
+      landingStatusOf(probe),
     ),
     ...timing,
   };

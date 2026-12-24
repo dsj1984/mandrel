@@ -138,7 +138,7 @@ ends. Loop on the envelope's `status` (**digest § 6**) until `landed`:
    `agent::closing`) → apply the friction comment's remedy in this turn:
    read the CI digest, fix at source per
    [`rules/ci-remediation.md`](../../rules/ci-remediation.md), commit, push,
-   re-watch, then run `nextCommand` (reference § Step 4).
+   then run `nextCommand` (reference § Step 4).
 5. **Pause only** on `blocked.recovery: "operator"` (close already set
    `agent::blocked`), a PR a human closed, a `capacity` /
    `unreproducible-tier` verdict filed with `--block`, or the third failure
@@ -172,10 +172,10 @@ so only a green on a NEW head SHA re-arms it — a re-run is refused; fix at sou
 and push ([`rules/ci-remediation.md`](../../rules/ci-remediation.md)). And a
 `tail.*: false` degrades the report, never the land.
 
-**Watch exit codes** — `pr-watch-with-update.js` exits 0 green, 1 on a genuine
-red, 2 slow-but-not-red (still-running, unresolved, or `notYetStarted`). Never
-route a 2 onto the red path: nothing is broken and no digest exists to read.
-Which slow condition, and what to do: reference § Step 4.
+**After a red, one command** — fix, push, then run
+`single-story-confirm-merge.js --story <id> --wait`. It waits for CI, re-arms
+and lands; a green reached by re-running the failed job ends it `blocked`
+(`ci-rerun-refused`) for an operator.
 
 **Lost envelope first: read it off disk.** Close persists each to
 `temp/orchestration/story-deliver-terminal-<storyId>.json`; branch on it per

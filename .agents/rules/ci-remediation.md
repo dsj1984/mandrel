@@ -3,8 +3,13 @@
 This rule applies when a delivery path is watching a pull request's CI checks
 and a required check is red (or repeatedly slow). The Story Step 4 CI watch +
 fix loop ([`deliver-story.md`](../workflows/helpers/deliver-story.md)) hands off
-to it: the watcher (`pr-watch-with-update.js`) surfaces the failing check, the
-run link, and the failure signature; this rule decides what to do next.
+to it: the merge wait (`single-story-confirm-merge.js --story <id> --wait`, the
+same wait close runs) surfaces the failing check, the run link, and the failure
+signature; this rule decides what to do next.
+
+Only the branch's **required** checks gate a merge. A red or unfinished
+advisory check never stops one: a check that must stop a merge belongs in the
+branch's required checks.
 
 ## Goal
 
@@ -14,14 +19,15 @@ exactly one of two ways, and no others:
 
 1. **Remove the root cause on the branch.** Pull the failing job log and record
    the failure signature (failing check, run id / run link, first distinctive
-   error line — the watcher writes this to
+   error line — the merge wait writes this to
    `temp/story-<id>-ci-digest.{json,md}`). Reproduce the failure, confirm it is
    caused by the diff under review — **verify the same check against an
    unmodified `main` checkout**; if it also fails on `main` the defect is
    pre-existing and belongs in a separate change — then fix it at source,
-   commit on `story-<storyId>`, push, and re-run the watcher. Auto-merge is
-   **disarmed on the first red** and re-armed only by a green on a **new head
-   SHA**, so the fix must be a new commit. Route deterministic per-check
+   commit on `story-<storyId>`, push, and run
+   `single-story-confirm-merge.js --story <id> --wait`, which waits for CI,
+   re-arms and lands. Auto-merge is **disarmed on the first red** and re-armed
+   only by a green on a **new head SHA**, so the fix must be a new commit. Route deterministic per-check
    failures (lint/format,
    CRAP or duplication baseline drift, test failure, coverage threshold)
    through the fix table in
@@ -148,8 +154,8 @@ two — buy exactly one rerun:
    <capacity|unreproducible-tier> --owner <bucket> --evidence "<proof reading>"`.
    The filing stamps a `rerunAllowance` on the CI digest, keyed to the head SHA
    the red was observed on.
-3. Rerun the failed job **once**. The watcher's same-SHA guard admits that one
-   green, retires the digest and lets the delivery proceed.
+3. Rerun the failed job **once**, then resume the merge wait. Its same-SHA
+   guard admits that one green, retires the digest and lands.
 
 The allowance is spent when it is honoured — it dies with the digest — so a
 second red after the rerun writes a fresh digest carrying none, and is a real
@@ -177,7 +183,8 @@ than the red. On proof it stamps the one-green allowance on the digest. It
 then posts a `friction` comment recording the label, who added it, when, and
 the red and green run links. It files **no** intake issue and applies no
 `friction::*` label: the CI did what it was built to do. Nothing is faked and
-no check is loosened. Resume the watch; the same-SHA green is admitted once.
+no check is loosened. Resume the merge wait; the same-SHA green is admitted
+once.
 
 ## Verifier
 
@@ -189,39 +196,37 @@ re-run a failed job to "see if it goes green," and you may **not** skip,
 `.only`, or quarantine a flaky test to get a green bar. Both mask the defect
 and are prohibited by this rule.
 
-**The enforcement point is
-[`pr-watch-with-update.js`](../scripts/pr-watch-with-update.js)**, and it acts
-on the **first red** — GitHub's native auto-merge fires server-side, so it
-races any attempt to detect a rerun-green and block it after the fact. On the
-first red the watcher **disarms native auto-merge** (a disarm failure is a
-blocker, not a warning) and records the PR **head SHA** in the digest
-alongside the failing check-run identity: the **failed** run of that
-check, never a same-name green run from another workflow run on the head. On green it adjudicates:
+**The enforcement point is the merge wait** — close's own, and
+[`single-story-confirm-merge.js --wait`](../scripts/single-story-confirm-merge.js),
+which is the same one — and it acts on the **first red**: GitHub's native
+auto-merge fires server-side, so it races any attempt to detect a rerun-green
+and block it after the fact. On the first red the wait **disarms native
+auto-merge** (the friction comment says so when it could not, and a person must
+then disarm it) and records the PR **head SHA** in the digest alongside the
+failing check-run identity: the **failed** run of that check, never a same-name
+green run from another workflow run on the head. A red check of a **cancelled**
+workflow run is not a red while a later run of that workflow exists on the same
+head: the later run decides. Once every required check is green (every check,
+when no required set can be read) the wait adjudicates, the same way whether
+GitHub's auto-merge or the wait itself does the merge:
 
 - **Same head SHA, with a recorded allowance** → the one rerun the section
   above buys. The digest is retired (spending the allowance), auto-merge is
   re-armed, and the delivery continues.
 - **Same head SHA, no allowance** → the green came from re-running the failed
-  job. The watcher exits non-zero, flips the Story to `agent::blocked` with a
-  `friction` comment, and requires the CI-gap intake issue
-  (`file-ci-gap.js` — run link and failure signature are already in the
+  job. The wait ends `blocked` with class `ci-rerun-refused`, flips the Story
+  to `agent::blocked` with a `friction` comment, and requires the CI-gap intake
+  issue (`file-ci-gap.js` — run link and failure signature are already in the
   digest) before the delivery proceeds. When the green came from a fresh run
   an operator-approved label started, record `--verdict governance-label`
-  instead (§ Governance-label recovery).
+  instead (§ Governance-label recovery). A red, or a head, whose commit cannot
+  be read is refused the same way.
 - **New head SHA** → fix at source. The digest is retired, auto-merge is
   re-armed, and the delivery continues unobstructed.
-- **Same head SHA, every recorded failure advisory, each now green**
-  (`advisory-cleared`) → an advisory red disarmed the PR under
-  `delivery.ci.blockOnAdvisoryFailure` (the digest records each failure's
-  `required: false`), and the check has since gone green — a body fix or a
-  re-run, no new commit. The merge wait (a `--wait` resume included)
-  re-arms auto-merge once and lands. A required red, a still-red or unread
-  advisory check, or a digest without the `required` flag keeps the
-  verdicts above; `delivery.ci.autoMerge: 'strict'` never re-arms.
 
-A PR that **merged** before the watcher settled gets the same adjudication: a
-forbidden rerun still blocks. Only the re-arm is skipped, since a merged PR
-has nothing left to arm.
+A PR close did not arm is never merged, re-armed or blocked by this rule, and a
+PR that **merged** already is landed: a red disarms auto-merge, so a person
+merged it.
 
 A delivery that never went red has no digest and is untouched.
 

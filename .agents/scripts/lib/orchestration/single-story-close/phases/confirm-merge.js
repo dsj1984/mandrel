@@ -21,7 +21,6 @@
  * the `agent::done` write failed — its own wording, labels untouched, the confirm as the next command).
  */
 
-import { getCiDelivery } from '../../../config/ci.js';
 import { prTransportOf } from '../../../gh-exec.js';
 import { REST_MERGE_ON_GREEN } from '../../../gh-pr-rest.js';
 import { findPrimaryLimit } from '../../../gh-rate-limit.js';
@@ -32,16 +31,16 @@ import {
 } from '../../../single-story/confirm-merge.js';
 import { pollUntil } from '../../../util/poll-loop.js';
 import { defaultSleep } from '../../../util/sleep.js';
+import { createCancelledRunDiscount } from '../../cancelled-run-discount.js';
 import { recordRequiredRed as defaultRecordRequiredRed } from '../../ci-red-handling.js';
 import { classifyMergeBlock as defaultClassifyMergeBlock } from '../../merge-block-class.js';
-import { MERGE_WAIT_GH_TIMEOUT_MS } from '../../merge-poll.js';
+import { gateStatusOf, MERGE_WAIT_GH_TIMEOUT_MS } from '../../merge-poll.js';
 import {
   QUEUE_EJECTED_BLOCK_CLASS,
   readMergeQueueState,
   readQueueEjection,
 } from '../../merge-queue.js';
 import { disarmAutoMerge, mergeOnGreen } from './auto-merge.js';
-import { resolveAdvisoryUnlanded } from './merge-wait-advisory.js';
 import {
   blockNeverArmed,
   blockOnUnlanded,
@@ -51,7 +50,6 @@ import {
 import {
   createMergeWaitState,
   decideMergeWaitPoll,
-  resolveAdvisoryRerunAllowance,
   resolveMergeWaitConfig,
 } from './merge-wait-decision.js';
 import {
@@ -59,12 +57,12 @@ import {
   maybeUpdateBehindPr,
   readPrWaitProbe,
 } from './merge-wait-gh.js';
+import { judgeGreen } from './merge-wait-green.js';
 import { pendAtRateLimit, runThroughLimits } from './merge-wait-pause.js';
 import { readingRulesOnce } from './merge-wait-queue.js';
 import {
   maybeRearmPr,
   mergeWaitRecoverySeams,
-  readGreenVerdict,
   settleDirtyPr,
 } from './merge-wait-recovery.js';
 import {
@@ -81,7 +79,6 @@ export {
   DEFAULT_UPDATE_ATTEMPTS,
   decideMergeWaitPoll,
   MIN_POLLS_BEFORE_BUDGET_BLOCK,
-  resolveAdvisoryRerunAllowance,
   resolveBudgetAnchorMs,
   resolveMergeWaitConfig,
 } from './merge-wait-decision.js';
@@ -320,21 +317,11 @@ async function settleProvisional(ctx, decision, probe) {
 }
 
 /**
- * Advisory gates are usually still QUEUED at arm time, so they redden here,
- * mid-wait, before auto-merge lands over them. Then the re-arm rule, then the
- * BEHIND update.
+ * Judge the head, merge or re-arm it, then the BEHIND update.
  *
  * @returns {Promise<{ state: object, outcome: object|null }>}
  */
 async function recoverOpenPr(ctx, decision, probe) {
-  const advisory = await resolveAdvisoryUnlanded(
-    ctx,
-    probe,
-    decision.elapsedSeconds,
-  );
-  if (advisory) {
-    return { state: decision.state, outcome: await blockWith(ctx, advisory) };
-  }
   const settled = await settleOpenPr(ctx, decision, probe);
   if (settled) return { state: decision.state, outcome: settled };
   const updated = await maybeUpdateBehindPr({
@@ -352,13 +339,25 @@ async function recoverOpenPr(ctx, decision, probe) {
   return { state, outcome: null };
 }
 
+/**
+ * The ejection comes first: it writes a digest at a head whose own checks are
+ * green, which the no-rerun rule would read as a forbidden re-run.
+ */
 async function settleOpenPr(ctx, decision, probe) {
-  const landed = await maybeMergeOnGreen(ctx, decision, probe);
-  if (landed) return landed;
   const ejection = await readEjection(ctx, probe);
   if (ejection?.verdict === 'own') {
     return settleQueueEjected(ctx, decision, probe, ejection);
   }
+  const refusal = await judgeGreen(ctx, probe);
+  if (refusal) {
+    return blockWith(ctx, {
+      ...refusal,
+      prProbe: probe,
+      budget: { exhausted: false, elapsedSeconds: decision.elapsedSeconds },
+    });
+  }
+  const landed = await maybeMergeOnGreen(ctx, decision, probe);
+  if (landed) return landed;
   if (await admitsRearm(ctx, ejection)) await maybeRearmPr(ctx, probe);
   return null;
 }
@@ -445,39 +444,34 @@ async function baseRequiresQueue(ctx) {
 
 /** Green, open, and landed by a merge queue REST can neither hurry nor read. */
 async function isGreenOnRestQueue(ctx, probe) {
-  const green = probe.state === 'OPEN' && probe.checksStatus === 'success';
+  const green = probe.state === 'OPEN' && gateStatusOf(probe) === 'success';
   if (!green || (await prTransportOf(ctx.waitGh)) !== 'rest') return false;
   return baseRequiresQueue(ctx);
 }
 
-function isCleanAndGreen(probe) {
+/** `UNSTABLE`: only checks that do not gate the merge are red or running. */
+const MERGEABLE_STATES = new Set(['CLEAN', 'UNSTABLE']);
+
+function isMergeableAndGreen(probe) {
   return (
     probe?.state === 'OPEN' &&
     !probe?.mergedAt &&
     probe?.inMergeQueue !== true &&
-    probe?.mergeStateStatus === 'CLEAN' &&
-    probe?.checksStatus === 'success' &&
+    MERGEABLE_STATES.has(probe?.mergeStateStatus) &&
+    gateStatusOf(probe) === 'success' &&
     Boolean(probe?.headSha)
   );
 }
 
 /**
- * Merge-on-green: squash-merge a CLEAN, green PR pinned to the head SHA this
- * poll saw, and settle it as merged. A refused merge (the head moved, GitHub
+ * Merge-on-green: squash-merge a PR GitHub reports mergeable and whose gate
+ * is green, pinned to the head SHA this poll saw, and settle it as merged. A refused merge (the head moved, GitHub
  * still recomputing) is not a terminal; the next poll re-reads.
  *
  * @returns {Promise<object|null>} the landed outcome, or null to keep polling.
  */
 async function maybeMergeOnGreen(ctx, decision, probe) {
-  if (!isCleanAndGreen(probe) || !(await closeOwnsMerge(ctx, probe))) {
-    return null;
-  }
-  const guard = readGreenVerdict(ctx, probe);
-  if (!guard.admitted) {
-    ctx.progress?.(
-      'CONFIRM',
-      `⏭  PR #${ctx.prNumber} is green but not merged (${guard.verdict}: ${guard.reason}).`,
-    );
+  if (!isMergeableAndGreen(probe) || !(await closeOwnsMerge(ctx, probe))) {
     return null;
   }
   const merge = await ctx.mergeOnGreenFn({
@@ -488,13 +482,13 @@ async function maybeMergeOnGreen(ctx, decision, probe) {
   if (!merge.merged) {
     ctx.progress?.(
       'CONFIRM',
-      `⚠️ PR #${ctx.prNumber} is CLEAN and green but the merge was refused (${merge.detail}) — still waiting.`,
+      `⚠️ PR #${ctx.prNumber} is ${probe.mergeStateStatus} and green but the merge was refused (${merge.detail}) — still waiting.`,
     );
     return null;
   }
   ctx.progress?.(
     'CONFIRM',
-    `🔀 PR #${ctx.prNumber} was CLEAN and green — squash-merged at ${probe.headSha.slice(0, 7)}.`,
+    `🔀 PR #${ctx.prNumber} was ${probe.mergeStateStatus} and green — squash-merged at ${probe.headSha.slice(0, 7)}.`,
   );
   return settleMerged(ctx, decision, {
     ...probe,
@@ -526,6 +520,7 @@ async function runMergePoll(ctx, state) {
     prNumber: ctx.prNumber,
     gh: ctx.waitGh,
     ghTimeoutMs: ctx.ghTimeoutMs,
+    discountFn: ctx.discountFn,
   });
   if (probe.limit) throw probe.limit;
   ctx.lastProbe = probe;
@@ -608,7 +603,6 @@ export async function runConfirmMergePhase({
   maxWaitSeconds: maxWaitSecondsOverride,
   mergeWatchMode: mergeWatchModeOverride,
   boundIsBudget = false,
-  rerunAdvisory: rerunAdvisoryOverride,
   confirmStoryMergedFn = defaultConfirmStoryMerged,
   readPrWaitProbeFn = readPrWaitProbe,
   readPrMergeStateFn = defaultReadPrMergeState,
@@ -637,14 +631,17 @@ export async function runConfirmMergePhase({
     });
   }
 
+  const waitGh = readingRulesOnce(args.injectedGh ?? defaultGh);
   const ctx = {
     ...args,
-    ...waitPolicyOf(args.config, {
-      maxWaitSecondsOverride,
-      mergeWatchModeOverride,
+    limits: {
+      ...resolveMergeWaitConfig(
+        args.config,
+        maxWaitSecondsOverride,
+        mergeWatchModeOverride,
+      ),
       boundIsBudget,
-      rerunAdvisoryOverride,
-    }),
+    },
     confirmStoryMergedFn,
     sleepFn,
     readPrWaitProbeFn,
@@ -661,7 +658,13 @@ export async function runConfirmMergePhase({
     nowMsFn,
     randomFn,
     ghTimeoutMs,
-    waitGh: readingRulesOnce(args.injectedGh ?? defaultGh),
+    waitGh,
+    discountFn: createCancelledRunDiscount({
+      api: waitGh.api,
+      timeoutMs: ghTimeoutMs,
+      log: (line) =>
+        args.progress?.('CONFIRM', `↪ PR #${args.prNumber}: ${line}`),
+    }),
     ...mergeWaitRecoverySeams(recoverySeams),
   };
   return pollToTerminal(ctx);
@@ -727,34 +730,4 @@ async function pollToTerminal(ctx) {
   });
   if (tick.thrown) throw tick.thrown;
   return tick.outcome;
-}
-
-function waitPolicyOf(
-  config,
-  {
-    maxWaitSecondsOverride,
-    mergeWatchModeOverride,
-    boundIsBudget,
-    rerunAdvisoryOverride,
-  },
-) {
-  const { blockOnAdvisoryFailure, advisoryAllowlist } = getCiDelivery(config);
-  // Spent across the whole wait, not per poll, so `n` bounds CI minutes.
-  const allowance = resolveAdvisoryRerunAllowance(
-    config,
-    rerunAdvisoryOverride,
-  );
-  return {
-    limits: {
-      ...resolveMergeWaitConfig(
-        config,
-        maxWaitSecondsOverride,
-        mergeWatchModeOverride,
-      ),
-      boundIsBudget,
-    },
-    blockOnAdvisoryFailure,
-    advisoryAllowlist,
-    rerunState: { allowance, remaining: allowance, issued: new Set() },
-  };
 }

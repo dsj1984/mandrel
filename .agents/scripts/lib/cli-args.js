@@ -91,12 +91,6 @@ function parsePositiveInt(value) {
   return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
 }
 
-function parseNonNegativeInt(value) {
-  if (value === undefined || value === null) return undefined;
-  const parsed = Number.parseInt(String(value), 10);
-  return Number.isInteger(parsed) && parsed >= 0 ? parsed : undefined;
-}
-
 const MERGE_WATCH_MODES = ['sync', 'async'];
 
 /**
@@ -252,10 +246,9 @@ export function parseSprintArgs(
       // No default — absent means "use delivery.routing.closeAndLand".
       'wait-merge': { type: 'boolean' },
       'no-wait-merge': { type: 'boolean', default: false },
-      // The next three override `delivery.*` config when present.
+      // The next two override `delivery.*` config when present.
       'max-wait-seconds': { type: 'string' },
       'merge-watch-mode': { type: 'string' },
-      'rerun-advisory': { type: 'string' },
       'override-review-block': { type: 'string' },
       'worker-tokens': { type: 'string' },
       'worker-model': { type: 'string' },
@@ -287,7 +280,6 @@ export function parseSprintArgs(
     mergeWatchMode: tolerant
       ? tolerantMergeWatchMode(values['merge-watch-mode'])
       : parseMergeWatchMode(values['merge-watch-mode']),
-    rerunAdvisory: parseNonNegativeInt(values['rerun-advisory']),
     overrideReviewBlock: tolerant
       ? tolerantOverrideReviewBlock(values['override-review-block'])
       : parseOverrideReviewBlock(values['override-review-block']),

@@ -27,9 +27,11 @@ import {
 import {
   CHECKS_FAILED_CLASS,
   deriveChecksStatus,
+  gateStatusOf,
   isPrMerged,
 } from './merge-poll.js';
 import { readMergeQueueState as defaultReadMergeQueueState } from './merge-queue.js';
+import { readCheckGate } from './required-checks.js';
 import {
   closeArmedPr,
   manualArmCommand,
@@ -125,6 +127,21 @@ async function probePrQueue({ pr, nodeId, gh, readMergeQueueStateFn }) {
 }
 
 /**
+ * The checks as the merge wait judges them, so a red advisory check, or a red
+ * a cancelled run left behind, is not read as a red pull request.
+ */
+async function probePrChecks({ row, gh }) {
+  if (row?.state !== 'OPEN') {
+    return { checksStatus: deriveChecksStatus(row?.statusCheckRollup) };
+  }
+  const gate = await readCheckGate({ view: row, prNumber: row.number, gh });
+  return {
+    checksStatus: gate.checksStatus,
+    requiredStatus: gate.requiredStatus,
+  };
+}
+
+/**
  * The row the verdict should read. An `unknown` merged PR still counts:
  * confirm-merge re-checks it before writing.
  */
@@ -166,7 +183,7 @@ export async function probePr({
       url: row?.url ?? null,
       state: row?.state ?? null,
       mergedAt: row?.mergedAt ?? null,
-      checksStatus: deriveChecksStatus(row?.statusCheckRollup),
+      ...(await probePrChecks({ row, gh })),
       mergeStateStatus: row?.mergeStateStatus ?? null,
       autoMergeArmed: readAutoMergeArmed(row),
       headSha: row?.headRefOid ?? null,
@@ -382,7 +399,7 @@ function decideExecuting({ storyId, branch, pr, closeArtifacts, evidence }) {
 /**
  * A close that blocked on a red required check disarmed auto-merge and wrote
  * the CI digest, so the next step is the ci-remediation loop — never this
- * probe again. `null` for every other blocked class (or with no PR to watch).
+ * probe again. `null` for every other blocked class (or with no PR to land).
  *
  * @returns {{ shape: string, nextCommand: string, detail: string, evidence: string[] } | null}
  */
@@ -393,7 +410,7 @@ function decideBlockedChecksFailed({ storyId, pr, closeArtifacts, evidence }) {
   if (!prNumber) return null;
   return {
     shape: 'blocked-checks-failed',
-    nextCommand: NEXT_COMMANDS.watchCi(storyId, prNumber),
+    nextCommand: NEXT_COMMANDS.resumeLand(storyId),
     detail:
       `Story is \`agent::blocked\` because a required check on PR #${prNumber} went red. ` +
       `The close disarmed auto-merge and wrote the CI digest ` +
@@ -401,9 +418,9 @@ function decideBlockedChecksFailed({ storyId, pr, closeArtifacts, evidence }) {
       `\`.agents/rules/ci-remediation.md\`, either fix the failure at source and push a new ` +
       `commit on \`story-${storyId}\`, or — when the root cause is outside this delivery — run ` +
       `\`node .agents/scripts/file-ci-gap.js --story ${storyId} --pr ${prNumber} --verdict <verdict> ` +
-      `--owner <consumer|framework|platform> --evidence "<proof reading>"\`. Then run the watcher: ` +
-      `a green on a new head SHA, or the one rerun a filed capacity / unreproducible-tier verdict ` +
-      `admits, re-arms auto-merge.`,
+      `--owner <consumer|framework|platform> --evidence "<proof reading>"\`. Then run the command below: it waits for CI, ` +
+      `re-arms and lands a green on a new head SHA, or the one rerun a filed capacity / ` +
+      `unreproducible-tier verdict admits.`,
     evidence,
   };
 }
@@ -592,7 +609,7 @@ function unarmedVerdict({ storyId, pr, evidence }) {
     shape: 'closing-pr-unarmed',
     nextCommand: NEXT_COMMANDS.resumeLand(storyId),
     detail:
-      `PR #${pr.number} is open with no red check, but it has NO auto-merge request — a new ` +
+      `PR #${pr.number} is open with no red required check, but it has NO auto-merge request — a new ` +
       `head disarmed it, so nothing will ever merge it. The resumed merge wait re-arms it ` +
       `(once per head SHA, unless a CI red was recorded against this same head). The manual ` +
       `equivalent is ${manual}.`,
@@ -611,7 +628,7 @@ function isUnarmed(pr, closeArtifacts) {
     pr?.state === 'OPEN' &&
     pr.autoMergeArmed === false &&
     pr.inMergeQueue !== true &&
-    pr.checksStatus !== 'failure'
+    gateStatusOf(pr) !== 'failure'
   );
 }
 
@@ -627,14 +644,15 @@ function decideClosing({ storyId, branch, pr, closeArtifacts, evidence }) {
   if (pr?.number && isUnarmed(pr, closeArtifacts)) {
     return unarmedVerdict({ storyId, pr, evidence });
   }
-  if (pr?.checksStatus === 'failure') {
+  if (pr?.number && gateStatusOf(pr) === 'failure') {
     return {
       shape: 'closing-pr-red',
-      nextCommand: NEXT_COMMANDS.watchCi(storyId, pr.number),
+      nextCommand: NEXT_COMMANDS.resumeLand(storyId),
       detail:
         `PR #${pr.number} has a red required check. Waiting cannot help — fix the ` +
         `failure and push a new commit on \`story-${storyId}\`; the red disarmed ` +
-        `auto-merge, and only a green on a new head SHA re-arms it.`,
+        `auto-merge, and only a green on a new head SHA re-arms it. Then run the ` +
+        `command below, which waits for CI and lands the PR.`,
       evidence,
     };
   }
