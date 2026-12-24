@@ -10640,7 +10640,6 @@
       "<anon errorTextMatches(err,re)#0>": 3,
       "<anon gql/run()#0/readLimits()#0>": 1,
       "<anon gql/run()#0>": 3.0059176460918877,
-      "<anon gql/send()#0/catch()#0>": 1.008,
       "<anon gql/send()#0>": 3.072,
       "<anon graphqlError/seconds(name)#0>": 2,
       "<anon isInsufficientScopes(err)#0>": 1,

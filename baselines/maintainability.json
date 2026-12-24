@@ -171,6 +171,10 @@
       "mi": 90.422
     },
     {
+      "path": ".agents/scripts/gh-usage-report.js",
+      "mi": 105.396
+    },
+    {
       "path": ".agents/scripts/lib/audit-baselines/engine.js",
       "mi": 104.891
     },
@@ -1477,6 +1481,18 @@
     {
       "path": ".agents/scripts/lib/observability/close-telemetry.js",
       "mi": 97.291
+    },
+    {
+      "path": ".agents/scripts/lib/observability/gh-request-shape.js",
+      "mi": 97.636
+    },
+    {
+      "path": ".agents/scripts/lib/observability/gh-usage-summary.js",
+      "mi": 117.515
+    },
+    {
+      "path": ".agents/scripts/lib/observability/gh-usage.js",
+      "mi": 107.148
     },
     {
       "path": ".agents/scripts/lib/observability/handoff-telemetry.js",
