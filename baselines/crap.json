@@ -12085,12 +12085,6 @@
       "stripAnnotations": 4,
       "stripKeywordValue": 3
     },
-    "scripts/check-knip-entries.js": {
-      "<anon runAsCli()#0>": 1,
-      "exitCodeFor": 4,
-      "parseArgs": 4,
-      "runCli": 4
-    },
     "scripts/check-lifecycle-lint.js": {
       "<anon findMergeLockoutViolations/allExempt.some(suffix)#0>": 1,
       "<anon main/v1.map(v)#0>": 1,
@@ -12384,28 +12378,6 @@
       "validate": 3,
       "viaList": 2
     },
-    "scripts/lib/audit-report-contracts/architecture-report-contract.js": {
-      "assertReportContract": 1
-    },
-    "scripts/lib/audit-report-contracts/clean-code-report-contract.js": {
-      "assertReportContract": 1
-    },
-    "scripts/lib/audit-report-contracts/documentation-report-contract.js": {
-      "assertReportContract": 1
-    },
-    "scripts/lib/audit-report-contracts/performance-report-contract.js": {
-      "assertReportContract": 1
-    },
-    "scripts/lib/audit-report-contracts/quality-report-contract.js": {
-      "assertReportContract": 1
-    },
-    "scripts/lib/audit-report-contracts/report-contract-core.js": {
-      "<anon assertSectionsContract/requiredSections.filter(heading)#0>": 1,
-      "assertSectionsContract": 3
-    },
-    "scripts/lib/audit-report-contracts/security-report-contract.js": {
-      "assertReportContract": 1
-    },
     "scripts/lib/baselines/drift-detector.js": {
       "<anon detectBaselineDrift/results.every(r)#0>": 1.0088564516790357,
       "<anon formatDriftTable/drifted.map(d)#0>": 1,
@@ -12496,13 +12468,6 @@
       "ratioVerdict": 8,
       "resolveBase": 3,
       "tryGit": 1
-    },
-    "scripts/lib/knip-config-resolver.js": {
-      "<anon collectEntryPatterns/addAll(entry,prefix)#0>": 2,
-      "<anon collectEntryPatterns/push(value,prefix)#0>": 4,
-      "collectEntryPatterns": 5,
-      "importKnipSession": 1,
-      "resolveKnipEntryPatterns": 4
     },
     "scripts/lib/knip-entry-sync.js": {
       "<anon collectInvocationSurfaces/push(absolute)#0>": 4.03125,

@@ -3571,10 +3571,6 @@
       "mi": 99.999
     },
     {
-      "path": "scripts/check-knip-entries.js",
-      "mi": 95.873
-    },
-    {
       "path": "scripts/check-lifecycle-lint.js",
       "mi": 99.778
     },
@@ -3655,34 +3651,6 @@
       "mi": 99.638
     },
     {
-      "path": "scripts/lib/audit-report-contracts/architecture-report-contract.js",
-      "mi": 120.402
-    },
-    {
-      "path": "scripts/lib/audit-report-contracts/clean-code-report-contract.js",
-      "mi": 116.629
-    },
-    {
-      "path": "scripts/lib/audit-report-contracts/documentation-report-contract.js",
-      "mi": 113.542
-    },
-    {
-      "path": "scripts/lib/audit-report-contracts/performance-report-contract.js",
-      "mi": 120.402
-    },
-    {
-      "path": "scripts/lib/audit-report-contracts/quality-report-contract.js",
-      "mi": 113.542
-    },
-    {
-      "path": "scripts/lib/audit-report-contracts/report-contract-core.js",
-      "mi": 118.441
-    },
-    {
-      "path": "scripts/lib/audit-report-contracts/security-report-contract.js",
-      "mi": 116.629
-    },
-    {
       "path": "scripts/lib/baselines/drift-detector.js",
       "mi": 99.294
     },
@@ -3709,10 +3677,6 @@
     {
       "path": "scripts/lib/comment-ratio-change.js",
       "mi": 97.847
-    },
-    {
-      "path": "scripts/lib/knip-config-resolver.js",
-      "mi": 93.327
     },
     {
       "path": "scripts/lib/knip-entry-sync.js",
