@@ -304,11 +304,17 @@ its absence never blocks the static report. The steps below are shared by every
 lens that has one, so a lens documents only its own probe.
 
 1. **Resolve the target from config — never a hardcoded URL.** Resolve through
-   the consumer's `qa.environments.<env>.baseUrl` (via
-   [`resolveQaEnvironment`](../../scripts/lib/qa/resolve-qa-contract.js), the
-   same resolver `/qa-run` uses): an `<env>` argument resolves by exact name or
-   origin match; with no argument, enumerate `name → baseUrl` and let the
-   operator pick.
+   the consumer's `qa.environments.<env>.baseUrl` with the command the QA
+   workflows use. It writes nothing:
+
+   ```bash
+   node .agents/scripts/qa-ledger.js start --mode explore --env <env>
+   ```
+
+   `<env>` resolves by exact name or origin match, and `environment` in the
+   output is the target. With no argument, leave `--env` out, show
+   `environments` as `name → baseUrl` and let the operator pick. When it says
+   the project has not bound the QA harness, no target is configured.
 2. **Sample routes from the navigability SSOT.** Draw the routes to exercise
    from the consumer's route/nav registry (`planning.navigation.navRegistry` /
    `routeGlobs` — the same SSOT
