@@ -1525,7 +1525,6 @@
       "<anon scanCommit/map(file)#0>": 1,
       "<anon scanCommit/map(to,from)#0>": 1,
       "<anon scanTree/dirs.filter(dir)#0>": 1,
-      "<anon targetDirsOf/targetDirs.map(dir)#0>": 2,
       "cleanRows": 1,
       "foreignGlobs": 1,
       "globOf": 2,
