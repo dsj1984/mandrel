@@ -3340,12 +3340,16 @@
       "resolveStoryWorkerModel": 2
     },
     ".agents/scripts/lib/config/agentrc-overlay.js": {
+      "<anon formatAgentrcErrors/all.map(e)#0>": 2,
+      "<anon formatAgentrcErrors/remedy(e)#0>": 2,
       "applyLocalOverlay": 2,
       "deepMergeObjects": 3,
+      "errorNote": 3,
       "formatAgentrcErrors": 2,
       "isMissingOperatorHandle": 3,
       "mergeValue": 3,
-      "parseOverlay": 1
+      "parseOverlay": 1,
+      "unknownKey": 1
     },
     ".agents/scripts/lib/config/baselines.js": {
       "<anon getBaselines/merge(key)#0>": 1,
@@ -11322,6 +11326,14 @@
       "runCodexInstructions": 7,
       "runCodexSkillsInSync": 1
     },
+    "lib/cli/doctor-checks/config-valid.js": {
+      "<anon invalid(detail,remedy)#0>": 1,
+      "<anon isAjvMissing(err)#0>": 2,
+      "<anon loadValidator()#0/(config)#0>": 2,
+      "<anon loadValidator()#0>": 1,
+      "readEffective": 1,
+      "runConfigValid": 4
+    },
     "lib/cli/doctor-checks/coverage-new-file-minimum.js": {
       "<anon unknownNewFileMinimumFailure/unknown.map(id)#0>": 1,
       "unknownNewFileMinimumFailure": 2
@@ -11461,6 +11473,7 @@
     },
     "lib/cli/guarded-sync.js": {
       "<anon refusalReason/()#0>": 1,
+      "markerRefusal": 2,
       "refusalReason": 4,
       "runGuardedSync": 3
     },
@@ -11477,8 +11490,14 @@
       "run": 7.769997964583758
     },
     "lib/cli/migrate.js": {
+      "<anon migratePending/log(line)#0>": 1,
+      "<anon previewRange/versions(steps)#0/steps.map(step)#0>": 1,
+      "<anon previewRange/versions(steps)#0>": 1,
+      "<anon runMigrate/argv.some(arg)#0>": 1,
+      "migratePending": 5,
       "migrateResult": 1,
       "parseOption": 4,
+      "previewRange": 2,
       "reportApplied": 3,
       "reportUsageError": 1,
       "run": 1,
@@ -11522,6 +11541,7 @@
     "lib/cli/sync.js": {
       "<anon listRunbooks/map(rel)#0>": 2,
       "<anon listRunbooks/payloadFiles.filter(rel)#0>": 2,
+      "<anon migrateProject/log(line)#0>": 1,
       "<anon runSync/destFiles.filter(f)#0>": 1,
       "<anon runSync/destFiles.filter(f)#1>": 1,
       "defaultResolvePackageRoot": 1,
@@ -11532,12 +11552,17 @@
       "listDestFiles": 4.016,
       "listFiles": 4,
       "listRunbooks": 1,
+      "migrateProject": 2,
+      "readMigratedVersion": 1,
+      "readVersionFile": 2,
       "readVersionMarker": 2,
       "resolvePackageVersion": 1,
       "run": 1,
       "runSync": 5,
       "samePermissions": 2,
       "toManagedZoneRelative": 4.125,
+      "writeMigratedVersion": 1,
+      "writeVersionFile": 2,
       "writeVersionMarker": 2
     },
     "lib/cli/ui.js": {
@@ -11871,6 +11896,7 @@
       "<anon runUpdate/STEP_PLAN.forEach(step,i)#0>": 1,
       "<anon spawnOk(result)#0>": 3,
       "<anon stagedSlotFor/isRootFile(name)#0>": 2,
+      "<anon syncSteps/map(step)#0>": 1,
       "assertSemverTarget": 2,
       "defaultDetectLockfile": 1,
       "defaultGitStatus": 5.006103515625,
@@ -11883,6 +11909,7 @@
       "executePlan": 7,
       "formatStagingReport": 8,
       "fullUpgradeSteps": 1,
+      "hasDrifted": 2,
       "parseChangelogSections": 3,
       "parseInstallCmdFlag": 4,
       "pinPreservingSpec": 4,
@@ -11896,7 +11923,9 @@
       "run": 5,
       "runUpdate": 11,
       "stagedPathFromPorcelain": 9,
-      "stagedSlotFor": 5
+      "stagedSlotFor": 5,
+      "syncStep": 1,
+      "syncSteps": 1
     },
     "lib/cli/version-check.js": {
       "isSemver": 2,
@@ -11908,6 +11937,7 @@
       "compareVersions": 3,
       "crossesMajor": 1,
       "parseVersion": 4,
+      "readOwnVersion": 1,
       "resolveConsumerPinSpec": 3,
       "resolveConsumerPinVersion": 1,
       "satisfiesPinSpec": 8
@@ -11921,12 +11951,36 @@
       "readAgentrcConfig": 1,
       "resolveAgentrcPath": 1,
       "resolveContainers": 5,
-      "stripKey": 5
+      "stripKey": 5,
+      "writeAgentrcConfig": 1
     },
     "lib/migrations/index.js": {
+      "<anon keysFor(registry)#0>": 2,
+      "<anon previewMigrations/steps.filter(step)#0>": 1,
+      "<anon previewMigrations/steps.filter(step)#1>": 1,
+      "<anon selectStepsInRange/filter(version)#0>": 1,
+      "<anon selectStepsInRange/registry.filter(version)#0>": 1,
       "<anon selectStepsInRange/sort(a,b)#0>": 1,
+      "applyStep": 2,
+      "previewMigrations": 1,
       "runMigrations": 2,
       "selectStepsInRange": 1
+    },
+    "lib/migrations/pending.js": {
+      "<anon listPending/wouldApply.map(step)#0>": 1,
+      "applyPending": 2,
+      "listPending": 1,
+      "startVersion": 3
+    },
+    "lib/migrations/retired-keys.js": {
+      "<anon retireKeys/AGENTRC_FILENAMES.flatMap(filename)#0/filter(line)#0>": 1,
+      "<anon retireKeys/AGENTRC_FILENAMES.flatMap(filename)#0/keys.map(key)#0>": 1,
+      "<anon retireKeys/AGENTRC_FILENAMES.flatMap(filename)#0>": 3,
+      "<anon valueAt(config,segments)#0/segments.reduce(node,segment)#0>": 1,
+      "<anon valueAt(config,segments)#0>": 1,
+      "placeValue": 3,
+      "retireKey": 5,
+      "retireKeys": 1
     },
     "lib/migrations/steps/2.2.0-retire-epic-ac-tags.js": {
       "<anon resolveFeatureFiles/CANONICAL_FEATURE_ROOTS.flatMap(root)#0>": 1,

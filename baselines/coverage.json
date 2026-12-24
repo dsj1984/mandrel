@@ -4923,6 +4923,12 @@
       "functions": 100
     },
     {
+      "path": "lib/cli/doctor-checks/config-valid.js",
+      "lines": 100,
+      "branches": 95.83,
+      "functions": 100
+    },
+    {
       "path": "lib/cli/doctor-checks/coverage-new-file-minimum.js",
       "lines": 100,
       "branches": 100,
@@ -5176,6 +5182,18 @@
     },
     {
       "path": "lib/migrations/index.js",
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    {
+      "path": "lib/migrations/pending.js",
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    {
+      "path": "lib/migrations/retired-keys.js",
       "lines": 100,
       "branches": 100,
       "functions": 100
