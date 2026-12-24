@@ -1134,7 +1134,10 @@ describe('the light path does not project a command (AC-7, Story #4760)', () => 
     const dest = makeTempDir('light-cmd-');
     // Seed the destination with the command a pre-#4760 consumer would have,
     // so this exercises the orphan-reap rather than merely a non-write.
-    writeFileSync(path.join(dest, 'deliver-light.md'), '# stale\n');
+    writeFileSync(
+      path.join(dest, 'deliver-light.md'),
+      '<!-- AUTO-GENERATED — do not edit. -->\n',
+    );
 
     syncClaudeCommands({
       projectRoot: makeTempDir('light-cmd-root-'),

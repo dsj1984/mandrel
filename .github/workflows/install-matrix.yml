@@ -88,8 +88,8 @@ jobs:
     # `pull_request` / `push` → 2-leg required GATE; `schedule` /
     # `workflow_dispatch` → full 6-leg non-blocking COVERAGE sweep. Keeping the
     # selection in one place lets the single `install-matrix` job body below
-    # stay the sole copy of the pack → install → sync → sync-commands → assert →
-    # doctor sequence (no step-body duplication). Do NOT add this job to
+    # stay the sole copy of the pack → install → sync → assert → doctor
+    # sequence (no step-body duplication). Do NOT add this job to
     # branch-protection required checks — it is not a gate.
     name: select-matrix
     runs-on: ubuntu-latest
@@ -249,28 +249,12 @@ jobs:
         run: |
           echo "MANDREL_BIN=$CONSUMER_DIR/node_modules/mandrel/bin/mandrel.js" >> "$GITHUB_ENV"
 
-      - name: Materialize .agents/ (mandrel sync)
+      - name: Sync the project (mandrel sync)
+        # The one command a consumer needs: no other generate step may run
+        # before doctor below, so a ready verdict proves sync is enough.
         shell: bash
         working-directory: ${{ env.CONSUMER_DIR }}
         run: node "$MANDREL_BIN" sync
-
-      - name: Sync slash commands (mandrel sync-commands)
-        # Populates .claude/commands/ so doctor's commands-in-sync check passes
-        # — the same step the bootstrap/postinstall onboarding flow performs.
-        shell: bash
-        working-directory: ${{ env.CONSUMER_DIR }}
-        run: node "$MANDREL_BIN" sync-commands
-
-      - name: Sync role agents (mandrel sync-agents)
-        # Doctor's agents-in-sync check is fatal (not
-        # advisory) when delivery.routing.roleScopedAgents is true (the
-        # default) and .agents/agents/ sources exist but .claude/agents/ is
-        # unmaterialized. Populate it here — the same step the bootstrap/
-        # postinstall onboarding flow performs — so the verdict is honestly
-        # green rather than red on every fresh consumer install.
-        shell: bash
-        working-directory: ${{ env.CONSUMER_DIR }}
-        run: node "$MANDREL_BIN" sync-agents
 
       - name: Assert materialization + clean consumer manifest
         shell: bash
@@ -419,6 +403,8 @@ jobs:
         working-directory: ${{ env.CONSUMER_DIR }}
         run: npm install "$TARBALL_PATH"
 
+      # postinstall only copies .agents/, so this leg generates the rest with
+      # the two alias commands a released updater still runs.
       - name: "[postinstall] Sync slash commands (mandrel sync-commands)"
         if: matrix.leg == 'postinstall-materialization'
         shell: bash
@@ -517,25 +503,11 @@ jobs:
         working-directory: ${{ env.CONSUMER_DIR }}
         run: pnpm add --ignore-scripts --shamefully-hoist "$TARBALL_PATH"
 
-      - name: "[script-run] Materialize .agents/ (mandrel sync)"
+      - name: "[script-run] Sync the project (mandrel sync)"
         if: matrix.leg == 'materialized-script-run'
         shell: bash
         working-directory: ${{ env.CONSUMER_DIR }}
         run: node "$MANDREL_BIN" sync
-
-      - name: "[script-run] Sync slash commands (mandrel sync-commands)"
-        if: matrix.leg == 'materialized-script-run'
-        shell: bash
-        working-directory: ${{ env.CONSUMER_DIR }}
-        run: node "$MANDREL_BIN" sync-commands
-
-      - name: "[script-run] Sync role agents (mandrel sync-agents)"
-        # agents-in-sync is fatal by default; populate
-        # .claude/agents/ so the doctor-ready check below is honestly green.
-        if: matrix.leg == 'materialized-script-run'
-        shell: bash
-        working-directory: ${{ env.CONSUMER_DIR }}
-        run: node "$MANDREL_BIN" sync-agents
 
       - name: "[script-run] Run a materialized .agents/scripts/*.js from consumer root"
         if: matrix.leg == 'materialized-script-run'
@@ -566,8 +538,8 @@ jobs:
 
       # ── Leg: update-reexec-pnpm ──────────────────────────────────────────────
       # Drives `mandrel update`'s post-install re-exec boundary
-      # (resolveNewBinPath → node_modules/.bin/mandrel → sync / sync-commands
-      # from the NEW binary) under pnpm's symlinked / `.pnpm` node_modules
+      # (resolveNewBinPath → node_modules/.bin/mandrel → sync from the
+      # NEW binary) under pnpm's symlinked / `.pnpm` node_modules
       # layout — the seam most likely to diverge from the npm happy path the
       # unit tests cover.
       #
@@ -618,7 +590,7 @@ jobs:
         # current) so update takes the drift-heal branch — no real npm bump, no
         # network. The drift-heal branch runs the PRODUCTION spawnPhase
         # (defaultSpawnPhase → resolveNewBinPath → node_modules/.bin/mandrel),
-        # so this genuinely re-execs `sync` + `sync-commands` from the new binary
+        # so this genuinely re-execs `sync` from the new binary
         # under pnpm's layout. A pnpm-layout resolveNewBinPath regression
         # surfaces here as a failed spawn / non-zero phase exit.
         #
@@ -639,7 +611,7 @@ jobs:
           const installedVersion = require(pkgPath).version;
 
           // versionRunner is the ONLY network boundary seam we stub; every
-          // other seam (spawnPhase / resolveNewBinPath / sync / sync-commands)
+          // other seam (spawnPhase / resolveNewBinPath / sync)
           // stays production so the pnpm re-exec boundary is genuinely exercised.
           await run([], {
             versionRunner: () => installedVersion,

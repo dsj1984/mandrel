@@ -20,8 +20,8 @@ branch, and a ticket still carrying a v1 `Epic: #N` footer is **refused** by
 The framework is **Claude Code-first**: `.claude/`, hooks, skills, role-scoped
 agents, and the slash-command surface lean in on Claude Code as the reference
 runtime (ADR `20260512-coupling-stance` in [`decisions.md`](decisions.md)).
-Workflows are projected into `.claude/commands/` by `sync-claude-commands.js`;
-role contexts under `.agents/agents/` are projected into `.claude/agents/`.
+`mandrel sync` projects workflows into `.claude/commands/` and the role contexts
+under `.agents/agents/` into `.claude/agents/`.
 
 ---
 
