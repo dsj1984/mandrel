@@ -9,9 +9,9 @@
  *
  * Candidate classes: `closed-story`, `merged-branch`, `orphan-dir`,
  * `detached`. Safety: dry-run by default; no host-owned tree, no dirty
- * tree, no HEAD unreachable from a remote-tracking ref, no tree a live
- * process uses, and a `detached` tree only on a per-entry interactive yes
- * (never under `--yes`).
+ * tree, no tree a live process uses, no commit that only the tree holds, and
+ * a `detached` tree only on a per-entry interactive yes (never under
+ * `--yes`). `storyTreeKeepReason` decides for a tree that serves a Story.
  */
 
 import fs from 'node:fs';
@@ -30,7 +30,6 @@ import { PROJECT_ROOT, resolveConfig } from './lib/config-resolver.js';
 import { rethrowPrimaryLimit } from './lib/gh-rate-limit.js';
 import * as defaultGit from './lib/git-utils.js';
 import { STDERR_LOGGER } from './lib/Logger.js';
-import { AGENT_LABELS } from './lib/label-constants.js';
 import { createProvider } from './lib/provider-factory.js';
 import { makeGhRunner } from './lib/single-story-sweep/protection-ctx.js';
 import { formatBytes } from './lib/temp-retention.js';
@@ -39,11 +38,13 @@ import {
   findRunningCodeInside,
   removeWorktreeWithRecovery,
 } from './lib/worktree/lifecycle/reap.js';
-import { removalRefusal } from './lib/worktree/ownership.js';
+import { removalRefusal, worktreeStoryId } from './lib/worktree/ownership.js';
 import {
+  dirtyReason,
   listProcessCwds,
   liveProcessReason,
-  uniqueWorkReason,
+  storyTreeKeepReason,
+  unpushedReason,
 } from './lib/worktree/removal-guards.js';
 import { parseWorktreePorcelain, samePath } from './lib/worktree-manager.js';
 
@@ -65,16 +66,19 @@ as kept with a reason, and prints its size. Dry-run by default: nothing is
 removed without --execute.
 
 Candidate classes:
-  closed-story    a story-<id> worktree whose Story is closed or agent::done
-  merged-branch   a branch whose PR is MERGED and whose HEAD is the merged head
+  closed-story    a worktree whose Story landed, or was closed any other way
+                  with its commit on the remote
+  merged-branch   a worktree of no Story whose branch has a MERGED PR and
+                  whose HEAD is the merged head
   orphan-dir      a directory under the managed root git does not register
   detached        a Mandrel-owned worktree with a detached HEAD — removed
                   only on a per-entry interactive yes, never under --yes
 
 Always kept: the main checkout, a host-owned worktree (one the host, not
-Mandrel, created or adopted — e.g. .claude/worktrees/*), a dirty tree, a
-HEAD no remote-tracking ref contains, a tree the running process or
-(macOS/Linux) any live process uses, an open Story, an unmerged branch.
+Mandrel, created or adopted — e.g. .claude/worktrees/*), a dirty tree, a tree
+the running process or (macOS/Linux) any live process uses, an open Story, an
+unmerged branch, and a HEAD no remote-tracking ref contains. A landed Story's
+unpushed HEAD does not keep its tree: the local branch stays.
 
 Options:
   --execute   Remove candidates (asks per entry unless --yes).
@@ -178,22 +182,26 @@ function liveUseReason(wtPath, env) {
     : liveProcessReason(wtPath, env.processCwds, env.platform);
 }
 
-function isStoryDone(ticket) {
-  if (!ticket) return false;
-  if (ticket.state === 'closed') return true;
-  return (ticket.labels ?? []).includes(AGENT_LABELS.DONE);
-}
-
-async function classifyStory(storyId, env) {
+async function classifyStory(rec, storyId, env) {
+  let ticket;
   try {
-    const ticket = await env.getTicket(storyId);
-    return isStoryDone(ticket)
-      ? { class: CLASSES.CLOSED_STORY }
-      : { reason: 'story-open' };
+    ticket = await env.getTicket(storyId);
   } catch (err) {
     rethrowPrimaryLimit(err);
     return { reason: `provider-error: ${err?.message ?? err}` };
   }
+  const reason = await storyTreeKeepReason({
+    rec,
+    storyId,
+    ticket,
+    repoRoot: env.projectRoot,
+    git: env.git,
+    gh: env.gh,
+    processCwds: () => env.processCwds,
+    platform: env.platform,
+  });
+  if (reason) return { reason };
+  return { class: rec.detached ? CLASSES.DETACHED : CLASSES.CLOSED_STORY };
 }
 
 function classifyBranch(rec, env) {
@@ -210,18 +218,16 @@ function classifyBranch(rec, env) {
     : { reason: 'unmerged-branch' };
 }
 
-/** A Mandrel-owned tree on `story-<id>` serves that Story. */
-function storyIdOf(rec) {
-  return defaultGit.parseStoryBranch(rec.branch);
-}
-
-/** First kept-reason that needs no network, or `null`. */
+/**
+ * First kept-reason that needs no network, or `null`. A tree in use or dirty
+ * stays even when its Story landed, unlike in the boot sweep.
+ */
 function localKeepReason(rec, env) {
   if (rec.bare) return 'bare';
   if (!fs.existsSync(rec.path)) return 'path-missing';
   return (
     liveUseReason(rec.path, env) ??
-    uniqueWorkReason(rec, env.git) ??
+    dirtyReason(rec, env.git) ??
     removalRefusal(rec, env.ownership)
   );
 }
@@ -232,9 +238,11 @@ function localKeepReason(rec, env) {
 async function classifyRegistered(rec, env) {
   const kept = localKeepReason(rec, env);
   if (kept) return { reason: kept };
+  const storyId = worktreeStoryId(rec);
+  if (storyId !== null) return classifyStory(rec, storyId, env);
+  const unpushed = unpushedReason(rec, env.git);
+  if (unpushed) return { reason: unpushed };
   if (rec.detached) return { class: CLASSES.DETACHED };
-  const storyId = storyIdOf(rec);
-  if (storyId !== null) return classifyStory(storyId, env);
   return classifyBranch(rec, env);
 }
 
@@ -391,6 +399,7 @@ function buildEnv(args) {
         : listProcessCwds({ platform }),
     getTicket: args.getTicket ?? makeTicketReader(projectRoot),
     prLookup: args.prLookup ?? makePrLookup(projectRoot),
+    gh: args.gh,
     sizeOf: args.sizeOf ?? ((p) => dirSizeBytes(p, { platform })),
     removeFn:
       args.removeFn ??

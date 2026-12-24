@@ -116,7 +116,7 @@ describe('managed root outside the repository', () => {
     assert.equal(git(ensured.path, 'status', '--porcelain'), '');
   });
 
-  it('keeps the dirty, unmerged, running-from-target and force refusals there', async () => {
+  it('keeps the dirty, detached, running-from-target and force refusals there', async () => {
     const { tmp, main } = makeProject();
     const wm = manager(main, { root: path.join(tmp, 'shared-wt') });
     const { path: wt } = await wm.ensure(4, 'story-4');
@@ -125,10 +125,13 @@ describe('managed root outside the repository', () => {
     assert.equal((await wm.reap(4)).reason, 'uncommitted-changes');
     fs.rmSync(path.join(wt, 'wip.txt'));
 
-    git(wt, 'commit', '-q', '--allow-empty', '-m', 'local');
-    const unmerged = await wm.reap(4, { epicBranch: 'main' });
-    assert.equal(unmerged.removed, false);
-    assert.notEqual(unmerged.reason, 'host-owned');
+    git(wt, 'checkout', '-q', '--detach');
+    assert.equal(
+      (await manager(main, { root: path.join(tmp, 'shared-wt') }).reap(4))
+        .reason,
+      'detached-head',
+    );
+    git(wt, 'checkout', '-q', 'story-4');
 
     const argv1 = process.argv[1];
     process.argv[1] = path.join(wt, 'script.js');
@@ -139,6 +142,16 @@ describe('managed root outside the repository', () => {
     }
     await assert.rejects(() => wm.reap(4, { force: true }), /not permitted/);
     assert.ok(fs.existsSync(wt));
+  });
+
+  it('sees an untracked file under status.showUntrackedFiles=no', async () => {
+    const { tmp, main } = makeProject();
+    const wm = manager(main, { root: path.join(tmp, 'shared-wt') });
+    const { path: wt } = await wm.ensure(4, 'story-4');
+    git(main, 'config', 'status.showUntrackedFiles', 'no');
+    fs.writeFileSync(path.join(wt, 'wip.txt'), 'x');
+    assert.equal((await wm.reap(4)).reason, 'uncommitted-changes');
+    assert.ok(fs.existsSync(path.join(wt, 'wip.txt')));
   });
 });
 
@@ -174,7 +187,6 @@ describe('discovery by branch', () => {
     const odd = hostTree(main, path.join(tmp, 'codex', 'abc'), '-b', 'story-6');
     const wm = manager(main);
     assert.equal(real((await wm.ensure(6, 'story-6')).path), real(odd));
-    assert.equal(real(wm.pathFor(6)), real(odd));
     const reaped = await wm.reap(6);
     assert.deepEqual([reaped.removed, reaped.reason], [false, 'host-owned']);
     assert.ok(fs.existsSync(odd));
@@ -309,21 +321,6 @@ describe('every removal path leaves a host-owned worktree', () => {
     assert.ok(fs.existsSync(host));
     assert.ok(registered(main).includes(real(host)));
   }
-
-  it('gc', async () => {
-    const f = await fleet();
-    const out = await manager(f.main, { root: f.root }).gc([]);
-    assert.deepEqual(
-      out.reaped.map((r) => r.storyId),
-      [20],
-    );
-    assert.deepEqual(
-      out.skipped.map((s) => [s.storyId, s.reason]),
-      [[21, 'host-owned']],
-    );
-    assertHostKept(f);
-    assert.equal(fs.existsSync(f.ours), false);
-  });
 
   it('the boot sweep', async () => {
     const f = await fleet();

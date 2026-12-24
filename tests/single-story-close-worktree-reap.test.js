@@ -126,9 +126,8 @@ describe('reapWorktreePhase — the close-path call shape (Story #4539)', () => 
           }
         },
       });
-      // Supplying a base ref here would activate isSafeToRemove's
-      // reachability gate and refuse every reap with `unmerged-commits` —
-      // swapping one always-refuse precondition for another.
+      // A squash merge never makes the branch reachable from the base, so a
+      // reachability probe would refuse every reap.
       assert.equal(
         git.calls.some((c) => c.startsWith('merge-base --is-ancestor')),
         false,

@@ -28,7 +28,6 @@ const NO_WORKTREE_SWEEP = {
 
 const CONFIG = {
   project: { baseBranch: 'main', paths: { tempRoot: 'temp' } },
-  delivery: { worktreeIsolation: { sweepLockMs: 1234 } },
 };
 
 function makeProvider() {
@@ -85,7 +84,6 @@ describe('runBootSweep', () => {
         tempRoot: 'temp',
       }),
     );
-    assert.equal(seen.lockTimeoutMs, 1234);
   });
 
   it('appends --current to the exclude set', async () => {
@@ -612,7 +610,6 @@ describe('boot-sweep — closed-Story worktree sweep (Story #5460)', () => {
         storyId: id,
         branch: `story-${id}`,
         path: path.join(wtRoot, `story-${id}`),
-        push: false,
       });
     const OPEN = { state: 'open', labels: ['agent::executing'] };
     const tickets = { 41: OPEN, 42: OPEN };

@@ -9,18 +9,7 @@
 import { keepsStoryWorktrees } from '../config/worktree-isolation.js';
 import { parseStoryBranch } from '../git-utils.js';
 import { worktreeStoryId } from '../worktree/ownership.js';
-
-const DONE_LABEL = 'agent::done';
-
-/**
- * @param {{state?: string|null, labels?: Array<string>}} ticket
- */
-export function isTicketDone(ticket) {
-  if (!ticket) return false;
-  if (ticket.state === 'closed') return true;
-  const labels = Array.isArray(ticket.labels) ? ticket.labels : [];
-  return labels.includes(DONE_LABEL);
-}
+import { readTreeStatus, storyStanding } from '../worktree/removal-guards.js';
 
 /**
  * @param {{ gitSpawn: Function, repoRoot: string }} ctx
@@ -36,21 +25,6 @@ function gitRevParse(ctx, ref) {
   const sha = (res.stdout || '').trim();
   if (!sha) return { ok: false, reason: 'rev-parse-failed: empty stdout' };
   return { ok: true, sha };
-}
-
-/**
- * @param {{ gitSpawn: Function }} ctx
- */
-function gitStatusDirty(ctx, worktreePath) {
-  const res = ctx.gitSpawn(worktreePath, 'status', '--porcelain');
-  if (res?.status !== 0) {
-    return {
-      ok: false,
-      reason: `status-failed: ${(res?.stderr || res?.stdout || '').trim() || 'unknown'}`,
-    };
-  }
-  const text = (res.stdout || '').trim();
-  return { ok: true, dirty: text.length > 0 };
 }
 
 /**
@@ -93,7 +67,7 @@ export function checkDirtyTree({ candidate, ctx }) {
   if (!candidate.hasWorktree || !candidate.worktreePath) {
     return { protected: false };
   }
-  const status = gitStatusDirty(ctx, candidate.worktreePath);
+  const status = readTreeStatus(candidate.worktreePath, ctx.gitSpawn);
   if (!status.ok) {
     return { protected: true, reason: status.reason };
   }
@@ -103,7 +77,11 @@ export function checkDirtyTree({ candidate, ctx }) {
   return { protected: false };
 }
 
-/** Non-`story-<n>` branches have no parent ticket and bypass this guard. */
+/**
+ * Non-`story-<n>` branches have no parent ticket and bypass this guard. A
+ * Story closed without `agent::done` passes: the candidate already carries the
+ * merged PR, and {@link checkUnpushedWork} proves that PR holds the branch.
+ */
 export async function checkTicketNotDone({ candidate, ctx }) {
   const storyId = parseStoryBranch(candidate.branch);
   if (storyId === null) return { protected: false };
@@ -112,7 +90,7 @@ export async function checkTicketNotDone({ candidate, ctx }) {
   }
   try {
     const ticket = await ctx.getTicket(storyId);
-    if (!isTicketDone(ticket)) {
+    if (storyStanding(ticket) === 'open') {
       return { protected: true, reason: 'ticket-not-done' };
     }
     return { protected: false };

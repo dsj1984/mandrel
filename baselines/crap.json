@@ -9358,9 +9358,6 @@
       "reuse": 1,
       "reuseInstallStatus": 2
     },
-    ".agents/scripts/lib/worktree/lifecycle/drift-detection.js": {
-      "sweepStaleLocks": 3
-    },
     ".agents/scripts/lib/worktree/lifecycle/force-drain.js": {
       "<anon fetchProcessTable/list.filter(p)#0>": 2.0078125,
       "<anon fetchProcessTable/map(p)#0>": 2.0078125,
@@ -9377,19 +9374,6 @@
       "forceDrainPendingCleanup": 7.05049989745429,
       "mergeDrainPasses": 2,
       "terminateHolders": 12.173371988865666
-    },
-    ".agents/scripts/lib/worktree/lifecycle/gc.js": {
-      "<anon gc/map(x)#0>": 1,
-      "gc": 5,
-      "storyIdOf": 1
-    },
-    ".agents/scripts/lib/worktree/lifecycle/merge-reachability.js": {
-      "<anon hasRebasedEquivalents/lines.every(line)#0>": 1,
-      "<anon hasRebasedEquivalents/map(l)#0>": 1,
-      "checkHeadAncestor": 5,
-      "checkMergeReachability": 5,
-      "hasRebasedEquivalents": 4,
-      "resolveHeadSha": 4
     },
     ".agents/scripts/lib/worktree/lifecycle/pending-cleanup.js": {
       "<anon commitDrainedManifest/withManifestLock()#0/next.map(entry)#0>": 1,

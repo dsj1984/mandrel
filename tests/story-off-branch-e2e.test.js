@@ -58,28 +58,18 @@ test('off-branch e2e: WorktreeManager lifecycle methods perform zero git/fs work
     git: makeFailingGit(),
   });
 
-  // ensure / reap / gc / sweepStaleLocks must all return without invoking
-  // the failing git adapter, which throws if touched.
+  // ensure / reap must return without invoking the failing git adapter,
+  // which throws if touched.
   assert.deepEqual(wm.ensure(101, 'story-101'), {
     path: null,
     created: false,
     skipped: true,
     reason: 'isolation-disabled',
   });
-  assert.deepEqual(wm.reap(101, { epicBranch: 'epic/100' }), {
+  assert.deepEqual(wm.reap(101), {
     removed: false,
     skipped: true,
     reason: 'isolation-disabled',
     path: null,
-  });
-  assert.deepEqual(wm.gc([101], { epicBranch: 'epic/100' }), {
-    reaped: [],
-    skipped: [],
-    skippedReason: 'isolation-disabled',
-  });
-  assert.deepEqual(wm.sweepStaleLocks({ maxAgeMs: 1 }), {
-    removed: [],
-    skipped: [],
-    skippedReason: 'isolation-disabled',
   });
 });
