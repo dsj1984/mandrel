@@ -24,7 +24,11 @@ import {
 } from '../../../.agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-recovery.js';
 
 import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
-import { makeGitRepo, runGit } from '../../fixtures/git-fixture.js';
+import {
+  makeGitRepo,
+  runGit,
+  seedGitIdentity,
+} from '../../fixtures/git-fixture.js';
 
 const HEAD = 'abc1234def';
 
@@ -109,6 +113,7 @@ describe('settleDirtyPr — a clean merge of the base goes to the required check
   /** A DIRTY pull request whose sync merged cleanly over a `ready` handoff. */
   async function settle({ sync = {}, contexts = ['ci'], ready = true }) {
     const worktreePath = makeGitRepo({ prefix: 'dirty-sync-' });
+    seedGitIdentity(worktreePath);
     const tempRoot = makeTempDir('dirty-sync-state-');
     const config = { project: { paths: { tempRoot } } };
     const preSyncHead = runGit(worktreePath, 'rev-parse', 'HEAD');
