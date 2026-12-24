@@ -221,6 +221,21 @@ describe('readStoryContract', () => {
       );
     }
   });
+
+  it('rejects on a used-up GitHub limit, which names the reset', async () => {
+    const limit = Object.assign(new Error('it resets at X'), {
+      kind: 'primary',
+    });
+    const refused = {
+      getTicket: async () => {
+        throw limit;
+      },
+    };
+    await assert.rejects(
+      readStoryContract({ storyId: 7, provider: refused }),
+      limit,
+    );
+  });
 });
 
 describe('judgingAcceptance', () => {
