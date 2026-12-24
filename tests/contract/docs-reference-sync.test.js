@@ -165,12 +165,7 @@ describe('docs in scope — every quoted .agentrc.json key validates (Story #478
     // back unnoticed — extend it when a key genuinely goes live, never loosen
     // it to a subset check.
     const ci = AGENTRC_SCHEMA.properties.delivery.properties.ci;
-    assert.deepEqual(Object.keys(ci.properties).sort(), [
-      'advisoryAllowlist',
-      'autoMerge',
-      'blockOnAdvisoryFailure',
-      'rerunAdvisory',
-    ]);
+    assert.deepEqual(Object.keys(ci.properties), ['autoMerge']);
     assert.equal(ci.additionalProperties, false);
   });
 });

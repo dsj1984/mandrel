@@ -93,7 +93,7 @@ describe('deliver-recover — the decision table', () => {
         pr: { number: 99, state: 'OPEN', checksStatus: 'failure' },
       },
       shape: 'closing-pr-red',
-      command: NEXT_COMMANDS.watchCi(STORY_ID, 99),
+      command: NEXT_COMMANDS.resumeLand(STORY_ID),
     },
     {
       name: 'closing with a MERGED PR → confirm (the strand /mandrel-deliver refuses)',
@@ -136,7 +136,7 @@ describe('deliver-recover — the decision table', () => {
       command: NEXT_COMMANDS.recover(STORY_ID),
     },
     {
-      name: 'blocked on checks-failed → the watcher, never this probe again',
+      name: 'blocked on checks-failed → the merge wait, never this probe again',
       probes: {
         ticket: ticket('agent::blocked'),
         branch: BRANCH_PRESENT,
@@ -150,7 +150,7 @@ describe('deliver-recover — the decision table', () => {
         },
       },
       shape: 'blocked-checks-failed',
-      command: NEXT_COMMANDS.watchCi(STORY_ID, 99),
+      command: NEXT_COMMANDS.resumeLand(STORY_ID),
     },
     {
       name: 'executing with a PR → close died before the label flip',

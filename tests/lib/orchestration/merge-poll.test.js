@@ -16,9 +16,6 @@ import { describe, it } from 'node:test';
 import { recoveryOf } from '../../../.agents/scripts/lib/orchestration/block-class-recovery.js';
 import { classifyMergeBlock } from '../../../.agents/scripts/lib/orchestration/merge-block-class.js';
 import {
-  ADVISORY_GATE_INCONCLUSIVE_CLASS,
-  ADVISORY_GATE_RED_CLASS,
-  decideAdvisoryGateBlock,
   decideMergeWaitFailFast,
   deriveChecksStatus,
   deriveRedHeadRuns,
@@ -26,11 +23,12 @@ import {
   failingChecksBlockMerge,
   isPrMerged,
   parseWorkflowRunId,
-  readRunSummary,
   requiredCheckFailedBlocksMerge,
-  resolveAdvisoryGateVerdict,
 } from '../../../.agents/scripts/lib/orchestration/merge-poll.js';
-import { readProbeRunEvidence } from '../../../.agents/scripts/lib/orchestration/required-checks.js';
+import { readCheckGate } from '../../../.agents/scripts/lib/orchestration/required-checks.js';
+
+const readEvidence = async (args) =>
+  (await readCheckGate(args)).requiredRunEvidence;
 
 describe('deriveChecksStatus', () => {
   it('reports failure for a red check regardless of whether it is required', () => {
@@ -491,7 +489,6 @@ describe('decideMergeWaitFailFast (Story #4710)', () => {
   });
 });
 
-// The ADVISORY counterpart of `requiredCheckFailedBlocksMerge`.
 //
 // GitHub native auto-merge waits on REQUIRED contexts only, so a red
 // NON-required gate is merged straight past. `mergeStateStatus` is the
@@ -542,173 +539,8 @@ describe('deriveRedHeadRuns', () => {
   });
 });
 
-/**
- * `selectBlockingRedRuns` and `advisoryCheckFailedBlocksArm` are module-private:
- * `decideAdvisoryGateBlock` is the ONE advisory evaluator
- * both the pre-arm gate and the mid-wait gate call. These shims score the two
- * predicates through that door — which is also how production reaches them.
- */
-const advisoryVerdict = (probe, allowlist) =>
-  decideAdvisoryGateBlock({
-    probe,
-    blockOnAdvisoryFailure: true,
-    advisoryAllowlist: allowlist,
-  });
-const advisoryCheckFailedBlocksArm = (probe, allowlist) =>
-  advisoryVerdict(probe, allowlist) !== null;
-const selectBlockingRedRuns = (redHeadRuns, allowlist) =>
-  advisoryVerdict({ mergeStateStatus: 'UNSTABLE', redHeadRuns }, allowlist)
-    ?.blockingRuns ?? [];
-
-describe('selectBlockingRedRuns', () => {
-  const red = [
-    { name: 'Bundle-size ratchet', conclusion: 'FAILURE' },
-    { name: 'coverage', conclusion: 'FAILURE' },
-  ];
-
-  it('drops exactly the allowlisted runs', () => {
-    assert.deepEqual(selectBlockingRedRuns(red, ['coverage']), [
-      { name: 'Bundle-size ratchet', conclusion: 'FAILURE' },
-    ]);
-  });
-
-  it('returns none when every red run is allowlisted', () => {
-    assert.deepEqual(
-      selectBlockingRedRuns(red, ['coverage', 'Bundle-size ratchet']),
-      [],
-    );
-  });
-
-  it('matches exactly — a partial or differently-cased name does not exempt', () => {
-    assert.equal(selectBlockingRedRuns(red, ['coverage-report']).length, 2);
-    assert.equal(selectBlockingRedRuns(red, ['COVERAGE']).length, 2);
-  });
-
-  it('never exempts an unnamed run', () => {
-    assert.deepEqual(
-      selectBlockingRedRuns([{ name: null, conclusion: 'FAILURE' }], ['x']),
-      [{ name: null, conclusion: 'FAILURE' }],
-    );
-  });
-});
-
-describe('advisoryCheckFailedBlocksArm', () => {
-  const redRuns = [{ name: 'Bundle-size ratchet', conclusion: 'FAILURE' }];
-
-  it('blocks a genuinely red run under UNSTABLE', () => {
-    assert.equal(
-      advisoryCheckFailedBlocksArm({
-        mergeStateStatus: 'UNSTABLE',
-        redHeadRuns: redRuns,
-      }),
-      true,
-    );
-  });
-
-  it('does NOT fire under BLOCKED — that is the required-check case', () => {
-    assert.equal(
-      advisoryCheckFailedBlocksArm({
-        mergeStateStatus: 'BLOCKED',
-        redHeadRuns: redRuns,
-      }),
-      false,
-    );
-  });
-
-  it('fails OPEN on UNKNOWN, CLEAN, BEHIND, or an absent merge state', () => {
-    for (const mergeStateStatus of ['UNKNOWN', 'CLEAN', 'BEHIND', undefined]) {
-      assert.equal(
-        advisoryCheckFailedBlocksArm({
-          mergeStateStatus,
-          redHeadRuns: redRuns,
-        }),
-        false,
-        `expected no block for mergeStateStatus=${mergeStateStatus}`,
-      );
-    }
-    assert.equal(advisoryCheckFailedBlocksArm(undefined), false);
-  });
-
-  it('does not fire when the only red runs are superseded noise', () => {
-    assert.equal(
-      advisoryCheckFailedBlocksArm({
-        mergeStateStatus: 'UNSTABLE',
-        redHeadRuns: deriveRedHeadRuns([
-          { name: 'a', status: 'COMPLETED', conclusion: 'CANCELLED' },
-        ]),
-      }),
-      false,
-    );
-  });
-
-  it('does not fire when every red run is allowlisted', () => {
-    assert.equal(
-      advisoryCheckFailedBlocksArm(
-        { mergeStateStatus: 'UNSTABLE', redHeadRuns: redRuns },
-        ['Bundle-size ratchet'],
-      ),
-      false,
-    );
-  });
-
-  it('is mutually exclusive with requiredCheckFailedBlocksMerge', () => {
-    // BLOCKED + evidenced red required run: the required predicate owns it.
-    const requiredCase = {
-      checksStatus: 'failure',
-      mergeStateStatus: 'BLOCKED',
-      requiredRunEvidence: {
-        requiredRunFailed: true,
-        requiredRunInFlight: false,
-      },
-      redHeadRuns: redRuns,
-    };
-    assert.equal(requiredCheckFailedBlocksMerge(requiredCase), true);
-    assert.equal(advisoryCheckFailedBlocksArm(requiredCase), false);
-
-    // UNSTABLE: GitHub is not gating, so only the advisory predicate fires.
-    const advisoryCase = { ...requiredCase, mergeStateStatus: 'UNSTABLE' };
-    assert.equal(requiredCheckFailedBlocksMerge(advisoryCase), false);
-    assert.equal(advisoryCheckFailedBlocksArm(advisoryCase), true);
-  });
-});
-
-describe('the advisory-gate reason text', () => {
-  it('names each offending job and its conclusion', () => {
-    const reason = reasonOf([
-      { name: 'Bundle-size ratchet', conclusion: 'FAILURE' },
-    ]);
-    assert.match(reason, /Bundle-size ratchet → FAILURE/);
-    assert.match(reason, /UNSTABLE/);
-    assert.match(reason, /advisoryAllowlist/);
-  });
-
-  it('degrades without throwing on an empty or malformed list', () => {
-    assert.match(reasonOf([]), /none named/);
-    assert.match(reasonOf(undefined), /none named/);
-    assert.match(reasonOf([{}]), /\(unnamed run\) → FAILURE/);
-  });
-});
-
-// A job that TIMED OUT having reported no violation is not a job
-// that found one, and the two authorise different acts. The gate keeps
-// blocking in both cases; only the class, the reason and the remedies change.
-
-const NAV_TIMEOUT = 'Navigation timeout of 30000 ms exceeded';
-
-/**
- * `classifyAdvisoryRedRun`, `deriveAdvisoryGateClass` and the reason formatter
- * are deliberately module-private: `resolveAdvisoryGateVerdict` is the one
- * door, so a caller cannot take a class without the reason that matches it.
- * These shims score them through that door — which is also how production
- * reaches them.
- */
-const classOf = (...runs) =>
-  resolveAdvisoryGateVerdict({ blockingRuns: runs }).blockClass;
-const reasonOf = (runs, options) =>
-  resolveAdvisoryGateVerdict({ blockingRuns: runs, ...options }).reason;
-
-describe('deriveRedHeadRuns — the widened projection (Story #5266)', () => {
-  it('carries the summary, workflow run id and completion stamp when present', () => {
+describe('deriveRedHeadRuns — the workflow run id', () => {
+  it('carries it when the link names one, and nothing else', () => {
     assert.deepEqual(
       deriveRedHeadRuns([
         {
@@ -718,24 +550,19 @@ describe('deriveRedHeadRuns — the widened projection (Story #5266)', () => {
           completedAt: '2026-09-10T10:00:00Z',
           detailsUrl:
             'https://github.com/o/r/actions/runs/1234567890/job/99887766',
-          description: NAV_TIMEOUT,
         },
       ]),
       [
         {
           name: 'a11y scan',
           conclusion: 'FAILURE',
-          summary: NAV_TIMEOUT,
           runId: 1234567890,
-          completedAt: '2026-09-10T10:00:00Z',
         },
       ],
     );
   });
 
-  it('omits every widened field a thin rollup entry cannot supply', () => {
-    // The shape survives byte for byte, which is what keeps a
-    // text-less run on its `advisory-gate-red` verdict.
+  it('omits it for an entry with no link', () => {
     assert.deepEqual(
       deriveRedHeadRuns([{ name: 'lint', conclusion: 'FAILURE' }]),
       [{ name: 'lint', conclusion: 'FAILURE' }],
@@ -764,170 +591,6 @@ describe('parseWorkflowRunId', () => {
   });
 });
 
-describe('readRunSummary', () => {
-  it('reads a StatusContext description and a CheckRun output alike', () => {
-    assert.equal(readRunSummary({ description: NAV_TIMEOUT }), NAV_TIMEOUT);
-    assert.equal(
-      readRunSummary({
-        output: { title: 'Scan failed', summary: NAV_TIMEOUT },
-      }),
-      `Scan failed — ${NAV_TIMEOUT}`,
-    );
-  });
-
-  it('is undefined — not empty string — when the record says nothing', () => {
-    assert.equal(readRunSummary({ name: 'x' }), undefined);
-    assert.equal(readRunSummary(undefined), undefined);
-  });
-});
-
-describe('classifying one red advisory run', () => {
-  it('reads a navigation timeout with no violations as inconclusive', () => {
-    assert.equal(
-      classOf({ summary: NAV_TIMEOUT }),
-      ADVISORY_GATE_INCONCLUSIVE_CLASS,
-    );
-    assert.equal(
-      classOf({ summary: '0 violations found - then TIMED OUT' }),
-      ADVISORY_GATE_INCONCLUSIVE_CLASS,
-    );
-  });
-
-  it('reads a reported violation as a violation, even beside a timeout word', () => {
-    assert.equal(
-      classOf({ summary: '3 violations found' }),
-      ADVISORY_GATE_RED_CLASS,
-    );
-    assert.equal(
-      classOf({ summary: '2 violations found before the run timed out' }),
-      ADVISORY_GATE_RED_CLASS,
-    );
-  });
-
-  it('a run that says nothing keeps the pre-#5266 verdict', () => {
-    assert.equal(classOf({ name: 'x' }), ADVISORY_GATE_RED_CLASS);
-    assert.equal(classOf(undefined), ADVISORY_GATE_RED_CLASS);
-  });
-
-  it('text that matches no timeout signature is a violation, not a timeout', () => {
-    // The recogniser is deliberately narrow: an unfamiliar failure keeps the
-    // pre-#5266 verdict rather than being excused as "did not finish".
-    assert.equal(
-      classOf({ summary: 'the bundle grew by 4kB' }),
-      ADVISORY_GATE_RED_CLASS,
-    );
-  });
-});
-
-describe('classifying a SET of red advisory runs', () => {
-  it('is inconclusive only when EVERY blocking run is', () => {
-    assert.equal(
-      classOf({ summary: NAV_TIMEOUT }),
-      ADVISORY_GATE_INCONCLUSIVE_CLASS,
-    );
-    assert.equal(
-      classOf({ summary: NAV_TIMEOUT }, { summary: '1 violation found' }),
-      ADVISORY_GATE_RED_CLASS,
-    );
-  });
-
-  it('falls back to the red class for an empty or malformed set', () => {
-    assert.equal(classOf(), ADVISORY_GATE_RED_CLASS);
-    assert.equal(
-      resolveAdvisoryGateVerdict({}).blockClass,
-      ADVISORY_GATE_RED_CLASS,
-    );
-  });
-});
-
-describe('resolveAdvisoryGateVerdict', () => {
-  it('pairs the inconclusive class with wording that says the job did not finish', () => {
-    const verdict = resolveAdvisoryGateVerdict({
-      blockingRuns: [
-        { name: 'a11y scan', conclusion: 'FAILURE', summary: NAV_TIMEOUT },
-      ],
-    });
-    assert.equal(verdict.blockClass, ADVISORY_GATE_INCONCLUSIVE_CLASS);
-    assert.match(verdict.reason, /FAILED WITHOUT FINISHING/);
-    assert.match(verdict.reason, /reported no violation/);
-    assert.doesNotMatch(verdict.reason, /concluded red/);
-    assert.match(verdict.reason, /a11y scan → FAILURE/);
-  });
-
-  it('leaves a genuine violation on the unchanged red class and wording', () => {
-    const verdict = resolveAdvisoryGateVerdict({
-      blockingRuns: [
-        {
-          name: 'Bundle-size ratchet',
-          conclusion: 'FAILURE',
-          summary: '2 violations found',
-        },
-      ],
-    });
-    assert.equal(verdict.blockClass, ADVISORY_GATE_RED_CLASS);
-    assert.match(verdict.reason, /concluded red on the PR head/);
-    assert.doesNotMatch(verdict.reason, /WITHOUT FINISHING/);
-  });
-
-  it('names rerun, hand-merge and allowlist in BOTH classes (AC-8)', () => {
-    for (const summary of [NAV_TIMEOUT, '2 violations found']) {
-      const reason = reasonOf([
-        { name: 'scan', conclusion: 'FAILURE', summary },
-      ]);
-      assert.match(reason, /--rerun-advisory <n>/);
-      assert.match(reason, /delivery\.ci\.rerunAdvisory/);
-      assert.match(reason, /[Mm]erge by hand|merge by hand/);
-      assert.match(reason, /delivery\.ci\.advisoryAllowlist/);
-    }
-  });
-
-  it('says so when the allowance was already spent on this head', () => {
-    const reason = reasonOf([{ name: 'scan', conclusion: 'FAILURE' }], {
-      rerunAllowance: 2,
-    });
-    assert.match(reason, /rerun allowance \(2\) is already spent/);
-  });
-});
-
-describe('decideAdvisoryGateBlock — the class travels with the decision', () => {
-  const probe = {
-    mergeStateStatus: 'UNSTABLE',
-    checksStatus: 'failure',
-    redHeadRuns: [
-      { name: 'a11y scan', conclusion: 'FAILURE', summary: NAV_TIMEOUT },
-    ],
-  };
-
-  it('returns the inconclusive class for a timed-out advisory run', () => {
-    const decision = decideAdvisoryGateBlock({
-      probe,
-      blockOnAdvisoryFailure: true,
-      advisoryAllowlist: [],
-    });
-    assert.equal(decision.blockClass, ADVISORY_GATE_INCONCLUSIVE_CLASS);
-    assert.equal(decision.blockingRuns.length, 1);
-  });
-
-  it('still returns null when the knob is off or the run is allowlisted', () => {
-    assert.equal(
-      decideAdvisoryGateBlock({
-        probe,
-        blockOnAdvisoryFailure: false,
-        advisoryAllowlist: [],
-      }),
-      null,
-    );
-    assert.equal(
-      decideAdvisoryGateBlock({
-        probe,
-        blockOnAdvisoryFailure: true,
-        advisoryAllowlist: ['a11y scan'],
-      }),
-      null,
-    );
-  });
-});
-
 describe('GitHub required-check attribution (Story #5415)', () => {
   const required = new Set(['lint', 'test']);
   const gated = async (rollup, names) => {
@@ -935,7 +598,7 @@ describe('GitHub required-check attribution (Story #5415)', () => {
     return {
       checksStatus,
       mergeStateStatus: 'BLOCKED',
-      requiredRunEvidence: await readProbeRunEvidence({
+      requiredRunEvidence: await readEvidence({
         view: {
           id: 'PR_x',
           headRefOid: 'h',
@@ -1029,7 +692,7 @@ describe('GitHub required-check attribution (Story #5415)', () => {
 
   it('skips the attribution read when no red gates the merge', async () => {
     let calls = 0;
-    const evidence = await readProbeRunEvidence({
+    const evidence = await readEvidence({
       view: {
         mergeStateStatus: 'CLEAN',
         statusCheckRollup: [{ status: 'IN_PROGRESS' }],
@@ -1053,7 +716,7 @@ describe('required-check GraphQL read (Story #5415)', () => {
     { name: 'e2e', status: 'IN_PROGRESS' },
   ];
   const read = (gh, id = 'PR_a', headRefOid = 'sha1') =>
-    readProbeRunEvidence({
+    readEvidence({
       view: {
         id,
         headRefOid,
@@ -1134,7 +797,7 @@ describe('decideMergeWaitFailFast — settled infrastructure conclusion', () => 
     return {
       checksStatus,
       mergeStateStatus: 'BLOCKED',
-      requiredRunEvidence: await readProbeRunEvidence({
+      requiredRunEvidence: await readEvidence({
         view,
         checksStatus,
         prNumber: 1,

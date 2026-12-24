@@ -1,9 +1,8 @@
 /**
  * ci-red-handling.js — the first-red half of the no-rerun guard in
- * `rules/ci-remediation.md` § Verifier, shared by every path that observes a
- * red required check: the watcher (`pr-watch-with-update.js`) and the
- * close-and-land merge wait's `checks-failed` fail-fast. The digest itself
- * lives in `ci-rerun-guard.js`.
+ * `rules/ci-remediation.md` § Verifier, for the merge wait's `checks-failed`
+ * fail-fast and its merge-queue ejection. The digest itself lives in
+ * `ci-rerun-guard.js`.
  */
 
 import { Logger } from '../Logger.js';
@@ -14,18 +13,15 @@ import {
 } from './ci-rerun-guard.js';
 
 /**
- * The first-red handling every red goes through — the watcher's red path,
- * the close's `checks-failed` fail-fast and its advisory-gate block alike: disarm
- * auto-merge FIRST (the race-free moment), then write the digest keyed to the
- * red head SHA. One implementation, so the guard cannot drift per path.
+ * Disarm auto-merge FIRST (the race-free moment), then write the digest keyed
+ * to the red head SHA. One implementation, so the guard cannot drift per path.
  * Never throws: a digest-write failure is returned as `digestError`.
  *
  * @param {object} opts
  * @param {number|string|null} [opts.storyId]
  * @param {number} opts.prNumber
  * @param {string} opts.prRef
- * @param {Array<{name:string, outcome:string, required?:boolean}>} opts.failures
- *   `required: false` marks an advisory red; absent reads as required.
+ * @param {Array<{name:string, outcome:string}>} opts.failures
  * @param {string} opts.tempRoot
  * @param {string} opts.cwd
  * @param {(args: { prRef: string }) => Promise<{ disarmed: boolean, alreadyUnarmed?: boolean, detail: string }>} opts.disarmFn
@@ -65,7 +61,7 @@ export async function recordRequiredRed({
     });
   } catch (err) {
     digestError = String(err?.message ?? err);
-    logger?.warn?.(
+    logger.warn(
       `[ci-rerun-guard] failed to write CI digest (non-fatal): ${digestError}`,
     );
   }

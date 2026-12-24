@@ -83,10 +83,6 @@ export const CLOSE_FLAGS = Object.freeze([
   ],
   ['--max-wait-seconds <n>', 'Per-invocation merge-wait bound.'],
   [
-    '--rerun-advisory <n>',
-    'How many times this close may re-run a failed ADVISORY (non-required) workflow run before blocking on it. Overrides `delivery.ci.rerunAdvisory` for one invocation; BOTH default to 0, so close spends no CI minutes and issues no GitHub mutation on an advisory red unless you ask. At n > 0 the failed run(s) are re-run within that allowance and the merge wait keeps polling inside its existing budget, landing or blocking on the re-run verdict.',
-  ],
-  [
     '--merge-watch-mode <sync|async>',
     'Override delivery.mergeWatch.mode for this invocation only. `async` caps the merge wait to a short probe window and returns the resumable `pending` terminal instead of holding the foreground slot — pass it on every close of a multi-Story run. An invalid value exits non-zero before any phase runs.',
   ],
@@ -125,8 +121,8 @@ function workerFlags(tokensParam, modelParam, parsed) {
 /**
  * Returns raw wait-for-merge intent; the runner resolves it after the arm.
  *
- * @param {{ storyIdParam, cwdParam, skipValidationParam, skipSyncParam, noAutoMergeParam, waitForMergeParam, noWaitForMergeParam, maxWaitSecondsParam, mergeWatchModeParam, rerunAdvisoryParam, overrideReviewBlockParam, workerTokensParam, workerModelParam }} raw
- * @returns {{ storyId, cwd, skipValidation, skipSync, noAutoMerge, waitForMergeExplicit, noWaitForMerge, maxWaitSeconds, mergeWatchMode, rerunAdvisory, overrideReviewBlock, workerTokens, workerModel }}
+ * @param {{ storyIdParam, cwdParam, skipValidationParam, skipSyncParam, noAutoMergeParam, waitForMergeParam, noWaitForMergeParam, maxWaitSecondsParam, mergeWatchModeParam, overrideReviewBlockParam, workerTokensParam, workerModelParam }} raw
+ * @returns {{ storyId, cwd, skipValidation, skipSync, noAutoMerge, waitForMergeExplicit, noWaitForMerge, maxWaitSeconds, mergeWatchMode, overrideReviewBlock, workerTokens, workerModel }}
  */
 export function parseCloseOptions({
   storyIdParam,
@@ -138,7 +134,6 @@ export function parseCloseOptions({
   noWaitForMergeParam,
   maxWaitSecondsParam,
   mergeWatchModeParam,
-  rerunAdvisoryParam,
   overrideReviewBlockParam,
   workerTokensParam,
   workerModelParam,
@@ -157,17 +152,14 @@ export function parseCloseOptions({
     maxWaitSecondsParam,
     parsed.maxWaitSeconds,
   );
-  const rerunAdvisory = resolveFlag(rerunAdvisoryParam, parsed.rerunAdvisory);
   return {
     storyId: resolveFlag(storyIdParam, parsed.storyId),
     cwd: path.resolve(cwdParam ?? parsed.cwd ?? PROJECT_ROOT),
-    // Unsupplied values stay `undefined` so config defaults apply; 0 is a
-    // typo for a wait but a meaningful rerun allowance.
+    // An unsupplied value stays `undefined` so the config default applies.
     maxWaitSeconds: intAtLeast(maxWaitSeconds, 1),
     mergeWatchMode: parseMergeWatchMode(
       resolveFlag(mergeWatchModeParam, parsed.mergeWatchMode),
     ),
-    rerunAdvisory: intAtLeast(rerunAdvisory, 0),
     skipValidation: booleanFlag(skipValidationParam, parsed.skipValidation),
     skipSync: booleanFlag(skipSyncParam, parsed.skipSync),
     noAutoMerge: booleanFlag(noAutoMergeParam, parsed.noAutoMerge),

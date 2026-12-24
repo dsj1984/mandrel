@@ -1,30 +1,22 @@
 /**
  * ci-rerun-guard.js — mechanism behind the no-rerun MUST in
- * `rules/ci-remediation.md` § Verifier, driven by `pr-watch-with-update.js`:
- * the CI failure digest, the head-SHA discriminator, and the block.
+ * `rules/ci-remediation.md` § Verifier, driven by the merge wait: the CI
+ * failure digest and the head-SHA discriminator.
  *
- * Enforcement happens at the first red, not the rerun-green: native
- * auto-merge fires server-side and races the watcher, so only the red is a
- * race-free observation point. The watcher disarms on red and records the
- * head SHA. A later green on a different SHA is a fix at source; on the
- * same SHA it is a forbidden rerun, unless `file-ci-gap.js` recorded a
- * `capacity`/`unreproducible-tier` allowance for that SHA (one rerun; it
- * dies with the digest). A missing SHA on either side fails closed.
+ * Enforcement starts at the first red, not the rerun-green: native auto-merge
+ * fires server-side and races the wait, so only the red is a race-free
+ * observation point. The wait disarms on red and records the head SHA. A
+ * later green on a different SHA is a fix at source; on the same SHA it is a
+ * forbidden rerun, unless `file-ci-gap.js` recorded an allowance for that SHA
+ * (one rerun; it dies with the digest). A missing SHA on either side fails
+ * closed.
  */
 
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
-import { resolveConfig } from '../config-resolver.js';
 import { prSurfaceUsesRest, runGh } from '../gh-exec.js';
 import { Logger } from '../Logger.js';
-import { createProvider } from '../provider-factory.js';
 import { writeFileAtomic } from '../util/atomic-write.js';
-import { isRerunPermitted } from './check-state.js';
-import {
-  STATE_LABELS,
-  transitionTicketState,
-  upsertStructuredComment,
-} from './ticketing.js';
 
 /** How many superseded unresolved reds a digest carries before the oldest is dropped. */
 const MAX_PRIOR_REDS = 10;
@@ -70,7 +62,7 @@ export function resolveDigestScope({ storyId = null } = {}) {
  *
  * @returns {'test'|'lint'|'baseline'|'build'|'unknown'}
  */
-export function classifyFailure(name) {
+function classifyFailure(name) {
   const n = String(name ?? '').toLowerCase();
   if (/lint|format|biome|markdownlint/.test(n)) return 'lint';
   if (/baseline|coverage|crap|maintainab|duplicat/.test(n)) return 'baseline';
@@ -85,7 +77,7 @@ export function classifyFailure(name) {
  * @param {{ storyId?: number|string|null, tempRoot: string, cwd: string }} opts
  * @returns {{ scope: { kind: 'story', id: number }, jsonPath: string, mdPath: string } | null}
  */
-function ciDigestPaths({ storyId = null, tempRoot, cwd }) {
+export function ciDigestPaths({ storyId = null, tempRoot, cwd }) {
   const scope = resolveDigestScope({ storyId });
   if (!scope) return null;
   const dir = path.isAbsolute(tempRoot) ? tempRoot : path.join(cwd, tempRoot);
@@ -259,8 +251,21 @@ export function resolvePrHeadSha({ prRef, cwd, spawnFn }) {
 }
 
 /**
- * The digest, or `null`; a malformed one carries no evidence and counts as
- * absent.
+ * An older version also recorded advisory reds, marked `required: false`; a
+ * check that never gated the merge is no evidence against a head.
+ */
+function recordsOnlyAdvisoryReds(digest) {
+  const failures = digest.allFailures;
+  return (
+    Array.isArray(failures) &&
+    failures.length > 0 &&
+    failures.every((failure) => failure?.required === false)
+  );
+}
+
+/**
+ * The digest, or `null`; a malformed or advisory-only one carries no evidence
+ * and counts as absent.
  *
  * @param {{ storyId?: number|string|null, tempRoot: string, cwd: string }} opts
  */
@@ -269,7 +274,8 @@ export function readCiDigest({ storyId = null, tempRoot, cwd }) {
   if (!paths || !existsSync(paths.jsonPath)) return null;
   try {
     const parsed = JSON.parse(readFileSync(paths.jsonPath, 'utf8'));
-    return parsed && typeof parsed === 'object' ? parsed : null;
+    if (!parsed || typeof parsed !== 'object') return null;
+    return recordsOnlyAdvisoryReds(parsed) ? null : parsed;
   } catch (err) {
     Logger.warn(
       `ignoring unreadable CI digest ${paths.jsonPath} (${err.message}) — treated as absent`,
@@ -316,14 +322,8 @@ function carryPriorReds(previous, headSha) {
   return history.slice(-MAX_PRIOR_REDS);
 }
 
-/** `required` unless the entry says `required: false` — an old digest is never advisory. */
-function isRequiredFailure(failure) {
-  return failure?.required !== false;
-}
-
 function describeFailure(failure) {
-  const kind = isRequiredFailure(failure) ? 'required' : 'advisory';
-  return `\`${failure.name}\`=${failure.outcome} (${kind})`;
+  return `\`${failure.name}\`=${failure.outcome}`;
 }
 
 function renderDigestMarkdown(digest, failures) {
@@ -367,12 +367,10 @@ function renderDigestMarkdown(digest, failures) {
 /**
  * Write the digest (`.json` + `.md`); `null` without a Story id.
  *
- * @param {Array<{name:string, outcome:string, required?:boolean, runId?:string|number}>} opts.failures
- *   `required` is recorded per entry; anything but `false` is stored as `true`.
+ * @param {Array<{name:string, outcome:string, runId?:string|number}>} opts.failures
  *   A `runId` names the red run itself.
- * @param {Array<{name:string, outcome:string, required?:boolean, runId?:string|number}>} opts.failures
- *   `required` is recorded per entry; anything but `false` is stored as `true`.
- *   A `runId` names the red run itself.
+ * @param {object|null} [opts.queueRun] The merge-queue run that ejected the
+ *   PR: the head's own checks are green, so its red is not theirs.
  * @returns {{ jsonPath: string, mdPath: string } | null}
  */
 export function writeCiDigest({
@@ -380,6 +378,7 @@ export function writeCiDigest({
   prNumber,
   headSha = null,
   failures,
+  queueRun = null,
   tempRoot,
   cwd,
   prRef,
@@ -389,15 +388,7 @@ export function writeCiDigest({
 }) {
   const paths = ciDigestPaths({ storyId, tempRoot, cwd });
   if (!paths) return null;
-  const recorded = failures.map((f) => ({
-    ...f,
-    required: isRequiredFailure(f),
-  }));
-  const primary = recorded[0] ?? {
-    name: 'unknown',
-    outcome: 'failure',
-    required: true,
-  };
+  const primary = failures[0] ?? { name: 'unknown', outcome: 'failure' };
   // A failure carrying its own run id (the close path's red rollup runs)
   // pins the lookup to that run.
   const hintedRunId = runIdOf(primary);
@@ -426,13 +417,15 @@ export function writeCiDigest({
       url: checkRun.url ?? null,
     },
     classification: classifyFailure(primary.name),
-    allFailures: recorded,
+    // Read by an older version, which also recorded advisory reds.
+    allFailures: failures.map((f) => ({ ...f, required: true })),
+    ...(queueRun ? { queueRun } : {}),
     priorReds: carryPriorReds(previous, headSha),
     logTail,
     generatedAt: new Date().toISOString(),
   };
   writeFileAtomic(paths.jsonPath, `${JSON.stringify(digest, null, 2)}\n`);
-  writeFileAtomic(paths.mdPath, renderDigestMarkdown(digest, recorded));
+  writeFileAtomic(paths.mdPath, renderDigestMarkdown(digest, failures));
   return { jsonPath: paths.jsonPath, mdPath: paths.mdPath };
 }
 
@@ -503,62 +496,12 @@ function allowanceFor(digest, headSha) {
 }
 
 /**
- * The digest's failures when every one is advisory and `checks` reads each
- * `success` on this head; `null` otherwise (a required, still-red or unread
- * check keeps the no-rerun guard).
+ * Adjudicate a green against the scope's digest (see header).
  *
- * @param {Record<string, string>|null|undefined} checks
- * @returns {Array<{ name: string, outcome: string }>|null}
+ * @param {{ digest: object|null, headSha: string|null }} opts
+ * @returns {{ verdict: 'clean'|'fix-at-source'|'rerun-permitted'|'rerun'|'unverifiable', reason: string }}
  */
-function clearedAdvisoryFailures(digest, checks) {
-  const failures = digest.allFailures;
-  if (!Array.isArray(failures) || failures.length === 0) return null;
-  if (!checks || typeof checks !== 'object') return null;
-  const cleared = failures.every(
-    (f) => !isRequiredFailure(f) && checks[f?.name] === 'success',
-  );
-  return cleared ? failures : null;
-}
-
-/**
- * A green on the head the red was recorded against: `advisory-cleared`, the
- * allowance's one rerun, or a forbidden rerun.
- *
- * @returns {{ verdict: string, reason: string }}
- */
-function sameHeadVerdict(digest, headSha, checks) {
-  const cleared = clearedAdvisoryFailures(digest, checks);
-  if (cleared) {
-    return {
-      verdict: 'advisory-cleared',
-      reason: `advisory check(s) ${cleared.map((f) => `\`${f.name}\``).join(', ')} now green on head ${headSha}`,
-    };
-  }
-  // Not cleared: an advisory red still red keeps the required-red rule.
-  const allowance = allowanceFor(digest, headSha);
-  return isRerunPermitted({
-    required: true,
-    allowanceRecorded: allowance !== null,
-  })
-    ? {
-        verdict: 'rerun-permitted',
-        reason: `one rerun admitted: \`${allowance.verdict}\` verdict recorded for this head SHA (${headSha})`,
-      }
-    : {
-        verdict: 'rerun',
-        reason: `green on the SAME head SHA the red was recorded against (${headSha})`,
-      };
-}
-
-/**
- * Adjudicate an all-green watch against the scope's digest (see header).
- * `checks` — the probe's per-check states (`name → success|failure|pending`)
- * for the current head — admits `advisory-cleared`.
- *
- * @param {{ digest: object|null, headSha: string|null, checks?: Record<string, string>|null }} opts
- * @returns {{ verdict: 'clean'|'fix-at-source'|'rerun-permitted'|'rerun'|'unverifiable'|'advisory-cleared', reason: string }}
- */
-export function classifyGreenVerdict({ digest, headSha, checks }) {
+export function classifyGreenVerdict({ digest, headSha }) {
   if (!digest) return { verdict: 'clean', reason: 'no digest for this scope' };
   const recorded = digest.headSha ?? null;
   if (!recorded || !headSha) {
@@ -567,11 +510,22 @@ export function classifyGreenVerdict({ digest, headSha, checks }) {
       reason: `cannot prove the red was fixed at source (digest head=${recorded ?? 'unknown'}, current head=${headSha ?? 'unresolved'})`,
     };
   }
-  if (recorded === headSha) return sameHeadVerdict(digest, headSha, checks);
-  return {
-    verdict: 'fix-at-source',
-    reason: `head SHA moved ${recorded} → ${headSha}`,
-  };
+  if (recorded !== headSha) {
+    return {
+      verdict: 'fix-at-source',
+      reason: `head SHA moved ${recorded} → ${headSha}`,
+    };
+  }
+  const allowance = allowanceFor(digest, headSha);
+  return allowance
+    ? {
+        verdict: 'rerun-permitted',
+        reason: `one rerun admitted: \`${allowance.verdict}\` verdict recorded for this head SHA (${headSha})`,
+      }
+    : {
+        verdict: 'rerun',
+        reason: `green on the SAME head SHA the red was recorded against (${headSha})`,
+      };
 }
 
 /** First non-blank failed-log line: the signature an intake filing carries. */
@@ -584,17 +538,33 @@ function failureSignature(digest) {
   return line ?? '(no failed-log output captured)';
 }
 
+/** What happened to the merge: nothing merged, or a person must stop it. */
+function mergeStateLines(disarm) {
+  if (disarm && !disarm.disarmed) {
+    return [
+      `⚠️ Auto-merge is armed and could **not** be disarmed (${disarm.detail}) —`,
+      'GitHub may still land the PR. Disarm it by hand.',
+    ];
+  }
+  return ['Auto-merge is not armed, so nothing merged.'];
+}
+
 /**
- * The friction comment body, also the watcher's stderr report.
+ * The friction comment body.
  *
- * @param {{ digest: object, headSha: string|null, prNumber: number, reason: string, merged?: boolean }} opts
+ * @param {{ digest: object, headSha: string|null, prNumber: number,
+ *   storyId: number|string, reason: string, resumeCommand: string,
+ *   disarm?: { disarmed: boolean, detail: string }|null }} opts `disarm`: the
+ *   outcome when the refused head was found armed.
  */
 export function formatRerunViolation({
   digest,
   headSha,
   prNumber,
+  storyId,
   reason,
-  merged = false,
+  resumeCommand,
+  disarm = null,
 }) {
   return [
     '### Forbidden CI re-run detected — delivery blocked',
@@ -608,96 +578,34 @@ export function formatRerunViolation({
     `- **Classification:** ${digest.classification ?? 'unknown'}`,
     '',
     'A green reached by re-running a failed job masks the defect and is',
-    'prohibited by `.agents/rules/ci-remediation.md` § Verifier. Native',
-    merged
-      ? 'auto-merge was disarmed when the check first went red, but the PR has since merged.'
-      : 'auto-merge was disarmed when the check first went red, so nothing merged.',
+    'prohibited by `.agents/rules/ci-remediation.md` § Verifier.',
+    ...mergeStateLines(disarm),
     '',
     '**To proceed**, do exactly one of:',
     '',
-    '1. Fix the root cause on `story-<id>` and push a new commit — the head SHA',
-    '   moving is what clears the block.',
+    `1. Fix the root cause on \`story-${storyId}\` and push a new commit — the`,
+    '   head SHA moving is what clears the block.',
     '2. When the root cause is outside this delivery, file the routed intake',
-    '   issue — `node .agents/scripts/file-ci-gap.js --story <id> --verdict',
+    `   issue — \`node .agents/scripts/file-ci-gap.js --story ${storyId} --verdict`,
     '   <pre-existing|capacity|unreproducible-tier> --owner',
-    '   <consumer|framework|platform> --evidence "<proof reading>"` — then',
-    '   resume. It carries the run link and signature above, routes the filing',
-    '   to whoever owns the fault, and updates the existing ticket when this',
-    '   signature has been seen before. A `capacity` or `unreproducible-tier`',
-    '   verdict also records the one-rerun allowance for this head SHA, so a',
-    '   single rerun of the failed job is then admitted; `pre-existing` does',
-    '   not, because it names a real defect a rerun cannot remove.',
+    '   <consumer|framework|platform> --evidence "<proof reading>"`. It carries',
+    '   the run link and signature above, routes the filing to whoever owns the',
+    '   fault, and updates the existing ticket when this signature has been seen',
+    '   before. A `capacity` or `unreproducible-tier` verdict also records the',
+    '   one-rerun allowance for this head SHA, so a single rerun of the failed',
+    '   job is then admitted; `pre-existing` does not, because it names a real',
+    '   defect a rerun cannot remove.',
     '3. When the green came from a fresh run that an operator-approved',
     '   governance label (e.g. `migration:destructive-ok`) started on this',
     '   head, record the audited recovery instead — `node',
-    '   .agents/scripts/file-ci-gap.js --story <id> --verdict governance-label',
-    '   --label <name>` — then resume. It proves the label was added after',
-    '   the red, files no intake issue, and admits this one green.',
+    `   .agents/scripts/file-ci-gap.js --story ${storyId} --verdict governance-label`,
+    '   --label <name>`. It proves the label was added after the red, files no',
+    '   intake issue, and admits this one green.',
+    '',
+    'Then resume the land:',
+    '',
+    '```bash',
+    resumeCommand,
+    '```',
   ].join('\n');
-}
-
-function frictionHeading(body) {
-  return String(body ?? '')
-    .split('\n')[0]
-    .replace(/^#+\s*/, '');
-}
-
-/**
- * Post the `friction` comment and flip to `agent::blocked` (via
- * `transitionTicketState` so the board column syncs). Best-effort: the
- * watcher's non-zero exit is what actually stops delivery.
- *
- * @param {{
- *   storyId: number|string,
- *   body: string,
- *   provider?: object,
- *   config?: object,
- *   logger?: object,
- * }} opts
- * @returns {Promise<{ blocked: boolean, commented: boolean }>}
- */
-export async function blockStoryDelivery({
-  storyId,
-  body,
-  provider,
-  config,
-  logger = Logger,
-}) {
-  const scope = resolveDigestScope({ storyId });
-  if (!scope) {
-    logger?.error?.(
-      '[ci-rerun-guard] no Story id — cannot flip agent::blocked; the non-zero exit is the only stop.',
-    );
-    return { blocked: false, commented: false };
-  }
-  let ticketing;
-  try {
-    ticketing = provider ?? createProvider(config ?? resolveConfig());
-  } catch (err) {
-    logger?.error?.(
-      `[ci-rerun-guard] could not resolve the ticketing provider: ${err?.message ?? err}`,
-    );
-    return { blocked: false, commented: false };
-  }
-  let commented = false;
-  try {
-    await upsertStructuredComment(ticketing, scope.id, 'friction', body);
-    commented = true;
-  } catch (err) {
-    logger?.error?.(
-      `[ci-rerun-guard] failed to post the friction comment: ${err?.message ?? err}`,
-    );
-  }
-  let blocked = false;
-  try {
-    await transitionTicketState(ticketing, scope.id, STATE_LABELS.BLOCKED, {
-      block: { reason: frictionHeading(body), phase: 'ci-watch' },
-    });
-    blocked = true;
-  } catch (err) {
-    logger?.error?.(
-      `[ci-rerun-guard] failed to flip Story #${scope.id} to blocked: ${err?.message ?? err}`,
-    );
-  }
-  return { blocked, commented };
 }

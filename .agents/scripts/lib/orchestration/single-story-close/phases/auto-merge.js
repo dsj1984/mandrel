@@ -9,6 +9,7 @@
  * repo's `delete_branch_on_merge` owns the remote branch reap.
  */
 
+import { tempRootFrom } from '../../../config/temp-paths.js';
 import { gh as defaultGh, describeGhFailure } from '../../../gh-exec.js';
 import { REST_MERGE_ON_GREEN } from '../../../gh-pr-rest.js';
 import {
@@ -20,10 +21,7 @@ import {
   retryTransient,
 } from '../../../util/retry-transient.js';
 import { resolveAutoMergeArmCwd } from '../../auto-merge-cwd.js';
-import {
-  decideAdvisoryGateBlock,
-  deriveRedHeadRuns,
-} from '../../merge-poll.js';
+import { classifyGreenVerdict, readCiDigest } from '../../ci-rerun-guard.js';
 import {
   armForMergeQueue,
   disarmByDequeue,
@@ -317,26 +315,6 @@ function makeDefaultGhAutoMergeRunner(gh) {
 }
 
 /**
- * Native auto-merge waits on REQUIRED contexts only, so mandrel must refuse
- * to arm over a red advisory gate itself.
- *
- * @returns {Promise<{ blocked: boolean, blockingRuns?: Array<object>, reason?: string }>}
- */
-async function readAdvisoryProbe({ prNumber, gh }) {
-  const view = await (gh ?? defaultGh).pr.view(prNumber, [
-    'mergeStateStatus',
-    'statusCheckRollup',
-  ]);
-  return {
-    mergeStateStatus:
-      typeof view?.mergeStateStatus === 'string'
-        ? view.mergeStateStatus
-        : undefined,
-    redHeadRuns: deriveRedHeadRuns(view?.statusCheckRollup),
-  };
-}
-
-/**
  * A `gh` refusal meaning auto-merge was never armed — the PR is already in the
  * desired un-armed posture, unlike a genuine disarm failure.
  */
@@ -405,54 +383,12 @@ function warnIfStillArmed({ outcome, ref, progress }) {
   );
 }
 
-/** Fail-open: a probe error or disabled knob never blocks the arm. */
-async function evaluateAdvisoryGate({
-  prNumber,
-  gh,
-  blockOnAdvisoryFailure,
-  advisoryAllowlist,
-  readPrWaitProbeFn,
-  progress,
-}) {
-  if (!blockOnAdvisoryFailure) return { blocked: false };
-  let probe;
-  try {
-    probe = await readPrWaitProbeFn({ prNumber, gh });
-  } catch (err) {
-    progress?.(
-      'PR',
-      `⚠️ Advisory-gate probe failed (${err?.message ?? err}) — arming anyway.`,
-    );
-    return { blocked: false };
-  }
-  if (probe?.error) {
-    progress?.(
-      'PR',
-      `⚠️ Advisory-gate probe unavailable (${probe.error}) — arming anyway.`,
-    );
-    return { blocked: false };
-  }
-  // Same evaluator as the merge wait's mid-wait gate, so the verdicts cannot drift.
-  const verdict = decideAdvisoryGateBlock({
-    probe,
-    blockOnAdvisoryFailure,
-    advisoryAllowlist,
-  });
-  if (!verdict) return { blocked: false };
-  return {
-    blocked: true,
-    blockingRuns: verdict.blockingRuns,
-    blockClass: verdict.blockClass,
-    reason: verdict.reason,
-  };
-}
-
 const ARMED = Object.freeze({ autoMergeEnabled: true, autoMergeReason: null });
 
 const ARMED_REPORTS = Object.freeze({
   mergeOnGreen: ({ result, prNumber }) => [
     `↪ The CCR auto-merge route refused PR #${prNumber} (${result.reason || 'no detail'}) — ` +
-      'the merge wait squash-merges it, pinned to the head SHA, once it is CLEAN with green checks.',
+      'the merge wait squash-merges it, pinned to the head SHA, once GitHub reports it mergeable and every required check is green.',
     {
       ...ARMED,
       autoMergeReason: REST_MERGE_ON_GREEN,
@@ -508,10 +444,33 @@ function reportArmed({ result, prNumber, progress }) {
   return outcome;
 }
 
+/** Arm reason: the merge wait judges this head before anything may land it. */
+const RED_RECORDED_ON_HEAD = 'red-recorded-on-head';
+
+/**
+ * Why this head may not be armed: a red is recorded against it, so arming
+ * would land a re-run before the merge wait could refuse it. An unreadable
+ * head is not armed either.
+ *
+ * @returns {Promise<string|null>} `null` when it may be armed.
+ */
+async function redOnHead({ storyId, prNumber, cwd, config, gh, readDigestFn }) {
+  const digest = readDigestFn({ storyId, tempRoot: tempRootFrom(config), cwd });
+  if (!digest) return null;
+  const view = await (gh ?? defaultGh).pr
+    .view(String(prNumber), ['headRefOid'])
+    .catch(() => null);
+  const headSha = view?.headRefOid ?? null;
+  const { verdict, reason } = classifyGreenVerdict({ digest, headSha });
+  return verdict === 'rerun' || verdict === 'unverifiable' ? reason : null;
+}
+
 /**
  * Dispatch auto-merge enablement.
  *
  * @param {{
+ *   storyId?: number,
+ *   config?: object,
  *   cwd: string,
  *   prNumber: number|null,
  *   prUrl: string,
@@ -525,17 +484,17 @@ function reportArmed({ result, prNumber, progress }) {
  *   ref reap. `directMerged`: landed by direct squash-merge instead.
  */
 export async function runAutoMergePhase({
+  storyId = null,
+  config,
   cwd,
   prNumber,
   prUrl,
   noAutoMerge,
   autoMergePolicy = 'trust-ci',
-  blockOnAdvisoryFailure = true,
-  advisoryAllowlist = [],
   gh,
   progress,
-  readPrWaitProbeFn = readAdvisoryProbe,
   readMergeQueueStateFn = readMergeQueueState,
+  readDigestFn = readCiDigest,
   sleepFn,
 }) {
   if (noAutoMerge) {
@@ -565,29 +524,23 @@ export async function runAutoMergePhase({
       autoMergeReason: 'pr-number-unparseable',
     };
   }
-  // Covers a gate ALREADY red at close time; the merge wait owns one that
-  // reddens after arming.
-  const advisory = await evaluateAdvisoryGate({
+  const held = await redOnHead({
+    storyId,
     prNumber,
+    cwd,
+    config,
     gh,
-    blockOnAdvisoryFailure,
-    advisoryAllowlist,
-    readPrWaitProbeFn,
-    progress,
+    readDigestFn,
   });
-  if (advisory.blocked) {
+  if (held) {
     progress(
       'PR',
-      `🛑 Auto-merge NOT armed on PR #${prNumber}: ${advisory.reason}`,
+      `⏭  Auto-merge not armed on PR #${prNumber}: a red is recorded against its head (${held}) — the merge wait decides.`,
     );
     return {
-      autoMergeEnabled: false,
-      autoMergeReason: 'advisory-gate-red',
-      advisoryGate: {
-        blockingRuns: advisory.blockingRuns,
-        blockClass: advisory.blockClass,
-        reason: advisory.reason,
-      },
+      ...ARMED,
+      autoMergeReason: RED_RECORDED_ON_HEAD,
+      localCleanupDeferred: false,
     };
   }
   const queue = await readMergeQueueStateFn({ prNumber, gh });

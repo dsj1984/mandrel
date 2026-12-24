@@ -9,6 +9,8 @@ import { storyTerminalEnvelopePath } from '../config/temp-paths.js';
 import { resolveConfig } from '../config-resolver.js';
 import { writeFileAtomic } from '../util/atomic-write.js';
 import { BLOCK_CLASS_RECOVERY } from './block-class-recovery.js';
+import { CHECKS_FAILED_CLASS, CI_RERUN_REFUSED_CLASS } from './merge-poll.js';
+import { QUEUE_EJECTED_BLOCK_CLASS } from './merge-queue.js';
 import { validateTerminalEnvelope } from './story-deliver-terminal-schema.js';
 
 export { validateTerminalEnvelope };
@@ -62,8 +64,6 @@ export const NEXT_COMMANDS = Object.freeze({
   /** Confirm a merged-but-mislabelled Story (the idempotent flip + tail). */
   confirmMerge: (storyId) =>
     `node .agents/scripts/single-story-confirm-merge.js --story ${storyId}`,
-  watchCi: (storyId, prNumber) =>
-    `node .agents/scripts/pr-watch-with-update.js --pr ${prNumber} --story ${storyId}`,
   /** Re-run close for a Story whose PR was never opened. */
   close: (storyId) =>
     `node .agents/scripts/single-story-close.js --story ${storyId}`,
@@ -398,16 +398,18 @@ export function terminalFromWaitOutcome({
   return blockedFromWaitOutcome(waitOutcome, prBase, common);
 }
 
+/** The blocks one command resumes; any other needs the probe first. */
+const RESUME_OF_BLOCK = Object.freeze({
+  [CHECKS_FAILED_CLASS]: NEXT_COMMANDS.resumeLand,
+  [CI_RERUN_REFUSED_CLASS]: NEXT_COMMANDS.resumeLand,
+  [QUEUE_EJECTED_BLOCK_CLASS]: NEXT_COMMANDS.resumeLand,
+  'ci-ratchet-red': NEXT_COMMANDS.confirmMerge,
+});
+
 /** Mirrors the classifier's remediation, never a second opinion. */
 function blockedFromWaitOutcome(waitOutcome, prBase, common) {
-  const { storyId } = common;
-  const prNumber = prBase.number;
-  const nextCommand =
-    waitOutcome.blockClass === 'checks-failed'
-      ? NEXT_COMMANDS.watchCi(storyId, prNumber)
-      : waitOutcome.blockClass === 'ci-ratchet-red'
-        ? NEXT_COMMANDS.confirmMerge(storyId)
-        : NEXT_COMMANDS.recover(storyId);
+  const resume =
+    RESUME_OF_BLOCK[waitOutcome.blockClass] ?? NEXT_COMMANDS.recover;
   return buildTerminalEnvelope({
     ...common,
     status: 'blocked',
@@ -422,6 +424,6 @@ function blockedFromWaitOutcome(waitOutcome, prBase, common) {
       reason: waitOutcome.reason,
       frictionCommentId: waitOutcome.frictionCommentId ?? null,
     },
-    nextCommand,
+    nextCommand: resume(common.storyId),
   });
 }

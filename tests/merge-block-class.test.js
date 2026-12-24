@@ -35,8 +35,7 @@ const BLOCK_CLASSES = Object.freeze([
 // classifier.
 const DIRECT_ONLY_CLASSES = Object.freeze([
   'predicate-refused',
-  'advisory-gate-red',
-  'advisory-gate-inconclusive',
+  'ci-rerun-refused',
   'merge-queue-rest-unsupported',
   'queue-ejected',
 ]);
@@ -497,8 +496,7 @@ describe('head-anchored required-check gating (Story #4695)', () => {
 
   it('a red ADVISORY check is never classified as checks-failed (Story #5096)', () => {
     // UNSTABLE means "mergeable with non-passing commit status" — the red run
-    // is not required, so the pre-#5096 classifier reads the PR as healthy.
-    // That is exactly why advisory-gate-red must be emitted directly.
+    // is not required, so it is not what stops the PR.
     const verdict = classifyMergeBlock({
       prProbe: {
         checksStatus: 'failure',
@@ -545,7 +543,11 @@ describe('recoveryOf — who clears each block class', () => {
     ]) {
       assert.equal(recoveryOf(cls), 'agent', cls);
     }
-    for (const cls of ['branch-protection-human-required', 'arm-failure']) {
+    for (const cls of [
+      'branch-protection-human-required',
+      'arm-failure',
+      'ci-rerun-refused',
+    ]) {
       assert.equal(recoveryOf(cls), 'operator', cls);
     }
   });

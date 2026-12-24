@@ -282,11 +282,10 @@ sub-agent per lens, all in one turn.
 
 In async mode the close arms auto-merge and probes the PR **once**. A
 definitive probe settles as in sync mode — merged lands, closed or a red
-required check (the head-anchored predicate) blocks, a red advisory gate
-blocks. A probe whose checks have not started or are still running returns
+required check (the head-anchored predicate) blocks. A probe whose checks have not started or are still running returns
 `pending` with a `nextCommand` at once, no sleep: CI never reddens inside the
 first minute, so a second probe could only hold the serialized slot. Two
-shapes poll on inside the ~60s window: checks already **green** (the merge is
+shapes poll on inside the ~60s window: required checks already **green** (the merge is
 imminent — observed at the green cadence, it saves a whole confirm
 invocation) and a red rollup still awaiting its confirming probe. When a close returns that `pending` envelope, launch its
 `nextCommand` (`single-story-confirm-merge.js … --wait`) as a **background**

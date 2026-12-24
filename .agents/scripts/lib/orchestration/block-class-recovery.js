@@ -3,11 +3,7 @@
  * delivering session (`agent`) or a human (`operator`).
  */
 
-import {
-  ADVISORY_GATE_INCONCLUSIVE_CLASS,
-  ADVISORY_GATE_RED_CLASS,
-  CHECKS_FAILED_CLASS,
-} from './merge-poll.js';
+import { CHECKS_FAILED_CLASS, CI_RERUN_REFUSED_CLASS } from './merge-poll.js';
 
 /**
  * Classes a close or confirm phase raises outside the merge-wait classifier
@@ -35,8 +31,7 @@ export const BLOCK_CLASS_RECOVERY = Object.freeze({
   'arm-failure': 'operator',
   'api-race-other': 'agent',
   'predicate-refused': 'operator',
-  [ADVISORY_GATE_RED_CLASS]: 'agent',
-  [ADVISORY_GATE_INCONCLUSIVE_CLASS]: 'agent',
+  [CI_RERUN_REFUSED_CLASS]: 'operator',
   'merge-queue-rest-unsupported': 'operator',
   'queue-ejected': 'agent',
   'merged-flip-failed': 'agent',

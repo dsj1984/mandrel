@@ -13,7 +13,7 @@ import {
   readBranchRules,
 } from '../../.agents/scripts/lib/gh-pr-rest.js';
 import { readMergeQueueState } from '../../.agents/scripts/lib/orchestration/merge-queue.js';
-import { readProbeRunEvidence } from '../../.agents/scripts/lib/orchestration/required-checks.js';
+import { readCheckGate } from '../../.agents/scripts/lib/orchestration/required-checks.js';
 import { readingRulesOnce } from '../../.agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-queue.js';
 import {
   makeClock,
@@ -495,7 +495,7 @@ describe('REST readers built on the facade', () => {
       'GET repos/{owner}/{repo}/branches/main/protection/required_status_checks':
         { contexts: ['lint'], checks: [{ context: 'lint' }] },
     });
-    const evidence = await readProbeRunEvidence({
+    const { requiredRunEvidence: evidence } = await readCheckGate({
       view: {
         id: 'PR_rest1',
         headRefOid: 'h1',
@@ -521,7 +521,7 @@ describe('REST readers built on the facade', () => {
       'GET repos/{owner}/{repo}/branches/main/protection/required_status_checks':
         new GhNotFoundError('gh-exec: resource not found', { args: [] }),
     });
-    const evidence = await readProbeRunEvidence({
+    const { requiredRunEvidence: evidence } = await readCheckGate({
       view: {
         id: 'PR_rest2',
         headRefOid: 'h2',

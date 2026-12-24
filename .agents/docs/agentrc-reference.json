@@ -232,10 +232,7 @@
       "outcomeRecord": false
     },
     "ci": {
-      "autoMerge": "trust-ci",
-      "blockOnAdvisoryFailure": true,
-      "advisoryAllowlist": [],
-      "rerunAdvisory": 0
+      "autoMerge": "trust-ci"
     },
     "pullRequest": {
       "bodyTrailers": []
