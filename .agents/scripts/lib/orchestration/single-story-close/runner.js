@@ -3,7 +3,7 @@ import { buildDefaultGates } from '../../close-validation/gates.js';
 import { runCloseValidation } from '../../close-validation/runner.js';
 import { getCiDelivery } from '../../config/ci.js';
 import { resolveConfig } from '../../config-resolver.js';
-import { getStoryBranch, gitSpawn, gitSync } from '../../git-utils.js';
+import { getStoryBranch, gitSpawn, gitSyncWithEnv } from '../../git-utils.js';
 import { Logger } from '../../Logger.js';
 import {
   resolveWorkerModel,
@@ -81,7 +81,7 @@ async function acquireLease({ storyId }, deps) {
 const MODULE_SEAMS = Object.freeze({
   runCloseValidation,
   buildDefaultGates,
-  git: Object.freeze({ gitSpawn, gitSync }),
+  git: Object.freeze({ gitSpawn, gitSyncWithEnv }),
   runConfirmMergePhase,
 });
 
@@ -119,11 +119,15 @@ function assertStoryId(options) {
   }
 }
 
-function tagCloseError(err, { phaseTimer, phase, observedGates }) {
+function tagCloseError(
+  err,
+  { phaseTimer, phase, observedGates, revalidation },
+) {
   if (!err || typeof err !== 'object') return;
   err.closePhaseDurations = phaseTimer.finish();
   if (!err.closePhase) err.closePhase = phase;
   if (!err.closeGates && observedGates) err.closeGates = observedGates;
+  if (revalidation) err.closeRevalidation = revalidation;
 }
 
 export async function runSingleStoryClose({
@@ -157,11 +161,13 @@ export async function runSingleStoryClose({
   });
   assertStoryId(options);
 
-  // The runner keeps THROWING; it only tags the error with its phase and the
-  // gates it observed (null until validation reports), and the CLI boundary
-  // builds the `failed` envelope from those tags.
+  // The runner keeps THROWING; it only tags the error with its phase, the
+  // gates it observed (null until validation reports) and what a base merge
+  // did to them, and the CLI boundary builds the `failed` envelope from those
+  // tags.
   let phase = 'init';
   let observedGates = null;
+  let revalidation = null;
   const phaseTimer = createPhaseTimer();
   // Inert until the config resolves; no phase is entered before then.
   let storyProgress = { phase() {}, prNumber() {} };
@@ -172,6 +178,9 @@ export async function runSingleStoryClose({
   };
   const setObservedGates = (gates) => {
     observedGates = gates;
+  };
+  const setRevalidation = (decision) => {
+    revalidation = decision;
   };
   try {
     const startedAtMs = Date.now();
@@ -186,6 +195,7 @@ export async function runSingleStoryClose({
         options,
         setPhase,
         setObservedGates,
+        setRevalidation,
         phaseTimer,
         startedAtMs,
         recordPrNumber: storyProgress.prNumber,
@@ -193,7 +203,7 @@ export async function runSingleStoryClose({
       deps,
     );
   } catch (err) {
-    tagCloseError(err, { phaseTimer, phase, observedGates });
+    tagCloseError(err, { phaseTimer, phase, observedGates, revalidation });
     throw err;
   }
 }
@@ -340,6 +350,7 @@ async function prePushPhase(ctx, deps) {
     startedAtMs: ctx.startedAtMs,
     phaseTimer: ctx.phaseTimer,
     worker: ctx.worker,
+    revalidation: ctx.prePush.revalidation,
   });
 }
 
@@ -414,7 +425,10 @@ function buildPrContext(ctx, deps) {
       ctx.prePush.validationGates,
       ctx.pr.reviewOverride,
       ctx.pr.reviewDegradations,
-      { reviewSkipped: ctx.pr.reviewSkipped === true },
+      {
+        reviewSkipped: ctx.pr.reviewSkipped === true,
+        revalidation: ctx.prePush.revalidation,
+      },
     ),
   };
 }
@@ -460,6 +474,7 @@ async function finishPhase(ctx, deps) {
     provider: deps.provider,
     maxWaitSeconds: options.maxWaitSeconds,
     mergeWatchMode: options.mergeWatchMode,
+    skipValidation: options.skipValidation,
     setPhase: ctx.setPhase,
     injectedGh: deps.gh,
     injectedNotify: deps.notify,

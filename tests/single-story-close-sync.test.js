@@ -119,6 +119,7 @@ function gitUtilsMock() {
       parseStoryBranch: (name) =>
         Number(/^story-(\d+)$/.exec(name)?.[1]) || null,
       gitSync: () => ({ status: 0, stdout: '', stderr: '' }),
+      gitSyncWithEnv: () => '',
       // single-story-close reaches base-sync / changed-files
       // through the lazily-imported runner, i.e. only after this mock is
       // installed. Surface every git-utils export the chain imports at load
@@ -676,7 +677,7 @@ describe('runSingleStoryClose — sync integration', () => {
     t.mock.module(GIT_UTILS_URL, {
       namedExports: {
         ...gitUtilsMock().namedExports,
-        gitSync: (_cwd, ...args) => {
+        gitSyncWithEnv: (_env, _cwd, ...args) => {
           if (args[0] === 'push') pushAttempted = true;
           return '';
         },
@@ -719,7 +720,7 @@ describe('runSingleStoryClose — sync integration', () => {
     t.mock.module(GIT_UTILS_URL, {
       namedExports: {
         ...gitUtilsMock().namedExports,
-        gitSync: (_cwd, ...args) => {
+        gitSyncWithEnv: (_env, _cwd, ...args) => {
           calls.push(args.slice());
           return '';
         },
@@ -827,7 +828,7 @@ describe('runSingleStoryClose — run-scoped base pin (Story #4891)', () => {
     t.mock.module(GIT_UTILS_URL, {
       namedExports: {
         ...gitUtilsMock().namedExports,
-        gitSync: (_cwd, ...args) => {
+        gitSyncWithEnv: (_env, _cwd, ...args) => {
           if (args[0] === 'push') pushAttempted = true;
           return '';
         },
@@ -1029,17 +1030,25 @@ describe('runSingleStoryClose — pre-push phase order (Story #5172)', () => {
    * HEAD it is handed, and the push sends whatever HEAD is current when it
    * runs.
    */
-  function orderHarness(t, { syncResult, gh, gates = [] }) {
+  function orderHarness(
+    t,
+    { syncResult, gh, gates = [], validate = () => ({ ok: true, failed: [] }) },
+  ) {
     const order = [];
-    const observed = { validatedSha: null, pushedSha: null };
+    const observed = { validatedSha: null, pushedSha: null, pushEnv: null };
     let head = 'a'.repeat(40);
     t.mock.module(GIT_UTILS_URL, {
       namedExports: {
         ...gitUtilsMock().namedExports,
-        gitSync: (_cwd, ...args) => {
+        gitSpawn: (_cwd, ...args) =>
+          args.join(' ') === 'rev-parse HEAD'
+            ? { status: 0, stdout: `${head}\n`, stderr: '' }
+            : { status: 1, stdout: '', stderr: '' },
+        gitSyncWithEnv: (env, _cwd, ...args) => {
           if (args[0] === 'push') {
             order.push('push');
             observed.pushedSha = head;
+            observed.pushEnv = env;
           }
           return '';
         },
@@ -1051,18 +1060,10 @@ describe('runSingleStoryClose — pre-push phase order (Story #5172)', () => {
           observed.gateOpts = opts;
           return gates;
         },
-        runCloseValidation: async (opts) => {
+        runCloseValidation: async () => {
           order.push('close-validation');
           observed.validatedSha = head;
-          // A `ciDeferred` gate settles deferred, as the real runner does.
-          const deferred = (opts.gates ?? [])
-            .filter((gate) => gate.ciDeferred)
-            .map((gate) => ({
-              gate,
-              status: null,
-              reason: gate.ciDeferred.reason,
-            }));
-          return { ok: true, failed: [], deferred };
+          return validate();
         },
       },
     });
@@ -1221,79 +1222,183 @@ describe('runSingleStoryClose — pre-push phase order (Story #5172)', () => {
     });
   });
 
-  describe('revalidateAfterBaseSync', () => {
+  describe('after a clean base merge the required checks take over', () => {
+    const READY = 'c'.repeat(40);
     const MERGED = {
       synced: true,
       kind: 'merge-commit',
       changedPaths: ['src/x.js'],
-      preSyncHead: 'c'.repeat(40),
+      preSyncHead: READY,
     };
-    // Pre-skipped typecheck and lint need no credit, so only the capture defers.
-    const GATES = [
-      { name: 'typecheck', cmd: 'x', args: [], skip: { reason: 'disabled' } },
-      { name: 'lint', cmd: 'x', args: [], skip: { reason: 'disabled' } },
-      { name: 'coverage-capture', cmd: 'node', args: ['capture'] },
+    const CURRENT = {
+      synced: true,
+      kind: 'noop-already-current',
+      changedPaths: [],
+    };
+    const GATE_NAMES = [
+      'typecheck',
+      'lint',
+      'format',
+      'coverage-capture',
+      'quality-preview-crap',
+      ...Object.values(REAL_BASELINES_GATE_NAMES).slice(1),
     ];
-    const ciConfig = (close = {}) => ({
-      ...fakeConfig(),
-      delivery: {
-        close: {
-          revalidateAfterBaseSync: 'ci',
-          revalidateCiChecks: ['ci'],
-          ...close,
-        },
-        quality: { gates: { coverage: { ciRatchetCheck: 'ratchet' } } },
-      },
+    const GATES = GATE_NAMES.map((name) => ({ name, cmd: 'x', args: [] }));
+    const DEFERRED = {
+      applied: 'deferred-to-ci',
+      reason: 'conflict-free-merge',
+      deferredGates: GATE_NAMES,
+      ciChecks: ['Validate and Test'],
+    };
+
+    /** A temp root holding the state a handoff that ended `ready` leaves. */
+    function handedOff({ headSha = READY, ...envelope } = {}) {
+      const tempRoot = makeTempDir('close-deferral-');
+      const dir = path.join(tempRoot, 'orchestration');
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(
+        path.join(dir, 'story-handoff-4242.json'),
+        JSON.stringify({
+          state: {},
+          envelope: { status: 'ready', headSha, ...envelope },
+        }),
+      );
+      return {
+        ...fakeConfig(),
+        project: { baseBranch: 'main', paths: { tempRoot } },
+      };
+    }
+
+    /** A `gh` whose base requires `contexts`; it records each PR body. */
+    function requiringGh(contexts) {
+      const bodies = [];
+      const gh = makeFakeGh((args) => {
+        if (args[1] === 'list') return [];
+        if (args[1] !== 'create') return '';
+        bodies.push(args[args.indexOf('--body') + 1]);
+        return 'https://github.com/o/r/pull/7';
+      });
+      gh.api = async ({ endpoint = '' }) => {
+        if (!endpoint.includes('rules/branches/')) return { stdout: '{}' };
+        const required_status_checks = contexts.map((context) => ({ context }));
+        const parameters = { required_status_checks };
+        const rule = { type: 'required_status_checks', parameters };
+        return { stdout: JSON.stringify([rule]) };
+      };
+      return { gh, bodies };
+    }
+
+    function harness(t, syncResult = MERGED, extra = {}) {
+      const { gh, bodies } = requiringGh(extra.contexts ?? DEFERRED.ciChecks);
+      const h = orderHarness(t, { syncResult, gh, gates: GATES, ...extra });
+      return { ...h, bodies };
+    }
+
+    it('starts no gate, pushes marked, and opens the pull request saying so', async (t) => {
+      const h = harness(t);
+      const { success, terminal } = await h.run({
+        injectedConfig: handedOff(),
+      });
+      assert.equal(success, true);
+      assert.deepEqual(h.order, ['base-sync', 'push']);
+      assert.deepEqual(h.observed.pushEnv, { MANDREL_HANDOFF_STEP: 'push' });
+      assert.match(h.bodies[0], /^Coverage-deferred: base-sync-ci$/m);
+      assert.deepEqual(terminal.revalidation, DEFERRED);
+      for (const name of ['validation', ...GATE_NAMES]) {
+        assert.equal(terminal.gates[name], 'deferred', name);
+      }
+      assert.equal(validateTerminalEnvelope(terminal).valid, true);
     });
 
-    it('a deferred-to-ci close reports the deferred gate and the record', async (t) => {
-      const h = orderHarness(t, {
-        syncResult: MERGED,
-        gh: happyGh(),
-        gates: GATES,
+    it('run again at that commit it starts no gate, and a second merge defers too', async (t) => {
+      const injectedConfig = handedOff();
+      const h = harness(t);
+      await h.run({ injectedConfig });
+      const again = await h.run({
+        injectedConfig,
+        injectedSync: async () => CURRENT,
       });
-      const out = await h.run({ injectedConfig: ciConfig() });
-      assert.equal(out.success, true);
-      assert.equal(out.terminal.gates['coverage-capture'], 'deferred');
-      assert.deepEqual(out.terminal.revalidation, {
-        mode: 'ci',
-        applied: 'deferred-to-ci',
-        reason: 'conflict-free-merge',
-        deferredGates: ['coverage-capture'],
-        ciChecks: ['ci'],
+      assert.deepEqual(again.terminal.revalidation, {
+        ...DEFERRED,
+        reason: 'already-deferred',
       });
-      assert.equal(validateTerminalEnvelope(out.terminal).valid, true);
+      const preSyncHead = 'b'.repeat(40);
+      const second = await h.run({
+        injectedConfig,
+        injectedSync: async () => ({ ...MERGED, preSyncHead }),
+      });
+      assert.deepEqual(second.terminal.revalidation, DEFERRED);
+      assert.ok(!h.order.includes('close-validation'), h.order.join(' '));
+      assert.equal(h.order.filter((step) => step === 'push').length, 3);
     });
 
-    it('a fallback runs every gate and names the rule', async (t) => {
-      const h = orderHarness(t, {
-        syncResult: MERGED,
-        gh: happyGh(),
-        gates: GATES,
-      });
-      const out = await h.run({
-        injectedConfig: ciConfig({ revalidateAlwaysPaths: ['src/**'] }),
-      });
-      assert.equal(out.terminal.gates['coverage-capture'], undefined);
-      assert.deepEqual(out.terminal.revalidation, {
-        mode: 'ci',
-        applied: 'full',
-        reason: 'always-revalidate-path',
-        detail: 'src/x.js',
-        deferredGates: [],
-        ciChecks: ['ci'],
-      });
+    it('keeps the reason the handoff had already deferred coverage for', async (t) => {
+      const coverage = { status: 'deferred', reason: 'over-budget' };
+      const h = harness(t);
+      await h.run({ injectedConfig: handedOff({ coverage }) });
+      assert.match(h.bodies[0], /^Coverage-deferred: over-budget$/m);
     });
 
-    it('carries no revalidation field when the mode is absent', async (t) => {
-      const h = orderHarness(t, {
-        syncResult: MERGED,
-        gh: happyGh(),
-        gates: GATES,
+    for (const [label, reason, build] of [
+      [
+        'close chose baseline rows after a conflict',
+        'conflict-resolved',
+        () => ({
+          sync: { ...MERGED, resolvedBaselineFiles: ['baselines/crap.json'] },
+        }),
+      ],
+      [
+        'the handoff was ready at another commit',
+        'no-ready-handoff',
+        () => ({ config: handedOff({ headSha: 'd'.repeat(40) }) }),
+      ],
+      [
+        'the base requires no check',
+        'no-required-checks',
+        () => ({ extra: { contexts: [] } }),
+      ],
+    ]) {
+      it(`every gate runs when ${label}, and the terminal says so`, async (t) => {
+        const { sync, config, extra } = build();
+        const h = harness(t, sync, extra);
+        const { terminal } = await h.run({
+          injectedConfig: config ?? handedOff(),
+        });
+        assert.deepEqual(h.order, ['base-sync', 'close-validation', 'push']);
+        assert.equal(terminal.revalidation.applied, 'full');
+        assert.equal(terminal.revalidation.reason, reason);
+        assert.deepEqual(terminal.revalidation.deferredGates, []);
+        assert.equal(terminal.gates.validation, 'passed');
+        assert.doesNotMatch(h.bodies[0], /Coverage-deferred/);
+        assert.equal(validateTerminalEnvelope(terminal).valid, true);
       });
-      const out = await h.run();
-      assert.equal('revalidation' in out.terminal, false);
-      assert.equal(out.terminal.gates['coverage-capture'], undefined);
+    }
+
+    it('a gate that then fails still reports why nothing was deferred', async (t) => {
+      const failed = [{ gate: { name: 'lint' }, status: 1 }];
+      const h = harness(t, MERGED, {
+        contexts: [],
+        validate: () => ({ ok: false, failed }),
+      });
+      const err = await h.run({ injectedConfig: handedOff() }).then(
+        () => assert.fail('close must throw on a red gate'),
+        (thrown) => thrown,
+      );
+      const terminal = failedTerminalFor(err, { storyId: 4242 });
+      assert.equal(terminal.gates.validation, 'failed');
+      assert.equal(terminal.revalidation.reason, 'no-required-checks');
+    });
+
+    it('--skip-validation defers nothing and leaves the push unmarked', async (t) => {
+      const h = harness(t);
+      const { terminal } = await h.run({
+        injectedConfig: handedOff(),
+        skipValidation: true,
+      });
+      assert.deepEqual(h.order, ['base-sync', 'push']);
+      assert.deepEqual(h.observed.pushEnv, { MANDREL_HANDOFF_STEP: undefined });
+      assert.equal('revalidation' in terminal, false);
+      assert.equal(terminal.gates.validation, 'skipped');
     });
   });
 
@@ -1607,7 +1712,7 @@ describe('runSingleStoryClose — GraphQL preflight (Story #5355)', () => {
     t.mock.module(GIT_UTILS_URL, {
       namedExports: {
         ...gitUtilsMock().namedExports,
-        gitSync: (_cwd, ...args) => {
+        gitSyncWithEnv: (_env, _cwd, ...args) => {
           if (args[0] === 'push') order.push('push');
           return '';
         },

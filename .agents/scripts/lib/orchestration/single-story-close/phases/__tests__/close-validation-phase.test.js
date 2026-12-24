@@ -1,213 +1,92 @@
-// The `test` delta re-credit, driven through the phase with the
-// real gate builder and every git / evidence probe injected.
+// The merge rule over the real gate list: what a deferral hands to CI is what
+// close would have run, and a merge that cannot be deferred runs the full
+// chain even with a changed-tests command set.
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { buildDefaultGates } from '../../../../close-validation/gates.js';
-import { applyTestDelta } from '../../../../close-validation/test-delta.js';
 import { runCloseValidationPhase } from '../close-validation.js';
 
-const SINCE = 'c'.repeat(40);
-const TEST_CHANGED = 'pnpm vitest run --changed $MANDREL_CHANGED_SINCE';
-const DELTA_LABEL = `test (delta since ${'c'.repeat(12)}, 2 incoming path(s))`;
+const MERGE = {
+  kind: 'merge-commit',
+  changedPaths: ['src/b.js'],
+  creditedCommit: 'c'.repeat(40),
+  resolvedBaselineFiles: [],
+};
+const CONFIG = {
+  project: { commands: { testChanged: 'pnpm vitest run --changed' } },
+};
 
-function configWith(commands) {
-  return { project: { commands } };
-}
-
-async function runPhase({
-  config = configWith({ testChanged: TEST_CHANGED }),
-  baseSync = { changedPaths: ['src/b.js', 'lib/c.js'], creditedCommit: SINCE },
-  credited = true,
-  storyFiles = ['src/a.js'],
-  packageScripts = {},
-  validationResult = () => ({ ok: true, failed: [], skipped: [] }),
-} = {}) {
-  const logged = [];
-  const progressed = [];
-  const probes = [];
-  let gates;
-  const probesFor = {
-    gitSpawnImpl: () => ({ status: 1, stdout: '' }),
-    shouldSkipImpl: (input) => {
-      probes.push(input);
-      return { skip: credited, reason: 'probe' };
-    },
-    getChangedFilesImpl: ({ ref }) => {
-      if (storyFiles === null) throw new Error(`bad ref ${ref}`);
-      return storyFiles;
-    },
-  };
-  const run = runCloseValidationPhase({
+async function runPhase(decision, { packageScripts = {} } = {}) {
+  let ran = null;
+  const out = await runCloseValidationPhase({
     cwd: '/repo',
-    worktreePath: '/repo/.worktrees/story-5880',
-    config,
+    worktreePath: '/repo/.worktrees/story-6476',
+    config: CONFIG,
     baseBranch: 'main',
-    storyId: 5880,
-    baseSync,
-    progress: (_tag, msg) => progressed.push(msg),
+    storyId: 6476,
+    baseSync: MERGE,
+    progress: () => {},
     createGateLogSink: () => ({
-      log: (m) => logged.push(m),
+      log: () => {},
       flush: async () => {},
       digest: () => '',
       replay: () => {},
     }),
-    createLockEventChannel: () => ({
-      read: () => [],
-      dispose: () => {},
-      env: {},
-      emit: () => {},
-    }),
+    decideRevalidation: async () => decision,
     buildDefaultGates: (opts) =>
       buildDefaultGates({
         ...opts,
-        ...probesFor,
         packageScripts,
-        presentBaselines: [],
+        presentBaselines: ['coverage', 'crap'],
+        gitSpawnImpl: () => ({ status: 1, stdout: '' }),
+        shouldSkipImpl: () => ({ skip: true, reason: 'credited' }),
+        getChangedFilesImpl: () => ['src/a.js'],
       }),
-    applyTestDelta: (list, opts) =>
-      applyTestDelta(list, { ...opts, ...probesFor }),
-    runCloseValidation: async ({ gates: list }) => {
-      gates = list;
-      return validationResult(list);
+    runCloseValidation: async ({ gates }) => {
+      ran = gates;
+      return { ok: true, failed: [], skipped: [] };
     },
   });
-  const result = await run.then(
-    (value) => ({ value }),
-    (error) => ({ error }),
-  );
-  return { ...result, gates, logged, progressed, probes };
+  return { out, ran };
 }
 
-const testGates = (gates) => gates.filter((g) => g.name === 'test');
-const notEligible = (logged) =>
-  logged.filter((l) => l.includes('test delta re-credit not eligible'));
+const EVERY_GATE = {
+  applied: 'full',
+  reason: 'no-ready-handoff',
+  ciChecks: [],
+};
+const LEFT_TO_CI = {
+  applied: 'deferred-to-ci',
+  reason: 'conflict-free-merge',
+  ciChecks: ['ci'],
+};
 
-describe('close-validation phase — the test delta re-credit (Story #5880)', () => {
-  it('AC-2: runs testChanged keyed on the credited commit as the only test gate', async () => {
-    const { gates, logged, progressed, probes } = await runPhase();
-    const [gate, ...rest] = testGates(gates);
-    assert.equal(rest.length, 0, 'exactly one test gate');
-    assert.equal(gate.cmd, 'pnpm');
-    assert.deepEqual(gate.args, ['vitest', 'run', '--changed', SINCE]);
-    assert.deepEqual(gate.env, { MANDREL_CHANGED_SINCE: SINCE });
-    assert.equal(gate.fullSuiteLock, true);
-    assert.deepEqual(gate.evidenceIdentity, { cmd: 'npm', args: ['test'] });
-    assert.deepEqual(gate.evidenceNote, { scope: 'delta', since: SINCE });
-    assert.equal(probes[0].currentSha, SINCE);
-    assert.ok(progressed.includes(DELTA_LABEL), 'the progress line names it');
-    assert.deepEqual(notEligible(logged), []);
-  });
-
-  it('Story #5903: a shared baseline path is not overlap', async () => {
-    const baseline = 'baselines/coverage.json';
-    const { gates, progressed } = await runPhase({
-      baseSync: {
-        changedPaths: ['src/b.js', 'lib/c.js', baseline],
-        creditedCommit: SINCE,
-      },
-      storyFiles: ['src/a.js', baseline],
-    });
-    assert.equal(testGates(gates)[0].cmd, 'pnpm');
-    assert.ok(progressed.some((l) => l.endsWith('3 incoming path(s))')));
-  });
-
-  it('AC-4: a red delta run fails the close with a hint naming the scope and command', async () => {
-    const { error } = await runPhase({
-      validationResult: (list) => ({
-        ok: false,
-        failed: [{ gate: list.find((g) => g.name === 'test'), status: 1 }],
-        skipped: [],
-      }),
-    });
-    assert.equal(error?.closeGate, 'test');
-    assert.match(error.message, /scope: delta/);
-    assert.ok(error.message.includes(TEST_CHANGED));
-  });
-
-  const fullSuite = (gates) => {
-    const [gate] = testGates(gates);
-    assert.equal(gate.cmd, 'npm');
-    assert.deepEqual(gate.args, ['test']);
-    assert.equal(gate.evidenceIdentity, undefined);
-  };
-
-  const ineligible = [
-    [
-      'no changed-tests command',
-      { config: configWith({}) },
-      /no `project\.commands\.testChanged`/,
-    ],
-    [
-      'an explicitly disabled changed-tests command',
-      { config: configWith({ testChanged: null }) },
-      /no `project\.commands\.testChanged`/,
-    ],
-    [
-      'no test credit for the pre-sync head',
-      { credited: false },
-      /no `test` credit/,
-    ],
-    [
-      'a coverage-config file among the incoming paths',
-      { baseSync: { changedPaths: ['pnpm-lock.yaml'], creditedCommit: SINCE } },
-      /coverage-determining config pnpm-lock\.yaml/,
-    ],
-    [
-      'an incoming path that is a Story file',
-      { storyFiles: ['src/b.js'] },
-      /shares src\/b\.js/,
-    ],
-    [
-      'a baseline-only incoming set',
-      {
-        baseSync: {
-          changedPaths: ['baselines/coverage.json'],
-          creditedCommit: SINCE,
-        },
-      },
-      /delta has no suite-input path/,
-    ],
-    [
-      'an unreadable Story change set',
-      { storyFiles: null },
-      /Story change set unreadable/,
-    ],
-  ];
-  for (const [what, overrides, reason] of ineligible) {
-    it(`AC-3: ${what} logs the reason and runs the full suite`, async () => {
-      const { gates, logged, progressed } = await runPhase(overrides);
-      fullSuite(gates);
-      const [line, ...more] = notEligible(logged);
-      assert.equal(more.length, 0);
-      assert.match(line, reason);
-      assert.match(line, /running the full suite$/);
-      assert.ok(!progressed.some((l) => l.startsWith('test (delta')));
+describe('close-validation phase — a base merge over the real gate list', () => {
+  for (const [suite, packageScripts] of [
+    ['test', {}],
+    ['coverage-capture', { 'test:coverage': 'c8 node --test' }],
+  ]) {
+    it(`leaves the whole chain to CI, the ${suite} suite included`, async () => {
+      const { out, ran } = await runPhase(LEFT_TO_CI, { packageScripts });
+      assert.equal(ran, null, 'no gate runs');
+      const { deferredGates } = out.revalidation;
+      for (const name of ['typecheck', 'lint', 'format', suite]) {
+        assert.ok(deferredGates.includes(name), name);
+      }
+      assert.ok(deferredGates.some((n) => n.startsWith('check-baselines')));
+      const outcomes = new Set(Object.values(out.gates));
+      assert.deepEqual([...outcomes], ['deferred']);
     });
   }
 
-  it('AC-3: coverage-capture running the suite keeps the capture as the test gate', async () => {
-    const { gates, logged } = await runPhase({
-      packageScripts: { 'test:coverage': 'c8 node --test' },
-      storyFiles: null,
-    });
-    assert.deepEqual(testGates(gates), []);
-    assert.ok(gates.some((g) => g.name === 'coverage-capture' && !g.skip));
-    assert.match(notEligible(logged)[0], /coverage-capture runs the suite/);
-  });
-
-  it('no base move plans nothing and logs nothing', async () => {
-    const { gates, logged } = await runPhase({
-      baseSync: { changedPaths: [], creditedCommit: null },
-    });
-    fullSuite(gates);
-    assert.deepEqual(notEligible(logged), []);
-  });
-
-  it('a skipped sync (no base-sync result) is today’s close', async () => {
-    const { gates, logged } = await runPhase({ baseSync: null });
-    fullSuite(gates);
-    assert.deepEqual(notEligible(logged), []);
+  it('a merge that cannot be deferred runs the full suite, not testChanged', async () => {
+    const { out, ran } = await runPhase(EVERY_GATE);
+    const [test, ...rest] = ran.filter((g) => g.name === 'test');
+    assert.equal(rest.length, 0, 'exactly one test gate');
+    assert.deepEqual([test.cmd, ...test.args], ['npm', 'test']);
+    assert.equal(test.evidenceNote, undefined);
+    assert.equal(out.revalidation.reason, 'no-ready-handoff');
   });
 });

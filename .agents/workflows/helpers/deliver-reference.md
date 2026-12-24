@@ -431,7 +431,8 @@ the seat and post-capture steps follow it, and how each re-run skips are in
   coverage gate's `captureScript`. The stamp (beside its artifact) holds two digests — the scorable sources and
   every suite input (all tracked and dirty paths but `baselines/` and the
   coverage directory) — so any later commit or base-sync outside baseline
-  JSON spends it, and close re-captures.
+  JSON spends it. Close then re-captures, unless it leaves a clean base merge
+  to the required checks.
 - **A skip line is not credit.** A `no changed files … — skipping capture`
   line is never credit; the handoff picks the `test` depositor for that
   case.
@@ -539,8 +540,8 @@ attempts in its `handoff` block, apart from close's own `retries`.
 
 ## Gate output {#gate-output}
 
-Where close writes gate output, and its push, PR-trailer, delta re-credit and
-early merged-PR behaviour, are in `single-story-close.js --help`. What follows
+Where close writes gate output, and its push, PR-trailer, base-merge deferral
+and early merged-PR behaviour, are in `single-story-close.js --help`. What follows
 is what an exit code means and what to do about it. A gate exiting `75` (its
 full-suite lock wait expired) logs a deferred line and the close settles
 `pending`; one exiting `124` (the suite outran its timeout) logs a timeout

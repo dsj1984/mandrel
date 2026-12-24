@@ -393,8 +393,8 @@ mechanical conditions an agent or a retry can clear itself:
   close) takes `origin/<baseBranch>`'s version, commits the merge, names the
   resolved files in its output and carries on. It never keeps the Story's
   side or hand-edits a row: the Story's own rows are re-derived by the
-  insert-only seat and judged by close's gates. A mix of baseline and other
-  paths is an ordinary conflict.
+  insert-only seat and judged by the gates, which always run after such a
+  merge. A mix of baseline and other paths is an ordinary conflict.
 - **Other conflict → handed back.** Against a confirmed base, close aborts
   the merge (the tree stays clean), leaves the labels unchanged, posts a
   `friction` comment addressed to the delivering agent naming the files and

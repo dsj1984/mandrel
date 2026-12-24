@@ -7,6 +7,8 @@
  * `progress()` so a long wait doesn't read as a hang, and an expired wait
  * defers to `pending` rather than failing.
  * `lockWait` / `suiteTimings` come from the lock-event channel, never output.
+ * After a base merge the whole chain either runs or is left to the base
+ * branch's required checks (`base-sync-revalidation.js`).
  */
 
 import {
@@ -14,14 +16,20 @@ import {
   sourcedTimings,
   summarizeLockEvents,
 } from '../../../close-lock-events.js';
-import { applyBaseSyncCiDeferral as defaultApplyBaseSyncCiDeferral } from '../../../close-validation/base-sync-revalidation.js';
+import {
+  decideRevalidation as defaultDecideRevalidation,
+  isDeferredToCi,
+} from '../../../close-validation/base-sync-revalidation.js';
 import {
   BASELINES_GATE_NAMES,
   buildDefaultGates as defaultBuildDefaultGates,
 } from '../../../close-validation/gates.js';
 import { runCloseValidation as defaultRunCloseValidation } from '../../../close-validation/runner.js';
-import { applyTestDelta as defaultApplyTestDelta } from '../../../close-validation/test-delta.js';
-import { suiteGateDeferral } from '../../../coverage-deferral.js';
+import {
+  COVERAGE_DEFERRED_REASONS,
+  SUITE_GATE_NAMES,
+  suiteGateDeferral,
+} from '../../../coverage-deferral.js';
 import { LOCK_WAIT_EXPIRED_EXIT_CODE } from '../../../full-suite-lock.js';
 import { createGateLogSink as defaultCreateGateLogSink } from '../gate-log.js';
 
@@ -30,7 +38,7 @@ import { createGateLogSink as defaultCreateGateLogSink } from '../gate-log.js';
  *
  * Returns `pending` (with `gates: null`) when a lock wait expired; any other
  * failure throws with `err.closeGate` naming the gate. `revalidation` is
- * non-null only under `revalidateAfterBaseSync: "ci"`.
+ * non-null after a base merge, and at a commit an earlier close left to CI.
  *
  * @param {{
  *   cwd: string,
@@ -39,24 +47,25 @@ import { createGateLogSink as defaultCreateGateLogSink } from '../gate-log.js';
  *   baseBranch: string,
  *   storyId: number,
  *   baseSync?: { changedPaths: string[], creditedCommit: string|null, baselineRef?: string, kind?: string, resolvedBaselineFiles?: string[] }|null,
+ *   gh?: object,
+ *   gitSpawn?: Function,
+ *   onRevalidation?: (record: object) => void,
  *   progress: (tag: string, msg: string) => void,
  *   runCloseValidation?: typeof defaultRunCloseValidation,
  *   buildDefaultGates?: typeof defaultBuildDefaultGates,
- *   applyTestDelta?: typeof defaultApplyTestDelta,
- *   applyBaseSyncCiDeferral?: typeof defaultApplyBaseSyncCiDeferral,
+ *   decideRevalidation?: typeof defaultDecideRevalidation,
  *   createGateLogSink?: typeof defaultCreateGateLogSink,
  *   createLockEventChannel?: typeof defaultCreateLockEventChannel,
  * }} args
  * @returns {Promise<{
- *   gates: Record<string, 'passed'|'skipped'>|null,
+ *   gates: Record<string, 'passed'|'skipped'|'deferred'>|null,
  *   lockWait: { waitedSeconds: number, expired: boolean, holder?: object }|null,
  *   suiteTimings: { lockWaitMs: number, hostWaitMs: number|null, testRunMs: number, source: 'close', spawns: object[] }|null,
  *   pending: boolean,
  *   coverageDeferred?: string|null,
  *   revalidation?: object|null,
- * }>} `pending` (with `gates: null`) when a lock wait expired; any other
- *   failure throws with `err.closeGate` naming the gate. `revalidation` is
- *   non-null only under `revalidateAfterBaseSync: "ci"`.
+ * }>} `onRevalidation` gets the `revalidation` record before any gate runs, so
+ *   a close that then fails still reports it.
  */
 export async function runCloseValidationPhase({
   cwd,
@@ -65,21 +74,18 @@ export async function runCloseValidationPhase({
   baseBranch,
   storyId,
   baseSync = null,
+  gh,
+  gitSpawn,
+  onRevalidation = () => {},
   progress,
   runCloseValidation = defaultRunCloseValidation,
   buildDefaultGates = defaultBuildDefaultGates,
-  applyTestDelta = defaultApplyTestDelta,
-  applyBaseSyncCiDeferral = defaultApplyBaseSyncCiDeferral,
+  decideRevalidation = defaultDecideRevalidation,
   createGateLogSink = defaultCreateGateLogSink,
   createLockEventChannel = defaultCreateLockEventChannel,
 }) {
-  progress(
-    'VALIDATE',
-    `Running close-validation gates against baseline ${baseBranch}${worktreePath ? ` in ${worktreePath}` : ''}...`,
-  );
   // One sink for both `log` seams so nothing routes around the artifact.
   const gateLog = createGateLogSink({ storyId, config });
-  const lockEvents = createLockEventChannel();
   const gateOpts = {
     config,
     baseBranch,
@@ -89,10 +95,30 @@ export async function runCloseValidationPhase({
     evidenceCwd: cwd,
     baselineRef: baseSync?.baselineRef,
   };
-  const { gates: gateList, revalidation } = buildGateList(
-    { buildDefaultGates, applyTestDelta, applyBaseSyncCiDeferral },
-    { ...gateOpts, baseSync },
+  const gateList = buildDefaultGates(gateOpts);
+  const { coverageReason, ...decision } =
+    (await decideRevalidation({
+      baseSync,
+      storyId,
+      config,
+      baseBranch,
+      cwd: gateOpts.cwd,
+      gh,
+      gitSpawn,
+    })) ?? {};
+  const revalidation = revalidationRecord(decision, gateList);
+  if (revalidation) onRevalidation(revalidation);
+  if (isDeferredToCi(revalidation)) {
+    await gateLog.flush();
+    progress('VALIDATE', describeDeferral(revalidation));
+    return leftToCi({ gateList, revalidation, coverageReason });
+  }
+  if (revalidation) progress('VALIDATE', describeEveryGate(revalidation));
+  progress(
+    'VALIDATE',
+    `Running close-validation gates against baseline ${baseBranch}${worktreePath ? ` in ${worktreePath}` : ''}...`,
   );
+  const lockEvents = createLockEventChannel();
   reportGateLabels(gateList, progress);
   const { validation, lockWait, ...timings } = await runGateChain({
     runCloseValidation,
@@ -124,12 +150,48 @@ export async function runCloseValidationPhase({
   };
 }
 
-function buildGateList(build, opts) {
-  const gates = build.applyTestDelta(build.buildDefaultGates(opts), opts);
-  return build.applyBaseSyncCiDeferral(gates, opts);
+/** Registered and not decided-skipped when the list was built. */
+const isLive = (gate) => !gate.skip;
+
+/** The terminal's `revalidation` field; `null` when the merge rule had no say. */
+function revalidationRecord(decision, gateList) {
+  if (!decision.applied) return null;
+  const deferredGates = isDeferredToCi(decision)
+    ? gateList.filter(isLive).map((gate) => gate.name)
+    : [];
+  return { ...decision, deferredGates };
 }
 
-/** The suite gate's deferral reason; a typecheck or lint deferral is not one. */
+const DEFERRAL_REASONS = Object.freeze({
+  'conflict-free-merge': 'the base merged without a conflict',
+  'already-deferred': 'an earlier close already left this commit to CI',
+});
+
+function describeDeferral({ reason, deferredGates, ciChecks }) {
+  return `⏭  No gate runs here: ${DEFERRAL_REASONS[reason]}. Left to the required checks (${ciChecks.join(', ')}): ${deferredGates.join(', ')}.`;
+}
+
+function describeEveryGate({ reason, detail }) {
+  return `The base was merged and every gate runs again (${reason}${detail ? `: ${detail}` : ''}).`;
+}
+
+/** The result of a chain nothing of which was started. */
+function leftToCi({ gateList, revalidation, coverageReason }) {
+  const outcome = (gate) => (isLive(gate) ? 'deferred' : 'skipped');
+  const suiteDeferred = revalidation.deferredGates.some((name) =>
+    SUITE_GATE_NAMES.has(name),
+  );
+  const ownReason = suiteDeferred ? COVERAGE_DEFERRED_REASONS.baseSyncCi : null;
+  return {
+    gates: Object.fromEntries(gateList.map((g) => [g.name, outcome(g)])),
+    lockWait: null,
+    suiteTimings: null,
+    pending: false,
+    coverageDeferred: coverageReason ?? ownReason,
+    revalidation,
+  };
+}
+
 function coverageDeferralReason(validation) {
   return suiteGateDeferral(validation.deferred)?.reason ?? null;
 }

@@ -2950,6 +2950,7 @@ describe('merge wait — a DIRTY PR is acted on, never polled (Story #5533)', ()
     syncResults,
     pushThrows = false,
     remoteResult = { ok: true },
+    ciChecks = [],
   } = {}) {
     const syncCalls = [];
     const remoteCalls = [];
@@ -2981,6 +2982,7 @@ describe('merge wait — a DIRTY PR is acted on, never polled (Story #5533)', ()
         },
         readCiDigestFn: () => null,
         currentBranchFn: () => 'story-4428',
+        takeoverChecksFn: async () => ciChecks,
         integrateRemoteFn: (args) => {
           order.push('remote');
           remoteCalls.push(args);
@@ -3016,6 +3018,74 @@ describe('merge wait — a DIRTY PR is acted on, never polled (Story #5533)', ()
     assert.equal(h.pushCalls[0].worktreePath, WORKTREE);
     assert.equal(h.pushCalls[0].storyBranch, 'story-4428');
     assert.equal(h.failures.length, 0);
+  });
+
+  // The wait's own clean merge of the base is left to the required checks:
+  // the push tells pre-push so, and the PR says it before the push starts CI.
+  describe('a synced head the required checks take over', () => {
+    async function landAfterSync({ body = 'Closes #4428', ...overrides }) {
+      const { viewFails, ciChecks = ['ci'], ...extra } = overrides;
+      const h = dirtyHarness({
+        syncResults: [
+          { synced: true, kind: 'merge-commit', changedPaths: ['a'] },
+        ],
+        ciChecks,
+      });
+      const edits = [];
+      const pr = {
+        view: async () => {
+          if (viewFails) throw new Error('HTTP 502');
+          return { body };
+        },
+        edit: async (ref, flags) => {
+          assert.equal(h.pushCalls.length, 0, 'the PR is marked first');
+          edits.push({ ref, body: flags[1] });
+        },
+      };
+      const states = [
+        openProbe({ mergeStateStatus: 'DIRTY' }),
+        { state: 'MERGED', mergedAt: 'x' },
+      ];
+      const outcome = await runConfirmMergePhase(
+        phaseArgs({
+          worktreePath: WORKTREE,
+          recoverySeams: h.recoverySeams,
+          injectedGh: { pr },
+          readPrWaitProbeFn: async () => states.shift(),
+          confirmStoryMergedFn: async () => ({ action: 'done', merged: true }),
+          ...extra,
+        }),
+      );
+      assert.equal(outcome.terminal, 'landed');
+      return { edits, treeSettled: h.pushCalls[0].treeSettled };
+    }
+
+    it('is pushed marked, with the coverage deferral on the PR', async () => {
+      const { edits, treeSettled } = await landAfterSync({});
+      assert.equal(treeSettled, true);
+      assert.equal(edits.length, 1);
+      assert.equal(edits[0].ref, '99');
+      assert.match(edits[0].body, /^Coverage-deferred: base-sync-ci$/m);
+    });
+
+    it('keeps a deferral reason the PR already carries', async () => {
+      const body = 'Closes #4428\n\nCoverage-deferred: over-budget';
+      const { edits, treeSettled } = await landAfterSync({ body });
+      assert.equal(treeSettled, true);
+      assert.deepEqual(edits, []);
+    });
+
+    for (const [label, overrides] of [
+      ['the base requires no check', { ciChecks: [] }],
+      ['the PR cannot say so', { viewFails: true }],
+      ['close ran under --skip-validation', { skipValidation: true }],
+    ]) {
+      it(`is pushed unmarked when ${label}`, async () => {
+        const { edits, treeSettled } = await landAfterSync(overrides);
+        assert.equal(treeSettled, false);
+        assert.deepEqual(edits, []);
+      });
+    }
   });
 
   it('AC-4: a conflict ends failed at base-sync, naming the files and the worktree, labels unchanged', async () => {

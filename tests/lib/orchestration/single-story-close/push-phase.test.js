@@ -11,15 +11,19 @@
 // decides which tree `pre-push` measures — these tests pin that directory.
 
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
 import { pushStoryBranch } from '../../../../.agents/scripts/lib/orchestration/single-story-close/phases/push.js';
+import { makeTempDir } from '../../../../.agents/scripts/lib/test-temp.js';
+import { makeGitRepo, runGit } from '../../../fixtures/git-fixture.js';
 
 function capture() {
   const calls = [];
   return {
     calls,
-    gitSync: (cwd, ...args) => {
-      calls.push({ cwd, args });
+    gitSyncWithEnv: (env, cwd, ...args) => {
+      calls.push({ env, cwd, args });
       return '';
     },
   };
@@ -47,11 +51,11 @@ function gitWorld({ local = SHA, remote = SHA, lsRemoteFails = false } = {}) {
 }
 
 test('pushStoryBranch pushes with -u and sets the upstream', () => {
-  const { calls, gitSync } = capture();
+  const { calls, gitSyncWithEnv } = capture();
   pushStoryBranch({
     cwd: '/repo',
     storyBranch: 'story-4943',
-    gitSync,
+    gitSyncWithEnv,
     gitSpawn: gitWorld({ remote: null }).gitSpawn,
     progress: () => {},
   });
@@ -61,11 +65,11 @@ test('pushStoryBranch pushes with -u and sets the upstream', () => {
 });
 
 test('pushStoryBranch carries no hook-bypass flag', () => {
-  const { calls, gitSync } = capture();
+  const { calls, gitSyncWithEnv } = capture();
   pushStoryBranch({
     cwd: '/repo',
     storyBranch: 'story-4943',
-    gitSync,
+    gitSyncWithEnv,
     gitSpawn: gitWorld({ remote: null }).gitSpawn,
     progress: () => {},
   });
@@ -80,12 +84,12 @@ test('pushStoryBranch carries no hook-bypass flag', () => {
 });
 
 test('pushStoryBranch pushes from the Story worktree when one is supplied', () => {
-  const { calls, gitSync } = capture();
+  const { calls, gitSyncWithEnv } = capture();
   pushStoryBranch({
     cwd: '/repo',
     worktreePath: '/repo/.worktrees/story-4990',
     storyBranch: 'story-4990',
-    gitSync,
+    gitSyncWithEnv,
     gitSpawn: gitWorld({ remote: null }).gitSpawn,
     progress: () => {},
   });
@@ -98,12 +102,12 @@ test('pushStoryBranch pushes from the Story worktree when one is supplied', () =
 
 test('pushStoryBranch falls back to the main checkout when there is no worktree', () => {
   for (const worktreePath of [null, undefined]) {
-    const { calls, gitSync } = capture();
+    const { calls, gitSyncWithEnv } = capture();
     pushStoryBranch({
       cwd: '/repo',
       worktreePath,
       storyBranch: 'story-4990',
-      gitSync,
+      gitSyncWithEnv,
       gitSpawn: gitWorld({ remote: null }).gitSpawn,
       progress: () => {},
     });
@@ -121,7 +125,7 @@ test('pushStoryBranch surfaces a push failure as a throw', () => {
       pushStoryBranch({
         cwd: '/repo',
         storyBranch: 'story-4943',
-        gitSync: () => {
+        gitSyncWithEnv: () => {
           throw new Error('remote rejected');
         },
         gitSpawn: gitWorld({ remote: null }).gitSpawn,
@@ -132,13 +136,13 @@ test('pushStoryBranch surfaces a push failure as a throw', () => {
 });
 
 function pushWith(world, extra = {}) {
-  const { calls, gitSync } = capture();
+  const { calls, gitSyncWithEnv } = capture();
   const logs = [];
   const result = pushStoryBranch({
     cwd: '/repo',
     worktreePath: '/repo/.worktrees/story-5967',
     storyBranch: 'story-5967',
-    gitSync,
+    gitSyncWithEnv,
     gitSpawn: world.gitSpawn,
     progress: (tag, msg) => logs.push(`${tag} ${msg}`),
     ...extra,
@@ -196,4 +200,66 @@ test('pushStoryBranch pushes when ls-remote fails or the local tip is unreadable
     assert.deepEqual(result, { outcome: 'pushed' });
     assert.deepEqual(calls[0].args, ['push', '-u', 'origin', 'story-5967']);
   }
+});
+
+const MARKER = 'MANDREL_HANDOFF_STEP';
+
+test('pushStoryBranch marks only a push of a settled tree, never one under --skip-validation', () => {
+  const behind = () => gitWorld({ remote: null });
+  const markerOf = (extra) => pushWith(behind(), extra).calls[0].env[MARKER];
+  assert.equal(markerOf({ treeSettled: true }), 'push');
+  assert.equal(markerOf({}), undefined);
+  assert.equal(
+    markerOf({ treeSettled: true, skipValidation: true }),
+    undefined,
+  );
+});
+
+/** A repository whose real `pre-push` hook records the marker it was given. */
+function repoWithRecordingHook() {
+  const dir = makeGitRepo({ prefix: 'push-marker-' });
+  const origin = makeTempDir('push-marker-origin-');
+  runGit(origin, 'init', '-q', '--bare');
+  runGit(dir, 'remote', 'add', 'origin', origin);
+  runGit(dir, 'checkout', '-q', '-b', 'story-6476');
+  const seen = path.join(dir, '.git', 'marker-seen');
+  const hooks = path.join(dir, '.git', 'recording-hooks');
+  fs.mkdirSync(hooks);
+  fs.writeFileSync(
+    path.join(hooks, 'pre-push'),
+    `#!/bin/sh\ncat > /dev/null\necho "[\${${MARKER}:-}]" >> .git/marker-seen\n`,
+    { mode: 0o755 },
+  );
+  runGit(dir, 'config', 'core.hooksPath', '.git/recording-hooks');
+  const commit = () =>
+    runGit(
+      dir,
+      ...['-c', 'user.name=t', '-c', 'user.email=t@t'],
+      ...['commit', '-q', '--allow-empty', '--no-gpg-sign', '-m', 'x'],
+    );
+  const push = (extra) =>
+    pushStoryBranch({
+      cwd: dir,
+      storyBranch: 'story-6476',
+      progress: () => {},
+      ...extra,
+    });
+  const read = () => fs.readFileSync(seen, 'utf8').trim().split('\n');
+  return { commit, push, read };
+}
+
+test('the marker reaches a real pre-push hook, and an inherited one does not leak', (t) => {
+  const inherited = process.env[MARKER];
+  process.env[MARKER] = 'push';
+  t.after(() => {
+    if (inherited === undefined) delete process.env[MARKER];
+    else process.env[MARKER] = inherited;
+  });
+  const repo = repoWithRecordingHook();
+  repo.push({ treeSettled: true });
+  repo.commit();
+  repo.push({});
+  repo.commit();
+  repo.push({ treeSettled: true, skipValidation: true });
+  assert.deepEqual(repo.read(), ['[push]', '[]', '[]']);
 });

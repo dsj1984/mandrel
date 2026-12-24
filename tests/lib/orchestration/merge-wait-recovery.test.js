@@ -1,16 +1,27 @@
 /**
- * `maybeRearmPr` re-arms a close-armed, un-armed pull request once per head
+ * `settleDirtyPr` leaves its own clean merge of the base to the required
+ * checks, as close does. `maybeRearmPr` re-arms a close-armed, un-armed pull request once per head
  * and verdict, unless a check that gates the merge is red or a red is recorded
  * against that head; never under `autoMerge: 'strict'`.
  */
 
 import { strict as assert } from 'node:assert';
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, it } from 'node:test';
 
 import {
+  handoffStatePath,
+  readCloseDeferral,
+} from '../../../.agents/scripts/lib/orchestration/handoff-state.js';
+import {
   maybeRearmPr,
   mergeWaitRecoverySeams,
+  settleDirtyPr,
 } from '../../../.agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-recovery.js';
+
+import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
+import { makeGitRepo, runGit } from '../../fixtures/git-fixture.js';
 
 const HEAD = 'abc1234def';
 
@@ -87,4 +98,92 @@ describe('maybeRearmPr', () => {
     await maybeRearmPr(notOurs.ctx, unarmed());
     assert.equal(notOurs.rearms.length, 0);
   });
+});
+
+describe('settleDirtyPr — a clean merge of the base goes to the required checks', () => {
+  const STORY = 6476;
+  const READY = 'a'.repeat(40);
+
+  /** A DIRTY pull request whose sync merged cleanly over a `ready` handoff. */
+  async function settle({ sync = {}, contexts = ['ci'], preSyncHead = READY }) {
+    const worktreePath = makeGitRepo({ prefix: 'dirty-sync-' });
+    const tempRoot = makeTempDir('dirty-sync-state-');
+    const config = { project: { paths: { tempRoot } } };
+    const logDir = path.join(tempRoot, 'orchestration');
+    fs.mkdirSync(logDir);
+    const envelope = { status: 'ready', headSha: READY };
+    const file = handoffStatePath(logDir, STORY);
+    fs.writeFileSync(file, JSON.stringify({ envelope }));
+    const pushes = [];
+    const required_status_checks = contexts.map((context) => ({ context }));
+    const parameters = { required_status_checks };
+    const rules = [{ type: 'required_status_checks', parameters }];
+    const ctx = {
+      storyId: STORY,
+      storyBranch: 'story-6476',
+      baseBranch: 'main',
+      prNumber: 42,
+      cwd: '/repo',
+      worktreePath,
+      config,
+      limits: { updateAttempts: 3 },
+      waitGh: {
+        api: async ({ endpoint }) => ({
+          stdout: endpoint.includes('/rules/') ? JSON.stringify(rules) : '{}',
+        }),
+        pr: {
+          view: async () => ({ body: 'Closes #6476' }),
+          edit: async () => {},
+        },
+      },
+      ...mergeWaitRecoverySeams({
+        currentBranchFn: () => 'story-6476',
+        integrateRemoteFn: () => ({ ok: true }),
+        syncBranchFromBaseFn: async () => ({
+          synced: true,
+          kind: 'merge-commit',
+          preSyncHead,
+          ...sync,
+        }),
+        pushStoryBranchFn: (args) => pushes.push(args),
+      }),
+    };
+    const probe = { state: 'OPEN', mergeStateStatus: 'DIRTY' };
+    const { outcome } = await settleDirtyPr(ctx, { updatesUsed: 0 }, probe);
+    assert.equal(outcome, null);
+    const head = runGit(worktreePath, 'rev-parse', 'HEAD');
+    return {
+      treeSettled: pushes[0].treeSettled,
+      remembered: readCloseDeferral(STORY, config, head),
+    };
+  }
+
+  it('is pushed marked, and a close run again there starts no gate', async () => {
+    const { treeSettled, remembered } = await settle({});
+    assert.equal(treeSettled, true);
+    assert.deepEqual(remembered.ciChecks, ['ci']);
+  });
+
+  it('is not remembered over a head no handoff or deferral covers', async () => {
+    const { treeSettled, remembered } = await settle({
+      preSyncHead: 'f'.repeat(40),
+    });
+    assert.equal(treeSettled, true);
+    assert.equal(remembered, null);
+  });
+
+  for (const [label, args] of [
+    [
+      'the wait chose baseline rows after a conflict',
+      { sync: { resolvedBaselineFiles: ['baselines/crap.json'] } },
+    ],
+    ['the base requires no check', { contexts: [] }],
+    ['nothing was merged', { sync: { kind: 'noop-already-current' } }],
+  ]) {
+    it(`keeps the whole hook when ${label}`, async () => {
+      const { treeSettled, remembered } = await settle(args);
+      assert.equal(treeSettled, false);
+      assert.equal(remembered, null);
+    });
+  }
 });

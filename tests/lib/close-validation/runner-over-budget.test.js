@@ -468,93 +468,44 @@ describe('suiteOfRecord: "ci" (Story #5955)', () => {
   });
 });
 
-describe('ciDeferred after a conflict-free base merge (Story #6050)', () => {
-  const ciDeferred = { reason: 'base-sync-ci', checks: ['ci / test'] };
-  const TYPECHECK = { name: 'typecheck', cmd: 'node', args: ['typecheck'] };
-  const LINT = { name: 'lint', cmd: 'node', args: ['lint'] };
+describe('a base merge left to CI, as the envelope and the PR body say it', () => {
+  const LEFT_TO_CI = { applied: 'deferred-to-ci' };
 
-  async function runDeferred(gates) {
-    const spawned = [];
-    const recorded = [];
-    const lines = [];
-    const validation = await runCloseValidation({
-      cwd: '/repo',
-      gates,
-      runner: (_cmd, args) => {
-        spawned.push(args[0]);
-        return { status: 0 };
-      },
-      log: (m) => lines.push(m),
-      storyId: 6050,
-      standalone: true,
-      getHeadSha: () => 'a'.repeat(40),
-      getTreeFingerprint: () => 'tree',
-      shouldSkip: () => ({ skip: false }),
-      recordPass: (record) => recorded.push(record.gateName),
+  it('reports validation and every gate deferred, none passed', () => {
+    const names = ['typecheck', 'lint', 'format', 'coverage-capture'];
+    const observed = Object.fromEntries(names.map((n) => [n, 'deferred']));
+    const gates = closeEnvelopeGates({}, observed, null, [], {
+      revalidation: LEFT_TO_CI,
     });
-    return { validation, spawned, recorded, lines };
-  }
-
-  it('settles typecheck, lint and the capture as deferred, spawning and recording nothing', async () => {
-    const { validation, spawned, recorded, lines } = await runDeferred([
-      { ...TYPECHECK, ciDeferred },
-      { ...LINT, ciDeferred },
-      { ...CAPTURE, ciDeferred },
-      CRAP_PREVIEW,
-      COVERAGE_BASELINES,
-    ]);
-    assert.equal(validation.ok, true);
-    assert.deepEqual(
-      validation.deferred.map((d) => [d.gate.name, d.reason, d.status]).sort(),
-      [
-        ['coverage-capture', 'base-sync-ci', null],
-        ['lint', 'base-sync-ci', null],
-        ['typecheck', 'base-sync-ci', null],
-      ],
-    );
-    assert.deepEqual(
-      validation.skipped.map((s) => [s.gate.name, s.reason]),
-      [
-        ['quality-preview-crap', COVERAGE_DEFERRED_SKIP_REASON],
-        ['check-baselines-coverage', COVERAGE_DEFERRED_SKIP_REASON],
-      ],
-    );
-    assert.deepEqual(spawned, []);
-    assert.deepEqual(recorded, []);
-    assert.ok(
-      lines.some((l) => /typecheck deferred to CI .*ci \/ test/.test(l)),
-    );
+    for (const name of ['validation', ...names]) {
+      assert.equal(gates[name], 'deferred', name);
+    }
+    assert.equal(gates.baseSync, 'passed');
   });
 
-  it('a typecheck or lint deferral alone never skips a coverage reader', async () => {
-    const { validation, spawned } = await runDeferred([
-      { ...TYPECHECK, ciDeferred },
-      { ...LINT, ciDeferred },
-      CAPTURE,
-      CRAP_PREVIEW,
-      COVERAGE_BASELINES,
-    ]);
-    assert.equal(validation.ok, true);
-    assert.deepEqual(validation.skipped, []);
-    assert.deepEqual(spawned, ['capture', 'preview', 'baselines']);
-  });
-
-  it('reports every deferred gate in the envelope', () => {
+  it('a chain that ran keeps validation passed beside a deferred capture', () => {
     const gates = closeEnvelopeGates(
       {},
-      {
-        typecheck: 'deferred',
-        lint: 'deferred',
-        'coverage-capture': 'deferred',
-        format: 'passed',
-      },
+      { typecheck: 'passed', 'coverage-capture': 'deferred' },
       null,
-      false,
+      [],
+      { revalidation: { applied: 'full' } },
     );
-    assert.equal(gates.typecheck, 'deferred');
-    assert.equal(gates.lint, 'deferred');
+    assert.equal(gates.validation, 'passed');
     assert.equal(gates['coverage-capture'], 'deferred');
-    assert.equal(gates.format, undefined);
+    assert.equal(gates.typecheck, undefined);
+  });
+
+  it('--skip-validation stays skipped, whatever was merged', () => {
+    const run = { revalidation: LEFT_TO_CI };
+    const gates = closeEnvelopeGates(
+      { skipValidation: true },
+      null,
+      null,
+      [],
+      run,
+    );
+    assert.equal(gates.validation, 'skipped');
   });
 
   it('puts the base-sync key line in the PR body', () => {
@@ -566,7 +517,7 @@ describe('ciDeferred after a conflict-free base merge (Story #6050)', () => {
       gitSpawn: () => ({ status: 0, stdout: '', stderr: '' }),
       coverageDeferred: 'base-sync-ci',
     });
-    assert.match(body, /revalidateAfterBaseSync: ci/);
+    assert.match(body, /its required checks test the merged tree/);
     assert.match(body, /\nCoverage-deferred: base-sync-ci\n/);
   });
 });

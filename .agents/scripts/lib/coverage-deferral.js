@@ -20,8 +20,7 @@ export const COVERAGE_DEFERRED_REASONS = Object.freeze({
 export const SUITE_GATE_NAMES = new Set(['test', 'coverage-capture']);
 
 /**
- * The suite gate's entry among a close's `deferred[]`, else `undefined`; a
- * typecheck or lint deferral never stands for the suite.
+ * The suite gate's entry among a run's `deferred[]`, else `undefined`.
  *
  * @param {Array<{ gate: { name: string }, reason: string }>|undefined} deferred
  */
@@ -36,7 +35,7 @@ const PROSE = Object.freeze({
   [COVERAGE_DEFERRED_REASONS.suiteOfRecordCi]:
     'Coverage deferred to CI: CI is the coverage and CRAP ratchet of record (suiteOfRecord: ci).',
   [COVERAGE_DEFERRED_REASONS.baseSyncCi]:
-    'Coverage deferred to CI: close merged the base conflict-free and CI revalidates the merged tree (revalidateAfterBaseSync: ci).',
+    'Coverage deferred to CI: the base was merged without a conflict and its required checks test the merged tree.',
 });
 
 const PROSE_LINES = new Set(Object.values(PROSE));

@@ -20,6 +20,7 @@ import { describe, it } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { BASELINES_GATE_NAMES as REAL_BASELINES_GATE_NAMES } from '../.agents/scripts/lib/close-validation/gates.js';
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
+import './helpers/local-session-env.js';
 import { makeFakeGh } from './helpers/fake-gh.js';
 
 const REPO_ROOT = path
@@ -45,7 +46,7 @@ const WORKTREE_MANAGER_URL = pathToFileURL(
 const STORY_ID = 4242;
 
 /**
- * Record every `gitSync` invocation so the test can find the push and read the
+ * Record every `gitSyncWithEnv` invocation so the test can find the push and read the
  * cwd it ran in. Mirrors `tests/single-story-close-sync.test.js#gitUtilsMock`,
  * duplicated here so this file stays self-contained (DAMP over DRY).
  *
@@ -60,9 +61,10 @@ function gitUtilsMock(calls, worktrees) {
       isStoryBranch: (name) => /^story-\d+$/.test(name),
       parseStoryBranch: (name) =>
         Number(/^story-(\d+)$/.exec(name)?.[1]) || null,
-      gitSync: (cwd, ...args) => {
-        calls.push({ cwd, args });
-        return { status: 0, stdout: '', stderr: '' };
+      gitSync: () => '',
+      gitSyncWithEnv: (env, cwd, ...args) => {
+        calls.push({ env, cwd, args });
+        return '';
       },
       gitFetchWithRetry: async () => ({ status: 0, stdout: '', stderr: '' }),
       gitPullWithRetry: async () => ({ status: 0, stdout: '', stderr: '' }),
@@ -161,7 +163,7 @@ function fakeConfig(worktreeRoot, { enabled = true } = {}) {
   };
 }
 
-function closeArgs({ cwd, config }) {
+function closeArgs({ cwd, config, ...extra }) {
   return {
     storyId: STORY_ID,
     cwd,
@@ -182,6 +184,7 @@ function closeArgs({ cwd, config }) {
       halted: false,
       blockerReason: null,
     }),
+    ...extra,
   };
 }
 
@@ -307,4 +310,29 @@ describe('single-story-close — which tree the close-time push runs in', () => 
       'moving the push into the worktree must not relax the gate it runs',
     );
   });
+
+  // The marker is how a project's hook knows the tree needs no second run.
+  // Under --skip-validation the hook is the only gate, so it must not be set.
+  for (const [skipValidation, marker] of [
+    [false, 'push'],
+    [true, undefined],
+  ]) {
+    it(`marks the push for the hook: skipValidation=${skipValidation} → ${marker}`, async (t) => {
+      const calls = [];
+      mockCollaborators(t, calls);
+      const { runSingleStoryClose } = await import(
+        `${SUT_URL}?t=push-marker-${skipValidation}`
+      );
+      await runSingleStoryClose(
+        closeArgs({
+          cwd: REPO_ROOT,
+          config: fakeConfig(tempWorktreeRoot(), { enabled: false }),
+          skipValidation,
+        }),
+      );
+      const { env, args } = findPush(calls);
+      assert.deepEqual(env, { MANDREL_HANDOFF_STEP: marker });
+      assert.deepEqual(args, ['push', '-u', 'origin', `story-${STORY_ID}`]);
+    });
+  }
 });

@@ -143,6 +143,7 @@ function gitUtilsMock() {
       parseStoryBranch: (name) =>
         Number(/^story-(\d+)$/.exec(name)?.[1]) || null,
       gitSync: () => ({ status: 0, stdout: '', stderr: '' }),
+      gitSyncWithEnv: () => '',
       // single-story-close reaches base-sync / changed-files
       // through the lazily-imported runner, i.e. only after this mock is
       // installed. Surface every git-utils export the chain imports at load

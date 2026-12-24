@@ -37,6 +37,8 @@ async function runSyncStep(ctx, deps) {
  *   lockWait: { waitedSeconds: number, expired: boolean }|null,
  *   suiteTimings: object|null,
  *   pending: boolean,
+ *   coverageDeferred?: string|null,
+ *   revalidation?: object,
  * }>} `validationGates` is null when skipped; `pending` means a full-suite
  *   lock wait expired and the gates deferred.
  */
@@ -87,6 +89,9 @@ export async function runPrePushPhases(ctx, deps) {
       baseBranch,
       storyId,
       baseSync,
+      gh: deps.gh,
+      gitSpawn: deps.git.gitSpawn,
+      onRevalidation: ctx.setRevalidation,
       progress,
       runCloseValidation: deps.runCloseValidation,
       buildDefaultGates: deps.buildDefaultGates,
@@ -110,7 +115,7 @@ function validatedResult(validation) {
     suiteTimings: validation?.suiteTimings ?? null,
     pending: validation?.pending === true,
     coverageDeferred: validation?.coverageDeferred ?? null,
-    // Undefined, not null, so the envelope omits it outside the `ci` mode.
+    // Undefined, not null, so the envelope omits it when no base was merged.
     revalidation: validation?.revalidation ?? undefined,
   };
 }

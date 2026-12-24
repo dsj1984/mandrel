@@ -13,7 +13,6 @@ import {
 } from '../../.agents/scripts/lib/coverage-capture.js';
 import { tryScopedCapture } from '../../.agents/scripts/lib/coverage-capture-affected.js';
 import {
-  closeDeltaIneligibility,
   formatFreshnessDetail,
   isCoverageConfigFile,
 } from '../../.agents/scripts/lib/coverage-capture-delta.js';
@@ -418,77 +417,25 @@ describe('delta-refresh helpers', () => {
   });
 });
 
-describe('deltaIneligibility — the rules shared with close (Story #5880)', () => {
-  const rule = (delta, storyFiles) =>
-    closeDeltaIneligibility({ delta, storyFiles, config: {} });
-
-  it('names a path shared with the Story change set', () => {
-    assert.equal(
-      rule(['src/a.js'], ['src/a.js']),
-      "delta shares src/a.js with the Story's change set",
-    );
+describe('what the delta rule counts, over real merges', () => {
+  it('a stamp that is not a record captures the whole affected scope', async () => {
+    const repo = fixtureRepo({ captured: true });
+    repo.baseSync('unrelated');
+    repo.editStamp(() => null);
+    const second = await capture(repo.dir);
+    assert.equal(second.calls[0].env[BASE_REF_ENV], 'main');
+    assert.match(second.log, /stamp scope: none/);
   });
 
-  it('names a coverage-determining config file', () => {
-    assert.match(
-      rule(['pnpm-lock.yaml'], []),
-      /coverage-determining config pnpm-lock\.yaml/,
-    );
-  });
-
-  it('passes a disjoint, config-free delta', () => {
-    assert.equal(rule(['src/b.js'], ['src/a.js']), null);
-  });
-
-  it('AC-2: shared baseline and coverage-directory paths are not overlap', () => {
-    const shared = ['baselines/coverage.json', 'coverage/lcov.info'];
-    assert.equal(rule([...shared, 'src/b.js'], [...shared, 'src/a.js']), null);
-  });
-
-  it('names a delta with no suite-input path', () => {
-    assert.equal(
-      rule(['baselines/crap.json'], []),
-      'delta has no suite-input path',
-    );
-  });
-
-  it("AC-4: close's test delta and coverage-capture import the one rule, not a copy", () => {
-    const read = (rel) =>
-      fs.readFileSync(
-        new URL(`../../.agents/scripts/lib/${rel}`, import.meta.url),
-        'utf8',
-      );
-    assert.match(
-      read('close-validation/test-delta.js'),
-      /import \{ closeDeltaIneligibility \} from '\.\.\/coverage-capture-delta\.js';/,
-    );
-    const capture = read('coverage-capture-delta.js');
-    // Close's entry point and the capture planner both call the shared rule.
-    assert.match(
-      capture,
-      /export function closeDeltaIneligibility[\s\S]*?return deltaIneligibility\(\{[\s\S]*?\}\)\.reason;/,
-    );
-    assert.match(capture, /const rule = deltaIneligibility\(\{/);
-    assert.match(
-      capture,
-      /const suite = filterSuiteInputPaths\(delta, coveragePath\)/,
-    );
-  });
-
-  it('closeDeltaIneligibility keys the rule on the configured coverage path', () => {
-    const config = {
-      delivery: {
-        quality: { gates: { crap: { coveragePath: 'cov/out.json' } } },
-      },
-    };
-    assert.equal(
-      closeDeltaIneligibility({
-        delta: ['cov/lcov.info', 'baselines/crap.json'],
-        storyFiles: [],
-        config,
-      }),
-      'delta has no suite-input path',
-    );
+  it('a shared baseline path is not overlap, nor a path to re-measure', async () => {
+    const repo = fixtureRepo({ captured: true });
+    const stamped = repo.readStamp().commit;
+    repo.baseSync('unrelated');
+    repo.write('baselines/crap.json', '{}\n');
+    repo.commit('baseline-refresh: the seat');
+    const second = await capture(repo.dir);
+    assert.equal(second.calls[0].env[BASE_REF_ENV], stamped);
+    assert.match(second.log, /rule: disjoint; .*dropped: 1 baseline/);
   });
 });
 
@@ -614,31 +561,5 @@ describe('narrower delta rule (Story #5954)', () => {
       assert.ok(expected[file], file);
       assert.deepEqual(refreshed[file], expected[file], file);
     }
-  });
-
-  describe("close's test re-credit (AC-2, AC-3)", () => {
-    const config = (coverage) => ({
-      delivery: { quality: { gates: { coverage } } },
-    });
-    const rule = (delta, storyFiles, coverage = {}) =>
-      closeDeltaIneligibility({ delta, storyFiles, config: config(coverage) });
-
-    it('ignores a matching path only in the overlap comparison', () => {
-      assert.match(rule(['docs/a.md'], ['docs/a.md']), /shares docs\/a\.md/);
-      assert.equal(rule(['docs/a.md'], ['docs/a.md'], DOCS), null);
-    });
-
-    it('an all-matching incoming delta is not empty, so testChanged still runs', () => {
-      assert.equal(rule(['docs/b.md'], ['src/a.js'], DOCS), null);
-    });
-
-    it('refuses on a config file under either captureHandlesConfigChanges value', () => {
-      for (const captureHandlesConfigChanges of [false, true]) {
-        assert.match(
-          rule(['package.json'], [], { captureHandlesConfigChanges }),
-          /coverage-determining config package\.json/,
-        );
-      }
-    });
   });
 });

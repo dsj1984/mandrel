@@ -1,9 +1,11 @@
 import assert from 'node:assert';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_GATES } from '../.agents/scripts/lib/close-validation/gates.js';
+import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..');
@@ -49,4 +51,35 @@ test('Site 3 — .husky/pre-push uses diff-scoped preview + crap ratchet (Story 
   assert.match(hook, /coverage-capture\.js\s+--skip-when-no-crap-files/);
   assert.match(hook, /coverage-capture\.js[^\n]*--ref\s+origin\/main/);
   assert.match(hook, /npm run verify/);
+});
+
+/** Run the hook as Husky does (`sh -e`), with `node` and `npm` recording. */
+function runHook(env) {
+  const bin = makeTempDir('hook-stubs-');
+  const log = path.join(bin, 'calls.log');
+  fs.writeFileSync(log, '');
+  for (const cmd of ['node', 'npm']) {
+    const stub = `#!/bin/sh\necho "${cmd} $*" >> "${log}"\n`;
+    fs.writeFileSync(path.join(bin, cmd), stub, { mode: 0o755 });
+  }
+  const { MANDREL_HANDOFF_STEP: _inherited, ...clean } = process.env;
+  const res = spawnSync('sh', ['-e', '.husky/pre-push'], {
+    cwd: REPO_ROOT,
+    env: { ...clean, ...env, PATH: `${bin}${path.delimiter}${clean.PATH}` },
+    input: 'refs/heads/x a refs/heads/x b\n',
+    encoding: 'utf8',
+  });
+  assert.equal(res.status, 0, res.stderr);
+  return fs.readFileSync(log, 'utf8').split('\n').filter(Boolean);
+}
+
+test('Site 3 — the hook starts nothing for a tree Mandrel vouches for, and everything otherwise', {
+  skip: process.platform === 'win32' && 'POSIX stubs on PATH',
+}, () => {
+  assert.deepEqual(runHook({ MANDREL_HANDOFF_STEP: 'push' }), []);
+  const whole = runHook({});
+  assert.equal(whole.length, 6, whole.join('\n'));
+  assert.match(whole[0], /coverage-capture\.js/);
+  // Only the push step's own value counts, not any handoff step.
+  assert.deepEqual(runHook({ MANDREL_HANDOFF_STEP: 'preflight' }), whole);
 });

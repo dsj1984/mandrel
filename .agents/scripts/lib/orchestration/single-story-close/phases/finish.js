@@ -103,6 +103,7 @@ export async function finishWithMergeWait(prCtx, deps) {
     config: prCtx.config,
     maxWaitSeconds: deps.maxWaitSeconds,
     mergeWatchMode: deps.mergeWatchMode,
+    skipValidation: deps.skipValidation,
     progress,
     injectedGh: deps.injectedGh,
     injectedNotify: deps.injectedNotify,

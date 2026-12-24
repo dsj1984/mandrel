@@ -6,6 +6,7 @@ import {
   __setGitRunners,
   gitSpawn,
   gitSync,
+  gitSyncWithEnv,
 } from '../../.agents/scripts/lib/git-utils.js';
 
 // Restore real git runners after this suite so any later test in the same
@@ -33,6 +34,31 @@ describe('git-utils — explicit cwd is forwarded to the child process', () => {
     const result = gitSync('/tmp/worktree-A', 'branch', '--show-current');
     assert.equal(result, 'main');
     assert.equal(observed, '/tmp/worktree-A');
+  });
+
+  it('gitSyncWithEnv lays its env over the scrubbed one, for that call only', () => {
+    const seen = [];
+    __setGitRunners(
+      (_cmd, args, opts) => {
+        seen.push({ args, cwd: opts.cwd, env: opts.env });
+        return 'ok\n';
+      },
+      () => ({ status: 0, stdout: '', stderr: '' }),
+    );
+    process.env.GIT_DIR = '/leaked/.git';
+    try {
+      assert.equal(gitSyncWithEnv({ MARK: 'push' }, '/tmp/wt', 'push'), 'ok');
+      gitSync('/tmp/wt', 'status');
+    } finally {
+      delete process.env.GIT_DIR;
+    }
+    const [marked, plain] = seen;
+    assert.deepEqual(marked.args, ['push']);
+    assert.equal(marked.cwd, '/tmp/wt');
+    assert.equal(marked.env.MARK, 'push');
+    assert.equal(marked.env.PATH, process.env.PATH);
+    assert.equal('GIT_DIR' in marked.env, false);
+    assert.equal('MARK' in plain.env, false);
   });
 
   it('gitSpawn passes cwd through to spawnSync', () => {

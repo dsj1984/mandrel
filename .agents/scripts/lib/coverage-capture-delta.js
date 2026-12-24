@@ -7,7 +7,6 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { getQuality } from './config/quality.js';
 import {
   captureStampPath,
   computeContentDigest,
@@ -190,10 +189,8 @@ function ownCommitsWhy(commits) {
   return `the Story's own commit(s) since the stamp: ${shas}`;
 }
 
-/** Without an `ownCommits` probe (close) any overlap refuses. */
 function overlapRule(shared, ownCommits) {
   const reason = `delta shares ${shared} with the Story's change set`;
-  if (!ownCommits) return { rule: 'overlap', reason };
   const commits = ownCommits();
   if (commits?.length === 0) return null;
   return {
@@ -212,9 +209,8 @@ function configRule(suite, configHandled) {
 }
 
 /**
- * Shared with close's `test` delta re-credit. Only suite inputs count, so
- * baseline and coverage-directory paths never overlap; `nonInputGlobs`
- * paths never overlap either.
+ * Only suite inputs count, so baseline and coverage-directory paths never
+ * overlap; `nonInputGlobs` paths never overlap either.
  *
  * @returns {{ rule: string, reason: string | null, delta: string[], dropped: { baseline: number, globs: number }, overlap: number }}
  */
@@ -243,17 +239,6 @@ function deltaIneligibility({
     overlap: shared.length,
     ...(decided || pass),
   };
-}
-
-/** The rule's reason for close, on the configured coverage path; config always refuses. */
-export function closeDeltaIneligibility({ delta, storyFiles, config }) {
-  const quality = getQuality(config);
-  return deltaIneligibility({
-    delta,
-    storyFiles,
-    coveragePath: quality?.crap?.coveragePath,
-    nonInputGlobs: quality?.coverage?.nonInputGlobs,
-  }).reason;
 }
 
 /** Which rule decided, the delta size and what each filter dropped. */

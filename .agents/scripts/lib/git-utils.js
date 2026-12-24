@@ -59,14 +59,14 @@ export function __setGitRunners(exec, spawn) {
 /**
  * @param {typeof execFileSync} exec
  */
-function runGitSync(exec, cwd, args) {
+function runGitSync(exec, cwd, args, env = cleanGitEnv()) {
   assertGitAllowed(cwd, args);
   return String(
     execFileCapture('git', args, {
       run: exec,
       cwd,
       stdio: ['pipe', 'pipe', 'pipe'],
-      env: cleanGitEnv(),
+      env,
     }),
   ).trim();
 }
@@ -86,6 +86,16 @@ function runGitSpawn(spawn, cwd, args) {
 
 export function gitSync(cwd, ...args) {
   return runGitSync(_execFileSync, cwd, args);
+}
+
+/**
+ * {@link gitSync} with `env` laid over git's own, for a hook to read. A key
+ * set to `undefined` removes an inherited value.
+ *
+ * @param {Record<string, string|undefined>} env
+ */
+export function gitSyncWithEnv(env, cwd, ...args) {
+  return runGitSync(_execFileSync, cwd, args, { ...cleanGitEnv(), ...env });
 }
 
 /**

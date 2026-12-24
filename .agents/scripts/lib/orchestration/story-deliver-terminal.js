@@ -105,8 +105,8 @@ function withRecovery(blocked) {
  * @param {{ mode: string, outcome: string, reason: string, incoming: number }|null} [args.baseSync]
  *   Close's base-sync decision; `null` when no sync ran, absent when not passed.
  * @param {'pushed'|'skipped-already-at-head'|null} [args.pushOutcome]
- * @param {{ mode: 'ci', applied: 'full'|'deferred-to-ci', reason: string, detail?: string, deferredGates: string[], ciChecks: string[] }} [args.revalidation]
- *   Close's post-merge revalidation; absent unless `revalidateAfterBaseSync` is `ci`.
+ * @param {{ applied: 'full'|'deferred-to-ci', reason: string, detail?: string, deferredGates: string[], ciChecks: string[] }} [args.revalidation]
+ *   What close did with its gates after a base merge; absent without one.
  * @param {{ schema: object|null, error: string|null }} [args.schemaSource]
  *   Test seam.
  */

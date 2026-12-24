@@ -113,6 +113,9 @@ filled with rows that differed only by key.
 - Removed `delivery.ci.blockOnAdvisoryFailure`, `advisoryAllowlist` and
   `rerunAdvisory` (Story #6469, 161): required checks are the only merge gate
   ([`20261206-ci-gates-only-protection`](20261206-ci-gates-only-protection.md)).
+- Removed `delivery.close.revalidateAfterBaseSync`, `revalidateCiChecks` and
+  `revalidateAlwaysPaths` (Story #6476, 158): what close does after a base merge
+  is one rule, and GitHub names the required checks.
 
 ### Consequences
 

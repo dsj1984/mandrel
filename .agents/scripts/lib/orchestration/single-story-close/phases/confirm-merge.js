@@ -582,6 +582,8 @@ function pendOnTransientArm({ storyId, prNumber, autoMergeReason, progress }) {
  * @param {string} args.cwd            The MAIN checkout.
  * @param {string|null} [args.worktreePath] The Story worktree a DIRTY sync runs in.
  * @param {'sync'|'async'} [args.mergeWatchMode]
+ * @param {boolean} [args.skipValidation] Close ran no gate, so the push of a
+ *   DIRTY sync keeps the whole `pre-push` hook.
  * @param {boolean} [args.boundIsBudget] `maxWaitSeconds` is only the whole
  *   budget, not a bound someone set, so a rate-limit pause extends it.
  * @param {(tag: string, msg: string) => void} [args.progress]

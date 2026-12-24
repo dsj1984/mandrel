@@ -1,252 +1,267 @@
 /**
- * `delivery.close.revalidateAfterBaseSync: "ci"` — the all-or-nothing
- * eligibility that hands typecheck, lint and the capture to CI after a
- * conflict-free base merge, and the reason each fallback reports.
+ * The one rule for close's gates after a base merge: a clean merge is left to
+ * the base's required checks when a `ready` handoff or an earlier deferral
+ * covers the commit merged into. Real handoff-state files, a fake `gh.api`.
  */
 
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import fs from 'node:fs';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, it } from 'node:test';
 
-import { applyBaseSyncCiDeferral } from '../../../.agents/scripts/lib/close-validation/base-sync-revalidation.js';
-import { hashCommandConfig } from '../../../.agents/scripts/lib/validation-evidence.js';
+import {
+  decideRevalidation,
+  rememberDeferral,
+  takeoverChecks,
+} from '../../../.agents/scripts/lib/close-validation/base-sync-revalidation.js';
+import { GhNotFoundError } from '../../../.agents/scripts/lib/gh-exec.js';
+import { Logger } from '../../../.agents/scripts/lib/Logger.js';
+import {
+  handoffStatePath,
+  readCloseDeferral,
+} from '../../../.agents/scripts/lib/orchestration/handoff-state.js';
+import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
 
-const PRE_SYNC = 'p'.repeat(40);
-const CWD = '/repo/.worktrees/story-6050';
-const GATES = [
-  { name: 'typecheck', cmd: 'npm', args: ['run', 'typecheck'] },
-  { name: 'lint', cmd: 'npm', args: ['run', 'lint'] },
-  { name: 'test', cmd: 'npm', args: ['test'] },
-  { name: 'format', cmd: 'npx', args: ['biome', 'format'] },
-  { name: 'coverage-capture', cmd: 'node', args: ['capture'] },
-  { name: 'quality-preview-crap', cmd: 'node', args: ['preview'] },
-];
+const STORY = 6476;
+const READY = 'a'.repeat(40);
+const MERGED = 'b'.repeat(40);
+const MERGED_AGAIN = 'c'.repeat(40);
+
 const MERGE = {
   kind: 'merge-commit',
-  changedPaths: ['src/a.js', 'docs/b.md'],
-  creditedCommit: PRE_SYNC,
+  changedPaths: ['src/a.js'],
+  creditedCommit: READY,
   resolvedBaselineFiles: [],
 };
-const configFor = (close = {}, coverage = { ciRatchetCheck: 'ratchet' }) => ({
-  delivery: {
-    close: {
-      revalidateAfterBaseSync: 'ci',
-      revalidateCiChecks: ['ci / test', 'ci / lint'],
-      ...close,
-    },
-    quality: { gates: { coverage } },
-  },
+const NO_MERGE = {
+  kind: 'noop-already-current',
+  changedPaths: [],
+  creditedCommit: null,
+  resolvedBaselineFiles: [],
+};
+
+let tempRoot;
+const config = () => ({ project: { paths: { tempRoot } } });
+const stateFile = () =>
+  handoffStatePath(path.join(tempRoot, 'orchestration'), STORY);
+
+beforeEach(() => {
+  tempRoot = makeTempDir('base-sync-revalidation-');
+});
+afterEach(() => {
+  fs.rmSync(tempRoot, { recursive: true, force: true });
 });
 
-/** Evidence for every gate at the pre-sync head, keyed on each gate's own hash. */
-function creditedAt(sha, { missing = [] } = {}) {
-  const calls = [];
-  const impl = (query, opts) => {
-    calls.push({ query, opts });
-    const gate = GATES.find((g) => g.name === query.gateName);
-    const hash = hashCommandConfig({
-      cmd: gate.cmd,
-      args: gate.args,
-      cwd: CWD,
-    });
-    const skip =
-      !missing.includes(query.gateName) &&
-      query.currentSha === sha &&
-      query.configHash === hash;
-    return { skip };
+function handoffEnded(envelope) {
+  fs.mkdirSync(path.dirname(stateFile()), { recursive: true });
+  const state = { creditHead: READY };
+  fs.writeFileSync(stateFile(), JSON.stringify({ state, envelope }));
+}
+
+/** A `gh` whose base requires `contexts` by ruleset; classic protection is absent. */
+function fakeGh(contexts) {
+  const reads = [];
+  const api = async ({ endpoint }) => {
+    reads.push(endpoint);
+    if (endpoint.includes('/protection/')) throw new GhNotFoundError('404');
+    if (contexts instanceof Error) throw contexts;
+    const required_status_checks = contexts.map((context) => ({ context }));
+    const rule = {
+      type: 'required_status_checks',
+      parameters: { required_status_checks },
+    };
+    return { stdout: JSON.stringify([rule]) };
   };
-  return { impl, calls };
+  return { api, reads };
 }
 
-function apply({
-  gates = GATES,
-  baseSync = MERGE,
-  config = configFor(),
-  shouldSkipImpl = creditedAt(PRE_SYNC).impl,
-} = {}) {
-  const lines = [];
-  const out = applyBaseSyncCiDeferral(gates, {
-    baseSync,
-    config,
-    storyId: 6050,
-    cwd: CWD,
-    evidenceCwd: '/repo',
-    log: (m) => lines.push(m),
-    shouldSkipImpl,
+const NEVER_GH = {
+  api: async ({ endpoint }) => {
+    throw new Error(`GitHub must not be read: ${endpoint}`);
+  },
+};
+
+const headAt = (sha) => () => ({ status: 0, stdout: `${sha}\n`, stderr: '' });
+
+const decide = (overrides = {}) =>
+  decideRevalidation({
+    baseSync: MERGE,
+    storyId: STORY,
+    config: config(),
+    baseBranch: 'main',
+    cwd: '/repo/.worktrees/story-6476',
+    gh: fakeGh(['ci / test', 'audit']),
+    gitSpawn: headAt(MERGED),
+    ...overrides,
   });
-  return { ...out, lines };
-}
 
-const names = (gates) => gates.filter((g) => g.ciDeferred).map((g) => g.name);
-
-describe('applyBaseSyncCiDeferral — mode off', () => {
-  for (const close of [{}, { revalidateAfterBaseSync: 'full' }]) {
-    it(`returns the same gates and no record when the mode is ${close.revalidateAfterBaseSync ?? 'absent'}`, () => {
-      const config = { delivery: { close } };
-      const { gates, revalidation } = apply({ config });
-      assert.equal(gates, GATES);
-      assert.equal(revalidation, null);
-    });
-  }
-});
-
-describe('applyBaseSyncCiDeferral — eligible', () => {
-  it('defers typecheck, lint and the capture to the named checks, nothing else', () => {
-    const { gates, revalidation } = apply();
-    assert.deepEqual(names(gates), ['typecheck', 'lint', 'coverage-capture']);
-    assert.deepEqual(gates[0].ciDeferred, {
-      reason: 'base-sync-ci',
-      checks: ['ci / test', 'ci / lint'],
-    });
-    assert.deepEqual(revalidation, {
-      mode: 'ci',
+describe('decideRevalidation — a clean merge left to CI', () => {
+  it('defers over a ready handoff, naming the required checks', async () => {
+    handoffEnded({ status: 'ready', headSha: READY });
+    assert.deepEqual(await decide(), {
       applied: 'deferred-to-ci',
       reason: 'conflict-free-merge',
-      deferredGates: ['typecheck', 'lint', 'coverage-capture'],
-      ciChecks: ['ci / test', 'ci / lint'],
+      ciChecks: ['audit', 'ci / test'],
+      coverageReason: null,
     });
   });
 
-  it('probes credit at the pre-sync head with no fingerprint, in the evidence store', () => {
-    const probe = creditedAt(PRE_SYNC);
-    apply({ shouldSkipImpl: probe.impl });
-    assert.deepEqual(
-      probe.calls.map((c) => c.query.gateName),
-      ['typecheck', 'lint'],
-    );
-    for (const { query, opts } of probe.calls) {
-      assert.equal(query.currentSha, PRE_SYNC);
-      assert.equal(query.inputFingerprint, undefined);
-      assert.deepEqual(opts, { cwd: '/repo', standalone: true });
+  it('a fast-forward is a clean merge too', async () => {
+    handoffEnded({ status: 'ready', headSha: READY });
+    const out = await decide({ baseSync: { ...MERGE, kind: 'fast-forward' } });
+    assert.equal(out.applied, 'deferred-to-ci');
+  });
+
+  it('run again at the deferred commit, it defers without reading GitHub', async () => {
+    handoffEnded({ status: 'ready', headSha: READY });
+    await decide();
+    for (const baseSync of [NO_MERGE, null, { ...NO_MERGE, kind: 'skipped' }]) {
+      assert.deepEqual(await decide({ baseSync, gh: NEVER_GH }), {
+        applied: 'deferred-to-ci',
+        reason: 'already-deferred',
+        ciChecks: ['audit', 'ci / test'],
+        coverageReason: null,
+      });
     }
   });
 
-  it('leaves a pre-skipped gate alone and needs no credit for it', () => {
-    const gates = GATES.map((g) =>
-      g.name === 'lint' ? { ...g, skip: { reason: 'disabled' } } : g,
-    );
-    const { gates: out, revalidation } = apply({
-      gates,
-      shouldSkipImpl: creditedAt(PRE_SYNC, { missing: ['lint'] }).impl,
+  it('defers a second merge on top of a deferred commit, and remembers it', async () => {
+    handoffEnded({ status: 'ready', headSha: READY });
+    await decide();
+    const second = await decide({
+      baseSync: { ...MERGE, creditedCommit: MERGED },
+      gitSpawn: headAt(MERGED_AGAIN),
     });
-    assert.deepEqual(names(out), ['typecheck', 'coverage-capture']);
-    assert.deepEqual(revalidation.deferredGates, [
-      'typecheck',
-      'coverage-capture',
-    ]);
+    assert.equal(second.reason, 'conflict-free-merge');
+    const again = await decide({
+      baseSync: NO_MERGE,
+      gitSpawn: headAt(MERGED_AGAIN),
+    });
+    assert.equal(again.reason, 'already-deferred');
   });
 
-  it('keeps a suite-of-record capture deferral and its reason', () => {
-    const gates = GATES.map((g) =>
-      g.name === 'coverage-capture'
-        ? { ...g, suiteOfRecordCi: { ciRatchetCheck: 'ratchet' } }
-        : g,
-    );
-    const { gates: out, revalidation } = apply({
-      gates,
-      config: configFor({}, { suiteOfRecord: 'ci', ciRatchetCheck: 'ratchet' }),
-    });
-    const capture = out.find((g) => g.name === 'coverage-capture');
-    assert.equal(capture.ciDeferred, undefined);
-    assert.ok(capture.suiteOfRecordCi);
-    assert.equal(revalidation.applied, 'deferred-to-ci');
+  it("keeps the handoff's own coverage deferral reason, across a re-run", async () => {
+    const coverage = { status: 'deferred', reason: 'over-budget' };
+    handoffEnded({ status: 'ready', headSha: READY, coverage });
+    assert.equal((await decide()).coverageReason, 'over-budget');
+    const again = await decide({ baseSync: NO_MERGE });
+    assert.equal(again.coverageReason, 'over-budget');
   });
 
-  it('needs no ratchet check when no capture is registered', () => {
-    const gates = GATES.filter((g) => g.name !== 'coverage-capture');
-    const { revalidation } = apply({ gates, config: configFor({}, {}) });
-    assert.equal(revalidation.applied, 'deferred-to-ci');
-    assert.deepEqual(revalidation.deferredGates, ['typecheck', 'lint']);
+  it('still defers when the merged commit cannot be recorded', async (t) => {
+    const warn = t.mock.method(Logger, 'warn', () => {});
+    handoffEnded({ status: 'ready', headSha: READY });
+    const unreadable = await decide({ gitSpawn: () => ({ status: 128 }) });
+    assert.equal(unreadable.applied, 'deferred-to-ci');
+    assert.equal(readCloseDeferral(STORY, config(), MERGED), null);
+    assert.equal(warn.mock.callCount(), 0);
+    const threw = await decide({
+      gitSpawn: () => {
+        throw new Error('spawn exploded');
+      },
+    });
+    assert.equal(threw.applied, 'deferred-to-ci');
+    assert.match(warn.mock.calls[0].arguments[0], /spawn exploded/);
   });
 });
 
-describe('applyBaseSyncCiDeferral — fallbacks, first failing rule wins', () => {
-  const cases = [
-    ['no baseSync', { baseSync: null }, { reason: 'no-base-merge' }],
-    [
-      'an already-current sync',
-      {
-        baseSync: { ...MERGE, kind: 'noop-already-current', changedPaths: [] },
-      },
-      { reason: 'no-base-merge' },
-    ],
-    [
-      'a fast-forward',
-      { baseSync: { ...MERGE, kind: 'fast-forward' } },
-      { reason: 'no-base-merge' },
-    ],
-    [
-      'a merge with no incoming path',
-      { baseSync: { ...MERGE, changedPaths: [] } },
-      { reason: 'no-base-merge' },
-    ],
-    [
-      'a baseline-only conflict the sync auto-resolved',
-      {
-        baseSync: { ...MERGE, resolvedBaselineFiles: ['baselines/crap.json'] },
-        config: configFor({ revalidateCiChecks: [] }),
-      },
-      { reason: 'conflict-resolved' },
-    ],
-    [
-      'an incoming always-revalidate path',
-      {
-        baseSync: { ...MERGE, changedPaths: ['src/a.js', '.github/ci.yml'] },
-        config: configFor({ revalidateAlwaysPaths: ['.github/**'] }),
-      },
-      { reason: 'always-revalidate-path', detail: '.github/ci.yml' },
-    ],
-    [
-      'no CI check named',
-      { config: configFor({ revalidateCiChecks: [] }) },
-      { reason: 'no-ci-checks' },
-    ],
-    [
-      'an absent CI check list',
-      { config: configFor({ revalidateCiChecks: undefined }) },
-      { reason: 'no-ci-checks' },
-    ],
-    [
-      'a registered capture with no ratchet check',
-      { config: configFor({}, {}) },
-      { reason: 'no-ci-ratchet-check' },
-    ],
-    [
-      'no typecheck credit at the pre-sync head',
-      { shouldSkipImpl: creditedAt(PRE_SYNC, { missing: ['typecheck'] }).impl },
-      { reason: 'no-preflight-credit', detail: 'typecheck' },
-    ],
-    [
-      'no lint credit at the pre-sync head',
-      { shouldSkipImpl: creditedAt(PRE_SYNC, { missing: ['lint'] }).impl },
-      { reason: 'no-preflight-credit', detail: 'lint' },
-    ],
-    [
-      'credit only at another head',
-      { shouldSkipImpl: creditedAt('x'.repeat(40)).impl },
-      { reason: 'no-preflight-credit', detail: 'typecheck' },
-    ],
-    [
-      'an evidence store that throws',
-      {
-        shouldSkipImpl: () => {
-          throw new Error('unreadable');
-        },
-      },
-      { reason: 'no-preflight-credit', detail: 'typecheck' },
-    ],
-  ];
+describe('decideRevalidation — every gate runs, and says why', () => {
+  it('close chose baseline rows after a conflict', async () => {
+    handoffEnded({ status: 'ready', headSha: READY });
+    const resolvedBaselineFiles = ['baselines/crap.json'];
+    const out = await decide({
+      baseSync: { ...MERGE, resolvedBaselineFiles },
+      gh: NEVER_GH,
+    });
+    assert.deepEqual(out, {
+      applied: 'full',
+      reason: 'conflict-resolved',
+      detail: 'baselines/crap.json',
+      ciChecks: [],
+    });
+  });
 
-  for (const [label, args, expected] of cases) {
-    it(`re-runs every gate on ${label}`, () => {
-      const { gates, revalidation, lines } = apply(args);
-      assert.equal(gates, args.gates ?? GATES);
-      assert.deepEqual(names(gates), []);
-      assert.equal(revalidation.mode, 'ci');
-      assert.equal(revalidation.applied, 'full');
-      assert.equal(revalidation.reason, expected.reason);
-      assert.equal(revalidation.detail, expected.detail);
-      assert.deepEqual(revalidation.deferredGates, []);
-      assert.ok(lines.some((l) => l.includes(expected.reason)));
+  for (const [label, envelope] of [
+    ['no handoff at all', null],
+    [
+      'a handoff that asked for a fix',
+      { status: 'fix-required', headSha: READY },
+    ],
+    ['a handoff ready at another commit', { status: 'ready', headSha: MERGED }],
+  ]) {
+    it(`${label} covers nothing, and GitHub is not read`, async () => {
+      if (envelope) handoffEnded(envelope);
+      const out = await decide({ gh: NEVER_GH });
+      assert.equal(out.applied, 'full');
+      assert.equal(out.reason, 'no-ready-handoff');
     });
   }
+
+  it('an unread commit merged into covers nothing', async () => {
+    handoffEnded({ status: 'ready' });
+    const baseSync = { ...MERGE, creditedCommit: null };
+    assert.equal((await decide({ baseSync })).reason, 'no-ready-handoff');
+  });
+
+  it('the base requires no check', async () => {
+    handoffEnded({ status: 'ready', headSha: READY });
+    const gh = fakeGh([]);
+    assert.equal((await decide({ gh })).reason, 'no-required-checks');
+    assert.equal(gh.reads.length, 2, 'rulesets and classic protection');
+    assert.equal(readCloseDeferral(STORY, config(), MERGED), null);
+  });
+
+  it('the required checks cannot be read', async () => {
+    handoffEnded({ status: 'ready', headSha: READY });
+    const out = await decide({ gh: fakeGh(new Error('HTTP 502')) });
+    assert.equal(out.applied, 'full');
+    assert.equal(out.reason, 'required-checks-unreadable');
+    assert.match(out.detail, /HTTP 502/);
+  });
+
+  it('a commit no close deferred, with nothing merged, is not its business', async () => {
+    handoffEnded({ status: 'ready', headSha: READY });
+    assert.equal(await decide({ baseSync: NO_MERGE, gh: NEVER_GH }), null);
+  });
+
+  it('a handoff run after the deferral replaces it', async () => {
+    handoffEnded({ status: 'ready', headSha: READY });
+    await decide();
+    handoffEnded({ status: 'fix-required', headSha: MERGED });
+    assert.equal(await decide({ baseSync: NO_MERGE }), null);
+  });
+});
+
+describe("the merge wait's own base merge", () => {
+  const read = (sync, gh = fakeGh(['ci'])) =>
+    takeoverChecks({ sync, baseBranch: 'main', gh });
+
+  it('names the required checks only for a clean merge', async () => {
+    assert.deepEqual(await read({ kind: 'merge-commit' }), ['ci']);
+    assert.deepEqual(await read(NO_MERGE, NEVER_GH), []);
+    const chosen = { ...MERGE, resolvedBaselineFiles: ['baselines/crap.json'] };
+    assert.deepEqual(await read(chosen, NEVER_GH), []);
+    assert.deepEqual(await read(MERGE, NEVER_GH), [], 'unreadable is none');
+  });
+
+  it('remembers the merge only over a covered commit', () => {
+    const remember = (mergedInto) =>
+      rememberDeferral({
+        storyId: STORY,
+        config: config(),
+        cwd: '/repo',
+        mergedInto,
+        ciChecks: ['ci'],
+        gitSpawn: headAt(MERGED),
+      });
+    handoffEnded({ status: 'ready', headSha: READY });
+    remember(MERGED_AGAIN);
+    assert.equal(readCloseDeferral(STORY, config(), MERGED), null);
+    remember(READY);
+    assert.deepEqual(readCloseDeferral(STORY, config(), MERGED), {
+      head: MERGED,
+      ciChecks: ['ci'],
+      coverageReason: null,
+    });
+  });
 });

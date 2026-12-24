@@ -113,7 +113,7 @@ async function readHeadPr({ gh, storyBranch, cwd, gitSpawnFn }) {
  * A reused PR must carry this run's deferral marker, or confirm-merge skips
  * the CI ratchet. A null reason may mean "not measured", so no strip.
  */
-async function syncDeferralMarker({ gh, url, body, coverageDeferred }) {
+export async function syncDeferralMarker({ gh, url, body, coverageDeferred }) {
   if (!coverageDeferred || readDeferralMarker(body) === coverageDeferred) {
     return;
   }
@@ -153,7 +153,7 @@ async function reuseOpenPullRequest({ gh, url, row, coverageDeferred, read }) {
  *   computeChangeSetFn?: typeof defaultComputeChangeSet,
  *   gitSpawnFn?: typeof defaultGitSpawn,
  *   progress?: (tag: string, msg: string) => void,
- *   coverageDeferred?: 'over-budget'|'suite-of-record-ci'|null,
+ *   coverageDeferred?: 'over-budget'|'suite-of-record-ci'|'base-sync-ci'|null,
  * }} args
  * @returns {Promise<{ url: string, alreadyMerged: boolean, created: boolean }>}
  */

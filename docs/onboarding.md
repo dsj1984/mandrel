@@ -154,8 +154,11 @@ cannot be reproduced from a local working tree — those are catalogued in
 sufficient. Pre-push runs the diff-scoped quality preview, the coverage/CRAP
 ratchet, the context-budget and workflow-citations reports, and
 `check-comment-policy.js` — the comment-policy gate, which can fail the push;
-it does not run full lint or `npm test`. CI always runs the full
-`npm test` suite.
+it does not run full lint or `npm test`. A push that carries
+`MANDREL_HANDOFF_STEP=push` (the handoff's, close's, and the merge wait's after
+a clean merge of the base) skips the hook, because that tree was checked already
+or is left to CI; a push by hand, or by a close with `--skip-validation`, runs
+all of it. CI always runs the full `npm test` suite.
 
 ### Where the CRAP and baseline gates fire
 
@@ -165,7 +168,7 @@ are enforced at four sites, earliest first:
 | Site | Scope | Blocking? |
 | --- | --- | --- |
 | [`.husky/pre-commit`](../.husky/pre-commit) — `quality-preview.js --staged` | staged index paths only | **Yes** — a threshold violation exits non-zero and the commit is refused |
-| [`.husky/pre-push`](../.husky/pre-push) — `quality-preview.js --changed-since origin/main` plus `crap:check` | diff against `origin/main` | **Yes** — the push is refused |
+| [`.husky/pre-push`](../.husky/pre-push) — `quality-preview.js --changed-since origin/main` plus `crap:check` | diff against `origin/main`, for a push by hand | **Yes** — the push is refused |
 | Story close-validation (`single-story-close.js`) | the Story's whole change set | **Yes** — close stops |
 | CI (`ci.yml`, push + PR) | the `baselines` job compares the committed rows with the base's, and for duplication scans the checkout and the merge base | **Yes** — a required check fails |
 

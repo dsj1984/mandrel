@@ -15,6 +15,7 @@ import {
  *   baseBranch: string,
  *   lockWait: { waitedSeconds: number, expired: boolean, holder?: object }|null,
  *   elapsedSeconds: number,
+ *   revalidation?: object,
  * }} args
  * @returns {{ result: object, terminal: object, note: string }} The close
  *   result, the validated `pending` envelope, and the operator line.
