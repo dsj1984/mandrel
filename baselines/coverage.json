@@ -3147,6 +3147,12 @@
       "functions": 100
     },
     {
+      "path": ".agents/scripts/lib/orchestration/story-handoff/bank-lower-baselines.js",
+      "lines": 97.67,
+      "branches": 88.78,
+      "functions": 100
+    },
+    {
       "path": ".agents/scripts/lib/orchestration/story-handoff/base-merge.js",
       "lines": 100,
       "branches": 94.74,
@@ -3192,6 +3198,12 @@
       "path": ".agents/scripts/lib/orchestration/story-handoff/push.js",
       "lines": 100,
       "branches": 92.98,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/story-handoff/ratchet-run.js",
+      "lines": 100,
+      "branches": 91.3,
       "functions": 100
     },
     {

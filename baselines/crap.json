@@ -5439,9 +5439,11 @@
     ".agents/scripts/lib/orchestration/handoff-gates.js": {
       "<anon baselineComparePreflight/filter(g)#0>": 2,
       "<anon baselineComparePreflight/map(gate)#0>": 1,
+      "<anon carryFormat/find(c)#0>": 1,
       "<anon carryPreflightCredits/readMoved(kinds)#0/kinds.some(kind)#0>": 1,
       "<anon carryPreflightCredits/readMoved(kinds)#0>": 1,
       "<anon creditedPreflight/log(m)#0>": 1,
+      "<anon creditOf(ctx,check)#0>": 1,
       "<anon isWholeTreeLint/run.args.every(arg,i)#0>": 1,
       "<anon postCaptureFilter/(g)#0>": 4,
       "<anon recordCompareCredit/checks.find(c)#0>": 1,
@@ -5449,6 +5451,7 @@
       "baselineComparePreflight": 1,
       "carryCoverageDeferral": 2.2560000000000002,
       "carryCredit": 1.0233236151603498,
+      "carryFormat": 3,
       "carryPreflightCredits": 2,
       "clearCoverageDeferral": 2,
       "closeGates": 1,
@@ -7365,11 +7368,53 @@
       "truncatePathLeft": 4,
       "truncateRight": 2
     },
+    ".agents/scripts/lib/orchestration/story-close/context-budget-writeback.js": {
+      "<anon baseTier/files.filter(f)#0>": 1,
+      "<anon baseTier/measured.files.map(f)#0>": 1,
+      "<anon bytesLine(tier,from,to)#0>": 1,
+      "<anon planContextBudgetShrink/diff.absent.map(a)#0>": 1,
+      "<anon planContextBudgetShrink/diff.shrunk.filter(tier)#0>": 1,
+      "<anon totalOf(baseline,tier)#0>": 1,
+      "baseTier": 1,
+      "plan": 2,
+      "planContextBudgetRestore": 4,
+      "planContextBudgetShrink": 3
+    },
     ".agents/scripts/lib/orchestration/story-close/phases/review-core.js": {
       "<anon progressLogger(progress,tag)#0/info(m)#0>": 1,
       "<anon progressLogger(progress,tag)#0/warn(m)#0>": 1,
       "<anon progressLogger(progress,tag)#0>": 1,
       "runStoryReviewCore": 2
+    },
+    ".agents/scripts/lib/orchestration/story-close/ratchet-shrink-writeback.js": {
+      "<anon byExport(a,b)#0>": 2,
+      "<anon byFile(a,b)#0>": 1,
+      "<anon cyclomaticShrink/diff.removed.map(r)#0>": 1,
+      "<anon cyclomaticShrink/diff.removed.map(r)#1>": 1,
+      "<anon deadExportRestore/back.map(r)#0>": 1,
+      "<anon deadExportRestore/base.rows.filter(r)#0>": 2,
+      "<anon deadExportShrink/committed.rows.filter(r)#0>": 1,
+      "<anon deadExportShrink/diff.removed.map(r)#0>": 1,
+      "<anon exportKey(r)#0>": 1,
+      "<anon indexByFile(rows)#0/rows.map(r)#0>": 1,
+      "<anon indexByFile(rows)#0>": 1,
+      "<anon isWithin(row,limit)#0>": 3,
+      "<anon lacksBreach/base.rows.some(r)#0>": 1,
+      "<anon lacksExport/base.rows.some(r)#0>": 1,
+      "<anon raised(axis,committed,measured,base)#0>": 1,
+      "<anon STANDALONE_RATCHETS.filter(r)#0>": 1,
+      "cyclomaticRestore": 4,
+      "cyclomaticShrink": 9,
+      "deadExportRestore": 1,
+      "deadExportShrink": 4,
+      "isBelowBase": 1,
+      "lacksBreach": 1,
+      "lacksExport": 1,
+      "loweredRow": 2,
+      "plan": 3,
+      "planRatchetRestore": 1,
+      "planRatchetShrink": 1,
+      "rescoreReport": 1
     },
     ".agents/scripts/lib/orchestration/story-contract.js": {
       "<anon judgingAcceptance/(opts)#0>": 3,
@@ -7449,6 +7494,36 @@
       "problemWith": 6,
       "reasonFor": 4,
       "resolveAppCheck": 2
+    },
+    ".agents/scripts/lib/orchestration/story-handoff/bank-lower-baselines.js": {
+      "<anon commitPlans/plans.map(p)#0>": 1,
+      "<anon hasRows(baseline)#0>": 1,
+      "<anon hasTiers(baseline)#0>": 1,
+      "<anon nameList(plans)#0/plans.map(p)#0>": 1,
+      "<anon nameList(plans)#0>": 1,
+      "<anon planBudget/planFile()#0>": 2,
+      "<anon planRestore/planFile()#0>": 5,
+      "<anon planShrink/planFile()#0>": 4,
+      "<anon settle/map(p)#0>": 1,
+      "<anon settle/plans.filter(p)#0>": 2,
+      "<anon stepBankLowerBaselines/plans.filter(p)#0>": 1,
+      "<anon stepRestoreBanked/plans.filter(p)#0>": 1,
+      "<anon writeAndCommit/plans.flatMap(p)#0>": 1.000512,
+      "<anon writeAndCommit/plans.map(p)#0>": 1.000512,
+      "commitPlans": 2,
+      "planBudget": 1,
+      "planFile": 1.015625,
+      "planRestore": 1,
+      "planShrink": 1,
+      "readBaseBaseline": 1.015625,
+      "readPair": 6,
+      "rescoreRuns": 4,
+      "scanScope": 2,
+      "serialize": 1,
+      "settle": 5,
+      "stepBankLowerBaselines": 5,
+      "stepRestoreBanked": 4,
+      "writeAndCommit": 3.004608
     },
     ".agents/scripts/lib/orchestration/story-handoff/base-merge.js": {
       "mergedDetail": 2,
@@ -7560,6 +7635,7 @@
       "skipCiCovered": 2,
       "skipCovered": 3,
       "slowChecks": 3,
+      "spawnCheck": 3,
       "stepPreflight": 5,
       "testWeakeningFindings": 3
     },
@@ -7582,6 +7658,15 @@
       "steppedPush": 4,
       "stepPush": 5,
       "stepTargets": 1
+    },
+    ".agents/scripts/lib/orchestration/story-handoff/ratchet-run.js": {
+      "<anon BANKED_RATCHETS.map(r)#0>": 1,
+      "<anon cyclomatic-report(report)#0>": 1,
+      "ratchetArgs": 2,
+      "readReport": 2,
+      "renderDeadExports": 2,
+      "runRatchet": 3,
+      "settleReport": 3
     },
     ".agents/scripts/lib/orchestration/story-handoff/review-cap.js": {
       "<anon capTrigger(rr)#0>": 6,
@@ -7646,8 +7731,10 @@
       "sharedDeps": 1
     },
     ".agents/scripts/lib/orchestration/story-handoff/seat-commit.js": {
+      "<anon rekeyOverCommit/paths.every(p)#0>": 1,
       "commitRowsOf": 4,
       "commitWrittenRows": 6,
+      "rekeyOverCommit": 4,
       "runSeats": 4
     },
     ".agents/scripts/lib/orchestration/story-handoff/seat-static.js": {
