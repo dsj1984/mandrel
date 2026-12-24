@@ -12,11 +12,8 @@ concrete element and the success criterion it violates. Default to **static**
 detection over source; escalate to a **runtime** pass only when a live target is
 configured. The shared lens machinery lives in
 [`helpers/audit-lens-core.md`](helpers/audit-lens-core.md). Write the report to
-`{{auditResultsDir}}/audit-accessibility-results.md`. Extra finding fields:
-**WCAG:** (the violated success criterion, e.g. `1.1.1 Non-text Content (A)`)
-and **Evidence:** (`measured | static` + the observable; single-run runtime
-numbers are tagged `provisional`). The report adds a **Runtime Verification**
-section.
+`{{auditResultsDir}}/audit-accessibility-results.json` and run
+`node .agents/scripts/audit-report.js` on it before you return.
 
 > **No conformance certification.** The lens reports findings against WCAG
 > success criteria; it does **not** assert a conformance level (A / AA / AAA)
@@ -152,27 +149,20 @@ confirmed), and surface runtime-only violations the static pass could not see.
 
 ## Report additions
 
-Beyond the shared skeleton, the Executive Summary states the runtime mode's
-status (ran against `<env>`, or the scaffold's skip reason), and the report
-ends with a **Runtime Verification** section. Drop every claimed violation
-that names no concrete element and no specific WCAG success criterion.
+`dimension`: the Step 1 check that raised the finding. Say in `summary` whether
+the runtime mode ran against `<env>`, or the scaffold's skip reason. Drop every
+claimed violation that names no concrete element and no specific WCAG success
+criterion.
 
-```markdown
-# Accessibility Audit Report
+`extra`:
 
-## Detailed Findings
+- **WCAG:** the violated success criterion, e.g. `1.1.1 Non-text Content (A)`.
+- **Evidence:** `measured`, `static` or `provisional` (a single-run runtime
+  number), then the observable.
 
-### `path/to/primary-file.ext` — [Short title of the issue]
+`sections`:
 
-- **Dimension:** [the Step 1 check that raised it]
-- **Severity:** [Critical | High | Medium | Low | Info]
-- **WCAG:** [the violated success criterion, e.g. `1.1.1 Non-text Content (A)`]
-- **Evidence:** [measured | static | provisional — the observable]
-- [Location, Current State, Recommendation & Rationale, Acceptance signal —
-  per the core skeleton]
+### Runtime Verification
 
-## Runtime Verification
-
-[Per-route median-of-3 accessibility scores when the runtime mode ran, or the
-scaffold's skip reason verbatim.]
-```
+Per-route median-of-3 accessibility scores when the runtime mode ran, or the
+scaffold's skip reason verbatim.

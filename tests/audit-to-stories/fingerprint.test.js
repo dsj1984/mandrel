@@ -5,12 +5,11 @@
  * `lib/findings/route-finding.js` helper (covered by
  * `tests/lib/findings/route-finding{,.contract}.test.js`). These tests cover
  * the audit-specific adapter (`lib/audit-to-stories/finding-adapter.js`) that
- * projects parsed audit findings onto the shared identity — the parser →
+ * projects audit findings onto the shared identity — the report →
  * adapter round-trip stability and the multi-sha footer round-trip.
  */
 
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import url from 'node:url';
@@ -18,7 +17,10 @@ import {
   renderFingerprintFooter,
   withFingerprints,
 } from '../../.agents/scripts/lib/audit-to-stories/finding-adapter.js';
-import { parseAuditReport } from '../../.agents/scripts/lib/audit-to-stories/parse-audit-md.js';
+import {
+  findingsOfReport,
+  readReport,
+} from '../../.agents/scripts/lib/audit-to-stories/read-report.js';
 import { parseFingerprintFooter } from '../../.agents/scripts/lib/findings/route-finding.js';
 
 const __filename = url.fileURLToPath(import.meta.url);
@@ -30,10 +32,8 @@ function fingerprintAuditFinding(finding) {
 }
 
 function loadReport(name) {
-  return parseAuditReport({
-    markdown: fs.readFileSync(path.join(FIXTURES, name), 'utf8'),
-    sourceReport: path.join(FIXTURES, name),
-  });
+  const file = path.join(FIXTURES, name);
+  return findingsOfReport(readReport(file).report, file);
 }
 
 test('fingerprintAuditFinding produces a stable sha1 for identical inputs', () => {
@@ -94,16 +94,16 @@ test('fingerprintAuditFinding tolerates a finding with no files', () => {
   assert.equal(fp.components.primaryFile, '');
 });
 
-test('parser → adapter fingerprint round-trip is stable across reparses', () => {
-  const first = withFingerprints(loadReport('audit-security-results.md'));
-  const second = withFingerprints(loadReport('audit-security-results.md'));
+test('report → adapter fingerprint round-trip is stable across reads', () => {
+  const first = withFingerprints(loadReport('audit-security-results.json'));
+  const second = withFingerprints(loadReport('audit-security-results.json'));
   const firstShas = first.map((f) => f.fingerprint.full);
   const secondShas = second.map((f) => f.fingerprint.full);
   assert.deepEqual(firstShas, secondShas);
 });
 
 test('renderFingerprintFooter / parseFingerprintFooter round-trip', () => {
-  const findings = withFingerprints(loadReport('audit-security-results.md'));
+  const findings = withFingerprints(loadReport('audit-security-results.json'));
   const body = `Some issue body.\n\n${renderFingerprintFooter(findings)}\n`;
   const parsed = parseFingerprintFooter(body);
   assert.deepEqual(
@@ -113,7 +113,7 @@ test('renderFingerprintFooter / parseFingerprintFooter round-trip', () => {
 });
 
 test('renderFingerprintFooter emits a single comma-joined marker', () => {
-  const findings = withFingerprints(loadReport('audit-security-results.md'));
+  const findings = withFingerprints(loadReport('audit-security-results.json'));
   const footer = renderFingerprintFooter(findings);
   const markerCount = (footer.match(/audit-fingerprints:/g) ?? []).length;
   assert.equal(markerCount, 1);

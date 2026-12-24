@@ -12,20 +12,17 @@ schema silently disagree, where an assumed invariant is not enforced by a
 constraint, where a migration is unsafe against a live database, and where
 schema exists that nothing uses. The shared lens machinery lives in
 [`helpers/audit-lens-core.md`](helpers/audit-lens-core.md). Write the report to
-`{{auditResultsDir}}/audit-data-model-results.md`. Dimension values:
-`Drift | Constraint Completeness | Migration Hygiene | Type Fidelity |
-Access-Pattern Fit | Dead Schema`. Extra finding field: **Evidence:** (a
-reference-count or introspection command plus a `measured`, `static`, or
-`provisional` tag). The report adds a **Low-Hanging Fruit** section and a
-**Live Schema Verification** section.
+`{{auditResultsDir}}/audit-data-model-results.json` and run
+`node .agents/scripts/audit-report.js` on it before you return.
 
 ## Applicability
 
 This lens is **only applicable to a project that has a persistence layer.** A
 repository with no ORM dependency, no migrations directory, and no tracked
 `.prisma` / `.sql` schema files has nothing for this lens to read: resolve
-**not applicable** and emit the explicit not-applicable report (below) rather
-than empty findings. You MUST make this determination yourself before reading
+**not applicable** and write the core's
+[not-applicable report](helpers/audit-lens-core.md#not-applicable) rather than
+empty findings. You MUST make this determination yourself before reading
 anything else. A migrations directory counts only when it holds database
 migrations, and an unreadable manifest counts as a yes.
 
@@ -105,7 +102,7 @@ Evaluate the persistence layer along these six dimensions:
    - **Unused schema:** a schema symbol with zero references in the **query
      surface** — every source file minus the schema files themselves,
      `**/migrations/**`, and seed/fixture files. A symbol referenced only from
-     tests is still reported, with that fact in Current State. Cite the
+     tests is still reported, with that fact in `currentState`. Cite the
      reference-count command in **Evidence**.
    - **Schema gap:** the reverse — a table or column the code references that the
      schema lacks. Unindexed foreign keys stay under Access-Pattern Fit.
@@ -150,8 +147,8 @@ string from that variable only; never print, log, or write it into the report.
   Columns have no catalog statistic and stay static. Note the statistics reset
   time, since a recent reset makes zero scans meaningless.
 
-**Skip reasons.** The pass is skipped, never faked, and the Executive Summary
-names which:
+**Skip reasons.** The pass is skipped, never faked, and `summary` names
+which:
 
 | Condition | Reported as |
 | --- | --- |
@@ -162,28 +159,6 @@ names which:
 
 When no SQL client is on PATH, the catalog step alone reports `catalog client
 unavailable` and Dead Schema findings stay provisional.
-
-## Not-applicable report
-
-When the project has **no persistence layer**, emit this explicit report instead
-of empty findings — and stop:
-
-```text
-# Data Model & Persistence Audit Report
-
-## Executive Summary
-
-**Not applicable** — this project has no persistence layer (no ORM dependency,
-no migrations directory, and no tracked `.prisma` / `.sql` schema files), so the
-data-model lens has nothing to inspect and was skipped.
-
-Self-cross-check: kept 0 / dropped 0.
-Severity tally: Critical 0 / High 0 / Medium 0 / Low 0
-
-## Detailed Findings
-
-_None — lens not applicable._
-```
 
 ## Constraint (lens-specific carve-out)
 
@@ -205,28 +180,20 @@ profiling belongs to `audit-performance`, which owns measured behavior.
 
 ## Report additions
 
-Beyond the core's shared skeleton, this lens adds its title, the `Evidence`
-finding field and two sections:
+`dimension`: `Drift | Constraint Completeness | Migration Hygiene | Type Fidelity | Access-Pattern Fit | Dead Schema`
 
-```markdown
-# Data Model & Persistence Audit Report
+`extra`:
 
-## Detailed Findings
+- **Evidence:** the reference-count or introspection command, then `measured`,
+  `static` or `provisional`.
 
-### `path/to/schema-or-migration.ext` — [Short title of the issue]
+`sections`:
 
-- **Dimension:** [Drift | Constraint Completeness | Migration Hygiene | Type Fidelity | Access-Pattern Fit | Dead Schema]
-- **Severity:** [Critical | High | Medium | Low | Info]
-- **Evidence:** [the reference-count or introspection command — measured | static | provisional]
-- [Location, Current State, Recommendation & Rationale, Acceptance signal —
-  per the core skeleton]
+### Low-Hanging Fruit
 
-## Low-Hanging Fruit
+The cheapest safe fixes among the findings.
 
-- [The cheapest safe fixes among the findings above.]
+### Live Schema Verification
 
-## Live Schema Verification
-
-[What the Step 3 pass compared against the opted-in database, or its skip
-reason verbatim.]
-```
+What the Step 3 pass compared against the opted-in database, or its skip reason
+verbatim.

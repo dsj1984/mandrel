@@ -19,12 +19,8 @@ finding class.
 
 The shared lens machinery lives in
 [`helpers/audit-lens-core.md`](helpers/audit-lens-core.md). Write the report to
-`{{auditResultsDir}}/audit-resilience-results.md`. Dimension values:
-`Inventory | Barrier | Integrity | Signal Path | Landing | Background Lane |
-Assumption Drift`. Every finding adds a **Dependency:** field naming the
-inventory row it cites. The report adds four mandatory sections: **Dependency
-Inventory**, **Signal Path**, **Corrections** and **Verified strengths** (see
-Report additions).
+`{{auditResultsDir}}/audit-resilience-results.json` and run
+`node .agents/scripts/audit-report.js` on it before you return.
 
 ## Applicability
 
@@ -92,7 +88,7 @@ the alert path, and the detection lag for a full outage.
 
 ## Step 2: Evaluation dimensions
 
-Every finding takes exactly one of these as its `Dimension`. Inventory is the
+Every finding takes exactly one of these as its `dimension`. Inventory is the
 artifact itself; a missing or contradictory row (a caller with no timeout
 recorded anywhere) is the only Inventory finding.
 
@@ -212,7 +208,7 @@ This lens adds four rules to the core's self-cross-check:
    membership), not a comment or a single file. A boundary that looks like it
    swallows a throw may sit outside the wrapper that captures it. A Critical
    or High that fails the second read is dropped and recorded under
-   `## Corrections` with the reason, so the next sweep does not re-raise it.
+   Corrections with the reason, so the next sweep does not re-raise it.
 2. **Alert gaps name the route.** An alert-gap finding names the sink, its
    retention or level, and the rule (or the absence of one) that would carry it
    to a human. "Not in the error tracker" alone is not a finding.
@@ -248,49 +244,32 @@ smoke lane is a finding input, not something this lens runs.
 
 ## Report additions
 
-Beyond the core's shared skeleton, this lens adds its title, the four
-mandatory sections and the `Dependency` finding field. Write `_No findings._`
-under a section rather than omitting it:
+`dimension`: `Inventory | Barrier | Integrity | Signal Path | Landing | Background Lane | Assumption Drift`
 
-```markdown
-# Resilience Audit Report
+`extra`:
 
-## Executive Summary
+- **Dependency:** the inventory row this finding cites.
 
-[Headline read.]
+`sections`, all four mandatory, with `_None._` for one that has no rows:
 
-Self-cross-check: kept <k> / dropped <d>.
-Severity tally: Critical <n> / High <n> / Medium <n> / Low <n>
-
-## Dependency Inventory
+### Dependency Inventory
 
 | Dependency | Callers | Timeout (covers body?) | Retry (bounded / backoff / idempotent) | On failure | On missing secret | User sees | Alert path | Detection lag |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [name] | `path:line` | [value — yes/no] | [posture] | [degraded mode] | [disabled mode] | [message] | [sink → rule → human] | [lag] |
 
-## Signal Path
+### Signal Path
 
 | Failure class | Signal | Reaches a human via | Detection lag | Gap |
 | --- | --- | --- | --- | --- |
 | [class] | [capture / log / metric] | [sink → rule → channel] | [lag] | [gap or none] |
 
-## Detailed Findings
-
-### `path/to/primary-file.ext` — [Short title of the issue]
-
-- **Dimension:** [Inventory | Barrier | Integrity | Signal Path | Landing | Background Lane | Assumption Drift]
-- **Severity:** [Critical | High | Medium | Low | Info]
-- **Dependency:** [the inventory row this finding cites]
-- [Location, Current State, Recommendation & Rationale, Acceptance signal —
-  per the core skeleton]
-
-## Corrections
+### Corrections
 
 | Dropped finding | Severity as drafted | Why the second read cleared it |
 | --- | --- | --- |
-| [title] | [High] | [the control-flow order actually read, with `path:line`] |
+| [title] | [high] | [the control-flow order actually read, with `path:line`] |
 
-## Verified strengths
+### Verified strengths
 
 - [A primitive that works and that fix PRs must not erode — `path:line`]
-```

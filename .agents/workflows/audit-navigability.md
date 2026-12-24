@@ -18,9 +18,8 @@ not exist). This is **mechanism, not content**: the lens reads the consumer's
 configured route tree and nav-registry SSOT and does **not apply when neither
 is configured**. The shared lens machinery lives in
 [`helpers/audit-lens-core.md`](helpers/audit-lens-core.md). Write the report to
-`{{auditResultsDir}}/audit-navigability-results.md`. Dimension values:
-`Orphaned Route | Dead Nav Href`; extra finding fields **Route / Door:** and
-**Persona(s):** (identifiers only — never full route bodies or persona PII).
+`{{auditResultsDir}}/audit-navigability-results.json` and run
+`node .agents/scripts/audit-report.js` on it before you return.
 
 ## Applicability
 
@@ -101,7 +100,7 @@ It prints, deterministically, the two invariants:
 
 The tool also returns `exemptRoutes` — routes it verified are _not_ genuine
 orphans (see Step 3a). **Triage the tool's output**: promote each
-`orphanedRoutes` / `deadHrefs` entry to a Detailed Finding, and do not report
+`orphanedRoutes` / `deadHrefs` entry to a finding, and do not report
 anything the tool placed in `exemptRoutes`.
 
 ## Step 3a: Orphan-verification exemption taxonomy
@@ -129,20 +128,9 @@ Only a route that clears **all** of these is a genuine orphan worth a finding.
 
 ## Report additions
 
-Beyond the core's shared skeleton, this lens adds its title and two finding
-fields:
+`dimension`: `Orphaned Route | Dead Nav Href`
 
-```markdown
-# Navigability Audit Report
+`extra`, identifiers only, never full route bodies or persona PII:
 
-## Detailed Findings
-
-### `path/to/route-or-nav-file.ext` — [Short title of the issue]
-
-- **Dimension:** [Orphaned Route | Dead Nav Href]
-- **Severity:** [Critical | High | Medium | Low | Info]
-- **Route / Door:** [the route path or nav href]
-- **Persona(s):** [persona identifiers]
-- [Location, Current State, Recommendation & Rationale, Acceptance signal —
-  per the core skeleton]
-```
+- **Route / Door:** the route path or nav href.
+- **Persona(s):** the persona identifiers.

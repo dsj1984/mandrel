@@ -12,15 +12,15 @@ advisory, a skipped test, a `KNOWN_*` list. Nothing else checks whether they
 still earn their place, so they pile up unnoticed. This lens is that check,
 and it is read-only. The shared lens machinery lives in
 [`helpers/audit-lens-core.md`](helpers/audit-lens-core.md). Write the report to
-`{{auditResultsDir}}/audit-exceptions-results.md`. Dimension values:
-`Dead | Expired | Orphaned | Unjustified | Fix Properly`.
+`{{auditResultsDir}}/audit-exceptions-results.json` and run
+`node .agents/scripts/audit-report.js` on it before you return.
 
 > **Value-free titles (mandatory).** A finding title MUST NOT embed a count,
-> a version or a date — write ``### `package.json` — npm overrides no longer
-> needed``, not ``… — 3 overrides redundant since 4.3.2``. Every re-run
+> a version or a date — write `npm overrides no longer needed`, not
+> `3 overrides redundant since 4.3.2`. Every re-run
 > re-measures, so a title carrying the reading changes each pass, its
 > fingerprint changes with it, and `/audit-to-stories` files a duplicate
-> instead of deduping against the open Story. Numbers belong in Current State.
+> instead of deduping against the open Story. Numbers belong in `currentState`.
 
 ## Scope
 
@@ -93,7 +93,7 @@ from an unjustified `redundant` one.
 
 Read these **before** any finding:
 
-- **`degradations`.** Name every degraded input in the Executive Summary. A
+- **`degradations`.** Name every degraded input in `summary`. A
   missing lockfile or `dependency-manifests-unavailable` means dependency
   pins could not be proven redundant; a `gh` or `origin` degradation means
   no record could read as orphaned. Never present a degraded verdict as a
@@ -169,9 +169,9 @@ only when you can show the answer from the code yourself.
 Five hundred `eslint-disable no-await-in-loop` lines are one finding with one
 remediation, not five hundred Stories. **Bundle every `dead` record of one
 adapter into a single finding** whose remediation is removing them all, and
-list each one's `file:line` in Current State.
+list each one's `file:line` in `currentState`.
 
-Cap the Detailed Findings at **12 clusters**, ranked by severity, then
+Cap the findings at **12 clusters**, ranked by severity, then
 `count`. The report MUST carry a **Dropped Clusters** section naming every
 cluster the cap excluded with its `adapter`, `rule` and `count`; write
 `_None dropped._` when the cap did not bite.
@@ -190,12 +190,12 @@ cluster the cap excluded with its `adapter`, `rule` and `count`; write
 > suppression may hide.
 
 When a Fix Properly finding's real remediation belongs to one of those
-lenses, say so in the Recommendation and name the lens rather than
+lenses, say so in the `recommendation` and name the lens rather than
 re-auditing its domain here.
 
 ## Step 4: Recommendation templates
 
-Write each finding's **Recommendation & Rationale** from the matching template,
+Write each finding's `recommendation` from the matching template,
 substituting the envelope's own values for the angle-bracketed slots:
 
 - **Dead bundle template:**
@@ -208,7 +208,7 @@ substituting the envelope's own values for the angle-bracketed slots:
 ## Step 5: Hand off to `/audit-to-stories`
 
 ```bash
-node .agents/scripts/audit-to-stories.js --scan --glob temp/audits/audit-results/audit-exceptions-results.md --out temp/audits/audit-to-stories-plan.json
+node .agents/scripts/audit-to-stories.js --scan --glob temp/audits/audit-results/audit-exceptions-results.json --out temp/audits/audit-to-stories-plan.json
 ```
 
 Report the plan path and the group count; the converter owns everything
@@ -216,14 +216,11 @@ downstream, including whether a finding becomes a Story at all.
 
 ## Report additions
 
-Beyond the shared skeleton (Executive Summary + Detailed Findings from the
-core), this report carries its own title, an Exception Inventory, the
-Undecided list and the Dropped Clusters budget log:
+`dimension`: `Dead | Expired | Orphaned | Unjustified | Fix Properly`
 
-```markdown
-# Exception & Override Audit Report
+`sections`:
 
-## Exception Inventory
+### Exception Inventory
 
 | Category | Records | Dead | Expired | Orphaned | Unjustified | Live | Unknown |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -231,15 +228,14 @@ Undecided list and the Dropped Clusters budget log:
 
 Skipped adapters: [ids, or "none"]. Degraded inputs: [inputs, or "none"].
 
-## Undecided
+### Undecided
 
 | File:line | Adapter | Target | Probe basis |
 | --- | --- | --- | --- |
 | [file:line] | [adapter] | [target] | [probeBasis] |
 
-## Dropped Clusters
+### Dropped Clusters
 
 | Adapter | Rule | Count |
 | --- | --- | --- |
 | [adapter] | [rule] | [count] |
-```

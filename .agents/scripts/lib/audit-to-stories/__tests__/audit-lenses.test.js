@@ -22,9 +22,9 @@ import {
 import { buildStoryBody } from '../build-story-body.js';
 
 describe('lensFromSourceReport', () => {
-  it('derives the canonical lens from an audit-<lens>-results.md basename', () => {
+  it('derives the canonical lens from a report basename, whatever its extension', () => {
     assert.equal(
-      lensFromSourceReport('temp/audits/audit-clean-code-results.md'),
+      lensFromSourceReport('temp/audits/audit-clean-code-results.json'),
       'clean-code',
     );
     assert.equal(

@@ -21,6 +21,12 @@
       "functions": 83.33
     },
     {
+      "path": ".agents/scripts/audit-report.js",
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    {
       "path": ".agents/scripts/audit-to-stories.js",
       "lines": 100,
       "branches": 98.89,
@@ -519,21 +525,21 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/lib/audit-to-stories/parse-audit-md.js",
-      "lines": 99.62,
-      "branches": 95.11,
-      "functions": 100
-    },
-    {
       "path": ".agents/scripts/lib/audit-to-stories/provider-adapter.js",
       "lines": 100,
       "branches": 90.7,
       "functions": 100
     },
     {
-      "path": ".agents/scripts/lib/audit-to-stories/report-cross-check.js",
+      "path": ".agents/scripts/lib/audit-to-stories/read-report.js",
       "lines": 100,
-      "branches": 98.31,
+      "branches": 100,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/audit-to-stories/render-report.js",
+      "lines": 100,
+      "branches": 100,
       "functions": 100
     },
     {

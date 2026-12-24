@@ -12,10 +12,6 @@ import { buildStoryBody } from './lib/audit-to-stories/build-story-body.js';
 import { formatEpicGrouping } from './lib/audit-to-stories/epic-grouping-directive.js';
 import { loadProviderOrNull } from './lib/audit-to-stories/provider-adapter.js';
 import {
-  crossCheckReports,
-  reportFailureWarning,
-} from './lib/audit-to-stories/report-cross-check.js';
-import {
   buildPlan,
   collectReportPaths,
   DEFAULT_GLOB,
@@ -59,7 +55,6 @@ async function runAuto(
     useProvider,
     issuesFile,
     // No operator reads warnings unattended, so every report failure is fatal.
-    allowMissingTally: false,
     failOnReportFailures: true,
   });
 
@@ -159,8 +154,6 @@ export const __testing = {
   meetsSeverity,
   collectReportPaths,
   buildPlan,
-  crossCheckReports,
-  reportFailureWarning,
   loadProviderOrNull,
   dedupSkippedWarning,
   dedupIndexWarning,
@@ -197,7 +190,6 @@ const CLI_OPTIONS = {
   out: { type: 'string' },
   'no-provider': { type: 'boolean' },
   'issues-file': { type: 'string' },
-  'allow-missing-tally': { type: 'boolean' },
   json: { type: 'boolean' },
 };
 
@@ -245,7 +237,6 @@ function buildSubcommands(values, impls) {
           severity: values.severity,
           useProvider,
           issuesFile: values['issues-file'],
-          allowMissingTally: values['allow-missing-tally'],
         });
 
   const seedMarkdown = () => {
@@ -353,7 +344,10 @@ runAsCli(import.meta.url, main, {
       ['--auto', 'Run the full scan → file pipeline and print the summary.'],
       ['--emit-plan-seed', 'Emit a /mandrel-plan --seed-file document.'],
       ['--emit-stories', 'Emit the Story drafts as JSON.'],
-      ['--glob <pattern>', 'Override the audit-results glob.'],
+      [
+        '--glob <pattern>',
+        'Read these reports instead of the audit-results folder. A matched .md file stands for the JSON report of the same name.',
+      ],
       [
         '--severity <level>',
         'Lowest severity to include (critical|high|medium|low|info|all).',
@@ -367,10 +361,6 @@ runAsCli(import.meta.url, main, {
       [
         '--issues-file <path>',
         'Dedup against a JSON array of issues the host already fetched (every issue labelled audit::*, state all) instead of listing them through the provider. Lets dedup run where there is no gh CLI; composes with --no-provider.',
-      ],
-      [
-        '--allow-missing-tally',
-        'Downgrade a missing "Severity tally:" line to a warning (--scan only; --auto ignores it).',
       ],
       ['--json', 'Force JSON output.'],
       ['--dry-run', 'Report what would be filed; create nothing.'],

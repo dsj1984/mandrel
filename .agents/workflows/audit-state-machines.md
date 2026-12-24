@@ -21,13 +21,8 @@ machine's writers rarely sit in one file, so the lens is cumulative.
 
 The shared lens machinery lives in
 [`helpers/audit-lens-core.md`](helpers/audit-lens-core.md). Write the report to
-`{{auditResultsDir}}/audit-state-machines-results.md`. Dimension values:
-`Boolean Soup | Status Sidecar | Scattered Transitions | Unhandled State | Distributed State`.
-Extra finding fields: **Variables:** (the co-varying set, `path:line` each),
-**Reachable Path:** (the traced write sequence that produces the bad
-combination) and **Explicit Form:** (a few lines naming the replacement
-shape). The report adds two mandatory sections, **State Inventory** and
-**Refactor Sketch** (see Report additions).
+`{{auditResultsDir}}/audit-state-machines-results.json` and run
+`node .agents/scripts/audit-report.js` on it before you return.
 
 > **Prove reachability before you judge.** Every object with two fields is
 > technically a state machine. A finding is a claim that a specific bad
@@ -150,7 +145,7 @@ languages per the core's ecosystem-detection rule:
   re-checked by a second read of the actual write order — the call sequence,
   the early returns, the guards upstream — not of a comment, a type
   annotation, or one file. A path an upstream guard actually blocks is
-  dropped and counted in the kept/dropped line.
+  dropped and listed in `dropped[]`.
 - **Severity calibration.** Grade on the core scale with these anchors:
   - `Critical` or `High` — the reachable state loses or corrupts data, repeats
     an external side effect (a double charge, a double merge, a double post),
@@ -161,54 +156,32 @@ languages per the core's ecosystem-detection rule:
 
 ## Report additions
 
-Beyond the core's shared skeleton, this lens adds its title, the two mandatory
-sections and the three finding fields. Write `_No findings._` under a section
-rather than omitting it.
+`dimension`: `Boolean Soup | Status Sidecar | Scattered Transitions | Unhandled State | Distributed State`
 
-The **State Inventory** comes before any finding, one row per candidate that
-cleared part 1 of the qualifying bar; every finding cites a row.
+`extra`:
 
-The **Refactor Sketch** covers the single most critical finding only: a
-before/after sketch in the project's own language — a discriminated union in
-TypeScript, a JSDoc `@typedef` union plus one guard function in JavaScript, a
-tagged class or an `enum` plus an exhaustive `match` in other languages, or a transition table with one
-`transition(state, event)` function every writer goes through. It names which
-writer sites move behind the guard and which combination becomes
-unrepresentable. It is a sketch inside the report: this lens edits no code,
-per the core's read-only constraint, and the fix lands through
-`/audit-to-stories`.
+- **Variables:** the co-varying set, `path:line` each.
+- **Reachable Path:** entry point → write at `path:line` → write at `path:line`
+  → the bad combination.
+- **Explicit Form:** the replacement shape in a few lines.
 
-```markdown
-# State Machine Audit Report
+`sections`, both mandatory, with `_None._` for one that has nothing to list.
+Fill the State Inventory before you write any finding, one row per candidate
+that cleared part 1 of the qualifying bar; every finding cites a row.
 
-## Executive Summary
-
-[Headline read.]
-
-Self-cross-check: kept <k> / dropped <d>.
-Severity tally: Critical <n> / High <n> / Medium <n> / Low <n>
-
-## State Inventory
+### State Inventory
 
 | Candidate | Variables | Implicit states | Transitions (writers) | Impossible or unhandled combinations | Reachable |
 | --- | --- | --- | --- | --- | --- |
 | [name] | `path:line`, … | [states] | `path:line`, … | [combination] | [yes — finding title / no] |
 
-## Detailed Findings
+### Refactor Sketch
 
-### `path/to/primary-file.ext` — [Short title of the issue]
-
-- **Dimension:** [Boolean Soup | Status Sidecar | Scattered Transitions | Unhandled State | Distributed State]
-- **Severity:** [Critical | High | Medium | Low | Info]
-- **Variables:** [the co-varying set, `path:line` each]
-- **Reachable Path:** [entry point → write at `path:line` → write at `path:line` → the bad combination]
-- **Explicit Form:** [the replacement shape in a few lines]
-- [Location, Current State, Recommendation & Rationale, Acceptance signal —
-  per the core skeleton]
-
-## Refactor Sketch
-
-[The most critical finding's title. Before: the loose variables and their
-writers. After: the explicit form and the one guard every writer calls. The
-combination that becomes unrepresentable.]
-```
+A before/after sketch of the single most critical finding, in the project's own
+language — a discriminated union in TypeScript, a JSDoc `@typedef` union plus
+one guard function in JavaScript, a tagged class or an `enum` plus an
+exhaustive `match` in other languages, or a transition table with one
+`transition(state, event)` function every writer goes through. Name the writer
+sites that move behind the guard and the combination that becomes
+unrepresentable. It is a sketch inside the report: this lens edits no code, and
+the fix lands through `/audit-to-stories`.
