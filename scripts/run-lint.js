@@ -33,7 +33,7 @@ const useShell = process.platform === 'win32';
  *
  * The path is passed WHOLE rather than assembled from a basename. Composing
  * it (`` `.agents/scripts/${script}` ``) reads better and is wrong:
- * `check-knip-entries.js` derives which CLIs something actually invokes by
+ * `knip.config.js` derives which CLIs something actually invokes by
  * scanning this file's source text for literal script paths, and four of the
  * gates below are invoked from nowhere else. Interpolating the path made them
  * invisible to that derivation, so knip called them dead and the ratchet

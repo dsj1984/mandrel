@@ -15,7 +15,7 @@ const KNIP_MAX_ISSUE_STATUS = 1;
  * Never throws; the caller fails closed on `{ ok: false }`. `spawn` is the
  * run seam inside `spawnChild`, so a fake still gets the buffer ceiling.
  *
- * `production` requires the `!`-suffixed entry patterns in `knip.json`
+ * `production` requires the `!`-suffixed entry patterns in the knip config
  * (test globs deliberately lack it, so test-only exports read as dead);
  * without them production mode silently reports nothing.
  *
@@ -77,7 +77,7 @@ export function readKnipOutput(filePath) {
 }
 
 /** Whole-file death row symbol; not a legal identifier, so it cannot collide. */
-const WHOLE_FILE_SYMBOL = '*';
+export const WHOLE_FILE_SYMBOL = '*';
 
 /**
  * Tolerates bare strings and falls back to the issue's own `file`, so a
