@@ -145,8 +145,6 @@ export function classifyGithubError(err) {
 // The cloud proxy's own wording, so an ordinary 403 never matches.
 const GRAPHQL_BLOCKED_RE =
   /GitHub GraphQL is not available from Claude Code sessions/i;
-const PROXY_SCOPE_REFUSAL_RE =
-  /is not enabled for this session|sessions are bound to their configured repositories/i;
 
 const CAUSE_DEPTH = 3;
 
@@ -165,10 +163,6 @@ function failureText(err) {
 
 export function isGraphqlBlocked(err) {
   return GRAPHQL_BLOCKED_RE.test(failureText(err));
-}
-
-export function isProxyScopeRefusal(err) {
-  return PROXY_SCOPE_REFUSAL_RE.test(failureText(err));
 }
 
 export const TRANSIENT_RETRY_DEFAULTS = Object.freeze({

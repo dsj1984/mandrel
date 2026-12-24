@@ -80,8 +80,8 @@ Everything outside them is prose or a centralized constant.
    Claude Code-only saved audit workflows and their orchestrator engine were
    deleted; every lens now runs as one `auditor` sub-agent dispatch, so this
    cluster no longer couples anything.
-6. **`~/.claude/projects/<repo>/memory/` reads** — planning authoring-context
-   and memory-freshness both read the host's memory directory.
+6. **`~/.claude/projects/<repo>/memory/` reads** — the planning
+   memory-pool advisory reads the host's memory directory.
 7. **Host tool-name assumptions in skills and schemas** — `AskUserQuestion` is
    named directly in a skill and a lifecycle schema, and the
    `mcp__chrome-devtools__*` surface is assumed by `qa-run`,

@@ -583,9 +583,8 @@ describe('classifyGithubError — the endpoint name is not a schema fact (Story 
   });
 });
 
-describe('cloud-proxy refusal predicates (Story #5794)', () => {
-  const { classifyGithubError, isGraphqlBlocked, isProxyScopeRefusal } =
-    errorsMod;
+describe('cloud-proxy refusal predicate (Story #5794)', () => {
+  const { classifyGithubError, isGraphqlBlocked } = errorsMod;
   const ghErr = (stderr) =>
     Object.assign(new Error('gh exited with code 1'), { stderr });
 
@@ -599,22 +598,7 @@ describe('cloud-proxy refusal predicates (Story #5794)', () => {
     );
   });
 
-  it('isProxyScopeRefusal matches both repo-scope wordings', () => {
-    assert.equal(
-      isProxyScopeRefusal(
-        ghErr('HTTP 403: /search/issues is not enabled for this session'),
-      ),
-      true,
-    );
-    assert.equal(
-      isProxyScopeRefusal(
-        new Error('sessions are bound to their configured repositories'),
-      ),
-      true,
-    );
-  });
-
-  it('an ordinary 403 matches neither predicate and keeps its classification', () => {
+  it('an ordinary 403 does not match and keeps its classification', () => {
     for (const stderr of [
       'HTTP 403: Resource not accessible by integration',
       'HTTP 403: Resource protected by organization SAML enforcement',
@@ -622,7 +606,6 @@ describe('cloud-proxy refusal predicates (Story #5794)', () => {
     ]) {
       const err = ghErr(stderr);
       assert.equal(isGraphqlBlocked(err), false, stderr);
-      assert.equal(isProxyScopeRefusal(err), false, stderr);
     }
     assert.equal(
       classifyGithubError(
@@ -640,7 +623,6 @@ describe('cloud-proxy refusal predicates (Story #5794)', () => {
 
   it('tolerates null and non-Error values', () => {
     assert.equal(isGraphqlBlocked(null), false);
-    assert.equal(isProxyScopeRefusal(undefined), false);
     assert.equal(isGraphqlBlocked('plain string'), false);
   });
 });
