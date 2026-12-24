@@ -7,7 +7,10 @@ import { buildStoryBody } from '../../.agents/scripts/lib/audit-to-stories/build
 import { withFingerprints } from '../../.agents/scripts/lib/audit-to-stories/finding-adapter.js';
 import { groupFindings } from '../../.agents/scripts/lib/audit-to-stories/group-findings.js';
 import { parseAuditReports } from '../../.agents/scripts/lib/audit-to-stories/parse-audit-md.js';
-import { parseFingerprintFooter } from '../../.agents/scripts/lib/findings/route-finding.js';
+import {
+  parseFingerprintFooter,
+  parseSemanticKeyFooter,
+} from '../../.agents/scripts/lib/findings/route-finding.js';
 import { parse as parseStoryBody } from '../../.agents/scripts/lib/story-body/story-body.js';
 
 const __filename = url.fileURLToPath(import.meta.url);
@@ -161,34 +164,22 @@ test('buildStoryBody renders each source-report link exactly once (AC-6)', () =>
   }
 });
 
-test('buildStoryBody carries the group edges as machine-readable keys (AC-6)', () => {
+test('buildStoryBody declares no ordering: /mandrel-plan owns it', () => {
   const group = loginGroup();
-  const edges = [{ fromGroupKey: group.groupKey, toGroupKey: 'other-group' }];
-  const built = buildStoryBody({ group, edges });
-
-  assert.equal(built.groupKey, group.groupKey);
-  assert.deepEqual(built.dependsOn, ['other-group']);
-  // Without issue numbers there is nothing to declare yet, and the prose
-  // `## Sequencing` block that used to stand in for it is gone: it declared
-  // nothing any scheduler could read.
-  assert.ok(!built.body.includes('## Sequencing'));
-  assert.deepEqual(parseStoryBody(built.body).body.depends_on, []);
-});
-
-test('buildStoryBody resolves group edges to a blocked by #N footer (AC-6)', () => {
-  const group = loginGroup();
-  const edges = [{ fromGroupKey: group.groupKey, toGroupKey: 'other-group' }];
   const built = buildStoryBody({
     group,
-    edges,
-    issueByGroupKey: { [group.groupKey]: 4200, 'other-group': 4199 },
+    edges: [{ fromGroupKey: group.groupKey, toGroupKey: 'other-group' }],
   });
-
-  assert.ok(built.body.includes('blocked by #4199'));
-  // The footer is the canonical serializer's own, so /mandrel-deliver's resolver reads
-  // this Story's ordering from exactly where it reads every other Story's.
+  assert.deepEqual(Object.keys(built).sort(), [
+    'body',
+    'groupKey',
+    'labels',
+    'title',
+  ]);
+  assert.equal(built.groupKey, group.groupKey);
+  assert.doesNotMatch(built.body, /blocked by|depends_on|## Sequencing/);
   const parsed = parseStoryBody(built.body).body;
-  assert.deepEqual(parsed.depends_on, ['#4199']);
+  assert.deepEqual(parsed.depends_on, []);
   assert.equal(parsed.acceptance.length, group.findings.length);
   assert.deepEqual(parsed.verify, [
     'npm run lint (validate)',
@@ -196,18 +187,15 @@ test('buildStoryBody resolves group edges to a blocked by #N footer (AC-6)', () 
   ]);
 });
 
-test('buildStoryBody drops an edge whose target was never opened (AC-6)', () => {
-  // A group deduped against an existing Issue or suppressed by the ledger has
-  // no number. `blocked by #undefined` would gate the Story on nothing forever,
-  // which is strictly worse than the un-ordered cohort this replaces.
-  const group = loginGroup();
-  const built = buildStoryBody({
-    group,
-    edges: [{ fromGroupKey: group.groupKey, toGroupKey: 'never-created' }],
-    issueByGroupKey: { [group.groupKey]: 4200 },
-  });
-  assert.ok(!built.body.includes('blocked by'));
-  assert.deepEqual(parseStoryBody(built.body).body.depends_on, []);
+test('buildStoryBody stamps the lens key beside the location key', () => {
+  const group = syntheticGroup();
+  const keys = parseSemanticKeyFooter(buildStoryBody({ group }).body);
+  // The second finding names no file, so it has a location key and no lens key.
+  assert.deepEqual(keys, [
+    'security␟src/x.js',
+    'lens␟security␟src/x.js',
+    'security␟',
+  ]);
 });
 
 function syntheticGroup() {

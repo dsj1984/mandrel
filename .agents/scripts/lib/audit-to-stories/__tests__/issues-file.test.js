@@ -7,7 +7,7 @@
  *
  * **It accepts what a host actually produces.** The raw shapes differ — `OPEN`
  * vs `open`, `closed` spelled only as `state_reason: "not_planned"` — so the
- * corpus goes through the same normaliser the provider's search hits do rather
+ * corpus goes through the same normaliser the provider's listing does rather
  * than making the host learn this repo's spelling.
  *
  * **An unusable file is fatal, never a degrade.** Falling back to the
@@ -23,7 +23,7 @@ import { describe, it } from 'node:test';
 
 import { makeTempDir } from '../../test-temp.js';
 import { loadIssuesFile, normaliseIssueHit } from '../issues-file.js';
-import { loadProvider } from '../provider-adapter.js';
+import { loadProviderOrNull } from '../provider-adapter.js';
 
 function loadLiteral(payload, filePath = 'issues.json') {
   return loadIssuesFile(filePath, { readFileSyncImpl: () => payload });
@@ -252,18 +252,15 @@ describe('normaliseIssueHit carries the close reason', () => {
     assert.equal(reasonOf({}), null);
   });
 
-  it('reaches the router from the label listing and the search port', async () => {
+  it('reaches the router from the label listing', async () => {
     const raw = [{ number: 7, state: 'closed', state_reason: 'COMPLETED' }];
-    const adapter = await loadProvider({
+    const adapter = await loadProviderOrNull({
       resolveConfigImpl: () => ({ github: { owner: 'o', repo: 'r' } }),
       createProviderImpl: () => ({
-        searchIssues: async () => raw,
         listIssuesByLabel: async () => raw,
       }),
     });
     const listed = await adapter.listAuditIssues(['audit::security']);
-    const searched = await adapter.findIssuesByFingerprint('a'.repeat(40));
     assert.equal(listed[0].stateReason, 'completed');
-    assert.equal(searched[0].stateReason, 'completed');
   });
 });

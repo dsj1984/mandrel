@@ -560,14 +560,6 @@
       "symbol": "__testing"
     },
     {
-      "file": ".agents/scripts/lib/findings/semantic-issue-search.js",
-      "symbol": "__testing"
-    },
-    {
-      "file": ".agents/scripts/lib/findings/semantic-issue-search.js",
-      "symbol": "buildQuery"
-    },
-    {
       "file": ".agents/scripts/lib/findings/severity.js",
       "symbol": "__testing"
     },

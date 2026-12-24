@@ -69,8 +69,25 @@ export function semanticKeyFor(finding) {
   const area = normaliseField(finding?.area);
   const primaryFile = normaliseField(finding?.primaryFile);
   if (!area && !primaryFile) return '';
-  const key = `${area}${SEP}${primaryFile}`;
+  return footerSafeKey(`${area}${SEP}${primaryFile}`);
+}
+
+function footerSafeKey(key) {
   return SEMANTIC_KEY_RE.test(key) ? key : key.replace(/[,>]/g, ' ').trim();
+}
+
+/**
+ * Lens key (canonical lens + `primaryFile`), stable across a reworded area.
+ * It shares the semantic-key footer; the extra field keeps it from ever
+ * equalling a location key, so a reader that does not know it ignores it.
+ * Empty unless both parts are known.
+ *
+ * @param {{ lens?: string|null, primaryFile?: string }} location
+ */
+export function lensKeyFor({ lens, primaryFile } = {}) {
+  const parts = [normaliseField(lens), normaliseField(primaryFile)];
+  if (parts.includes('')) return '';
+  return footerSafeKey(['lens', ...parts].join(SEP));
 }
 
 export function semanticKeyFooter(keys) {
@@ -355,84 +372,68 @@ function confirmCandidates(hits, { sha, semanticKey = '' }) {
 }
 
 /**
- * First-seen wins, so the fingerprint pool's record survives a tie.
+ * The earliest open issue filed by the same lens for the same file. Open only:
+ * closing one finding must not silence its lens for the whole file.
  *
- * @param {Array<unknown>} pools
- * @returns {Array<object>}
+ * @param {Array<unknown>} hits
+ * @param {string} lensKey
+ * @returns {object|undefined}
  */
-function unionCandidatePools(pools) {
-  const seen = new Set();
-  return pools.flat().filter((issue) => {
-    const number = issue?.number;
-    if (typeof number !== 'number') return true;
-    const fresh = !seen.has(number);
-    seen.add(number);
-    return fresh;
-  });
+function openLensMatch(hits, lensKey) {
+  if (!lensKey || !Array.isArray(hits)) return undefined;
+  return hits
+    .filter(
+      (h) =>
+        typeof h?.number === 'number' &&
+        normaliseField(h.state) === 'open' &&
+        issueCarriesSemanticKey(h, lensKey),
+    )
+    .sort((a, b) => a.number - b.number)[0];
 }
 
 /**
- * A single port's result is returned verbatim; a rejection propagates.
- *
- * @param {{ searchIssues?: Function, searchCandidates?: Function }} ports
- * @returns {Promise<Array<object>|unknown>}
- */
-async function gatherCandidates(finding, sha, ports) {
-  const call = (port, arg) => (typeof port === 'function' ? [port(arg)] : []);
-  const pools = await Promise.all([
-    ...call(ports.searchIssues, sha),
-    ...call(ports.searchCandidates, finding),
-  ]);
-  return pools.length === 1 ? pools[0] : unionCandidatePools(pools);
-}
-
-/**
- * Route a finding against existing Issues. Every wired port runs and pools
- * union: the semantic search must widen, never replace, the exact sha lookup
- * (a bag-of-words query alone re-files duplicates). A rejecting port
- * propagates — a partial pool is unknown, not a confident `new`.
+ * Route a finding against existing Issues. A rejecting port propagates: an
+ * unanswered lookup is unknown, not a confident `new`.
  *
  * @param {object} finding
  * @param {object} ports
- * @param {(sha: string) => Promise<Array<{ number: number, state: string, body?: string }>>} [ports.searchIssues]
- * @param {(finding: object) => Promise<Array<{ number: number, state: string, title?: string, body?: string }>>} [ports.searchCandidates]
+ * @param {(sha: string) => Promise<Array<{ number: number, state: string, body?: string }>>} ports.searchIssues
  * @param {object} [options]
  * @param {boolean} [options.semanticKeyConfirm=false] — opt-in; qa-explore
  *   stamps no semantic keys.
- * @returns {Promise<{ decision: 'new'|'update-existing'|'duplicate'|'regression-of-closed', matchedIssue: object|null, fingerprint: string, priorIssues?: object[] }>}
+ * @param {string} [options.lensKey] — tried only when nothing else matched.
+ * @returns {Promise<{ decision: 'new'|'update-existing'|'duplicate'|'regression-of-closed', matchedIssue: object|null, fingerprint: string, matchedBy?: 'lens-key', priorIssues?: object[] }>}
  *   `priorIssues` names closed location neighbours disregarded as context.
  */
 export async function routeFinding(
   finding,
-  { searchIssues, searchCandidates } = {},
+  { searchIssues } = {},
   options = {},
 ) {
-  if (
-    typeof searchCandidates !== 'function' &&
-    typeof searchIssues !== 'function'
-  ) {
-    throw new Error(
-      'routeFinding: a searchCandidates or searchIssues port is required',
-    );
+  if (typeof searchIssues !== 'function') {
+    throw new Error('routeFinding: a searchIssues port is required');
   }
 
   const { full: sha } = fingerprintFinding(finding);
   const semanticKey = options.semanticKeyConfirm ? semanticKeyFor(finding) : '';
-
-  const hits = await gatherCandidates(finding, sha, {
-    searchIssues,
-    searchCandidates,
-  });
+  const hits = await searchIssues(sha);
 
   const confirmed = confirmCandidates(hits, { sha, semanticKey });
+  const routed = decideFromConfirmed(confirmed, sha);
+  if (routed.decision !== 'new') return routed;
 
-  return decideFromConfirmed(confirmed, sha);
+  const tracked = openLensMatch(hits, options.lensKey);
+  if (!tracked) return routed;
+  return {
+    decision: 'update-existing',
+    matchedIssue: tracked,
+    fingerprint: sha,
+    matchedBy: 'lens-key',
+  };
 }
 
 export const __testing = {
   MARKER,
-  gatherCandidates,
-  unionCandidatePools,
   SEMANTIC_MARKER,
   SEP,
   confirmCandidates,

@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import url from 'node:url';
 import { auditLabelFooterForFindings } from '../../.agents/scripts/lib/audit-to-stories/audit-label-taxonomy.js';
 import {
+  lensKeyForAuditFinding,
   renderFingerprintFooter,
   renderSemanticKeyFooter,
   withFingerprints,
@@ -205,6 +206,7 @@ test('the seed carries one audit-finding record per fingerprinted finding', () =
     assert.deepEqual(record.files, f.files ?? []);
     assert.match(record.label ?? '', /^audit::/);
     assert.ok(record.key.length > 0);
+    assert.equal(record.lensKey, lensKeyForAuditFinding(f));
   }
 });
 
@@ -243,5 +245,6 @@ test('a record omits what a finding lacks and skips an unfingerprinted one', () 
   assert.equal(records.length, 1);
   assert.equal(records[0].sha, sha);
   assert.equal(records[0].label, null);
+  assert.equal(records[0].lensKey, '');
   assert.deepEqual(records[0].files, []);
 });

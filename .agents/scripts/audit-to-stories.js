@@ -10,10 +10,7 @@ import process from 'node:process';
 import { parseArgs } from 'node:util';
 import { buildStoryBody } from './lib/audit-to-stories/build-story-body.js';
 import { formatEpicGrouping } from './lib/audit-to-stories/epic-grouping-directive.js';
-import {
-  loadProvider,
-  loadProviderOrNull,
-} from './lib/audit-to-stories/provider-adapter.js';
+import { loadProviderOrNull } from './lib/audit-to-stories/provider-adapter.js';
 import {
   crossCheckReports,
   reportFailureWarning,
@@ -22,14 +19,12 @@ import {
   buildPlan,
   collectReportPaths,
   DEFAULT_GLOB,
-  dedupDegradedWarning,
-  dedupIndexDegradedWarning,
   dedupIndexWarning,
   dedupSkippedWarning,
   meetsSeverity,
+  narrowPlan,
 } from './lib/audit-to-stories/scan.js';
 import { buildPlanSeedMarkdown } from './lib/audit-to-stories/seed-from-findings.js';
-import { parseIssueMap, wireEdges } from './lib/audit-to-stories/wire-edges.js';
 import { runAsCli } from './lib/cli-utils.js';
 import { normalizeSeverity, SEVERITIES } from './lib/findings/severity.js';
 import { parse as parseStoryBody } from './lib/story-body/story-body.js';
@@ -80,7 +75,7 @@ async function runAuto(
   }
 
   const eligible = byAction.create.map((c) => c.group);
-  const stories = dryRun ? [] : buildAndGateStories(eligible, plan.edges ?? []);
+  const stories = dryRun ? [] : buildAndGateStories(eligible);
 
   const summary = {
     mode: 'auto',
@@ -95,8 +90,7 @@ async function runAuto(
       skipOpen: byAction.skipOpen.length,
       skipReoccurring: byAction.skipReoccurring.length,
     },
-    // The caller opens the Issues; these keys feed its `--wire-edges --ids`
-    // map, which resolves the group edges to `blocked by #N`.
+    // The caller opens the Issues; these keys name the groups it files.
     createGroupKeys: eligible.map((g) => g?.groupKey).filter(Boolean),
     reDetected: byAction.skipOpen
       .flatMap((c) => c.matchedIssues ?? [])
@@ -109,6 +103,11 @@ async function runAuto(
         groupKey: c.group?.groupKey,
         issues: c.priorIssues.map((i) => i.number),
       })),
+    // Findings skipped on lens and file alone, by title: a different problem
+    // in the same file would read the same, so a reader has to check them.
+    lensMatches: byAction.skipOpen.flatMap((c) =>
+      (c.lensMatches ?? []).map((m) => ({ groupKey: c.group?.groupKey, ...m })),
+    ),
   };
 
   return { summary, stories };
@@ -120,11 +119,10 @@ async function runAuto(
  * this path skips the decomposer's inline-contract assertion.
  *
  * @param {Array<{ group: object }>} eligible — classifications eligible to create.
- * @param {Array<{ fromGroupKey: string, toGroupKey: string }>} edges — sequencing edges.
  * @returns {Array<{ title: string, body: string, labels: string[] }>}
  */
-function buildAndGateStories(eligible, edges) {
-  const built = eligible.map((g) => buildStoryBody({ group: g, edges }));
+function buildAndGateStories(eligible) {
+  const built = eligible.map((group) => buildStoryBody({ group }));
   const offenders = [];
   for (const story of built) {
     const { body } = parseStoryBody(story.body);
@@ -163,16 +161,12 @@ export const __testing = {
   buildPlan,
   crossCheckReports,
   reportFailureWarning,
-  loadProvider,
   loadProviderOrNull,
   dedupSkippedWarning,
-  dedupDegradedWarning,
   dedupIndexWarning,
-  dedupIndexDegradedWarning,
+  narrowPlan,
   buildAndGateStories,
   runAuto,
-  wireEdges,
-  parseIssueMap,
 };
 
 /**
@@ -197,8 +191,6 @@ const CLI_OPTIONS = {
   'dry-run': { type: 'boolean' },
   'emit-plan-seed': { type: 'boolean' },
   'emit-stories': { type: 'boolean' },
-  'wire-edges': { type: 'boolean' },
-  ids: { type: 'string' },
   glob: { type: 'string' },
   severity: { type: 'string' },
   plan: { type: 'string' },
@@ -246,13 +238,15 @@ function buildSubcommands(values, impls) {
     ).summary;
 
   const scanPlan = () =>
-    impls.buildPlanImpl({
-      glob: values.glob,
-      severity: values.severity,
-      useProvider,
-      issuesFile: values['issues-file'],
-      allowMissingTally: values['allow-missing-tally'],
-    });
+    values.plan
+      ? narrowPlan(impls.loadPlanImpl(values.plan), values.severity)
+      : impls.buildPlanImpl({
+          glob: values.glob,
+          severity: values.severity,
+          useProvider,
+          issuesFile: values['issues-file'],
+          allowMissingTally: values['allow-missing-tally'],
+        });
 
   const seedMarkdown = () => {
     const plan = impls.loadPlanImpl(values.plan);
@@ -268,22 +262,15 @@ function buildSubcommands(values, impls) {
     const eligible = (plan.classifications ?? [])
       .filter((c) => c.action === 'create')
       .map((c) => c.group);
-    const built = impls.buildAndGateStoriesImpl(eligible, plan.edges ?? []);
+    const built = impls.buildAndGateStoriesImpl(eligible);
     return values.json ? json(built) : renderStoryDrafts(built);
   };
-
-  const wiredEdges = () =>
-    impls.wireEdgesImpl({
-      plan: impls.loadPlanImpl(values.plan),
-      issueByGroupKey: impls.parseIssueMapImpl(values.ids),
-    });
 
   return [
     ['auto', async () => json(await runAutoSummary()), true],
     ['scan', async () => json(await scanPlan()), true],
     ['emit-plan-seed', () => seedMarkdown(), false],
     ['emit-stories', () => emittedStories(), true],
-    ['wire-edges', async () => json(await wiredEdges()), true],
   ];
 }
 
@@ -308,8 +295,6 @@ export async function runAuditToStories(
     loadPlanImpl = loadPlan,
     buildAndGateStoriesImpl = buildAndGateStories,
     buildPlanSeedMarkdownImpl = buildPlanSeedMarkdown,
-    wireEdgesImpl = wireEdges,
-    parseIssueMapImpl = parseIssueMap,
     persistImpl = persist,
     stdout = process.stdout,
   } = deps;
@@ -320,14 +305,12 @@ export async function runAuditToStories(
     loadPlanImpl,
     buildAndGateStoriesImpl,
     buildPlanSeedMarkdownImpl,
-    wireEdgesImpl,
-    parseIssueMapImpl,
   });
 
   const entry = subcommands.find(([flag]) => values[flag]);
   if (!entry) {
     throw new Error(
-      'Usage: node audit-to-stories.js (--scan | --emit-plan-seed | --emit-stories | --wire-edges) [options]',
+      'Usage: node audit-to-stories.js (--scan | --auto | --emit-plan-seed | --emit-stories) [options]',
     );
   }
   const [, render, newlineOnStdout] = entry;
@@ -336,21 +319,18 @@ export async function runAuditToStories(
 }
 
 /**
- * Human-readable `--emit-stories` transcript. `dependsOn` is shown because the
- * blockers have no issue numbers yet (they are replayed via `--wire-edges`).
- * The Epic grouping block is text-only; `--json` stays a bare array.
+ * Human-readable `--emit-stories` transcript. The Epic grouping block is
+ * text-only; `--json` stays a bare array.
  *
- * @param {Array<{ title: string, labels: string[], body: string, groupKey?: string, dependsOn?: string[] }>} built
+ * @param {Array<{ title: string, labels: string[], body: string, groupKey?: string }>} built
  * @returns {string}
  */
 function renderStoryDrafts(built) {
   const drafts = built
-    .map((s, i) => {
-      const deps = (s.dependsOn ?? []).length
-        ? `\nDepends on group(s): ${s.dependsOn.join(', ')}`
-        : '';
-      return `--- story ${i + 1} ---\nTitle: ${s.title}\nLabels: ${s.labels.join(', ')}\nGroup key: ${s.groupKey}${deps}\n\n${s.body}\n`;
-    })
+    .map(
+      (s, i) =>
+        `--- story ${i + 1} ---\nTitle: ${s.title}\nLabels: ${s.labels.join(', ')}\nGroup key: ${s.groupKey}\n\n${s.body}\n`,
+    )
     .join('\n');
 
   const grouping = formatEpicGrouping(built);
@@ -365,7 +345,7 @@ runAsCli(import.meta.url, main, {
   source: 'audit-to-stories',
   usage: {
     invocation:
-      'node .agents/scripts/audit-to-stories.js (--scan | --auto | --emit-plan-seed | --emit-stories | --wire-edges) [options]',
+      'node .agents/scripts/audit-to-stories.js (--scan | --auto | --emit-plan-seed | --emit-stories) [options]',
     summary:
       'Turn audit-lens findings under temp/audits/audit-results/ into a dedup-checked plan seed or standalone Stories.',
     flags: [
@@ -373,14 +353,6 @@ runAsCli(import.meta.url, main, {
       ['--auto', 'Run the full scan → file pipeline and print the summary.'],
       ['--emit-plan-seed', 'Emit a /mandrel-plan --seed-file document.'],
       ['--emit-stories', 'Emit the Story drafts as JSON.'],
-      [
-        '--wire-edges',
-        'Second pass: resolve the detected group edges to blocked by #N footers plus native blocked_by relations. Needs --plan and --ids.',
-      ],
-      [
-        '--ids <json|path>',
-        'Group key → opened issue number, as JSON or a path to a JSON file. Required by --wire-edges.',
-      ],
       ['--glob <pattern>', 'Override the audit-results glob.'],
       [
         '--severity <level>',
@@ -388,10 +360,10 @@ runAsCli(import.meta.url, main, {
       ],
       [
         '--plan <path>',
-        'Read a previously emitted plan instead of re-scanning.',
+        'Read a previously emitted plan instead of re-scanning. With --scan --severity it narrows that plan: no report is read and GitHub is not asked, so a level below the one it was scanned at is an error.',
       ],
       ['--out <path>', 'Write output to a file instead of stdout.'],
-      ['--no-provider', 'Skip live GitHub dedup lookups (offline).'],
+      ['--no-provider', 'Do not list issues from GitHub (offline).'],
       [
         '--issues-file <path>',
         'Dedup against a JSON array of issues the host already fetched (every issue labelled audit::*, state all) instead of listing them through the provider. Lets dedup run where there is no gh CLI; composes with --no-provider.',

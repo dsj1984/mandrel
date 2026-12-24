@@ -1,8 +1,7 @@
 /**
  * Cluster findings (across lenses) into Stories by: same primary file, then
  * same directory with root-cause keyword overlap, then keyword overlap alone.
- * Dependency edges (A's recommendation names B's file) are reported
- * separately and never merge groups. Pure.
+ * Pure.
  */
 
 import { highestSeverity as highestSeverityOf } from '../findings/severity.js';
@@ -47,7 +46,6 @@ function highestSeverity(findings) {
 /**
  * @typedef {object} GroupingResult
  * @property {Group[]} groups
- * @property {Array<{ fromGroupKey: string, toGroupKey: string, via: string }>} edges
  */
 
 function tokenisePhrase(text) {
@@ -114,38 +112,6 @@ function synthesizeTitle(group) {
     return `${findings[0].title} & ${findings[1].title}`;
   }
   return `${findings[0].title} (+${findings.length - 1} related)`;
-}
-
-function detectDependencyEdges(groups) {
-  // A → B when A's recommendation mentions a file B owns.
-  const fileToGroup = new Map();
-  for (const g of groups) {
-    const filesIter = Array.isArray(g.files) ? g.files : [...g.files];
-    for (const f of filesIter) {
-      if (!fileToGroup.has(f)) fileToGroup.set(f, g.groupKey);
-    }
-  }
-
-  const edges = [];
-  for (const g of groups) {
-    const ownFiles = new Set(Array.isArray(g.files) ? g.files : [...g.files]);
-    for (const finding of g.findings) {
-      const rec = finding.recommendation ?? '';
-      if (!rec) continue;
-      for (const [file, owningKey] of fileToGroup.entries()) {
-        if (owningKey === g.groupKey) continue;
-        if (!ownFiles.has(file) && rec.includes(file)) {
-          edges.push({
-            fromGroupKey: g.groupKey,
-            toGroupKey: owningKey,
-            via: file,
-          });
-        }
-      }
-    }
-  }
-
-  return edges;
 }
 
 /**
@@ -247,5 +213,5 @@ export function groupFindings(findings) {
     .filter((g) => !merged.has(g.groupKey))
     .map(finalizeGroup);
 
-  return { groups: finalGroups, edges: detectDependencyEdges(finalGroups) };
+  return { groups: finalGroups };
 }

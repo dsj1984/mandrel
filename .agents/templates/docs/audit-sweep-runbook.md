@@ -98,7 +98,7 @@ anything: a first full-scope run over an un-audited repository can propose more
 Stories than your team can triage in a quarter. Raise `--severity` until the
 create count is a batch you would actually take on, then go live.
 
-## Step 4 — Go live: file and wire
+## Step 4 — Go live: file the new groups
 
 ```bash
 node .agents/scripts/audit-to-stories.js --auto
@@ -107,8 +107,11 @@ node .agents/scripts/audit-to-stories.js --auto
 `--auto` writes nothing itself — no file, no branch, no PR. It prints the run
 summary, including `createGroupKeys`: the groups nothing already filed covers.
 File those as Issues (the `--emit-stories` payloads, each carrying its
-`audit-fingerprints` / `audit-semantic-keys` footers), then replay the opened
-numbers through `--wire-edges` (Step 5).
+`audit-fingerprints` / `audit-semantic-keys` footers).
+
+`lensMatches` names each finding skipped only because an **open** Issue from the
+same lens already covers the same file. Read those titles: a different problem
+in that file reads the same until the open Issue is closed.
 
 **The Issues are the sweep's memory.** There is no ledger to commit: the
 provenance footers each filed Story carries are what the next sweep matches
@@ -143,12 +146,8 @@ capability slice with a `## Spec`, real `acceptance[]` items and runnable
 finding is worth, and how far the fix should reach, is the judgement the sweep
 exists to surface rather than to make.
 
-The wiring pass is the exception — it _is_ mechanical and it is **required**.
-After opening the Issues, replay their numbers through `--wire-edges` so the
-cohort's declared ordering exists as `blocked by #N` footers and native
-`blocked_by` relations. An unwired cohort is genuinely unordered, and
-`/mandrel-deliver` will co-dispatch Stories the edges say must follow one
-another.
+The filed Stories carry no order either. `/mandrel-plan` decides which goes
+first when it plans them.
 
 ## Step 6 — Label convention
 
@@ -189,5 +188,8 @@ to mint labels no taxonomy defines.
 | `[audit-to-stories] --severity "..." is not a severity` | A typo in the floor | Use one of the canonical levels |
 | `duplicate-tally` in `summary.reportFailures[]` | The report declares the tally twice | Reword the prose copy; the Executive Summary line is the declaration |
 | Same findings re-proposed every cycle | The filed Issues lack their `audit-fingerprints` footers, or dedup ran without the provider | File from the `--emit-stories` payloads verbatim; give dedup `gh` auth or `--issues-file` |
+| `dedup listing failed` and a non-zero exit | GitHub did not return the audit issues; nothing was planned or filed | Re-run once access is back, pass the issues with `--issues-file <path>`, or accept an unchecked run with `--no-provider` |
+| One tracked finding is proposed again | Its open Issue carries audit footers but no `audit::*` label, so the listing misses it | Add the `audit::<lens>` label to that Issue once |
+| `Unknown option` naming `--wire-edges` or `--ids` | A sweep script written for a version that ordered the Stories itself | Drop the step; `/mandrel-plan` orders the Stories |
 | `Unknown option` naming a `--ledger…` flag | A sweep script written before 2.70 | Drop the flag; there is no ledger to commit |
 | `totals.create` far larger than the team can absorb | Severity floor too low for a first full-scope run | Raise `--severity` and re-dry-run |
