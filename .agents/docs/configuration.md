@@ -109,7 +109,7 @@ GitHub provider identity plus the remote stance the bootstrap enforces. `owner`,
 | `projectOwner` | No | `string` \| `null` | `null` | Owner of the Projects V2 board when it lives outside `owner` (an org board fed by a user repo). `null` means the board shares `owner`. |
 | `operatorHandle` | Yes | `string` | `"@[USERNAME]"` | The human the framework escalates to, `@`-prefixed. Used for HITL @-mentions on `agent::blocked`. |
 | `cliConfigDir` | No | `string` \| `null` | `null` | Dedicated `gh` credential store (`GH_CONFIG_DIR`) for this project, set in the gitignored `.agentrc.local.json`. Relative paths resolve against the project root and a leading `~` expands to the home directory; the directory must exist. When set, every `gh` call Mandrel makes runs with `GH_CONFIG_DIR` pointed at it. `null` keeps `gh`'s default store. |
-| `followUpRepos` | No | `object` | — | Repository slugs for the non-consumer follow-up ownership buckets, used when a CI gap, retro proposal, or audit finding belongs to someone other than the repo that surfaced it. |
+| `followUpRepos` | No | `object` | — | Repository slugs for the non-consumer follow-up ownership buckets, used when a CI gap or audit finding belongs to someone other than the repo that surfaced it. |
 | `followUpRepos.framework` | No | `string` | `"dsj1984/mandrel"` | `<owner>/<repo>` that owns framework-level defects. Defaults to the Mandrel mirror — the one bucket with a knowable default. |
 | `followUpRepos.platform` | No | `string` \| `null` | `null` | `<owner>/<repo>` for a shared platform or infrastructure tracker (a shared base config, a runner fleet, a cross-repo toolchain). No default — nothing can guess a shared repo. Left unset, platform-owned findings file locally and say so. |
 | `branchProtection` | No | `object` | — | Branch-protection stance applied to `project.baseBranch` by the GitHub bootstrap, and reproduced locally before every push. |
@@ -123,8 +123,8 @@ GitHub provider identity plus the remote stance the bootstrap enforces. `owner`,
 | `mergeMethods.delete_branch_on_merge` | No | `boolean` | `true` | — |
 | `notifications` | No | `object` | — | Allowlist-gated notification channels. An event fires on a channel only when it is named in that channel's array. |
 | `notifications.mentionOperator` | No | `boolean` | `false` | When true, `github.operatorHandle` is @-mentioned in the comments the notifier posts. |
-| `notifications.commentEvents` | No | `array<enum>` | `["state-transition","story-merged","operator-message"]` | Events mirrored onto the Story issue as a comment. Deliberately narrower than `webhookEvents`: only Story-scoped events whose message reads as narrative an operator wants durably on the ticket belong here. |
-| `notifications.webhookEvents` | No | `array<enum>` | `["state-transition","story-merged","story-closing","operator-message","merge.unlanded","merge.flip-failed"]` | Events dispatched to the configured webhook. The vocabulary is the allowlist the webhook channel gates on; `merge.unlanded` and `merge.flip-failed` are allowlistable but reach the run ledger rather than `notify()` today. `state-transition` carries the alert for a Story entering `agent::blocked`. `story-closing` fires only when the operator must merge by hand; `story-merged` is the landing ping. |
+| `notifications.commentEvents` | No | `array<enum>` | `["story-merged","operator-message"]` | Events mirrored onto the Story issue as a comment. Deliberately narrower than `webhookEvents`: only Story-scoped events whose message reads as narrative an operator wants durably on the ticket belong here. |
+| `notifications.webhookEvents` | No | `array<enum>` | `["state-transition","story-merged","story-closing","operator-message"]` | Events dispatched to the configured webhook. The vocabulary is the allowlist the webhook channel gates on. `state-transition` carries the alert for a Story entering `agent::blocked`. `story-closing` fires only when the operator must merge by hand; `story-merged` is the landing ping. |
 | `notifications.blockedCommand` | No | `object` | — | `{ cmd, args? }` run once each time a `type::story` ticket enters `agent::blocked` from another state, after the label change succeeds; `{story}` in an arg is replaced by the ticket number. It runs beside the webhook and comment channels, needs no event allowlist entry, and suits a host that holds no webhook secret. Run without a shell, awaited and bounded at 30 seconds; a non-zero exit, a timeout or a missing binary logs one warning and never changes the transition. Unset, nothing runs. |
 | `notifications.blockedCommand.cmd` | Yes | `string` | — | — |
 | `notifications.blockedCommand.args` | No | `array<string>` | — | — |
@@ -266,8 +266,7 @@ Everything `/mandrel-deliver` and `single-story-close` consume: worktree isolati
 | `codeReview.skipPaths` | No | `array<string>` | — | Picomatch globs (`dot: true`) whose findings are dropped after grounding and before severity is counted; the report states how many were dropped. A finding is dropped when its file, or every instance file, matches. Only config sets skip paths: guidance prose cannot silence a finding. |
 | `refactorStage` | No | `object` | — | Opt-in, config-gated post-green refactor checkpoint wired into story-deliver (Story #3430, Epic #3418). Strictly additive and default-OFF: when disabled, story-deliver behaves exactly as before. Advisory only — never changes existing close-validation gate semantics. |
 | `refactorStage.enabled` | No | `boolean` | `false` | When true, story-deliver runs an advisory post-green refactor stage (core/code-review-and-quality skill, Post-Green Refactor Pass) after the suite is green. Default false — when unset the stage is skipped and close-validation gate semantics are unchanged. |
-| `feedbackLoop` | No | `object` | — | Opt-in toggles for anything posted to the tracker unasked: the retro auto-file graduator and the per-Story outcome record. Both default to OFF (Story #5341). |
-| `feedbackLoop.retroProposals` | No | `boolean` | `false` | When true, the retro auto-files its actionable routed proposals as meta::<framework-gap\|consumer-improvement> + friction::<category> issues via the graduator pre-parsed-findings seam, and the rendered retro sections list the filed issue numbers instead of paste-ready gh command stanzas. Defaults to false (Story #5341), which renders the command stanzas instead. |
+| `feedbackLoop` | No | `object` | — | Opt-in toggle for the per-Story outcome record, which posts to the tracker unasked and so defaults to OFF. |
 | `feedbackLoop.outcomeRecord` | No | `boolean` | `false` | When true, every close and confirm-merge attempt upserts one `story-outcome` structured comment on the Story issue: a JSON record of each attempt (status, cause, failed gates, mandrel version) plus a carried-forward summary, read back by story-outcomes-report.js. Defaults to false, which makes no extra GitHub call. |
 | `ci` | No | `object` | — | CI-aware delivery namespace (Story #4356, Epic #4355): the merge posture and the advisory-check policy. |
 | `ci.autoMerge` | No | `"trust-ci"` \| `"strict"` | `"trust-ci"` | Story #4356 (Epic #4355). Merge posture. 'trust-ci' (default) merges once required checks pass; 'strict' skips arming auto-merge, so the operator owns the merge; it adds no review gate. |
@@ -1002,13 +1001,7 @@ must use one reviewer regardless of host, pin `code-review` or `codex` in
 `providers[]`; the record only steers `llm-review`. `mandrel doctor`'s
 `llm-review-provider` check reports which CLI serves the invoking host.
 
-#### `delivery.feedbackLoop` — retro auto-graduation and the outcome record
-
-`retroProposals` auto-graduates the retro's actionable routed proposals into
-follow-up issues; the graduator embeds a content-derived idempotency marker so
-re-runs skip proposals that already have an issue (re-enabling after a
-manual-triage window is safe). It defaults to `false` (Story #5341) — set it
-to `true` to opt in.
+#### `delivery.feedbackLoop` — the outcome record
 
 `outcomeRecord` (default `false`) makes every close and confirm-merge attempt
 upsert one `story-outcome` structured comment on the Story issue: a fenced JSON
@@ -1021,11 +1014,10 @@ call and reports first-pass rate, mean attempts to land, failed gates by count
 and the same rates by landing mandrel version. Off, close makes no extra
 GitHub call.
 
-Two sibling keys were retired and a config carrying either fails validation;
-delete it. `codeReviewAutoFile` went when Story #4411 unified the pass.
-`auditResultsAutoFile` went in Story #5366: its graduator had already been
-deleted, so the toggle had no runtime reader and Story #5341's flip of its
-default changed nothing. `mandrel update` strips it for you.
+The sibling keys `codeReviewAutoFile`, `auditResultsAutoFile` and
+`retroProposals` are retired, and a config carrying one fails validation.
+`mandrel update` strips the last two for you. Nothing files friction issues any
+more: run `/mandrel-leverage` to review the friction records when you want to.
 
 ---
 

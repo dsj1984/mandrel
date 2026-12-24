@@ -117,8 +117,6 @@ const KEY_MEANINGS = Object.freeze({
     'Whether delivery spawns boot on role-scoped .claude/agents/<role>.md contexts.',
   'delivery.routing.closeAndLand':
     'When true, single-story-close lands through merge in one close (opt out with --no-wait-merge).',
-  'delivery.feedbackLoop.retroProposals':
-    'When true, auto-file actionable retro proposals as follow-up issues.',
   'delivery.feedbackLoop.outcomeRecord':
     'When true, each close attempt updates one story-outcome comment on the Story for story-outcomes-report.js.',
   'delivery.quality.requireBaselines':

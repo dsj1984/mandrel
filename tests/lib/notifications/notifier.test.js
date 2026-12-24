@@ -4,8 +4,6 @@ import { after, afterEach, before, describe, it } from 'node:test';
 import { NOTIFICATIONS_DEFAULTS } from '../../../.agents/scripts/lib/config/github.js';
 import { dispatchBlockedAlert } from '../../../.agents/scripts/lib/notifications/blocked-alert.js';
 import {
-  eventSeverity,
-  renderTransitionMessage,
   resolveWebhookUrl,
   SEVERITY_RANK,
 } from '../../../.agents/scripts/lib/notifications/notifier.js';
@@ -32,108 +30,15 @@ describe('SEVERITY_RANK', () => {
   });
 });
 
-describe('eventSeverity', () => {
-  it('Story → agent::done is medium', () => {
-    assert.equal(
-      eventSeverity({
-        kind: 'state-transition',
-        ticket: { type: 'story' },
-        toState: 'agent::done',
-      }),
-      'medium',
-    );
-  });
-
-  it('Epic → agent::done is medium', () => {
-    assert.equal(
-      eventSeverity({
-        kind: 'state-transition',
-        ticket: { type: 'epic' },
-        toState: 'agent::done',
-      }),
-      'medium',
-    );
-  });
-
-  it('Story and Epic → agent::blocked are high', () => {
-    for (const type of ['story', 'epic']) {
-      assert.equal(
-        eventSeverity({
-          kind: 'state-transition',
-          ticket: { type },
-          toState: 'agent::blocked',
-        }),
-        'high',
-      );
-    }
-  });
-
-  it('Task → agent::blocked stays low', () => {
-    assert.equal(
-      eventSeverity({
-        kind: 'state-transition',
-        ticket: { type: 'task' },
-        toState: 'agent::blocked',
-      }),
-      'low',
-    );
-  });
-
-  it('Story → intermediate state is low', () => {
-    assert.equal(
-      eventSeverity({
-        kind: 'state-transition',
-        ticket: { type: 'story' },
-        toState: 'agent::executing',
-      }),
-      'low',
-    );
-    assert.equal(
-      eventSeverity({
-        kind: 'state-transition',
-        ticket: { type: 'story' },
-        toState: 'agent::ready',
-      }),
-      'low',
-    );
-  });
-
-  it('Task → agent::done is low (only Story/Epic done is escalated)', () => {
-    assert.equal(
-      eventSeverity({
-        kind: 'state-transition',
-        ticket: { type: 'task' },
-        toState: 'agent::done',
-      }),
-      'low',
-    );
-  });
-
-  it('non state-transition kinds are low', () => {
-    assert.equal(
-      eventSeverity({ kind: 'opened', ticket: { type: 'story' } }),
-      'low',
-    );
-    assert.equal(eventSeverity(null), 'low');
-    assert.equal(eventSeverity(undefined), 'low');
-  });
-});
-
 describe('blocked transition under the default allowlists', () => {
-  it('mentions the operator on the ticket and prefixes the webhook [Action Required]', async () => {
-    const event = {
-      kind: 'state-transition',
-      ticket: { id: 42, type: 'story', title: 'Blocked Story' },
-      fromState: 'agent::executing',
-      toState: 'agent::blocked',
-    };
+  it('comments nothing on the ticket and prefixes the webhook [Action Required]', async () => {
     const comments = [];
     const posts = [];
     await notify(
       42,
       {
-        severity: eventSeverity(event),
-        message: renderTransitionMessage(event),
+        severity: 'high',
+        message: 'Story blocked — Blocked Story',
         event: 'state-transition',
         level: 'story',
       },
@@ -161,8 +66,7 @@ describe('blocked transition under the default allowlists', () => {
         },
       },
     );
-    assert.equal(comments.length, 1);
-    assert.match(comments[0].data.body, /^@op story #42/);
+    assert.deepEqual(comments, []);
     assert.equal(posts.length, 1);
     assert.match(posts[0].text, /^\[Action Required\] widgets#42: /);
     assert.equal(posts[0].severity, 'high');
@@ -231,41 +135,6 @@ describe('blocked alert message', () => {
         `https://github.com/${owner}/${repo}/issues/7`,
       ),
     );
-  });
-});
-
-describe('renderTransitionMessage', () => {
-  it('renders fromState → toState when both present', () => {
-    const msg = renderTransitionMessage({
-      kind: 'state-transition',
-      ticket: { id: 357, type: 'story' },
-      fromState: 'agent::ready',
-      toState: 'agent::executing',
-    });
-    assert.match(msg, /story #357/);
-    assert.match(msg, /agent::ready/);
-    assert.match(msg, /agent::executing/);
-  });
-
-  it('renders → toState when fromState is missing', () => {
-    const msg = renderTransitionMessage({
-      kind: 'state-transition',
-      ticket: { id: 1, type: 'epic' },
-      toState: 'agent::done',
-    });
-    assert.match(msg, /epic #1/);
-    assert.match(msg, /agent::done/);
-  });
-
-  it('appends a truncated title when present', () => {
-    const longTitle = 'x'.repeat(120);
-    const msg = renderTransitionMessage({
-      kind: 'state-transition',
-      ticket: { id: 5, type: 'story', title: longTitle },
-      toState: 'agent::done',
-    });
-    assert.ok(msg.endsWith('xxxxxxxx'));
-    assert.ok(msg.length <= `story #5 · → \`agent::done\` — `.length + 80);
   });
 });
 

@@ -198,8 +198,8 @@ describe('github.* shape', () => {
           },
           notifications: {
             mentionOperator: false,
-            commentEvents: ['state-transition'],
-            webhookEvents: ['story-merged', 'merge.unlanded'],
+            commentEvents: ['story-closing'],
+            webhookEvents: ['story-merged', 'state-transition'],
           },
         },
       }),
@@ -1405,27 +1405,16 @@ describe('AGENTRC_SCHEMA — delivery.codeReview.providers (Story #2871)', () =>
     }
   });
 
-  it('rejects the retired feedbackLoop.auditResultsAutoFile, keeping its siblings (Story #5366)', () => {
+  it('rejects the retired feedbackLoop toggles', () => {
     // `feedbackLoop` is closed to additional properties, which is
     // what makes the removal a hard validation failure on upgrade — and why
-    // the 2.60.0 migration strips it from both config surfaces.
-    expectErrors(
-      {
-        ...REQ,
-        delivery: { feedbackLoop: { auditResultsAutoFile: false } },
-      },
-      /additional properties/,
-    );
-    assert.equal(
-      validate({
-        ...REQ,
-        delivery: {
-          feedbackLoop: { retroProposals: true },
-        },
-      }),
-      true,
-      'the retro toggle has a live reader and must survive',
-    );
+    // the migrations strip both from both config surfaces.
+    for (const key of ['auditResultsAutoFile', 'retroProposals']) {
+      expectErrors(
+        { ...REQ, delivery: { feedbackLoop: { [key]: false } } },
+        /additional properties/,
+      );
+    }
   });
 
   it('accepts a boolean feedbackLoop.outcomeRecord, defaulting false (Story #5977)', () => {
@@ -1507,16 +1496,9 @@ describe('notification event vocabularies', () => {
     assert.ok(COMMENT_EVENT_NAMES.length < WEBHOOK_EVENT_NAMES.length);
   });
 
-  it('keeps run-scoped beats out of the comment vocabulary', () => {
-    // Narrower on the ticket-scope axis, deliberately: these are not about
-    // one Story issue, so a comment has nowhere meaningful to land.
-    for (const name of ['merge.unlanded', 'merge.flip-failed']) {
-      assert.ok(WEBHOOK_EVENT_NAMES.includes(name), `${name} is allowlistable`);
-      assert.ok(
-        !COMMENT_EVENT_NAMES.includes(name),
-        `run-scoped event "${name}" must stay out of the comment vocabulary`,
-      );
-    }
+  it('keeps the blocked alert webhook-only: every block leaves its own comment', () => {
+    assert.ok(WEBHOOK_EVENT_NAMES.includes('state-transition'));
+    assert.ok(!COMMENT_EVENT_NAMES.includes('state-transition'));
   });
 
   it('rejects a commentEvents entry outside the vocabulary', () => {
@@ -1527,17 +1509,18 @@ describe('notification event vocabularies', () => {
           owner: 'o',
           repo: 'r',
           operatorHandle: '@op',
-          notifications: { commentEvents: ['merge.unlanded'] },
+          notifications: { commentEvents: ['state-transition'] },
         },
       },
       /must be equal to one of the allowed values/,
     );
   });
 
-  it('rejects the retired loop.tick on BOTH notification channels', () => {
-    assert.ok(!WEBHOOK_EVENT_NAMES.includes('loop.tick'));
-    assert.ok(!COMMENT_EVENT_NAMES.includes('loop.tick'));
-    for (const channel of ['webhookEvents', 'commentEvents']) {
+  it('rejects the retired events on BOTH notification channels', () => {
+    const retired = ['loop.tick', 'merge.unlanded', 'merge.flip-failed'];
+    for (const [channel, event] of ['webhookEvents', 'commentEvents'].flatMap(
+      (name) => retired.map((event) => [name, event]),
+    )) {
       expectErrors(
         {
           ...REQ,
@@ -1545,7 +1528,7 @@ describe('notification event vocabularies', () => {
             owner: 'o',
             repo: 'r',
             operatorHandle: '@op',
-            notifications: { [channel]: ['loop.tick'] },
+            notifications: { [channel]: [event] },
           },
         },
         /must be equal to one of the allowed values/,

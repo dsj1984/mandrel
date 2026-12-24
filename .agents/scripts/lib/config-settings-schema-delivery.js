@@ -454,18 +454,11 @@ const REFACTOR_STAGE_SCHEMA = {
   additionalProperties: false,
 };
 
-// `retroProposals` defaults off: the auto-filer's output was mostly noise.
 const FEEDBACK_LOOP_SCHEMA = {
   type: 'object',
   description:
-    'Opt-in toggles for anything posted to the tracker unasked: the retro auto-file graduator and the per-Story outcome record. Both default to OFF (Story #5341).',
+    'Opt-in toggle for the per-Story outcome record, which posts to the tracker unasked and so defaults to OFF.',
   properties: {
-    retroProposals: {
-      type: 'boolean',
-      description:
-        'When true, the retro auto-files its actionable routed proposals as meta::<framework-gap|consumer-improvement> + friction::<category> issues via the graduator pre-parsed-findings seam, and the rendered retro sections list the filed issue numbers instead of paste-ready gh command stanzas. Defaults to false (Story #5341), which renders the command stanzas instead.',
-      default: false,
-    },
     outcomeRecord: {
       type: 'boolean',
       description:

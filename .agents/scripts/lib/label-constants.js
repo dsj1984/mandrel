@@ -85,8 +85,8 @@ export const PLANNING_LABELS = {
 };
 
 /**
- * `META`/`FRICTION` labels are minted on demand by the graduator (friction
- * names come from live telemetry), not by the bootstrap taxonomy.
+ * `META`/`FRICTION` labels are minted on demand by CI-gap filing, not by the
+ * bootstrap taxonomy.
  */
 export const LABEL_COLORS = {
   TYPE: '#7057FF',

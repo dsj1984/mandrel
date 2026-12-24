@@ -104,8 +104,11 @@ filled with rows that differed only by key.
 - Removed `github.coordination.enabled` and `trustedAuthors` (Story #6456,
   167): the channel they configured is gone
   ([`20261224-coordination-channel-removed`](20261224-coordination-channel-removed.md)).
+- Removed `delivery.feedbackLoop.retroProposals` (Story #6457, 166): the filer
+  it switched is gone
+  ([`20261224-friction-stays-local`](20261224-friction-stays-local.md)).
 - Removed `delivery.quality.gates.duplication.scanHeapMb` and `baselinePath`
-  (Story #6474, 165): jscpd 5 scans outside Node, and no rows are committed
+  (Story #6474, 164): jscpd 5 scans outside Node, and no rows are committed
   ([`20261224-duplication-scored-from-git`](20261224-duplication-scored-from-git.md)).
 
 ### Consequences

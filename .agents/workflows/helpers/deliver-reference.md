@@ -1,8 +1,7 @@
 ---
 description:
   On-demand reference appendix for /mandrel-deliver — the sequencing edge cases,
-  role-scoped dispatch mechanics, lite-route inline execution, and the per-run
-  epilogue. Read it when the matching lever is in play; the lean spine in
+  role-scoped dispatch mechanics and lite-route inline execution. Read it when the matching lever is in play; the lean spine in
   deliver.md links here.
 ---
 
@@ -19,8 +18,7 @@ means exactly the five ids in it.
 
 **Pass the span through; never expand it by hand.** Every id-list flag on the
 delivery path takes range tokens — `resolve-stories.js --ids`,
-`deliver-run.js --stories` and `--handoff`, and
-`plan-run-epilogue.js --stories`. Normalize the operator's spacing away and hand
+`deliver-run.js --stories` and `--handoff`. Normalize the operator's spacing away and hand
 the scripts one unspaced token (`--ids 4922-4926`), mixed freely with singles
 and commas (`--ids 4901,4922-4926`); overlaps dedupe. A hand-typed enumeration
 is where an id gets dropped or invented, and the drop is silent.
@@ -232,24 +230,14 @@ owning the merge is a decision to respect, not a fault to report. A genuine
 *arm failure* is the opposite case: nobody chose it, so close still waits and
 still blocks.
 
-## Per-run epilogue (N>1)
+## The end of a run
 
-Once the sequence reports `epilogueDue: true` (every Story done), keyed on the
-delivered id set:
+A run is over when the beat reports `done: true`: every close already ran its
+own land tail, so no command follows the last one.
 
-```bash
-node .agents/scripts/plan-run-epilogue.js --stories 101,102
-```
-
-Its steps — the follow-up roll-up and the read-only container-Epic report —
-are in its `--help`.
-
-**Audits after a run are the operator's call.** The epilogue picks none. An
-operator who wants them names the lenses and gives each the run's changed
-files; dispatch one `auditor` sub-agent per lens, all in one turn.
-
-A single-Story run skips the epilogue — follow-ups are captured on merge
-confirm instead (`captureStoryFollowUps`).
+**Audits after a run are the operator's call.** An operator who wants them
+names the lenses and gives each the run's changed files; dispatch one `auditor`
+sub-agent per lens, all in one turn.
 
 ## Container-Epic rollup (every N)
 
@@ -257,7 +245,7 @@ confirm instead (`captureStoryFollowUps`).
 **every edge that changes a child's state** — the `agent::executing` flip in
 `single-story-init.js`, the post-land tail (the tail's `epicRollup` step), and
 `plan-persist`'s supersede close (`supersede.epicRollup`) — so it holds at
-**N=1**, where no epilogue runs.
+**N=1** as at N>1.
 
 - **Status** follows the children's composition (`deriveParentState` mapped
   onto the board's three options): any **open** child executing or blocked →
@@ -291,8 +279,7 @@ confirm instead (`captureStoryFollowUps`).
 | **Per-Story (always)** | Gates, branch discipline, close-and-land | `deliver-story` / `single-story-close` |
 | **Per-Story (handoff)** | `verify[]` entries · `acceptance[]` judged by a fresh reviewer | `story-handoff.js` + `acceptance-check.js` |
 | **Per-Story (derived level)** | Review depth | `review-depth.js` + `code-review.js` |
-| **Per-run (N>1)** | Follow-up roll-up · container-Epic report | `plan-run-epilogue.js` once at run end |
-| **Per-Story land tail** | Follow-up capture · status resync · Epic rollup · ref cleanup · base fast-forward | `single-story-close/phases/post-land.js` (in-process, per-step reported) |
+| **Per-Story land tail** | Status resync · Epic rollup · ref cleanup · base fast-forward | `single-story-close/phases/post-land.js` (in-process, per-step reported) |
 
 ## Async merge-confirm mode (`delivery.mergeWatch.mode: "async"`)
 

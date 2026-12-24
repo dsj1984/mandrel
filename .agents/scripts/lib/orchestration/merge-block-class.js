@@ -1,7 +1,7 @@
 /**
  * merge-block-class.js — the one pure classifier attributing an unlanded
  * delivery run to exactly one block class, from observed arm / probe /
- * budget signals, for `emitMergeUnlanded`.
+ * budget signals.
  */
 
 import {
@@ -13,9 +13,9 @@ import {
 } from './merge-poll.js';
 
 /**
- * Every valid `merge.unlanded` attribution: the first five are what
- * `classifyMergeBlock` returns, in priority order; the rest are emitted
- * directly (`merge-queue.js` owns the REST refusal constant).
+ * Every class an unlanded merge can carry: the first five are what
+ * `classifyMergeBlock` returns, in priority order; the rest are set directly
+ * (`merge-queue.js` owns the REST refusal constant).
  */
 export const MERGE_UNLANDED_BLOCK_CLASSES = Object.freeze([
   CHECKS_FAILED_CLASS,
@@ -31,11 +31,11 @@ export const MERGE_UNLANDED_BLOCK_CLASSES = Object.freeze([
   'queue-ejected',
 ]);
 
-const BLOCK_CLASS_SET = new Set(MERGE_UNLANDED_BLOCK_CLASSES);
-
-export function isValidBlockClass(value) {
-  return BLOCK_CLASS_SET.has(value);
-}
+/**
+ * The merge landed and only the `agent::done` write failed, so it is not an
+ * unlanded class: the remedy is the idempotent confirm, not branch protection.
+ */
+export const MERGED_FLIP_FAILED_BLOCK_CLASS = 'merged-flip-failed';
 
 /**
  * Case-insensitive phrases meaning a rule refused the merge. Never a bare

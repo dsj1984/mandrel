@@ -7,8 +7,8 @@
  * shared checkout with per-Story worktrees), an unserialized tail races on
  * the `main` ref and the worktree registry. These tests pin three properties:
  *
- *   1. The lock wraps ONLY the two git mutations; the GitHub-touching
- *      follow-up-capture and status-resync steps run outside it.
+ *   1. The lock wraps ONLY the two git mutations; the GitHub-touching steps
+ *      run outside it.
  *   2. The lock is never load-bearing: a failed acquire still runs the
  *      mutations (proceeding is the same best-effort contract every tail
  *      step has).
@@ -21,6 +21,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
+import { emitRuntimeFriction } from '../../../.agents/scripts/lib/observability/runtime-friction.js';
 import { runPostLandTail } from '../../../.agents/scripts/lib/orchestration/single-story-close/phases/post-land.js';
 import { reapWorktreePhase } from '../../../.agents/scripts/lib/orchestration/single-story-close/phases/worktree-reap.js';
 import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
@@ -39,18 +40,6 @@ function fakeGitSpawn(trace) {
 /** Base seams that let both git mutations run to a clean success. */
 function baseSeams(trace) {
   return {
-    // Stubbed deliberately: the real emit takes its tempRoot from `config`,
-    // which these tests do not pass, so an unstubbed call would append a
-    // `close-failed` record to the MAIN checkout's signals stream for a real
-    // Story id. Test isolation, not convenience.
-    emitCloseRecoveredFrictionFn: async () => {
-      trace?.push('closeRecovered');
-      return true;
-    },
-    captureStoryFollowUpsFn: async () => {
-      trace?.push('followUps');
-      return { ok: true };
-    },
     reassertStatusColumnFn: async () => {
       trace?.push('statusResync');
       return { status: 'synced' };
@@ -61,8 +50,7 @@ function baseSeams(trace) {
       trace?.push('baseFastForward');
       return { applied: true, behind: 1 };
     },
-    // Stubbed for the same isolation reason as the friction emit above:
-    // the real purge resolves its tempRoot from `config`,
+    // Stubbed deliberately, for isolation: the real purge resolves its tempRoot from `config`,
     // which these tests do not pass, so an unstubbed call would scan a temp
     // tree this suite does not own. The engine has its own suite.
     purgeStoryTempArtifactsFn: async () => {
@@ -129,7 +117,6 @@ describe('runPostLandTail — lock scope (Story #4622)', () => {
 
     assert.deepEqual(tail, {
       reviewRecord: true,
-      followUps: true,
       statusResync: true,
       worktreeReap: true,
       refCleanup: true,
@@ -140,7 +127,6 @@ describe('runPostLandTail — lock scope (Story #4622)', () => {
       epicRollup: true,
       details: {
         reviewRecord: 'no-pr',
-        followUps: null,
         statusResync: null,
         worktreeReap: null,
         refCleanup: null,
@@ -152,9 +138,6 @@ describe('runPostLandTail — lock scope (Story #4622)', () => {
       },
     });
     assert.ok(released, 'the lock is released');
-    // The close-recovery marker is emitted FIRST: follow-up
-    // capture reads the signal stream, so a marker written after it would
-    // arrive too late to net the failure it cancels out of this very run.
     // The GitHub steps and the locked mutations then run
     // concurrently (this order is their start order); both mutations stay
     // inside the lock. The temp purge is outside the lock: it touches only the
@@ -164,8 +147,6 @@ describe('runPostLandTail — lock scope (Story #4622)', () => {
     // GitHub write, and running it after every step means the claim outlives
     // everything that could still fail.
     assert.deepEqual(events, [
-      'closeRecovered',
-      'followUps',
       'statusResync',
       'epicRollup',
       'acquire',
@@ -259,11 +240,6 @@ describe('runPostLandTail — real cross-process serialization (Story #4622)', (
     const yieldTick = () => new Promise((r) => setImmediate(r));
 
     const seams = () => ({
-      // Same isolation contract as `baseSeams` — an unstubbed emit takes its
-      // tempRoot from `config`, which this test does not pass, and would
-      // append to the MAIN checkout's stream for these fixture ids.
-      emitCloseRecoveredFrictionFn: async () => true,
-      captureStoryFollowUpsFn: async () => ({ ok: true }),
       reassertStatusColumnFn: async () => ({ status: 'synced' }),
       gitSpawnFn: (_cwd, ...args) => {
         if (args[0] === 'show-ref') return { status: 0 };
@@ -331,12 +307,11 @@ describe('runPostLandTail — real cross-process serialization (Story #4622)', (
       cwd: tmpDir,
       provider: {},
       ...baseSeams(events),
-      captureStoryFollowUpsFn: slow('followUps', { ok: true }),
       reassertStatusColumnFn: slow('statusResync', { status: 'synced' }),
       rollUpEpicForStoryFn: slow('epicRollup', { epics: [], closed: [] }),
       reapPlanRunLabelsForStoryFn: slow('reap', { deleted: [], failed: [] }),
     });
-    assert.equal(peak, 4, 'all four GitHub steps were in flight at once');
+    assert.equal(peak, 3, 'every GitHub step was in flight at once');
     assert.equal(events.at(-1), 'leaseRelease', 'lease release runs last');
     assert.equal(events.at(-2), 'tempPurge', 'purge follows every reader');
   });
@@ -357,7 +332,6 @@ describe('runPostLandTail — real cross-process serialization (Story #4622)', (
     assert.equal(tail.statusResync, false);
     assert.equal(tail.details.statusResync, 'boom');
     for (const key of [
-      'followUps',
       'refCleanup',
       'baseFastForward',
       'tempPurge',
@@ -366,6 +340,52 @@ describe('runPostLandTail — real cross-process serialization (Story #4622)', (
     ]) {
       assert.equal(tail[key], true, key);
     }
+  });
+});
+
+/** A landing leaves the friction records alone, whatever the config says. */
+describe('runPostLandTail — friction is left as it is', () => {
+  const FRICTION = ['story-blocked', 'close-failed', 'merge-wait-exhausted'];
+
+  it('writes no roll-up, posts no comment, and adds no record to the stream', async () => {
+    const tempRoot = path.join(tmpDir, 'temp');
+    const config = {
+      project: { paths: { tempRoot } },
+      delivery: { feedbackLoop: { retroProposals: true } },
+    };
+    // Each incident twice, on two Stories: enough to have been filed once.
+    for (const storyId of [6457, 6458]) {
+      for (const category of FRICTION) {
+        await emitRuntimeFriction({ storyId, category, tool: 't', config });
+      }
+    }
+    const files = () =>
+      Object.fromEntries(
+        fs
+          .readdirSync(tempRoot, { recursive: true })
+          .map((rel) => path.join(tempRoot, rel))
+          .filter((file) => fs.statSync(file).isFile())
+          .map((file) => [file, fs.readFileSync(file, 'utf8')]),
+      );
+    const before = files();
+    assert.equal(Object.keys(before).length, 2);
+
+    const posted = [];
+    const tail = await runPostLandTail({
+      storyId: 6457,
+      storyBranch: 'story-6457',
+      baseBranch: 'main',
+      cwd: tmpDir,
+      config,
+      provider: { postComment: async (...args) => posted.push(args) },
+      ...baseSeams(),
+      recordStoryDispositionsFn: async () => ({ ok: true }),
+      reapPlanRunLabelsForStoryFn: async () => ({ deleted: [], failed: [] }),
+    });
+
+    assert.equal(Object.hasOwn(tail, 'followUps'), false);
+    assert.deepEqual(files(), before);
+    assert.deepEqual(posted, []);
   });
 });
 

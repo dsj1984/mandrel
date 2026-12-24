@@ -1653,33 +1653,15 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/lib/feedback-loop/graduate-steps.js",
+      "path": ".agents/scripts/lib/feedback-loop/intake-issues.js",
       "lines": 100,
-      "branches": 90.48,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/feedback-loop/graduator-core.js",
-      "lines": 100,
-      "branches": 93.26,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/feedback-loop/graduator-gh.js",
-      "lines": 95.93,
-      "branches": 78.74,
+      "branches": 97.06,
       "functions": 100
     },
     {
       "path": ".agents/scripts/lib/feedback-loop/prior-feedback-fetcher.js",
       "lines": 99.35,
       "branches": 75,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/feedback-loop/retro-proposals-graduator.js",
-      "lines": 92.22,
-      "branches": 70.31,
       "functions": 100
     },
     {
@@ -2016,12 +1998,6 @@
       "path": ".agents/scripts/lib/observability/signals-writer.js",
       "lines": 90.67,
       "branches": 81.94,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/observability/source-classifier.js",
-      "lines": 100,
-      "branches": 100,
       "functions": 100
     },
     {
@@ -2445,24 +2421,6 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/lib/orchestration/lifecycle/emit-ledger-event.js",
-      "lines": 95.05,
-      "branches": 91.67,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/orchestration/lifecycle/emit-merge-flip-failed.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/orchestration/lifecycle/emit-merge-unlanded.js",
-      "lines": 100,
-      "branches": 75,
-      "functions": 100
-    },
-    {
       "path": ".agents/scripts/lib/orchestration/light-backstop.js",
       "lines": 100,
       "branches": 100,
@@ -2769,12 +2727,6 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/lib/orchestration/retro-proposals.js",
-      "lines": 100,
-      "branches": 96.21,
-      "functions": 100
-    },
-    {
       "path": ".agents/scripts/lib/orchestration/review-base-ref.js",
       "lines": 100,
       "branches": 100,
@@ -2946,12 +2898,6 @@
       "path": ".agents/scripts/lib/orchestration/review-survival.js",
       "lines": 100,
       "branches": 95.12,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/orchestration/run-epilogue.js",
-      "lines": 96.91,
-      "branches": 82.1,
       "functions": 100
     },
     {
@@ -3294,12 +3240,6 @@
       "path": ".agents/scripts/lib/orchestration/story-deliver-terminal.js",
       "lines": 100,
       "branches": 95.05,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/orchestration/story-follow-ups.js",
-      "lines": 98.77,
-      "branches": 89.17,
       "functions": 100
     },
     {
@@ -4195,12 +4135,6 @@
       "lines": 80.49,
       "branches": 86.54,
       "functions": 73.33
-    },
-    {
-      "path": ".agents/scripts/plan-run-epilogue.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
     },
     {
       "path": ".agents/scripts/pr-watch-with-update.js",

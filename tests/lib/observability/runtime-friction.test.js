@@ -2,14 +2,14 @@
  * Tests for runtime-derived friction emission.
  *
  * The interesting behaviour splits in two:
- *   - **Terminal policy** — which terminals are worth a retro record and
+ *   - **Terminal policy** — which terminals are worth a friction record and
  *     which are noise. Driven through `emitTerminalFriction` (the real
  *     contract) rather than an exported pure helper: the policy is an
  *     internal, and exporting it solely to test it would be
  *     production-dead code the `--production` ratchet rightly rejects.
  *   - **The write path** — exercised against a real temp tree, so the
- *     record's on-disk shape is proven both readable by the roll-up's own
- *     reader (`forEachLine(null, sid, ...)`) and valid against
+ *     record's on-disk shape is proven both readable by the readers' own
+ *     walk (`forEachLine(null, sid, ...)`) and valid against
  *     `signal-event.schema.json`. That second half matters: the writer
  *     DROPS a schema-invalid record, so a shape mistake here would
  *     silently reproduce the very zero-signal bug this Story fixes.
@@ -23,20 +23,11 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import {
-  emitBlockRecoveredFriction,
-  emitCloseRecoveredFriction,
-  emitRecoveredFrictionMarker,
   emitRuntimeFriction,
   emitTerminalFriction,
-  isRecoveredSignal,
   RUNTIME_FRICTION_CATEGORIES,
 } from '../../../.agents/scripts/lib/observability/runtime-friction.js';
 import { forEachLine } from '../../../.agents/scripts/lib/observability/signals-writer.js';
-import { composeRoutedProposals } from '../../../.agents/scripts/lib/orchestration/retro-proposals.js';
-import {
-  gatherRunFrictionSignals,
-  gatherStoryFrictionSignals,
-} from '../../../.agents/scripts/lib/orchestration/story-follow-ups.js';
 import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
 
 /** An absolute, per-test tempRoot — never the shared main-checkout temp. */
@@ -53,9 +44,9 @@ afterEach(async () => {
 });
 
 /**
- * Read back every signal the roll-up would see for a standalone Story.
- * Deliberately uses the SAME reader the epilogue uses (`epicId: null`) —
- * a record written where the roll-up does not look is not a fix.
+ * Read back every signal a reader would see for a standalone Story.
+ * Deliberately uses the SAME reader close telemetry uses (`epicId: null`) —
+ * a record written where no reader looks is not a record.
  */
 async function readStorySignals(storyId) {
   const rows = [];
@@ -124,6 +115,27 @@ describe('terminal-envelope friction policy', () => {
     );
     assert.equal(row.details.prNumber, 21);
     assert.equal(row.details.cumulativeSeconds, 3600);
+  });
+
+  it('records an exhausted wait whose envelope carries no PR facts, as nulls', async () => {
+    await emitTerminalFriction({
+      envelope: {
+        storyId: 13,
+        status: 'pending',
+        waitBudget: { cumulativeSeconds: 3600, maxBudgetSeconds: 3600 },
+      },
+      config,
+    });
+    const [row] = await readStorySignals(13);
+    assert.equal(row.category, 'merge-wait-exhausted');
+    assert.deepEqual(row.details, {
+      phase: null,
+      prNumber: null,
+      checksStatus: null,
+      waitedSeconds: null,
+      cumulativeSeconds: 3600,
+      maxBudgetSeconds: 3600,
+    });
   });
 
   it('does NOT flag a pending window rollover still under cumulative budget', async () => {
@@ -213,8 +225,7 @@ describe('terminal-envelope friction policy', () => {
   });
 
   it('attributes the record to the CALLER that names itself, not to a fixed CLI', async () => {
-    // `emitter.tool` is what the retro roll-up uses to NAME the surface a
-    // candidate came from (`normalizeGatheredSignal`), and two CLIs emit
+    // `emitter.tool` NAMES the surface a record came from, and two CLIs emit
     // terminal envelopes. A hard-coded name sent every confirm-merge record
     // to a CLI that never ran.
     await emitTerminalFriction({
@@ -255,7 +266,7 @@ describe('terminal-envelope friction policy', () => {
 });
 
 describe('emitRuntimeFriction (write path)', () => {
-  it('appends a schema-valid friction record the roll-up reader can see', async () => {
+  it('appends one schema-valid friction record its readers can see', async () => {
     const ok = await emitRuntimeFriction({
       storyId: 4578,
       category: RUNTIME_FRICTION_CATEGORIES.STORY_BLOCKED,
@@ -276,9 +287,7 @@ describe('emitRuntimeFriction (write path)', () => {
     assert.equal(row.epicId, null);
     assert.equal(Object.hasOwn(row, 'taskId'), false);
     assert.equal(row.emitter.tool, 'transitionTicketState');
-    // `source` is the framework/consumer classifier tag injected by the
-    // writer — its presence proves the record went through the real path.
-    assert.ok(row.source === 'framework' || row.source === 'consumer');
+    assert.equal(Object.hasOwn(row, 'source'), false);
     assert.ok(typeof row.ts === 'string' && row.ts.length > 0);
   });
 
@@ -300,7 +309,7 @@ describe('emitRuntimeFriction (write path)', () => {
     });
   });
 
-  it('writes to the standalone stream the epilogue roll-up actually reads', async () => {
+  it('writes to the standalone stream the readers walk', async () => {
     await emitRuntimeFriction({
       storyId: 99,
       category: RUNTIME_FRICTION_CATEGORIES.CLOSE_FAILED,
@@ -318,9 +327,8 @@ describe('emitRuntimeFriction (write path)', () => {
     assert.match(raw, /"kind":"friction"/);
   });
 
-  it('aggregates repeat categories so a run-wide wall routes as one proposal', async () => {
-    // Two Stories hitting the same wall must share a category string —
-    // retro-proposals aggregates by exact match.
+  it('gives two Stories that hit the same wall the same category', async () => {
+    // Readers count by exact category string.
     await emitRuntimeFriction({
       storyId: 1,
       category: RUNTIME_FRICTION_CATEGORIES.STORY_BLOCKED,
@@ -336,6 +344,18 @@ describe('emitRuntimeFriction (write path)', () => {
     const a = await readStorySignals(1);
     const b = await readStorySignals(2);
     assert.equal(a[0].category, b[0].category);
+  });
+
+  it('names itself and writes empty details when the caller passes neither', async () => {
+    await emitRuntimeFriction({
+      storyId: 6,
+      category: 'x',
+      details: null,
+      config,
+    });
+    const [row] = await readStorySignals(6);
+    assert.equal(row.emitter.tool, 'runtime-friction');
+    assert.deepEqual(row.details, {});
   });
 
   it('returns false without a Story context rather than throwing', async () => {
@@ -370,338 +390,5 @@ describe('emitRuntimeFriction (write path)', () => {
       config: { project: { paths: { tempRoot: filePath } } },
     });
     assert.equal(ok, false);
-  });
-});
-
-describe('block-recovery friction (Story #4622)', () => {
-  it('emits a story-blocked record carrying the recovered discriminator', async () => {
-    const ok = await emitBlockRecoveredFriction({
-      storyId: 4622,
-      fromState: 'agent::blocked',
-      toState: 'agent::executing',
-      config,
-    });
-    assert.equal(ok, true);
-
-    const rows = await readStorySignals(4622);
-    assert.equal(rows.length, 1);
-    const rec = rows[0];
-    assert.equal(rec.kind, 'friction');
-    assert.equal(rec.category, RUNTIME_FRICTION_CATEGORIES.STORY_BLOCKED);
-    assert.equal(rec.details.recovered, true);
-    assert.equal(rec.details.fromState, 'agent::blocked');
-    assert.equal(rec.details.toState, 'agent::executing');
-  });
-
-  it('keeps the category as story-blocked so it does not open a new routable bucket', async () => {
-    await emitBlockRecoveredFriction({ storyId: 4623, config });
-    const rows = await readStorySignals(4623);
-    assert.equal(rows[0].category, 'story-blocked');
-    assert.equal(rows[0].details.fromState, null);
-    assert.equal(rows[0].details.toState, null);
-  });
-});
-
-describe('close-recovery friction (Story #4649)', () => {
-  /** Put an un-recovered `close-failed` on the Story's stream. */
-  const seedCloseFailure = (storyId) =>
-    emitRuntimeFriction({
-      storyId,
-      category: RUNTIME_FRICTION_CATEGORIES.CLOSE_FAILED,
-      tool: 'test',
-      details: { phase: 'push', reason: 'boom' },
-      config,
-    });
-
-  it('emits a close-failed record carrying the recovered discriminator', async () => {
-    await seedCloseFailure(4649);
-    const ok = await emitCloseRecoveredFriction({ storyId: 4649, config });
-    assert.equal(ok, true);
-
-    const rows = await readStorySignals(4649);
-    assert.equal(rows.length, 2);
-    const rec = rows[1];
-    assert.equal(rec.kind, 'friction');
-    assert.equal(rec.category, RUNTIME_FRICTION_CATEGORIES.CLOSE_FAILED);
-    assert.equal(rec.details.recovered, true);
-    assert.equal(rec.storyId, 4649);
-  });
-
-  it('writes nothing when the close never failed', async () => {
-    // The common case — a clean first-try land. An unconditional marker
-    // would file a category-mislabelled row AND pre-net any future close
-    // failure for this Story out of the aggregate.
-    const ok = await emitCloseRecoveredFriction({ storyId: 4651, config });
-    assert.equal(ok, false);
-    assert.deepEqual(await readStorySignals(4651), []);
-  });
-
-  it('does not write a second marker when one is already present', async () => {
-    await seedCloseFailure(4652);
-    assert.equal(
-      await emitCloseRecoveredFriction({ storyId: 4652, config }),
-      true,
-    );
-    assert.equal(
-      await emitCloseRecoveredFriction({ storyId: 4652, config }),
-      false,
-      'idempotent across a re-run of the land tail',
-    );
-    assert.equal((await readStorySignals(4652)).length, 2);
-  });
-
-  it('ignores an unusable story id', async () => {
-    assert.equal(
-      await emitCloseRecoveredFriction({ storyId: 0, config }),
-      false,
-    );
-    assert.equal(await emitCloseRecoveredFriction({ config }), false);
-  });
-
-  it('keeps the category as close-failed so it does not open a new routable bucket', async () => {
-    await seedCloseFailure(4650);
-    await emitCloseRecoveredFriction({ storyId: 4650, config });
-    const rows = await readStorySignals(4650);
-    assert.equal(rows[1].category, 'close-failed');
-  });
-
-  it('nets a fail-then-land close out to zero filed proposals', async () => {
-    await seedCloseFailure(4653);
-    await emitCloseRecoveredFriction({ storyId: 4653, config });
-
-    const signals = await gatherStoryFrictionSignals(4653, config);
-    assert.equal(signals.length, 2);
-    const proposals = composeRoutedProposals({
-      anchorId: 4653,
-      anchorKind: 'story',
-      frameworkRepo: 'a/b',
-      consumerRepo: 'c/d',
-      signals,
-    });
-    assert.deepEqual(proposals, {
-      framework: [],
-      consumer: [],
-      discarded: [],
-    });
-  });
-
-  it('leaves a close failure that never landed fully counted', async () => {
-    await seedCloseFailure(4654);
-    await seedCloseFailure(4654);
-    const signals = await gatherStoryFrictionSignals(4654, config);
-    const proposals = composeRoutedProposals({
-      anchorId: 4654,
-      anchorKind: 'story',
-      frameworkRepo: 'a/b',
-      consumerRepo: 'c/d',
-      signals,
-    });
-    const filed = [...proposals.framework, ...proposals.consumer];
-    assert.equal(filed.length, 1, 'no land, no netting — it still routes');
-    assert.equal(filed[0].category, 'close-failed');
-    assert.equal(filed[0].occurrences, 2);
-  });
-});
-
-/**
- * The timestamp is carried in the ONE shared normalizer both gathers call, not
- * re-read beside either of them. Two independent reads of the same stream is
- * precisely the drift that made the recovery-netting unreachable on real data,
- * so these tests assert the property through both gathers.
- */
-describe('normalizeGatheredSignal carries ts (Story #4850)', () => {
-  it('AC-3: the story-scope gather surfaces the row ts the writer stamped', async () => {
-    const before = Date.now();
-    await emitRuntimeFriction({
-      storyId: 4850,
-      category: RUNTIME_FRICTION_CATEGORIES.TOOL_DEGRADED,
-      tool: 'native-review-lint',
-      details: { surface: 'scoped-lint' },
-      config,
-    });
-
-    const signals = await gatherStoryFrictionSignals(4850, config);
-    assert.equal(signals.length, 1);
-    const ms = Date.parse(signals[0].ts);
-    assert.ok(Number.isFinite(ms), 'the ts must survive normalization');
-    assert.ok(ms >= before - 1000 && ms <= Date.now() + 1000);
-  });
-
-  it('AC-3: the run-scope gather reads the same field through the same normalizer', async () => {
-    await emitRuntimeFriction({
-      storyId: 4851,
-      category: RUNTIME_FRICTION_CATEGORIES.TOOL_DEGRADED,
-      tool: 'native-review-lint',
-      details: { surface: 'scoped-lint' },
-      config,
-    });
-
-    const [story] = await gatherStoryFrictionSignals(4851, config);
-    const { signals } = await gatherRunFrictionSignals([4851], config);
-    assert.equal(signals.length, 1);
-    assert.equal(
-      signals[0].ts,
-      story.ts,
-      'one normalizer, one answer — the two gathers cannot drift',
-    );
-  });
-
-  it('AC-3: resolves to null for an absent or unreadable ts', async () => {
-    // Written straight to the stream: the writer would reject these (`ts` is
-    // required by signal-event.schema.json), and the gathers read whatever
-    // survived on disk — including a row a truncated write left half-formed.
-    const dir = path.join(tempRoot, 'standalone', 'stories', 'story-4852');
-    await fs.mkdir(dir, { recursive: true });
-    await fs.writeFile(
-      path.join(dir, 'signals.ndjson'),
-      `${[
-        JSON.stringify({ kind: 'friction', category: 'no-ts', storyId: 4852 }),
-        JSON.stringify({
-          kind: 'friction',
-          category: 'bad-ts',
-          storyId: 4852,
-          ts: 'yesterday-ish',
-        }),
-      ].join('\n')}\n`,
-      'utf8',
-    );
-
-    const signals = await gatherStoryFrictionSignals(4852, config);
-    assert.deepEqual(
-      signals.map((s) => [s.category, s.ts]),
-      [
-        ['no-ts', null],
-        ['bad-ts', null],
-      ],
-      'an undateable row resolves to null rather than guessing a time',
-    );
-  });
-});
-
-describe('emitRecoveredFrictionMarker (generalized, Story #4654)', () => {
-  const MWE = RUNTIME_FRICTION_CATEGORIES.MERGE_WAIT_EXHAUSTED;
-  const BLOCKED = RUNTIME_FRICTION_CATEGORIES.STORY_BLOCKED;
-
-  /** Put one un-recovered record in `category` on the Story's stream. */
-  const seed = (storyId, category) =>
-    emitRuntimeFriction({
-      storyId,
-      category,
-      tool: 'test',
-      details: { reason: 'boom' },
-      config,
-    });
-
-  it('marks any category conditionally — a seeded merge-wait-exhausted nets out', async () => {
-    await seed(5401, MWE);
-    const ok = await emitRecoveredFrictionMarker({
-      storyId: 5401,
-      category: MWE,
-      config,
-    });
-    assert.equal(ok, true);
-    const rows = await readStorySignals(5401);
-    assert.equal(rows.length, 2);
-    assert.equal(rows[1].category, MWE);
-    assert.equal(rows[1].details.recovered, true);
-  });
-
-  it('writes nothing when the category never fired (keeps the bucket routable)', async () => {
-    // The conditional probe is what prevents a spurious marker from
-    // suppressing a category for a Story that never hit the incident.
-    const ok = await emitRecoveredFrictionMarker({
-      storyId: 5402,
-      category: BLOCKED,
-      config,
-    });
-    assert.equal(ok, false);
-    assert.deepEqual(await readStorySignals(5402), []);
-  });
-
-  it('does not write a second marker when one is already present (idempotent)', async () => {
-    await seed(5403, BLOCKED);
-    assert.equal(
-      await emitRecoveredFrictionMarker({
-        storyId: 5403,
-        category: BLOCKED,
-        config,
-      }),
-      true,
-    );
-    assert.equal(
-      await emitRecoveredFrictionMarker({
-        storyId: 5403,
-        category: BLOCKED,
-        config,
-      }),
-      false,
-    );
-    assert.equal((await readStorySignals(5403)).length, 2);
-  });
-
-  it('refuses an unusable story id or category rather than throwing', async () => {
-    assert.equal(
-      await emitRecoveredFrictionMarker({ storyId: 0, category: MWE, config }),
-      false,
-    );
-    assert.equal(
-      await emitRecoveredFrictionMarker({
-        storyId: 5404,
-        category: '  ',
-        config,
-      }),
-      false,
-    );
-    assert.equal(await emitRecoveredFrictionMarker(), false);
-  });
-});
-
-describe('isRecoveredSignal (Story #4622, generalized by #4649)', () => {
-  const STORY_BLOCKED = RUNTIME_FRICTION_CATEGORIES.STORY_BLOCKED;
-
-  it('is true for a story-blocked record with details.recovered === true', () => {
-    assert.equal(
-      isRecoveredSignal({
-        category: STORY_BLOCKED,
-        details: { recovered: true },
-      }),
-      true,
-    );
-  });
-
-  it('is false for a plain (terminal) story-blocked record', () => {
-    assert.equal(
-      isRecoveredSignal({
-        category: STORY_BLOCKED,
-        details: { toState: 'agent::blocked' },
-      }),
-      false,
-    );
-  });
-
-  it('is category-agnostic — a recovered close-failed is a marker too', () => {
-    // The composer nets per (category, storyId), so a
-    // marker can still only cancel records in its own bucket.
-    assert.equal(
-      isRecoveredSignal({
-        category: RUNTIME_FRICTION_CATEGORIES.CLOSE_FAILED,
-        details: { recovered: true },
-      }),
-      true,
-    );
-  });
-
-  it('is false for a category-less record', () => {
-    assert.equal(isRecoveredSignal({ details: { recovered: true } }), false);
-    assert.equal(
-      isRecoveredSignal({ category: '  ', details: { recovered: true } }),
-      false,
-    );
-  });
-
-  it('is false for null / non-object / detail-less input', () => {
-    assert.equal(isRecoveredSignal(null), false);
-    assert.equal(isRecoveredSignal('nope'), false);
-    assert.equal(isRecoveredSignal({ category: STORY_BLOCKED }), false);
   });
 });

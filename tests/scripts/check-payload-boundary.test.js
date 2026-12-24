@@ -143,12 +143,10 @@ describe('checkPayloadBoundary over a planted tree', () => {
     assert.deepEqual(report, { clis: 1, unnamed: [], escapes: [] });
   });
 
-  it('does not count a code comment or the classifier catalogue as a use', () => {
+  it('does not count a code comment as a use', () => {
     const root = plant({
       '.agents/scripts/tool.js': 'export {};\n',
       '.agents/scripts/lib/other.js': '// tool.js is mentioned only here\n',
-      '.agents/scripts/lib/observability/source-classifier.js':
-        "export const NAMES = ['tool.js'];\n",
     });
     const report = checkPayloadBoundary({ repoRoot: root });
     assert.deepEqual(report.unnamed, ['tool.js']);

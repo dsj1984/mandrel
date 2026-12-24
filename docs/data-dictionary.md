@@ -14,13 +14,14 @@ included, shares that one file). Schema lives at
 [`signal-event.schema.json`](../.agents/schemas/signal-event.schema.json);
 the table below mirrors that schema — update both together. See
 [`docs/architecture.md`](architecture.md#performance-signal-telemetry) for
-the producer / detector / analyzer flow and the ADR in
+the producer / reader flow and the ADR in
 [`docs/decisions.md`](decisions.md) for the events-local /
 summaries-on-tickets rationale.
 
 **Only `ts` and `kind` are required** (the envelope is
 `additionalProperties: true`); the Required column mirrors the schema, not
-usage. The `kind` enum holds **thirteen** values, mirrored by `EVENT_KINDS`
+usage. Older records on disk may still carry a retired `source` tag, which no
+reader uses. The `kind` enum holds **thirteen** values, mirrored by `EVENT_KINDS`
 (`lib/signals/schema.js`): `friction`, `trace`, `wave-start`, `wave-end`,
 `wave-complete`, `state-transition`, `hotspot`, `rework`, `churn`, `idle`,
 `retry`, `acceptance-eval`, `notification.emitted` — `hotspot`/`churn`/`idle`
@@ -30,11 +31,11 @@ emitted but still read from older streams.
 | Field      | Type                | Required | Description                                                                                                                |
 | ---------- | ------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `ts`       | `ISO8601 date-time` | **Yes**  | Event timestamp in UTC. The single canonical timestamp key — the legacy `timestamp` alias is gone.                          |
-| `kind`     | `enum` (13 values)  | **Yes**  | One of the thirteen kinds listed above. Drives detector dispatch and analyzer rollup.                                       |
-| `source`   | `string` enum       | No       | **`framework` \| `consumer` only** — the classifier tag from `tagSignalSource` (`signals-writer.js`). **Not** a provenance object; the pre-#4406 `source: { tool }` shape was deleted outright. |
-| `emitter`  | `object`            | No       | Provenance — `{ tool?, command? }`, where the old `source.tool` went. `tool` is the originating surface (`Bash`, `Edit`, a script name); `command` is the line blamed. |
+| `kind`     | `enum` (13 values)  | **Yes**  | One of the thirteen kinds listed above. Readers filter on it.                                       |
+| `emitter`  | `object`            | No       | Provenance — `{ tool?, command? }`. `tool` is the originating surface (`Bash`, `Edit`, a script name); `command` is the line blamed. |
 | `epicId`   | `integer ≥ 1` \| `null` | No   | Run / parent id the event belongs to (field name retained for schema compat). Pins the on-disk path to `temp/run-<epicId>/` (standalone Stories: `temp/standalone/`). |
 | `storyId`  | `integer ≥ 1` \| `null` | No   | Story the event was sampled inside. Pins the on-disk path to `story-<storyId>/`.                                            |
+| `category` | `string`            | No       | Top-level friction category (`story-blocked`, `close-failed`, …). Readers count by the exact string. |
 | `phase`    | `string` \| `null`  | No       | Execution phase the event was sampled inside (`bootstrap`, `implement`, `test`, `close`, …). `null` for raw traces outside a phase boundary. |
 | `details`  | `object`            | No       | Kind-specific payload — always an object, never a bare string. Free-form; common keys `errorPreview`, `command`, `commandHash`, `targetHash`, `exitCode`, `elapsedMs`. |
 
@@ -150,40 +151,30 @@ prior comment of the same type in place, or posts one when there is none.
 `friction` is the exception: it is a log, so each note is a new comment, none
 is edited or deleted, and a note the newest one already holds adds nothing.
 
-This table lists only the types a producer on disk actually writes today. It is
-deliberately **narrower than `STRUCTURED_COMMENT_TYPES`** in
-`lib/orchestration/ticketing/reads.js`: that enum is a permissive accept-list
-that retains retired kinds so historical comments on old tickets still parse
-(`assertValidStructuredCommentType` would otherwise throw). Presence in the
-enum is not evidence of a live writer — when adding a row here, cite the
-call site.
+This table lists the types a producer on disk writes today, the same set as
+`STRUCTURED_COMMENT_TYPES` in `lib/orchestration/ticketing/reads.js`. That list
+checks writes only, so a post of any other type throws while an old comment of
+a retired type stays readable. When adding a row here, cite the call site.
 
 | Type                        | Writer                                                                 | Purpose                                                                  |
 | --------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | `story-plan-state`          | `lib/orchestration/plan-persist/run-plan-persist.js`                    | The plan summary (story set, `depends_on` order table, deliver command), upserted on every Story `/mandrel-plan` creates. Prose only — Story #5367 deleted the machine checkpoint that used to lead the body, since nothing read it back. |
 | `superseded-by`             | `lib/orchestration/plan-persist/supersede-ops.js`                       | Names the Story claiming a `/mandrel-plan --tickets` source issue, posted immediately before closing it `duplicate` (one retry as `not_planned` if refused). The marker carries `story="<id>"` — a stable consumer contract that will not change shape without a CHANGELOG `BREAKING CHANGE` — and is what makes a re-run non-double-commenting. |
 | `plan-rewrite`              | `lib/orchestration/plan-persist/story-ops.js`                           | The source ticket's original title and body in a collapsed block, posted once before `/mandrel-plan` rewrites a one-for-one source ticket in place. First write wins: a later re-plan never replaces it, so the pre-plan evidence survives. |
-| `verification-results`      | `lib/orchestration/code-review.js` (`runCodeReview`)                    | Unified review findings on the Story; critical findings block close. Read by the feedback-loop graduators and the auto-merge integration gate. |
+| `verification-results`      | `lib/orchestration/code-review.js` (`runCodeReview`)                    | Unified review findings on the Story; critical findings block close. Read back at land, so a merged PR carries one. |
 | `notification`              | `notify.js`; `lib/orchestration/single-story-close/phases/code-review.js` | Operator-facing severity-tiered notification.                          |
 | `progress`                  | `lib/orchestration/ticketing/bulk.js` (`cascadeCompletion`)             | Cascade-completion note on a parent ticket.                              |
 | `friction`                  | `lib/orchestration/story-init-remote.js`; `single-story-close/phases/` (`base-sync`, `review-block`, `confirm-merge`, `wrong-tree-guard`) | Blocker observation added to the Story's friction log. Distinct from the on-disk `friction` **signal** (`signals-writer.appendSignal` → `signals.ndjson`), which `diagnose-friction.js` writes and never posts. |
-| `follow-ups`                | `lib/orchestration/run-epilogue.js`; `lib/orchestration/story-follow-ups.js` | Actionable follow-ups distilled from friction signals at Story closeout. |
-| `cross-repo-deferred`       | `lib/feedback-loop/graduator-core.js`                                   | Findings routed to another repository and therefore not filed here. Discriminated by a `graduator` attr so independent graduators upsert without clobbering each other. |
-
-**Graduation off `verification-results` is retired.** Story #5003 deleted the
-audit-results graduator: it read that comment off an **Epic**, and the v2
-ticket model is Story-only, so it could never resolve a finding. The surviving graduator is
-`lib/feedback-loop/retro-proposals-graduator.js`, which consumes pre-parsed
-findings from the retro composer rather than reading any comment.
+| `story-outcome`             | `lib/observability/story-outcome.js`                                    | Opt-in per-Story close outcome record, upserted on every close attempt; read back by `story-outcomes-report.js`. |
 
 The `mcp__mandrel__post_structured_comment` tool is **gone**; the
 direct CLI is the only path. Earlier dispatcher snapshots referencing the MCP
 tool are obsolete.
 
-**No structured comment is read back as a machine payload.** Epic #946
+**No structured comment but `story-outcome` is read back as a machine payload.** Epic #946
 consolidated three open-coded fence parsers onto a shared
 `parseFencedJsonComment` helper; Story #5367 deleted that helper along with its
-last two callers, because every fenced payload left on these comments is
+last two callers, because every other fenced payload left on these comments is
 written for a human reader and parsed by nobody. A comment is an operator
 surface here — state a reader needs belongs in the on-disk envelopes under
 `temp/`, where it is not one hand-edit away from unparseable.
@@ -195,7 +186,7 @@ surface here — state a reader needs belongs in the on-disk envelopes under
 | Term                                                | Kind     | Definition                                                                                                                                                                       |
 | --------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Resumable merge-wait (`terminal: 'pending'`)        | Contract | `single-story-close.js`'s confirm-merge phase (Story #4543) bounds each invocation by `maxWaitSeconds` and the cumulative wait by `maxBudgetSeconds` (anchored at the PR's `createdAt`). An expired invocation returns a resumable `pending` terminal naming the `nextCommand` — no label mutation — so an interrupted close is re-entrant instead of stranding the Story at `agent::closing`. Under `delivery.mergeWatch.mode: "async"` (Story #4698; default `sync`) the per-invocation wait is capped to a short probe window before returning `pending`, so slow-CI merges resume via `nextCommand` rather than a long foreground wait. |
-| `signals-writer.appendSignal`                       | Helper   | Append-only NDJSON writer at `lib/observability/signals-writer.js`. Writes one JSON record per line to `temp/run-<eid>/stories/story-<sid>/signals.ndjson` (standalone: `temp/standalone/stories/story-<sid>/`). Importers: `diagnose-friction.js`, `lib/signals/write.js`, `lib/orchestration/story-follow-ups.js`, `lib/observability/close-telemetry.js` and `lib/observability/runtime-friction.js`. Replaced the deleted in-process emitter class in Epic #1030 Story #1042. |
+| `signals-writer.appendSignal`                       | Helper   | Append-only NDJSON writer at `lib/observability/signals-writer.js`. Writes one JSON record per line to `temp/run-<eid>/stories/story-<sid>/signals.ndjson` (standalone: `temp/standalone/stories/story-<sid>/`). Importers: `diagnose-friction.js`, `lib/signals/write.js`, `lib/observability/close-telemetry.js` and `lib/observability/runtime-friction.js`. Replaced the deleted in-process emitter class in Epic #1030 Story #1042. |
 | Launcher-level config validation                    | Contract | `validateOrchestrationConfig(config)` (from `lib/config/validate-orchestration.js`) runs at launcher startup in `plan-context.js`, `plan-persist.js`, `bootstrap.js`, and `agents-bootstrap-github.js` — a schema-invalid `.agentrc.json` exits non-zero before any long-running flow begins. |
 
 ---

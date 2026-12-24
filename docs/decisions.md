@@ -40,6 +40,7 @@ superseded — open it before citing it.
 
 | Decision | Governs | Surface | Status |
 | --- | --- | --- | --- |
+| [`20261224-friction-stays-local`](decisions/20261224-friction-stays-local.md) | Friction records stay on disk for a reader to open; nothing files, rolls up or ledgers them | `.agents/scripts/lib/observability/signals-writer.js` | Accepted |
 | [`20261224-coordination-channel-removed`](decisions/20261224-coordination-channel-removed.md) | Parallel Stories are kept apart by the dispatch guards, not by a channel of event comments | `.agents/scripts/lib/wave-runner/footprint.js` | Accepted |
 | [`20261224-duplication-scored-from-git`](decisions/20261224-duplication-scored-from-git.md) | The duplication gate scans the branch and its merge base, and commits no rows | `.agents/scripts/lib/baselines/duplication-two-sided.js` | Accepted |
 | [`20261224-maintainability-gate-retired`](decisions/20261224-maintainability-gate-retired.md) | The maintainability index gates nothing; cyclomatic, CRAP, duplication and coverage each measure one clear thing | `lib/migrations/steps/retire-maintainability-gate.js` | Accepted |
@@ -71,7 +72,7 @@ superseded — open it before citing it.
 | [`20260917-5345`](decisions/20260917-5345.md) | The multi-Story run is a script beat plus spawns and closes | `.agents/scripts/deliver-run.js` | Accepted |
 | [`20260917-5344`](decisions/20260917-5344.md) | The light gate reads evidence only; an escalation may continue in-session | `.agents/scripts/lib/orchestration/light-suitability.js` | Accepted |
 | [`20260917-5342`](decisions/20260917-5342.md) | The authoring contract is the outcome; persist derives and warns | `.agents/scripts/lib/orchestration/plan-persist/run-plan-persist.js` | Accepted |
-| [`20260917-5341`](decisions/20260917-5341.md) | One home per delivery rule; the unattended follow-up filer is opt-in | `.agents/workflows/helpers/deliver-digest.md` | Accepted |
+| [`20260917-5341`](decisions/20260917-5341.md) | One home per delivery rule; its opt-in filer has since been deleted | `.agents/workflows/helpers/deliver-digest.md` | Accepted in part |
 | [`20260917-5340`](decisions/20260917-5340.md) | Resident-context measurements are reports; the always-loaded closure is the one gate | `.agents/scripts/check-context-budget.js` | Accepted |
 | [`20260912-5313`](decisions/20260912-5313.md) | The delivery diet: deliver-time knobs bound by risk, not by count | `.agents/scripts/lib/orchestration/review-depth.js` | Accepted in part |
 | [`20260912-5312`](decisions/20260912-5312.md) | The planning diet: no plan-time limit that never fires on real work | `.agents/scripts/lib/orchestration/plan-persist/run-plan-persist.js` | Accepted |
@@ -87,7 +88,6 @@ superseded — open it before citing it.
 | [`20260828-5077e`](decisions/20260828-5077e.md) | `.agentrc.json` has a closed five-block top level | `.agents/schemas/agentrc.schema.json` | Accepted |
 | [`20260828-5077f`](decisions/20260828-5077f.md) | Two ordering channels — declared edges + footprint guard | `.agents/scripts/stories-wave-tick.js` | Accepted |
 | [`20260923-5410`](decisions/20260923-5410.md) | AGENTS.md is the entry doc; CLAUDE.md folded in; Claude Code ≥ 2.1.277 | `.agents/scripts/lib/bootstrap/agents-md-fold.js` | Accepted |
-| [`20260806-lifecycle-bus-retired`](decisions/20260806-lifecycle-bus-retired.md) | Delete the lifecycle bus; the close path owns its side effects directly | `.agents/scripts/lib/orchestration/lifecycle/emit-ledger-event.js` | Accepted |
 | [`20260802-4938-schema-compilers`](decisions/20260802-4938-schema-compilers.md) | A schema is compiled by code, or declares in-file why not | `scripts/check-schema-references.js` | Accepted |
 | [`20260726-v2-story-collapse`](decisions/20260726-v2-story-collapse.md) | Story-only ticket model; one /plan, one /deliver, one engine | `.agents/workflows/mandrel-deliver.md` | Accepted in part |
 | [`20260624-loop-units-division-of-labor`](decisions/20260624-loop-units-division-of-labor.md) | mandrel owns content + oracle + contract; the host owns cadence +… | `.agents/scripts/sync-claude-commands.js` | Accepted |
@@ -117,7 +117,7 @@ superseded — open it before citing it.
 | [`20260512-loop-adoption`](decisions/20260512-loop-adoption.md) | Adopt built-in `/loop`; no homegrown surface to reconcile | `.agents/scripts/lib/util/poll-loop.js` | Accepted |
 | [`20260513-command-naming-discipline`](decisions/20260513-command-naming-discipline.md) | Domain-vocabulary command names; single Mandrel-prefixed discover… | `.agents/scripts/sync-claude-commands.js` | Accepted in part |
 
-**Closed (42).** Body collapsed to a one-line outcome; full text
+**Closed (43).** Body collapsed to a one-line outcome; full text
 at the release tag named in the entry.
 
 | Decision | Recorded | Status |
@@ -140,6 +140,7 @@ at the release tag named in the entry.
 | [`20260514-drop-churn-idle`](decisions/20260514-drop-churn-idle.md) | Drop `churn` + `idle` from active perf-signal taxonomy (superseded) | Superseded |
 | [`20260507-1030a`](decisions/20260507-1030a.md) | Performance-signal telemetry — events local, summaries on tickets (superseded) | Superseded |
 | [`20260425-730a`](decisions/20260425-730a.md) | Consolidate `agentSettings` into a grouped, schema-validated cont… (superseded) | Superseded |
+| [`20260806-lifecycle-bus-retired`](decisions/20260806-lifecycle-bus-retired.md) | Delete the lifecycle bus; the close path owns its side effects directly (superseded) | Superseded |
 | [`20260610-lifecycle-bus-retained`](decisions/20260610-lifecycle-bus-retained.md) | Keep the lifecycle bus (superseded) | Superseded |
 | [`20260611-two-tier-hierarchy`](decisions/20260611-two-tier-hierarchy.md) | Remove the Feature tier (Epic → Story) (superseded) | Superseded |
 | [`20260603-plugin-namespace-cutover`](decisions/20260603-plugin-namespace-cutover.md) | Project workflows as a Claude Code plugin (`/mandrel:<name>`) (su… | Superseded |

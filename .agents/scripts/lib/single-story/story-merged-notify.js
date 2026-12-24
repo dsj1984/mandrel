@@ -53,8 +53,7 @@ async function flipLabel(provider, storyId, story, progress, config) {
   try {
     // Only an `agent::done` transition closes the issue, so this leaves it
     // open. The canonical mutator also syncs the board column and cascades
-    // to any parent. `notify` is omitted: the typed `story-closing` event
-    // below supersedes the generic state-transition one.
+    // to any parent. The typed `story-closing` event below is the notice.
     await transitionTicketState(provider, storyId, STATE_LABELS.CLOSING, {
       ticketSnapshot: story,
       config,

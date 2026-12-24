@@ -8,19 +8,17 @@
  * cumulative wait, anchored at the latest auto-merge arm
  * (`autoMergeRequest.enabledAt`, else the PR's `createdAt`) or head commit:
  * every close re-arms and a new head restarts CI, so either gets a fresh
- * budget, while a `--wait` resume on the same head keeps the clock. Exhausting it is the real give-up
- * (classify, emit, block). The
- * poll is stateless and re-entrant. Async mode probes once (see
- * ASYNC_PROBE_WINDOW_SECONDS). A used-up GitHub rate limit pauses the wait
- * until its reset, off the cumulative clock, or ends it `pending` when the
+ * budget, while a `--wait` resume on the same head keeps the clock. Exhausting
+ * it is the real give-up (classify, block). The poll is stateless and
+ * re-entrant. Async mode probes once (see ASYNC_PROBE_WINDOW_SECONDS). A
+ * used-up GitHub rate limit pauses the wait until its reset, off the cumulative clock, or ends it `pending` when the
  * invocation's bound comes first. Checks are probed every iteration so a red
  * required check fails fast instead of burning the budget.
  *
  * Terminals: `landed` (confirmed, post-land tail ran); `pending` (nothing
- * mutated); `blocked` (classified, `merge.unlanded` emitted, friction posted;
- * only an operator-recovery class flips `agent::blocked`); `pending` with
- * `mergedFlipFailed` (merged but the `agent::done` write failed — its own
- * event and wording, labels untouched, the confirm as the next command).
+ * mutated); `blocked` (classified, friction posted; only an operator-recovery
+ * class flips `agent::blocked`); `pending` with `mergedFlipFailed` (merged but
+ * the `agent::done` write failed — its own wording, labels untouched, the confirm as the next command).
  */
 
 import { getCiDelivery } from '../../../config/ci.js';
@@ -35,8 +33,6 @@ import {
 import { pollUntil } from '../../../util/poll-loop.js';
 import { defaultSleep } from '../../../util/sleep.js';
 import { recordRequiredRed as defaultRecordRequiredRed } from '../../ci-red-handling.js';
-import { emitMergeFlipFailed as defaultEmitMergeFlipFailed } from '../../lifecycle/emit-merge-flip-failed.js';
-import { emitMergeUnlanded as defaultEmitMergeUnlanded } from '../../lifecycle/emit-merge-unlanded.js';
 import { classifyMergeBlock as defaultClassifyMergeBlock } from '../../merge-block-class.js';
 import { MERGE_WAIT_GH_TIMEOUT_MS } from '../../merge-poll.js';
 import {
@@ -160,7 +156,6 @@ function pendOnDoneFlipFailed(args, confirmation) {
     elapsedSeconds: args.elapsedSeconds,
     provider: args.provider,
     progress,
-    emitMergeFlipFailedFn: args.emitMergeFlipFailedFn,
     prProbe: args.prProbe,
   });
 }
@@ -199,7 +194,6 @@ function blockWith(ctx, unlanded) {
     provider: ctx.provider,
     progress: ctx.progress,
     classifyMergeBlockFn: ctx.classifyMergeBlockFn,
-    emitMergeUnlandedFn: ctx.emitMergeUnlandedFn,
   });
 }
 
@@ -610,8 +604,6 @@ export async function runConfirmMergePhase({
   readPrWaitProbeFn = readPrWaitProbe,
   readPrMergeStateFn = defaultReadPrMergeState,
   classifyMergeBlockFn = defaultClassifyMergeBlock,
-  emitMergeUnlandedFn = defaultEmitMergeUnlanded,
-  emitMergeFlipFailedFn = defaultEmitMergeFlipFailed,
   runPostLandTailFn = defaultRunPostLandTail,
   disarmAutoMergeFn = disarmAutoMerge,
   recordRequiredRedFn = defaultRecordRequiredRed,
@@ -633,7 +625,6 @@ export async function runConfirmMergePhase({
     return blockNeverArmed({
       ...args,
       classifyMergeBlockFn,
-      emitMergeUnlandedFn,
     });
   }
 
@@ -650,8 +641,6 @@ export async function runConfirmMergePhase({
     readPrWaitProbeFn,
     readPrMergeStateFn,
     classifyMergeBlockFn,
-    emitMergeUnlandedFn,
-    emitMergeFlipFailedFn,
     runPostLandTailFn,
     disarmAutoMergeFn,
     recordRequiredRedFn,

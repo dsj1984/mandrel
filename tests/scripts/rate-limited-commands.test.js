@@ -11,7 +11,6 @@ import { bootstrapAuditLabels } from '../../.agents/scripts/audit-labels-bootstr
 import { main as bootstrapMain } from '../../.agents/scripts/bootstrap.js';
 import { throwIfRateLimited } from '../../.agents/scripts/lib/gh-rate-limit.js';
 import { probePr } from '../../.agents/scripts/lib/orchestration/deliver-recover.js';
-import { main as epilogueMain } from '../../.agents/scripts/plan-run-epilogue.js';
 
 const MESSAGE =
   'GitHub API rate limit exceeded (core): it resets at 24 Dec 2026, 14:32:10 UTC';
@@ -43,21 +42,6 @@ describe("a used-up rate limit is not a command's own failure", () => {
     await assert.rejects(
       probePr({ storyBranch: 'story-1', gh: { pr: { list: refuse } } }),
       limit,
-    );
-  });
-
-  it('plan-run-epilogue fails as the limit when a step met it', async () => {
-    await assert.rejects(
-      epilogueMain(['--stories', '1'], {
-        resolveConfigImpl: () => ({}),
-        createProviderImpl: () => ({}),
-        logger: { info() {}, warn() {} },
-        runPlanRunEpilogueImpl: async () => ({
-          results: [],
-          errors: [{ kind: 'rollup', message: MESSAGE }],
-        }),
-      }),
-      { message: MESSAGE },
     );
   });
 

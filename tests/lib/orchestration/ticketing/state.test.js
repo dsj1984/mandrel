@@ -172,7 +172,7 @@ describe('ticketing/state — transitionTicketState', () => {
     );
   });
 
-  it('suppresses notify dispatch for low-severity (task) transitions', async () => {
+  it('sends no notification for a transition that is not a block', async () => {
     const notifyCalls = [];
     const notify = async (...args) => {
       notifyCalls.push(args);
@@ -399,8 +399,8 @@ describe('ticketing/state — upsertStructuredComment', () => {
   });
 
   it('edits an existing comment of the same type', async () => {
-    await upsertStructuredComment(mock, 10, 'retro', 'first');
-    await upsertStructuredComment(mock, 10, 'retro', 'second');
+    await upsertStructuredComment(mock, 10, 'progress', 'first');
+    await upsertStructuredComment(mock, 10, 'progress', 'second');
     assert.deepEqual(mock.edited, [1000]);
     assert.equal(mock.commentStore.length, 1);
     assert.match(mock.commentStore[0].body, /second$/);

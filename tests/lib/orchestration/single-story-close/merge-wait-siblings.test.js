@@ -167,7 +167,7 @@ function failingProvider({ comment = true, update = true } = {}) {
 }
 
 describe('merge-wait-block', () => {
-  it('flip-failed survives a failing emit and comment, and writes no label', async () => {
+  it('flip-failed survives a failing comment, and writes no label', async () => {
     const { lines, progress } = progressLog();
     const out = await pendOnFlipFailed({
       storyId: 7,
@@ -176,19 +176,12 @@ describe('merge-wait-block', () => {
       elapsedSeconds: 4,
       provider: failingProvider(),
       progress,
-      emitMergeFlipFailedFn: () => {
-        throw new Error('emit refused');
-      },
     });
     assert.equal(out.terminal, 'pending');
     assert.equal(out.mergedFlipFailed, true);
     assert.equal(out.frictionCommentId, null);
     assert.equal(out.prProbe.state, 'MERGED');
-    for (const needle of [
-      'emit failed',
-      'friction comment',
-      'labels unchanged',
-    ]) {
+    for (const needle of ['friction comment', 'labels unchanged']) {
       assert.ok(
         lines.some((l) => l.includes(needle)),
         needle,
@@ -215,7 +208,7 @@ describe('merge-wait-block', () => {
     assert.equal(record.digestError, 'digest refused');
   });
 
-  it('unlanded without a PR number skips the emit and survives a failing flip', async () => {
+  it('unlanded without a PR number still posts its friction and survives a failing flip', async () => {
     const { lines, progress } = progressLog();
     const out = await blockOnUnlanded({
       storyId: 7,
@@ -223,29 +216,30 @@ describe('merge-wait-block', () => {
       provider: failingProvider({ comment: false }),
       progress,
       classifyMergeBlockFn: () => ({ blockClass: 'arm-failure', reason: 'r' }),
-      emitMergeUnlandedFn: () => assert.fail('must not emit'),
     });
     assert.equal(out.elapsedSeconds, 0);
     assert.equal(out.frictionCommentId, '55');
-    assert.ok(lines.some((l) => l.includes('No parseable PR number')));
     assert.ok(lines.some((l) => l.includes('Failed to flip')));
   });
 
-  it('unlanded survives a failing emit and defaults the reason to the class', async () => {
-    const { lines, progress } = progressLog();
+  it('unlanded defaults the reason to the class and names the kind of block', async () => {
+    const bodies = [];
     const out = await blockOnUnlanded({
       storyId: 7,
       prNumber: 9,
       budget: { elapsedSeconds: 2 },
-      provider: failingProvider({ comment: false, update: false }),
-      progress,
-      blockClassOverride: 'checks-failed',
-      emitMergeUnlandedFn: () => {
-        throw new Error('emit refused');
+      provider: {
+        ...failingProvider({ update: false }),
+        postComment: async (_id, { body }) => {
+          bodies.push(body);
+          return { commentId: 55 };
+        },
       },
+      blockClassOverride: 'checks-failed',
     });
     assert.equal(out.reason, 'checks-failed');
-    assert.ok(lines.some((l) => l.includes('merge.unlanded emit failed')));
+    assert.match(bodies[0], /`checks-failed`/);
+    assert.match(bodies[0], /recovery/i);
   });
 
   it('never-armed names an unknown reason', async () => {
@@ -256,7 +250,6 @@ describe('merge-wait-block', () => {
       provider: failingProvider({ comment: false, update: false }),
       progress,
       classifyMergeBlockFn: () => ({ blockClass: 'arm-failure', reason: 'r' }),
-      emitMergeUnlandedFn: () => {},
     });
     assert.ok(lines[0].includes('(unknown)'));
   });

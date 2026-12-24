@@ -20,7 +20,6 @@ import {
 import {
   emitCloseTerminalSignals,
   emitReviewBlockedFriction,
-  gatherRunTelemetry,
   recordCloseTelemetry,
 } from '../../../../.agents/scripts/lib/observability/close-telemetry.js';
 import { emitHandoffRecord } from '../../../../.agents/scripts/lib/observability/handoff-telemetry.js';
@@ -415,23 +414,36 @@ describe('AC-4: the telemetry summary', () => {
     assert.equal(telemetry.workerModel, null);
   });
 
-  it('run-level tallies sum per-Story ones', async () => {
-    await seedStory(7107);
-    await seedStory(7108);
-    const run = await gatherRunTelemetry([7107, '7108', 'junk'], config);
-    assert.equal(run.storyCount, 2);
-    assert.deepEqual(run.retries, { total: 2, byCause: { 'review-block': 2 } });
-    assert.deepEqual(run.review.haltsByProvider, {
-      'code-review': 2,
-      codex: 2,
+  it('reads records an older version left on disk: a source tag counts, a recovery marker does not', async () => {
+    const storyId = 7107;
+    await seedStory(storyId);
+    const onDisk = (details) =>
+      appendSignal({
+        epicId: null,
+        storyId,
+        config,
+        signal: {
+          kind: 'friction',
+          ts: new Date().toISOString(),
+          epicId: null,
+          storyId,
+          category: RUNTIME_FRICTION_CATEGORIES.REVIEW_BLOCKED,
+          source: 'framework',
+          emitter: { tool: 'single-story-close' },
+          details,
+        },
+      });
+    await onDisk({ criticalByProvider: { codex: 1 } });
+    await onDisk({ criticalByProvider: { codex: 1 }, recovered: true });
+    const result = { storyId };
+    await recordCloseTelemetry({
+      terminal: envelope({ storyId, status: 'landed' }),
+      result,
+      config,
     });
-    assert.deepEqual(run.review.overridesByProvider, { 'code-review': 2 });
-    assert.deepEqual(run.handoff, {
-      attempts: 4,
-      ready: 2,
-      byFailedStep: { preflight: 2 },
-      byCause: { lint: 2 },
-      stepMs: { 'base-merge': 30, preflight: 100 },
+    assert.deepEqual(result.telemetry.review.haltsByProvider, {
+      'code-review': 1,
+      codex: 2,
     });
   });
 });
