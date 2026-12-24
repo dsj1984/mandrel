@@ -390,7 +390,7 @@ function reportFailure(err) {
 async function main() {
   routeAllOutputToStderr();
   const envelope = await runQaLedger(process.argv.slice(2));
-  process.stdout.write(`${JSON.stringify(envelope, null, 2)}\n`);
+  process.stdout.write(`${JSON.stringify(envelope)}\n`);
 }
 
 runAsCli(import.meta.url, main, {
