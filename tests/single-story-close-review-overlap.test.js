@@ -833,6 +833,8 @@ function mockCollaborators(t, { gitSpawn, runCloseValidation }) {
     namedExports: {
       getStoryBranch: (s) => `story-${Number(s)}`,
       isStoryBranch: (name) => /^story-\d+$/.test(name),
+      parseStoryBranch: (name) =>
+        Number(/^story-(\d+)$/.exec(name)?.[1]) || null,
       gitSync: () => ({ status: 0, stdout: '', stderr: '' }),
       gitFetchWithRetry: async () => ({ status: 0, stdout: '', stderr: '' }),
       gitPullWithRetry: async () => ({ status: 0, stdout: '', stderr: '' }),

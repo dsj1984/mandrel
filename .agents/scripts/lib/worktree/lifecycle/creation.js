@@ -16,6 +16,7 @@ import {
 } from '../node-modules-strategy.js';
 import { writeOwnership } from '../ownership.js';
 import { resolveStoryCheckout } from '../resolve-checkout.js';
+import { removePendingCleanup } from './pending-cleanup.js';
 import {
   findByPath,
   getWorktreeList,
@@ -91,7 +92,17 @@ function branchExists(ctx, br) {
   );
 }
 
-function reuse(ctx, wtPath, owner, phase) {
+/**
+ * A row left by an earlier failed removal makes the next sweep delete this
+ * Story's checkout and branch, so it goes before the checkout is used. A
+ * failure throws: init is safe to re-run, a deleted tree is not recoverable.
+ */
+function dropPendingRow(ctx, id) {
+  removePendingCleanup(ctx.worktreeRoot, id);
+}
+
+function reuse(ctx, wtPath, id, owner, phase) {
+  dropPendingRow(ctx, id);
   phase('worktree-create');
   phase('bootstrap');
   phase('install');
@@ -113,6 +124,7 @@ function adopt(ctx, wtPath, id, br, phase) {
       `WorktreeManager: could not check out ${br} in ${wtPath}: ${res.stderr || res.stdout || ''}`,
     );
   }
+  dropPendingRow(ctx, id);
   invalidateWorktreeCache(ctx);
   markOwner(ctx, wtPath, { owner: 'host', storyId: id });
   const installStatus = bootstrap(ctx, wtPath, phase, {
@@ -154,7 +166,7 @@ function create(ctx, wtPath, id, br, phase) {
         `WorktreeManager: worktree at ${wtPath} is on branch ${existing.branch}, expected ${br}`,
       );
     }
-    return reuse(ctx, wtPath, 'mandrel', phase);
+    return reuse(ctx, wtPath, id, 'mandrel', phase);
   }
   if (fs.existsSync(wtPath)) {
     throw new Error(
@@ -164,6 +176,7 @@ function create(ctx, wtPath, id, br, phase) {
   fs.mkdirSync(path.dirname(wtPath), { recursive: true });
   const windowsPathWarning = ctx.maybeWarnWindowsPath(wtPath);
   phase('worktree-create');
+  dropPendingRow(ctx, id);
   if (addWorktree(ctx, wtPath, id, br) === 'raced') {
     return {
       path: wtPath,
@@ -214,7 +227,7 @@ export async function ensure(ctx, storyId, branch, opts = {}) {
     records: getWorktreeList(ctx),
   });
   if (target.source === 'registered') {
-    return reuse(ctx, target.path, target.owner, phase);
+    return reuse(ctx, target.path, id, target.owner, phase);
   }
   if (target.source === 'adopted')
     return adopt(ctx, target.path, id, br, phase);

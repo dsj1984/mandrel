@@ -6,7 +6,9 @@
  * than destroy operator work because a query timed out. All I/O is injected.
  */
 
+import { keepsStoryWorktrees } from '../config/worktree-isolation.js';
 import { parseStoryBranch } from '../git-utils.js';
+import { worktreeStoryId } from '../worktree/ownership.js';
 
 const DONE_LABEL = 'agent::done';
 
@@ -101,6 +103,18 @@ export function checkUnpushedWork({ candidate, ctx }) {
   return { protected: false };
 }
 
+/**
+ * Reaping a branch removes the worktree it is checked out in, so
+ * `reapOnSuccess: false` keeps a Story worktree and its branch together.
+ */
+function checkReapDisabled({ candidate, ctx }) {
+  const { branch, worktreePath } = candidate;
+  if (!keepsStoryWorktrees(ctx.config) || !worktreePath)
+    return { protected: false };
+  const storyId = worktreeStoryId({ path: worktreePath, branch });
+  return { protected: storyId !== null, reason: 'reap-disabled' };
+}
+
 /** No attached worktree means nothing can be dirty. */
 export function checkDirtyTree({ candidate, ctx }) {
   if (!candidate.hasWorktree || !candidate.worktreePath) {
@@ -152,19 +166,20 @@ export async function checkTicketNotDone({ candidate, ctx }) {
  *     gitSpawn: Function,
  *     ghRunner: Function,
  *     getTicket?: (id: number) => Promise<object>,
+ *     config?: object,
  *   },
  * }} args
  * @returns {Promise<{ protected: boolean, reason?: string }>}
  */
 export async function evaluateProtection({ candidate, ctx }) {
-  const dirty = checkDirtyTree({ candidate, ctx });
-  if (dirty.protected) return dirty;
-
-  const ticket = await checkTicketNotDone({ candidate, ctx });
-  if (ticket.protected) return ticket;
-
-  const unpushed = checkUnpushedWork({ candidate, ctx });
-  if (unpushed.protected) return unpushed;
-
+  for (const check of [
+    checkReapDisabled,
+    checkDirtyTree,
+    checkTicketNotDone,
+    checkUnpushedWork,
+  ]) {
+    const verdict = await check({ candidate, ctx });
+    if (verdict.protected) return verdict;
+  }
   return { protected: false };
 }

@@ -41,10 +41,11 @@ import {
 } from './lib/worktree/lifecycle/reap.js';
 import { removalRefusal } from './lib/worktree/ownership.js';
 import {
-  isInsideWorktree,
-  parseWorktreePorcelain,
-  samePath,
-} from './lib/worktree-manager.js';
+  listProcessCwds,
+  liveProcessReason,
+  uniqueWorkReason,
+} from './lib/worktree/removal-guards.js';
+import { parseWorktreePorcelain, samePath } from './lib/worktree-manager.js';
 
 export const CLASSES = Object.freeze({
   CLOSED_STORY: 'closed-story',
@@ -82,58 +83,6 @@ Options:
   --cwd <dir> Checkout to inspect. Default: this project's root.
   -h, --help  Show this help.
 `;
-
-/** Containment on canonical paths (8.3 short names, symlinks, case). */
-function isWithin(child, parent, platform) {
-  return isInsideWorktree(
-    canonicalPath(child),
-    canonicalPath(parent),
-    platform,
-  );
-}
-
-/**
- * Working directories of every visible process, or `null` where the platform
- * does not expose them (Windows) — callers then skip the live-process check.
- *
- * @param {{ platform?: string, fsImpl?: typeof fs, spawn?: Function }} [deps]
- */
-export function listProcessCwds({
-  platform = process.platform,
-  fsImpl = fs,
-  spawn = spawnCapture,
-} = {}) {
-  if (platform === 'linux') return linuxProcessCwds(fsImpl);
-  if (platform === 'darwin') return darwinProcessCwds(spawn);
-  return null;
-}
-
-function linuxProcessCwds(fsImpl) {
-  let pids;
-  try {
-    pids = fsImpl.readdirSync('/proc').filter((d) => /^\d+$/.test(d));
-  } catch {
-    return null;
-  }
-  const cwds = [];
-  for (const pid of pids) {
-    try {
-      cwds.push(fsImpl.readlinkSync(`/proc/${pid}/cwd`));
-    } catch {
-      // Another user's process, or it exited — not ours to see.
-    }
-  }
-  return cwds;
-}
-
-function darwinProcessCwds(spawn) {
-  const res = spawn('lsof', ['-w', '-a', '-d', 'cwd', '-Fn']);
-  if (!res || typeof res.stdout !== 'string' || res.stdout === '') return null;
-  return res.stdout
-    .split('\n')
-    .filter((line) => line.startsWith('n'))
-    .map((line) => line.slice(1));
-}
 
 /**
  * Directory size in bytes; `du` where available, else a recursive walk that
@@ -224,33 +173,9 @@ export function enumerateWorktrees({
 }
 
 function liveUseReason(wtPath, env) {
-  if (findRunningCodeInside(env, wtPath, env.guardPaths)) {
-    return 'running-from-tree';
-  }
-  const cwds = env.processCwds ?? [];
-  if (cwds.some((c) => isWithin(c, wtPath, env.platform))) {
-    return 'live-process';
-  }
-  return null;
-}
-
-function uniqueWorkReason(rec, env) {
-  const status = env.git.gitSpawn(rec.path, 'status', '--porcelain');
-  if (status.status !== 0 || status.stdout.trim() !== '') return 'dirty-tree';
-  if (!rec.head) return 'unpushed-commits';
-  const refs = env.git.gitSpawn(
-    env.projectRoot,
-    'for-each-ref',
-    '--contains',
-    rec.head,
-    '--count=1',
-    '--format=%(refname)',
-    'refs/remotes/',
-  );
-  if (refs.status !== 0 || refs.stdout.trim() === '') {
-    return 'unpushed-commits';
-  }
-  return null;
+  return findRunningCodeInside(env, wtPath, env.guardPaths)
+    ? 'running-from-tree'
+    : liveProcessReason(wtPath, env.processCwds, env.platform);
 }
 
 function isStoryDone(ticket) {
@@ -296,7 +221,7 @@ function localKeepReason(rec, env) {
   if (!fs.existsSync(rec.path)) return 'path-missing';
   return (
     liveUseReason(rec.path, env) ??
-    uniqueWorkReason(rec, env) ??
+    uniqueWorkReason(rec, env.git) ??
     removalRefusal(rec, env.ownership)
   );
 }

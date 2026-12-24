@@ -11,7 +11,12 @@ import { afterEach, describe, it } from 'node:test';
 
 import { FetchCache } from '../../.agents/scripts/lib/git/cached-fetch.js';
 import { gitSpawn } from '../../.agents/scripts/lib/git-utils.js';
+import { sweepStaleStoryWorktrees } from '../../.agents/scripts/lib/orchestration/plan-runner/worktree-sweep.js';
 import { reportStalledExecuting } from '../../.agents/scripts/lib/single-story-sweep/report-stalled-executing.js';
+import {
+  readManifest,
+  recordPendingCleanup,
+} from '../../.agents/scripts/lib/worktree/lifecycle/pending-cleanup.js';
 import {
   materializeBaseBranch,
   reapClosedStoryWorktrees,
@@ -94,6 +99,89 @@ describe('single-story-init — closed-Story worktree sweep (Story #5461)', () =
       injectedSweep: noopBranchSweep,
     });
     assertSwept(worktreeSweep, trees, repo);
+  });
+
+  it('keeps a closed Story tree that holds unlanded work, naming the reason', async () => {
+    const { repo, trees } = fixtureRepo();
+    // No remote: the committed work is nowhere else.
+    fs.writeFileSync(path.join(trees[32], 'wip.txt'), 'unsaved');
+    const { worktreeSweep } = await reapMergedStoryBranches({
+      cwd: repo,
+      baseBranch: 'main',
+      storyBranch: 'story-33',
+      config: CONFIG,
+      provider: {
+        getTicket: async (id) => ({
+          id,
+          state: 'closed',
+          labels: ['agent::executing'],
+        }),
+      },
+      injectedSweep: noopBranchSweep,
+      worktreeSweepFn: (args) =>
+        sweepStaleStoryWorktrees({
+          ...args,
+          gh: { pr: { list: async () => [] } },
+        }),
+    });
+    assert.deepEqual(worktreeSweep.reaped, []);
+    const reasons = Object.fromEntries(
+      worktreeSweep.skipped.map((s) => [s.storyId, s.reason]),
+    );
+    assert.deepEqual(reasons, {
+      31: 'unpushed-commits',
+      32: 'dirty-tree',
+      33: 'running-from-target-tree',
+    });
+    assert.equal(fs.existsSync(path.join(trees[32], 'wip.txt')), true);
+  });
+
+  it('spares its own Story tree when a leftover pending-cleanup row names it', async () => {
+    const { repo, trees } = fixtureRepo();
+    const wtRoot = path.join(repo, '.worktrees');
+    recordPendingCleanup(wtRoot, {
+      storyId: 33,
+      branch: 'story-33',
+      path: trees[33],
+      push: false,
+    });
+    fs.writeFileSync(path.join(trees[33], 'wip.txt'), 'unsaved');
+    await reapMergedStoryBranches({
+      cwd: repo,
+      baseBranch: 'main',
+      storyBranch: 'story-33',
+      config: CONFIG,
+      provider,
+      injectedSweep: noopBranchSweep,
+    });
+    assert.equal(fs.existsSync(path.join(trees[33], 'wip.txt')), true);
+    assert.equal(gitSpawn(repo, 'rev-parse', 'story-33').status, 0);
+    assert.deepEqual(readManifest(wtRoot), []);
+  });
+
+  it('hands the merged-branch sweep the reapOnSuccess setting', async () => {
+    const { repo } = fixtureRepo();
+    const seen = [];
+    for (const reapOnSuccess of [true, false]) {
+      await reapMergedStoryBranches({
+        cwd: repo,
+        baseBranch: 'main',
+        storyBranch: 'story-33',
+        config: {
+          ...CONFIG,
+          delivery: { worktreeIsolation: { reapOnSuccess } },
+        },
+        provider,
+        injectedSweep: async (args) => {
+          seen.push(
+            args.protectionCtx.config.delivery.worktreeIsolation.reapOnSuccess,
+          );
+          return {};
+        },
+        worktreeSweepFn: async () => ({ reaped: [], skipped: [] }),
+      });
+    }
+    assert.deepEqual(seen, [true, false]);
   });
 
   it('the init reap also heals closed Stories stranded at agent::closing (Story #5652)', async () => {

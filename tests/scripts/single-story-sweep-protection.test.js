@@ -8,6 +8,7 @@ import {
   evaluateProtection,
   isTicketDone,
 } from '../../.agents/scripts/lib/single-story-sweep/protection.js';
+import { buildProtectionCtx } from '../../.agents/scripts/lib/single-story-sweep/protection-ctx.js';
 
 function makeGit({ revParse = {}, status = {} } = {}) {
   return (cwd, ...args) => {
@@ -248,6 +249,53 @@ describe('checkTicketNotDone', () => {
       ctx: { getTicket: async () => null },
     });
     assert.deepEqual(result, { protected: false });
+  });
+});
+
+describe('reapOnSuccess: false', () => {
+  const candidate = {
+    branch: 'story-100',
+    prNumber: 200,
+    hasWorktree: true,
+    worktreePath: '/wt/story-100',
+  };
+  const ctxFor = (config) => ({
+    ...buildProtectionCtx({
+      cwd: '/repo',
+      provider: { getTicket: async () => ({ state: 'closed', labels: [] }) },
+      config,
+    }),
+    gitSpawn: makeGit({
+      revParse: { 'story-100': 'abc', 'feat/x': 'abc' },
+      status: { '/wt/story-100': '', '/wt/x': '' },
+    }),
+    ghRunner: makeGh({ 200: { headRefOid: 'abc' } }),
+  });
+  const keep = { delivery: { worktreeIsolation: { reapOnSuccess: false } } };
+
+  it('protects a merged Story branch checked out in a worktree', async () => {
+    assert.deepEqual(
+      await evaluateProtection({ candidate, ctx: ctxFor(keep) }),
+      { protected: true, reason: 'reap-disabled' },
+    );
+  });
+
+  it('still reaps a Story branch without a worktree, and a non-Story worktree', async () => {
+    for (const other of [
+      { ...candidate, hasWorktree: false, worktreePath: null },
+      { ...candidate, branch: 'feat/x', worktreePath: '/wt/x' },
+    ]) {
+      assert.deepEqual(
+        await evaluateProtection({ candidate: other, ctx: ctxFor(keep) }),
+        { protected: false },
+      );
+    }
+  });
+
+  it('changes nothing by default', async () => {
+    assert.deepEqual(await evaluateProtection({ candidate, ctx: ctxFor({}) }), {
+      protected: false,
+    });
   });
 });
 

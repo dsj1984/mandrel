@@ -337,16 +337,12 @@
       "<anon buildEnv/(p)#0>": 1,
       "<anon buildEnv/managedDirFor(projectRoot)#0>": 1,
       "<anon classifyBranch/some(pr)#0>": 1,
-      "<anon darwinProcessCwds/filter(line)#0>": 1,
-      "<anon darwinProcessCwds/map(line)#0>": 1,
       "<anon enumerateWorktrees/filter(dir,i,all)#0/all.findIndex(d)#0>": 1.0021482998220939,
       "<anon enumerateWorktrees/filter(dir,i,all)#0>": 1.0021482998220939,
       "<anon enumerateWorktrees/filter(p)#0/known.some(k)#0>": 1.0122894856622666,
       "<anon enumerateWorktrees/filter(p)#0>": 1.0122894856622666,
       "<anon enumerateWorktrees/registered.map(r)#0>": 1.0122894856622666,
       "<anon enumerateWorktrees/roots.flatMap(dir)#0>": 1.0021482998220939,
-      "<anon linuxProcessCwds/filter(d)#0>": 1.0016283329940974,
-      "<anon liveUseReason/cwds.some(c)#0>": 1,
       "<anon makePrLookup/(branch)#0>": 6,
       "<anon makeRemoveFn/(wtPath)#0>": 1,
       "<anon makeTicketReader/(id)#0>": 2,
@@ -365,16 +361,12 @@
       "classifyRegistered": 4,
       "classifyStory": 2,
       "classifyWorktrees": 2,
-      "darwinProcessCwds": 4,
       "decide": 7,
       "dirSizeBytes": 4,
       "entryOf": 4,
       "enumerateWorktrees": 6.442421483841602,
       "executeRemovals": 4,
       "isStoryDone": 3,
-      "isWithin": 1,
-      "linuxProcessCwds": 1.0016283329940974,
-      "listProcessCwds": 3,
       "liveUseReason": 3,
       "localKeepReason": 4,
       "makePrLookup": 2,
@@ -387,7 +379,6 @@
       "runCleanWorktreesCli": 5.020599365234375,
       "storyIdOf": 4.096168294515402,
       "subdirs": 1,
-      "uniqueWorkReason": 6,
       "walkSize": 2
     },
     ".agents/scripts/cleanup-repo-test-temp.js": {
@@ -3564,7 +3555,8 @@
     },
     ".agents/scripts/lib/config/worktree-isolation.js": {
       "defaultNodeModulesStrategy": 2,
-      "getWorktreeIsolation": 6
+      "getWorktreeIsolation": 6,
+      "keepsStoryWorktrees": 1
     },
     ".agents/scripts/lib/config/worktree-root.js": {
       "containsCheckout": 4,
@@ -5818,6 +5810,7 @@
       "evaluateStory": 8.029130632680928,
       "exitCodeFor": 2,
       "listMergedStoryIds": 1,
+      "localRows": 7,
       "markOutcome": 1,
       "presenceRow": 2,
       "refusalFromSweep": 7,
@@ -6976,15 +6969,24 @@
       "sweepCohortLabels": 2
     },
     ".agents/scripts/lib/orchestration/plan-runner/worktree-sweep.js": {
+      "<anon keepEvery/entries.map(entry)#0>": 1,
+      "<anon keepEvery/filter(row)#0>": 1,
+      "<anon keepEvery/map(row)#0>": 1,
+      "<anon lazyProcessCwds/()#0>": 2,
       "<anon readStoryTickets/concurrentMap(entry)#0>": 3,
-      "isStoryDone": 4,
+      "drainPending": 3,
+      "hasDoneLabel": 2,
+      "keepEvery": 1,
       "keepReason": 4,
+      "landedByPr": 4,
+      "lazyProcessCwds": 1,
       "readStoryTickets": 1,
       "removeOne": 3,
       "resolveManaged": 2,
       "resolveSweepOptions": 5,
-      "storyIdOf": 1,
-      "sweepStaleStoryWorktrees": 7
+      "sweepConfig": 1,
+      "sweepStaleStoryWorktrees": 7,
+      "unlandedReason": 5
     },
     ".agents/scripts/lib/orchestration/plan-text-hygiene.js": {
       "<anon findOpenQuestions/OPEN_QUESTION_MARKERS.some(m)#0>": 1,
@@ -9501,13 +9503,15 @@
       "zeroResult": 1
     },
     ".agents/scripts/lib/single-story-sweep/protection-ctx.js": {
-      "<anon buildProtectionCtx/getTicket(id)#0>": 1,
       "<anon makeGhRunner/(args,opts)#0>": 2,
+      "<anon makeTicketReader/(id)#0>": 1,
       "buildProtectionCtx": 1,
-      "makeGhRunner": 1
+      "makeGhRunner": 1,
+      "makeTicketReader": 1
     },
     ".agents/scripts/lib/single-story-sweep/protection.js": {
       "checkDirtyTree": 5,
+      "checkReapDisabled": 3,
       "checkTicketNotDone": 4,
       "checkUnpushedWork": 5,
       "evaluateProtection": 4,
@@ -10368,6 +10372,7 @@
       "bootstrap": 4,
       "branchExists": 1,
       "create": 9.100874999999998,
+      "dropPendingRow": 1,
       "ensure": 13.683075784342195,
       "markOwner": 1,
       "phaseFn": 1,
@@ -10413,6 +10418,7 @@
       "<anon recordPendingCleanup/withManifestLock()#0/entries.find(e)#0>": 1,
       "<anon recordPendingCleanup/withManifestLock()#0/entries.findIndex(e)#0>": 1,
       "<anon recordPendingCleanup/withManifestLock()#0>": 2,
+      "<anon removePendingCleanup/some(e)#0>": 1,
       "<anon removePendingCleanup/withManifestLock()#0/filter(e)#0>": 1,
       "<anon removePendingCleanup/withManifestLock()#0>": 1,
       "commitDrainedManifest": 1,
@@ -10498,7 +10504,19 @@
       "readOwnership": 4,
       "removalRefusal": 3,
       "worktreeOwner": 4,
+      "worktreeStoryId": 1,
       "writeOwnership": 2
+    },
+    ".agents/scripts/lib/worktree/removal-guards.js": {
+      "<anon darwinProcessCwds/filter(line)#0>": 1,
+      "<anon darwinProcessCwds/map(line)#0>": 1,
+      "<anon linuxProcessCwds/filter(d)#0>": 1.0016283329940974,
+      "<anon liveProcessReason/some(c)#0>": 1,
+      "darwinProcessCwds": 4,
+      "linuxProcessCwds": 1.0016283329940974,
+      "listProcessCwds": 3,
+      "liveProcessReason": 2,
+      "uniqueWorkReason": 6
     },
     ".agents/scripts/lib/worktree/resolve-checkout.js": {
       "<anon checkAdoptable/records.findIndex(r)#0>": 1.0007513148009015,

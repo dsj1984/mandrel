@@ -26,24 +26,30 @@ export function makeGhRunner(cwd, spawnImpl) {
   };
 }
 
+function makeTicketReader(provider) {
+  return (id) => provider.getTicket(id);
+}
+
 /**
  * @param {{
  *   cwd: string,
  *   provider: { getTicket: (id: number) => Promise<object> },
- *   spawnImpl?: Function,
+ *   config?: object,
  * }} args
  * @returns {{
  *   repoRoot: string,
  *   gitSpawn: typeof gitSpawn,
  *   ghRunner: (args: string[], opts?: { cwd?: string }) => string,
  *   getTicket: (id: number) => Promise<object>,
+ *   config?: object,
  * }}
  */
-export function buildProtectionCtx({ cwd, provider, spawnImpl }) {
+export function buildProtectionCtx({ cwd, provider, config }) {
   return {
     repoRoot: cwd,
     gitSpawn,
-    ghRunner: makeGhRunner(cwd, spawnImpl),
-    getTicket: (id) => provider.getTicket(id),
+    ghRunner: makeGhRunner(cwd),
+    getTicket: makeTicketReader(provider),
+    config,
   };
 }
