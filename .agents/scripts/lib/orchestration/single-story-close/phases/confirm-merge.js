@@ -465,8 +465,9 @@ function isMergeableAndGreen(probe) {
 
 /**
  * Merge-on-green: squash-merge a PR GitHub reports mergeable and whose gate
- * is green, pinned to the head SHA this poll saw, and settle it as merged. A refused merge (the head moved, GitHub
- * still recomputing) is not a terminal; the next poll re-reads.
+ * is green, pinned to the head SHA this poll saw, and settle it as merged. A
+ * refused merge (the head moved, GitHub still recomputing) is not a terminal;
+ * the next poll re-reads.
  *
  * @returns {Promise<object|null>} the landed outcome, or null to keep polling.
  */

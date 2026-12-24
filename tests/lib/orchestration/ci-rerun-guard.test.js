@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import { setGraphqlAvailability } from '../../../.agents/scripts/lib/gh-exec.js';
 import { Logger } from '../../../.agents/scripts/lib/Logger.js';
+import { recordRequiredRed } from '../../../.agents/scripts/lib/orchestration/ci-red-handling.js';
 import {
   classifyGreenVerdict,
   formatRerunViolation,
@@ -141,6 +142,54 @@ describe('the digest file', () => {
         assert.equal(read(tempRoot).headSha, 'a', JSON.stringify(allFailures));
       }
     });
+  });
+
+  it('is written only after the disarm, the race-free moment', async () => {
+    await withTempRoot(async (tempRoot) => {
+      const order = [];
+      const record = await recordRequiredRed({
+        storyId: 6469,
+        prNumber: 1,
+        prRef: '1',
+        failures: [{ name: 'ci', outcome: 'failure' }],
+        tempRoot,
+        cwd: tempRoot,
+        headShaFn: () => 'probed-sha',
+        disarmFn: async () => {
+          order.push('disarm');
+          return { disarmed: true, detail: 'ok' };
+        },
+        writeDigestFn: (args) => {
+          order.push('digest');
+          return writeCiDigest({
+            ...args,
+            checkRunFn: () => ({}),
+            logTailFn: () => '',
+          });
+        },
+      });
+      assert.deepEqual(order, ['disarm', 'digest']);
+      assert.equal(record.headSha, 'probed-sha');
+      assert.equal(read(tempRoot).headSha, 'probed-sha');
+    });
+  });
+
+  it('reports a digest it could not write, never throwing', async () => {
+    const warnings = [];
+    const record = await recordRequiredRed({
+      storyId: 6469,
+      prNumber: 1,
+      prRef: '1',
+      failures: [],
+      headSha: 'a',
+      disarmFn: async () => ({ disarmed: true }),
+      writeDigestFn: () => {
+        throw new Error('EACCES');
+      },
+      logger: { warn: (line) => warnings.push(line) },
+    });
+    assert.equal(record.digestError, 'EACCES');
+    assert.equal(warnings.length, 1);
   });
 
   it('is retired as a pair, and retiring an absent one is not an error', async () => {

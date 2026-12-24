@@ -37,9 +37,7 @@ const NON_FAILING_OUTCOMES = new Set(['success', 'neutral', 'skipped']);
  * Unknown → `skipped`, so a new GitHub state cannot wedge a poll loop.
  */
 function classifyCheckState(raw) {
-  const key = String(raw ?? '')
-    .trim()
-    .toLowerCase();
+  const key = String(raw).trim().toLowerCase();
   return RAW_TO_OUTCOME.get(key) ?? 'skipped';
 }
 
