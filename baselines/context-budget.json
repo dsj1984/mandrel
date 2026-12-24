@@ -1,10 +1,10 @@
 {
   "$schema": "https://mandrel.dev/baselines/context-budget.schema.json",
-  "generatedAt": "2026-12-24T21:04:16.945Z",
+  "generatedAt": "2026-12-24T22:24:48.747Z",
   "toleranceBytes": 2048,
   "tiers": {
     "alwaysLoaded": {
-      "totalBytes": 16684,
+      "totalBytes": 16660,
       "files": [
         {
           "path": ".agents/instructions.md",
@@ -12,7 +12,7 @@
         },
         {
           "path": ".agents/rules/git-conventions.md",
-          "bytes": 3317
+          "bytes": 3293
         },
         {
           "path": ".agents/rules/security-baseline.md",
