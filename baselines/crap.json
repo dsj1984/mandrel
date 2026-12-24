@@ -4605,6 +4605,12 @@
     ".agents/scripts/lib/gates/friction.js": {
       "emitFrictionSignal": 6.0703125
     },
+    ".agents/scripts/lib/gh-conditional-read.js": {
+      "<anon createConditionalRead/(endpoint)#0>": 4,
+      "createConditionalRead": 1,
+      "isNotModified": 2,
+      "splitHeaders": 3
+    },
     ".agents/scripts/lib/gh-env.js": {
       "ensureGhEnv": 6,
       "ghEnv": 2,
@@ -7846,6 +7852,7 @@
       "boundEndsAtMs": 2,
       "closeOwnsMerge": 4,
       "isCleanAndGreen": 6,
+      "isGreenOnRestQueue": 4,
       "landConfirmed": 1,
       "maybeMergeOnGreen": 4,
       "onMergeObserved": 4,
@@ -7995,6 +8002,14 @@
       "sleepThroughLimit": 2,
       "sleepUntil": 2,
       "wakeAtMsOf": 1
+    },
+    ".agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-queue.js": {
+      "<anon readingRulesOnce/api(request)#0/answer.catch(err)#0>": 2,
+      "<anon readingRulesOnce/api(request)#0>": 3,
+      "nextCadence": 2,
+      "queuedPollIntervalMs": 1,
+      "readingRulesOnce": 2,
+      "readMergeQueueMembership": 8
     },
     ".agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-recovery.js": {
       "<anon handBackDirty/progress(tag,msg)#0>": 1,

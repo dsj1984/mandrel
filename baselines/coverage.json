@@ -2025,6 +2025,12 @@
       "functions": 100
     },
     {
+      "path": ".agents/scripts/lib/gh-conditional-read.js",
+      "lines": 100,
+      "branches": 84.62,
+      "functions": 100
+    },
+    {
       "path": ".agents/scripts/lib/gh-env.js",
       "lines": 100,
       "branches": 100,
@@ -3354,6 +3360,12 @@
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-pause.js",
       "lines": 100,
       "branches": 88.89,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-queue.js",
+      "lines": 100,
+      "branches": 100,
       "functions": 100
     },
     {
