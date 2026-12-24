@@ -36,8 +36,6 @@ function buildProvider() {
   };
   provider.labels = {
     ensureLabels: async () => 'labels.ensureLabels',
-    listLabels: async () => 'labels.listLabels',
-    deleteLabel: async () => 'labels.deleteLabel',
   };
   provider.branchProtection = {
     getBranchProtection: async () => 'branchProtection.getBranchProtection',
@@ -87,8 +85,6 @@ describe('providers/github.js — surface parity (Story #2462 / Task #2481)', ()
       ['updateComment', [1, {}], 'comments.updateComment'],
       ['postComment', [1, {}], 'comments.postComment'],
       ['ensureLabels', [[]], 'labels.ensureLabels'],
-      ['listLabels', [], 'labels.listLabels'],
-      ['deleteLabel', ['x'], 'labels.deleteLabel'],
       ['getBranchProtection', ['main'], 'branchProtection.getBranchProtection'],
       [
         'setBranchProtection',

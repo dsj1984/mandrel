@@ -131,8 +131,7 @@ export function hasLegacyChangeBullets(story) {
 /**
  * Render a mismatch as a stable string (downstream tooling parses it),
  * selected by `expected`: `present`, `absent`, `refactors-existing`
- * (predecessor creates it), `predecessor-conflict` (unordered co-creator),
- * `present-was-removed` (base branch removed it).
+ * (predecessor creates it), `present-was-removed` (base branch removed it).
  *
  * @param {{ slug: string, source: string, path: string, assumption: string, expected: string, producerSlug?: string, removedInCommit?: string, renamedTo?: string|null }} mismatch
  * @returns {string}
@@ -149,9 +148,6 @@ function renderMismatch({
 }) {
   if (expected === 'refactors-existing') {
     return `"${slug}" → body.${source} declares assumption="${assumption}" for ${path} but predecessor Story "${producerSlug}" already creates that path — declare assumption="refactors-existing" instead (the file exists in the simulated post-predecessor tree).`;
-  }
-  if (expected === 'predecessor-conflict') {
-    return `"${slug}" → body.${source} declares assumption="${assumption}" for ${path} but concurrent Story "${producerSlug}" also creates that path with no depends_on ordering between them — see the shared-editor conflict finding for the resolution (add a depends_on chain or split the create into a dedicated late-wave Story).`;
   }
   if (expected === 'present') {
     return `"${slug}" → body.${source} declares assumption="${assumption}" for ${path} but the path is absent at the base branch.`;
@@ -293,7 +289,6 @@ export function validateStoryFileAssumptions(opts) {
   const run = {
     creators,
     deleters,
-    reach,
     baseExistsAt,
     probeHistory,
     out: { errors, warnings, mismatches, normalizations },
@@ -347,14 +342,9 @@ function assessEntry(
     simulatedExists,
     predecessorCreator,
   });
-  if (mismatch !== null) {
-    mismatch.derived = derived === true;
-    fileMismatch(run, mismatch);
-    return;
-  }
-  if (assumption === 'creates') {
-    fileConcurrentCreate(run, { slug, source, path, assumption });
-  }
+  if (mismatch === null) return;
+  mismatch.derived = derived === true;
+  fileMismatch(run, mismatch);
 }
 
 function fileMismatch(run, mismatch) {
@@ -367,31 +357,6 @@ function fileMismatch(run, mismatch) {
   }
   mismatches.push(finding);
   routeMismatch(finding, { errors, warnings });
-}
-
-/**
- * Unordered co-creators: the shared-editor conflict gate owns the
- * resolution; this only cross-references it.
- */
-function fileConcurrentCreate(run, { slug, source, path, assumption }) {
-  const concurrent = concurrentCoCreator({
-    creators: run.creators,
-    path,
-    slug,
-    reach: run.reach,
-  });
-  if (!concurrent) return;
-  const conflict = {
-    slug,
-    source,
-    path,
-    assumption,
-    expected: 'predecessor-conflict',
-    actual: 'concurrent-creates',
-    producerSlug: concurrent,
-  };
-  run.out.mismatches.push(conflict);
-  run.out.warnings.push(renderMismatch(conflict));
 }
 
 /**
@@ -466,26 +431,6 @@ function probeRemoval({ historyRunner, baseBranchRef, path, cwd, cache }) {
   }
   cache.set(path, verdict);
   return verdict;
-}
-
-/**
- * First other Story creating `path` with no `depends_on` ordering either
- * way; ordered co-creators fall to the predecessor-create rule.
- *
- * @param {{ creators: Map<string, string[]>, path: string, slug: string, reach: Map<string, Set<string>> }} args
- */
-function concurrentCoCreator({ creators, path, slug, reach }) {
-  const slugs = creators.get(path);
-  if (!slugs || slugs.length < 2) return null;
-  const myPredecessors = reach.get(slug) ?? new Set();
-  for (const other of slugs) {
-    if (other === slug) continue;
-    const otherPredecessors = reach.get(other) ?? new Set();
-    if (myPredecessors.has(other)) continue;
-    if (otherPredecessors.has(slug)) continue;
-    return other;
-  }
-  return null;
 }
 
 /**

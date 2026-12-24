@@ -1,10 +1,9 @@
 /**
  * GitHub Provider — LabelGateway: idempotent label create with live-set
- * reconciliation, paginated listing, and delete.
+ * reconciliation.
  */
 
 import { withTransientRetry } from './errors.js';
-import { paginateRest } from './request-helpers.js';
 
 /**
  * "Label already exists" across CLI stderr, the API 422 `already_exists`
@@ -29,18 +28,6 @@ export function isLabelAlreadyExistsError(err) {
   return false;
 }
 
-/**
- * Only a 404 counts: reading a 403 or 422 as "already gone" would let a
- * sweep report labels reaped that still exist.
- */
-export function isLabelNotFoundError(err) {
-  if (!err) return false;
-  if (err.status === 404 || err.statusCode === 404) return true;
-  return /\bHTTP\s+404\b|\bnot found\b/i.test(
-    `${err.message ?? ''} ${err.stderr ?? ''}`,
-  );
-}
-
 /** GitHub's description cap; longer is a 422 that `gh` reports as exit 1. */
 const LABEL_DESCRIPTION_MAX_LENGTH = 100;
 
@@ -62,12 +49,10 @@ function assertLabelDescriptionWithinCap(def) {
 
 export class LabelGateway {
   /**
-   * @param {{ gh: object, owner: string, repo: string }} deps
+   * @param {{ gh: object }} deps
    */
-  constructor({ gh, owner, repo } = {}) {
+  constructor({ gh } = {}) {
     this._gh = gh;
-    this.owner = owner;
-    this.repo = repo;
   }
 
   /**
@@ -141,52 +126,6 @@ export class LabelGateway {
       if (def?.name && !liveNames.has(def.name)) missing.push(def.name);
     }
     return missing;
-  }
-
-  /**
-   * The full label vocabulary, paginated — never the capped `--limit 500`
-   * list, since a caller choosing deletions from a truncated view would skip
-   * labels past the cap. Rows without a usable `name` are dropped.
-   *
-   * @returns {Promise<Array<{ name: string, color: string|null, description: string|null }>>}
-   * @field-manifest /repos/{owner}/{repo}/labels: name, color, description
-   */
-  async listLabels() {
-    const endpoint = `/repos/${this.owner}/${this.repo}/labels`;
-    const rows = await paginateRest(this._gh, endpoint, {
-      label: `listLabels ${this.owner}/${this.repo}`,
-    });
-    return (Array.isArray(rows) ? rows : [])
-      .filter((row) => typeof row?.name === 'string')
-      .map((row) => ({
-        name: row.name,
-        color: row.color ?? null,
-        description: row.description ?? null,
-      }));
-  }
-
-  /**
-   * Delete via REST so "already gone" is a structured 404. A missing label is
-   * a normal no-op: sweeps run repeatedly and concurrently with the close reap.
-   *
-   * @param {string} name
-   * @returns {Promise<{ deleted: boolean, reason: string|null }>}
-   */
-  async deleteLabel(name) {
-    if (typeof name !== 'string' || name.trim().length === 0) {
-      throw new Error('deleteLabel: a non-empty label name is required');
-    }
-    const endpoint = `/repos/${this.owner}/${this.repo}/labels/${encodeURIComponent(name)}`;
-    try {
-      await withTransientRetry(() =>
-        this._gh.api({ method: 'DELETE', endpoint }),
-      );
-      return { deleted: true, reason: null };
-    } catch (err) {
-      if (isLabelNotFoundError(err))
-        return { deleted: false, reason: 'not-found' };
-      throw err;
-    }
   }
 
   /** Accepts the `gh-exec` array shape or a `{ stdout }` JSON wrapper. */

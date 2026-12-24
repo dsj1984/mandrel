@@ -2,9 +2,9 @@
 
 /**
  * plan-persist.js — validate authored plan artifacts and create the Story
- * issue(s). Without `--dry-run` it runs the write-free dry-run first and
- * persists in the same invocation only if every gate passes. stdout carries
- * only the JSON result; logs go to stderr.
+ * issue(s). Every check that can refuse runs before the first write;
+ * `--dry-run` stops just before it. stdout carries only the JSON result; logs
+ * go to stderr.
  *
  * Exit codes: 0 success; 1 fatal; 3 reachability orphans (nothing mutated).
  */
@@ -19,34 +19,14 @@ import {
   resolveConfig,
   validateOrchestrationConfig,
 } from './lib/config-resolver.js';
-import { Logger, routeAllOutputToStderr } from './lib/Logger.js';
-import {
-  readPlanMetrics,
-  recordPlanInvocation,
-  renderPlanMetricsSummaryLine,
-  summarizePlanMetrics,
-} from './lib/orchestration/plan-metrics.js';
+import { routeAllOutputToStderr } from './lib/Logger.js';
 import {
   loadPlanContextEnvelope,
   resolvePlanContextPath,
 } from './lib/orchestration/plan-persist/plan-context-source.js';
-import {
-  runPlanPersist,
-  writePlanSummaryComment,
-} from './lib/orchestration/plan-persist/run-plan-persist.js';
-import {
-  buildPlanSummaryCommentBody,
-  buildWaveTable,
-} from './lib/orchestration/plan-persist/summary.js';
+import { runPlanPersist } from './lib/orchestration/plan-persist/run-plan-persist.js';
 import { resolveSourceTicketIds } from './lib/orchestration/plan-persist/supersede-ops.js';
 import { createProvider } from './lib/provider-factory.js';
-
-export {
-  buildPlanSummaryCommentBody,
-  buildWaveTable,
-  runPlanPersist,
-  writePlanSummaryComment,
-};
 
 const CLI_OPTIONS = {
   stories: { type: 'string' },
@@ -59,7 +39,6 @@ const CLI_OPTIONS = {
   'rewrite-source': { type: 'boolean', default: true },
   'no-rewrite-source': { type: 'boolean', default: false },
   'dry-run': { type: 'boolean', default: false },
-  'force-review': { type: 'boolean', default: false },
   'epic-title': { type: 'string' },
   'epic-goal': { type: 'string' },
   epic: { type: 'string' },
@@ -69,7 +48,7 @@ const USAGE =
   'Usage: plan-persist.js --stories <file> ' +
   '[--tech-spec <file>] [--plan-dir <dir>] [--plan-context <file>] ' +
   '[--source-tickets <ids>] [--no-close-superseded] [--no-rewrite-source] ' +
-  '[--dry-run] [--force-review] ' +
+  '[--dry-run] ' +
   '[--epic-title <text> --epic-goal <text> | --epic <id>]';
 
 async function readOptional(filePath, { required }) {
@@ -193,7 +172,6 @@ export function buildPersistOptions(values, paths, planContextEnvelope) {
   });
 
   return {
-    forceReview: values['force-review'],
     dryRun: values['dry-run'],
     planDir: paths.planDir,
     skipCleanup: values['dry-run'],
@@ -206,128 +184,6 @@ export function buildPersistOptions(values, paths, planContextEnvelope) {
   };
 }
 
-async function runPersistInvocation({
-  values,
-  config,
-  provider,
-  artifacts,
-  metricsSince,
-  dryRun,
-}) {
-  const paths = resolveInputPaths(values);
-  const effectiveDryRun =
-    typeof dryRun === 'boolean' ? dryRun : values['dry-run'] === true;
-
-  return recordPlanInvocation(
-    {
-      cli: 'plan-persist',
-      mode: effectiveDryRun ? 'dry-run' : 'persist',
-      config,
-    },
-    () =>
-      runPlanPersist({
-        provider,
-        artifacts,
-        config,
-        opts: {
-          ...buildPersistOptions(values, paths, artifacts.planContextEnvelope),
-          dryRun: effectiveDryRun,
-          skipCleanup: effectiveDryRun,
-          metricsSince,
-        },
-      }),
-  );
-}
-
-/**
- * Dry-run then persist over the SAME artifacts: a gate failure throws before
- * any issue exists, and the write replays exactly what was validated. The
- * repair pass mutates tickets in place, so pass 2 sees no repairs — carry pass
- * 1's evidence onto the returned envelope.
- *
- * @param {{ values: object, config: object, provider: object,
- *   artifacts: object, metricsSince: string }} args
- */
-export async function runPersistChain({
-  values,
-  config,
-  provider,
-  artifacts,
-  metricsSince,
-}) {
-  const dryResult = await runPersistInvocation({
-    values,
-    config,
-    provider,
-    artifacts,
-    metricsSince,
-    dryRun: true,
-  });
-
-  const persistResult = await runPersistInvocation({
-    values,
-    config,
-    provider,
-    artifacts,
-    metricsSince,
-    dryRun: false,
-  });
-  persistResult.repairs = mergeEvidence(
-    dryResult.repairs,
-    persistResult.repairs,
-  );
-  persistResult.warnings = mergeEvidence(
-    dryResult.warnings,
-    persistResult.warnings,
-  );
-  persistResult.chain = {
-    attempted: true,
-    persisted: true,
-    reason: 'dry-run-clean',
-  };
-  return persistResult;
-}
-
-/**
- * Ordered union, deduped by serialized content.
- */
-function mergeEvidence(first, second) {
-  const merged = [];
-  const seen = new Set();
-  for (const entry of [
-    ...(Array.isArray(first) ? first : []),
-    ...(Array.isArray(second) ? second : []),
-  ]) {
-    const key = JSON.stringify(entry);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    merged.push(entry);
-  }
-  return merged;
-}
-
-export function shouldChainPersist(values) {
-  return values?.['dry-run'] !== true;
-}
-
-/**
- * Attach the plan-metrics roll-up for this invocation. The Epic-less (`null`)
- * ledger is shared by every plan run, so `since` scopes it to this one.
- */
-async function attachPlanMetrics(result, config, since) {
-  try {
-    const summary = summarizePlanMetrics(await readPlanMetrics(null, config), {
-      since,
-    });
-    if (summary) {
-      result.planMetrics = summary;
-      Logger.info(`[plan-persist] ${renderPlanMetricsSummaryLine(summary)}`);
-    }
-  } catch (err) {
-    Logger.warn(`[plan-persist] plan-metrics summary skipped: ${err.message}`);
-  }
-}
-
 async function main() {
   const { values } = parseArgs({ options: CLI_OPTIONS });
 
@@ -337,9 +193,6 @@ async function main() {
 
   // stdout is reserved for the JSON result.
   routeAllOutputToStderr();
-
-  // Stamped before any ledger write so this run's records fall inside it.
-  const metricsSince = new Date().toISOString();
 
   let config;
   try {
@@ -357,25 +210,14 @@ async function main() {
   const paths = resolveInputPaths(values);
   const artifacts = await loadArtifacts(paths);
 
-  const useChain = shouldChainPersist(values);
-
   let result;
   try {
-    result = useChain
-      ? await runPersistChain({
-          values,
-          config,
-          provider,
-          artifacts,
-          metricsSince,
-        })
-      : await runPersistInvocation({
-          values,
-          config,
-          provider,
-          artifacts,
-          metricsSince,
-        });
+    result = await runPlanPersist({
+      provider,
+      artifacts,
+      config,
+      opts: buildPersistOptions(values, paths, artifacts.planContextEnvelope),
+    });
   } catch (err) {
     if (err?.code === 'PLAN_REACHABILITY_ORPHANS') {
       process.stdout.write(`${err.message}\n`);
@@ -384,8 +226,6 @@ async function main() {
     }
     throw err;
   }
-
-  await attachPlanMetrics(result, config, metricsSince);
 
   process.stdout.write(`${JSON.stringify(result)}\n`);
 }
@@ -413,10 +253,6 @@ runAsCli(import.meta.url, main, {
         'File a new Story for a one-for-one plan instead of rewriting its source ticket in place.',
       ],
       [
-        '--force-review',
-        'Require the review gate even when it would be skipped.',
-      ],
-      [
         '--epic-title <text>',
         'Group the persisted Stories under a container Epic with this title (needs --epic-goal).',
       ],
@@ -430,14 +266,15 @@ runAsCli(import.meta.url, main, {
       ],
     ],
     notes: [
-      'Gates: a bare run applies every gate write-free, then persists on a clean list; --dry-run stops after the first half. Every gate runs before the first createIssue.',
+      'Gates: the run checks the plan once, and every gate runs before the first write. A clean plan is then persisted; --dry-run stops just before that write.',
       'Refused (nothing is written): a body that does not parse, a non-Story ticket, an empty acceptance[], a verify[] entry that can exit 0 after a failure (|| true, || :, || break, || continue, or a loop with no failing exit; use || exit 1), an unknown or cyclic depends_on, the same-wave collision at N>1, a supersede claim on a non-source id or one claimed twice, a deletes entry naming a path absent at base, and an external #<id> depends_on that is not an open type::story (every bad ref named in one pass). Commit subjects are not scanned.',
-      'Warned, then persisted: a creates on a path present at base or a refactors-existing on one absent (a path the base deleted or renamed is named with the removing commit); a goal, acceptance or ## Context path absent at base; a bare references[] entry absent at base; an empty verify[]; a source id assigned to the primary Story by default; a verify[] command naming an absent test file; an open-question (Flag if…, TBD, a trailing ?); and a pinned-identifier in an acceptance item (a backticked bare symbol that is not a path, label, kebab token, flag or command, which the advisory changes[] is free to reshape out from under the criterion). Repairs applied are listed too: a plain-string or trailing-parenthetical changes[] entry rewritten into { path, assumption } by probing base, a bare reference present at base derived as exists, an AC-<n>: handle stripped. Both ride the envelope as warnings[] and repairs[], carried onto the chained run.',
-      "Conflict passes run twice — over the raw stories.json and over the assembled, footer-stamped bodies — both before the first create. shared-editor is the one kind; it is advisory and is rendered beneath the wave table in each Story's story-plan-state comment.",
-      'Write order: create unlabelled, upsert the story-plan-state comment (story set, delivery order, deliver command) on every Story, then flip every Story to agent::ready.',
-      'Resume: each body carries a plan fingerprint (slug + title); a re-run adopts the open Stories that match, creates only the missing ones, and flips the cohort ready.',
+      'Warned, then persisted: a creates on a path present at base or a refactors-existing on one absent (a path the base deleted or renamed is named with the removing commit); a goal, acceptance or ## Context path absent at base; a bare references[] entry absent at base; an empty verify[]; a source id assigned to the primary Story by default; a verify[] command naming an absent test file; an open-question (Flag if…, TBD, a trailing ?); and a pinned-identifier in an acceptance item (a backticked bare symbol that is not a path, label, kebab token, flag or command, which the advisory changes[] is free to reshape out from under the criterion). Repairs applied are listed too: a plain-string or trailing-parenthetical changes[] entry rewritten into { path, assumption } by probing base, a bare reference present at base derived as exists, an AC-<n>: handle stripped. Both ride the result as warnings[] and repairs[].',
+      'Same-wave collision: two Stories of an N>1 draft that no depends_on orders and that declare a common path (or one a covering glob) are refused by the rule the dispatcher uses, naming the pair, the paths and both remedies. It is the only cross-Story overlap check.',
+      'Write order: create without agent::ready, mirror the dependency edges, then flip every Story to agent::ready.',
+      'Output: stderr and the JSON result (stories[], nextActions[]) name every created or adopted Story id in delivery order, with the deliver command. That is how a plan without a container Epic is found again.',
+      'Resume: each body carries a plan fingerprint (slug + title); a re-run adopts the open Stories that match, creates only the missing ones, and flips them all ready.',
       'Source ids (--tickets): envelope-first — sourceTickets[] from --plan-context or <plan-dir>/plan-context.json; --source-tickets overrides it, warning on a disagreement. supersede.sourceTicketOrigin reports envelope | flag | none. An absent envelope warns; a named but missing --plan-context, or an unparseable envelope, is fatal. A source id no Story claims goes to the primary Story with a warning.',
-      "Rewrite in place (one source, one Story, the default): if the source has no plan-rewrite comment, one is posted holding its original title and body (first write wins); one PATCH then sets the new title and body with the fingerprint, adds the Story's labels and this run's plan-run:: label, and removes every agent::* and earlier plan-run:: label, carrying a trailing single-HTML-comment consumer marker (read from the preserved original) verbatim as the last line; then story-plan-state and the agent::ready flip. supersede.rewritten lists the id; the result's rewrite field names the ticket or why there was none, and rewrite.preservedMarker whether a marker was carried. Several sources or Stories, --no-rewrite-source and --no-close-superseded fall back to create-and-close silently; a closed, inaccessible, type::epic or mid-delivery (agent::executing, agent::closing, agent::blocked) source falls back with a warning.",
+      "Rewrite in place (one source, one Story, the default): if the source has no plan-rewrite comment, one is posted holding its original title and body (first write wins); one PATCH then sets the new title and body with the fingerprint, adds the Story's labels, and removes every agent::* and leftover plan-run:: label, carrying a trailing single-HTML-comment consumer marker (read from the preserved original) verbatim as the last line; then the agent::ready flip. supersede.rewritten lists the id; the result's rewrite field names the ticket or why there was none, and rewrite.preservedMarker whether a marker was carried. Several sources or Stories, --no-rewrite-source and --no-close-superseded fall back to create-and-close silently; a closed, inaccessible, type::epic or mid-delivery (agent::executing, agent::closing, agent::blocked) source falls back with a warning.",
       'Superseded sources (default on, every source not rewritten): a comment naming the claiming Story and its optional note, opening <!-- ap:structured-comment type="superseded-by" story="<id>" --> (a stable consumer contract), then close as duplicate (one logged not_planned retry when refused), clearing the agent::* label. Idempotent on that marker, skips closed or inaccessible sources, and never fails the run; the supersede report names what was and was not closed. --seed modes have no close phase.',
       'Epic: --epic is resolved before the first create, dry run included — not open or not type::epic is a hard error with nothing written — then a - [ ] #N row and a native sub-issue edge are added per new Story; once Stories are live a failed row or edge only warns. --epic-title/--epic-goal open the container after the Stories, linked both ways; an unensurable type::epic label skips it and a failed edge warns. A resumed persist adopts an Epic whose fingerprint matches the title and the exact child set.',
       'Temp: a terminal-success run deletes its own --plan-dir; every run reaps temp/plan-* directories older than 7 days.',

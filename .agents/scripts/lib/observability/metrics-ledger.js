@@ -1,37 +1,11 @@
 /**
- * The one append tail for the plan-metrics ledger, kept outside the plan
- * domain so the close spine needn't import plan internals.
- * Public appenders are best-effort so capture never fails a phase or close.
+ * Size-capped rotation shared by the append-only NDJSON ledgers.
  */
 
 import fs from 'node:fs/promises';
-import path from 'node:path';
-
-import {
-  anchorTempRoot,
-  runArtifactPath,
-  tempRootFrom,
-} from '../config/temp-paths.js';
-
-export const PLAN_METRICS_BASENAME = 'plan-metrics.json';
-export const PLAN_METRICS_SCHEMA_VERSION = 1;
 
 /** ~5000 records; rotation only fires on pathological accumulation. */
 export const MAX_LEDGER_BYTES = 1024 * 1024;
-
-/**
- * `null` `epicId` → the standalone stream.
- */
-export function planMetricsPath(epicId, config) {
-  if (epicId === null || epicId === undefined) {
-    return path.join(
-      anchorTempRoot(tempRootFrom(config)),
-      'standalone',
-      PLAN_METRICS_BASENAME,
-    );
-  }
-  return runArtifactPath(epicId, PLAN_METRICS_BASENAME, config);
-}
 
 /**
  * Roll over to `<file>.1` (replacing any prior) when the append would exceed
@@ -49,26 +23,4 @@ export async function rotateIfNeeded(filePath, incomingBytes, maxBytes) {
   if (size + incomingBytes <= maxBytes) return false;
   await fs.rename(filePath, `${filePath}.1`);
   return true;
-}
-
-/**
- * Throws on fs failure; the wrapping public appenders own the best-effort
- * posture and label their own failure.
- *
- * @param {{
- *   epicId?: number|null,
- *   config?: object,
- *   maxBytes?: number,
- * }} [opts]
- */
-export async function appendLedgerRecord(record, opts = {}) {
-  const filePath = planMetricsPath(opts.epicId ?? null, opts.config);
-  const line = `${JSON.stringify(record)}\n`;
-  await fs.mkdir(path.dirname(filePath), { recursive: true });
-  await rotateIfNeeded(
-    filePath,
-    Buffer.byteLength(line),
-    opts.maxBytes ?? MAX_LEDGER_BYTES,
-  );
-  await fs.appendFile(filePath, line, 'utf8');
 }

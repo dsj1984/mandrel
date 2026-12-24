@@ -132,10 +132,15 @@ describe('/mandrel-plan critic workflow — persist no longer evaluates critics'
     assert.doesNotMatch(persistSource, /evaluatePlanCritics/);
   });
 
-  it('keeps the --force-review gate #2 before plan-persist writes', () => {
+  it('stops at gate #2 on a review request before plan-persist writes, with no flag', () => {
     const persist = section('### 3\\. Persist');
     assert.match(persist, /\*\*Gate #2\*\*/);
-    assert.match(persist, /`--force-review`/);
+    assertDocMentions(
+      persist,
+      /the operator asked to review: stop here/i,
+      'a review request stops the agent before the command',
+    );
+    assert.doesNotMatch(planSource, /--force-review/);
     assertDocMentions(
       persist,
       /before persist/i,

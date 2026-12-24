@@ -3157,7 +3157,6 @@
       "orchestrateRunDir": 1,
       "orchestrationLogDir": 1,
       "resolvedTempRoot": 1,
-      "runArtifactPath": 1,
       "runTempDir": 1,
       "signalsFile": 1,
       "storyArtifactPath": 1,
@@ -4454,8 +4453,6 @@
       "readLedger": 2
     },
     ".agents/scripts/lib/observability/metrics-ledger.js": {
-      "appendLedgerRecord": 1,
-      "planMetricsPath": 3,
       "rotateIfNeeded": 2
     },
     ".agents/scripts/lib/observability/review-dispositions.js": {
@@ -5275,9 +5272,7 @@
       "checkAssumption": 12.177113702623906,
       "classifyMismatch": 3,
       "collectStoryAssumptionEntries": 9.012792924407242,
-      "concurrentCoCreator": 6,
       "defaultHistoryRunner": 4,
-      "fileConcurrentCreate": 2,
       "fileMismatch": 2,
       "hasLegacyChangeBullets": 4,
       "indexPathMutations": 7,
@@ -5753,28 +5748,6 @@
       "uiSurfaceReason": 5.025,
       "withAdvisorySignals": 1
     },
-    ".agents/scripts/lib/orchestration/plan-metrics.js": {
-      "<anon appendCriticSkip/entry.reasons.filter(r)#0>": 1,
-      "<anon renderPlanMetricsSummaryLine/map(cli,count)#0>": 1,
-      "<anon renderPlanMetricsSummaryLine/map(critic,count)#0>": 1,
-      "<anon scopeEntries/all.filter(e)#0>": 2,
-      "<anon summarizePlanMetrics/entries.filter(e)#0>": 1,
-      "appendCriticSkip": 8,
-      "appendPlanMetric": 9,
-      "earlierStamp": 4,
-      "formatSpan": 3.0987654320987654,
-      "increment": 1,
-      "laterStamp": 4,
-      "readPlanMetrics": 5,
-      "recordPlanInvocation": 1,
-      "recordTimestamp": 3,
-      "renderPlanMetricsSummaryLine": 7,
-      "scopeEntries": 2,
-      "spanBetween": 4,
-      "summarizePlanMetrics": 2,
-      "tallyCriticSkips": 3,
-      "tallyInvocations": 4
-    },
     ".agents/scripts/lib/orchestration/plan-navigation.js": {
       "<anon resolveNavConfig/toList(v)#0/filter(s)#0>": 2,
       "<anon resolveNavConfig/toList(v)#0/map(s)#0>": 1,
@@ -5916,47 +5889,33 @@
       "resolvePlanContextPath": 3
     },
     ".agents/scripts/lib/orchestration/plan-persist/run-plan-persist.js": {
-      "<anon analyzeAssembledStories/findings.filter(finding)#0>": 1,
-      "<anon analyzeAssembledStories/map(finding)#0>": 1,
       "<anon collectTextHygieneWarnings/findings.map(finding)#0>": 1,
       "<anon enforceTicketValidation/errors.map(error)#0>": 1,
       "<anon enforceTicketValidation/map(repair)#0>": 2,
       "<anon logPersistEpilogue/adopted.map(s2)#0>": 1,
       "<anon logPersistEpilogue/created.filter(story)#0>": 1,
       "<anon logPersistEpilogue/created.map(s2)#0>": 1,
-      "<anon persistStoryArtifacts/concurrentMap(story)#0>": 1,
+      "<anon logPersistEpilogue/created.map(s2)#1>": 1,
       "<anon plannedNextActions/created.map(s)#0>": 1,
       "<anon plannedTitle/titled.map(ticket)#0>": 1,
       "<anon reapStalePlanDirs/result.purged.map(entry)#0>": 1,
       "<anon runPlanPersist/stories.map(s)#0>": 1,
-      "<anon runPlanPersist/summaryFor(storyId)#0>": 1,
       "<anon runSupersedePhase/map(ticket)#0>": 1.4961660879629628,
-      "analyzeAssembledStories": 1,
       "assertPersistablePlan": 5.197265625,
       "cleanupPlanDirs": 7.4559999999999995,
       "collectTextHygieneWarnings": 1,
       "enforceReachability": 3,
       "enforceTicketValidation": 2,
-      "freshnessCounts": 2,
       "logPersistEpilogue": 3,
       "logRunEpilogue": 2,
       "logWarnings": 2,
       "persistHeadline": 2,
-      "persistStoryArtifacts": 1,
       "plannedNextActions": 4,
       "plannedTitle": 3,
       "reapStalePlanDirs": 2,
-      "renderRunScopedPlanMetricsLine": 2.0044282258395176,
       "resolveRewrite": 1,
       "runPlanPersist": 3,
-      "runSupersedePhase": 1.4961660879629628,
-      "writePlanSummaryComment": 3
-    },
-    ".agents/scripts/lib/orchestration/plan-persist/soft-findings.js": {
-      "<anon surfaceSoftConflictFindings/filter(f)#0>": 1,
-      "<anon surfaceSoftConflictFindings/soft.filter(f)#0>": 1,
-      "<anon surfaceSoftConflictFindings/soft.filter(f)#1>": 1,
-      "surfaceSoftConflictFindings": 4
+      "runSupersedePhase": 1.4961660879629628
     },
     ".agents/scripts/lib/orchestration/plan-persist/source-rewrite.js": {
       "<anon stateRefusal/MID_DELIVERY_LABELS.some(label)#0>": 1,
@@ -5978,18 +5937,14 @@
       "<anon mirrorNativeDependencyEdges/stories.filter(story)#0>": 1,
       "<anon mirrorNativeDependencyEdges/stories.map(story)#0>": 1,
       "<anon warnOnDivergentSameTitleStory/ids.map(id)#0>": 1,
-      "ensurePersistLabel": 4,
       "findOpenStoryByPlanFingerprint": 5,
       "indexExistingStories": 5,
       "mirrorNativeDependencyEdges": 6,
       "warnOnDivergentSameTitleStory": 2
     },
     ".agents/scripts/lib/orchestration/plan-persist/story-identity.js": {
-      "derivePlanRunId": 2,
       "extractPlanFingerprint": 3,
-      "normalizePlanRunId": 2,
       "planFingerprintMarker": 1,
-      "planRunLabel": 1,
       "planStoryFingerprint": 1
     },
     ".agents/scripts/lib/orchestration/plan-persist/story-ops.js": {
@@ -5997,7 +5952,6 @@
       "<anon assemblePlanStories/normalized.map(n,i)#0>": 1.0023703703703704,
       "<anon assemblePlanStories/normalized.map(n)#0>": 1.0023703703703704,
       "<anon createOneStory/findExisting()#0>": 1,
-      "<anon createStoryIssues/list.map(story)#0>": 1.0001298071754974,
       "<anon markStoriesReady/concurrentMap(story)#0>": 1,
       "<anon markStoriesReady/failed.map(f)#0>": 1.0018136707244527,
       "<anon markStoriesReady/map(outcome)#0>": 1.0018136707244527,
@@ -6038,24 +5992,6 @@
       "adoptedEntry": 2,
       "dryRunEntries": 2,
       "renderStoryBodyForCreate": 2
-    },
-    ".agents/scripts/lib/orchestration/plan-persist/summary.js": {
-      "<anon buildPlanSummaryCommentBody/stories.map(s)#0>": 1,
-      "<anon buildPlanSummaryCommentBody/stories.map(s)#1>": 1,
-      "<anon buildWaveTable/filter(dep)#0>": 1,
-      "<anon buildWaveTable/list.map(t)#0>": 1,
-      "<anon buildWaveTable/map(wave)#0>": 1,
-      "<anon buildWaveTable/sort(a,b)#0>": 1,
-      "<anon renderSharedEditorLines/filter(finding)#0>": 1,
-      "<anon renderSharedEditorLines/map(finding)#0/map(slug)#0>": 1,
-      "<anon renderSharedEditorLines/map(finding)#0>": 1,
-      "<anon renderSharedEditorLines/sort(a,b)#0>": 1,
-      "<anon renderWaveTableLines/waveTable.map(wave,stories)#0/stories.map(s)#0>": 1,
-      "<anon renderWaveTableLines/waveTable.map(wave,stories)#0>": 1,
-      "buildPlanSummaryCommentBody": 12,
-      "buildWaveTable": 4,
-      "renderSharedEditorLines": 3,
-      "renderWaveTableLines": 3
     },
     ".agents/scripts/lib/orchestration/plan-persist/supersede-ops.js": {
       "<anon closeSupersededTickets/concurrentMap(unit)#0>": 1,
@@ -6117,11 +6053,13 @@
       "withDeclaredFootprint": 5
     },
     ".agents/scripts/lib/orchestration/plan-persist/wave-serialisation.js": {
+      "<anon buildWaveTable/filter(dep)#0>": 1,
+      "<anon buildWaveTable/list.map(t)#0>": 1,
+      "<anon buildWaveTable/map(wave)#0>": 1,
+      "<anon buildWaveTable/sort(a,b)#0>": 1,
       "<anon predictWaveSerialisation/map(s)#0>": 1,
-      "<anon renderPredictedSerialisationLines/list.map(c)#0/c.paths.map(p)#0>": 1,
-      "<anon renderPredictedSerialisationLines/list.map(c)#0>": 1,
-      "predictWaveSerialisation": 7,
-      "renderPredictedSerialisationLines": 3
+      "buildWaveTable": 4,
+      "predictWaveSerialisation": 7
     },
     ".agents/scripts/lib/orchestration/plan-reachability.js": {
       "<anon evaluateDraftReachability/navRegistry.map(t)#0>": 1,
@@ -6131,20 +6069,6 @@
       "<anon renderReachabilityOrphans/result.orphans.map(o)#0>": 1,
       "evaluateDraftReachability": 10,
       "renderReachabilityOrphans": 1
-    },
-    ".agents/scripts/lib/orchestration/plan-run-labels/reap.js": {
-      "<anon decideCohortLabel/filter(n)#0>": 1,
-      "<anon decideCohortLabel/issues.filter(issue)#0>": 1,
-      "<anon decideCohortLabel/open.map(issue)#0>": 1,
-      "<anon reapCohortLabels/decisions.filter(d)#0>": 1,
-      "<anon reapCohortLabels/map(d)#0>": 1,
-      "decideCohortLabel": 4,
-      "evaluateCohortLabels": 1,
-      "isPlanRunLabel": 2,
-      "reapCohortLabels": 2,
-      "reapPlanRunLabelsForStory": 2,
-      "selectCohortLabels": 3,
-      "sweepCohortLabels": 2
     },
     ".agents/scripts/lib/orchestration/plan-runner/worktree-sweep.js": {
       "<anon keepEvery/entries.map(entry)#0>": 1,
@@ -7284,9 +7208,6 @@
       "<anon stepBaseFastForward/warn(m)#0>": 1,
       "<anon stepEpicRollup/failures.map(e)#0>": 1,
       "<anon stepEpicRollup/filter(e)#0>": 1,
-      "<anon stepPlanRunLabelReap/outcome.deleted.map(d)#0>": 1,
-      "<anon stepPlanRunLabelReap/outcome.failed.map(f)#0>": 1,
-      "<anon stepPlanRunLabelReap/warn(message)#0>": 1,
       "<anon stepWorktreeReap/progress(tag,msg)#0>": 1,
       "<anon toTailReport/entries.map(k,o)#0>": 1,
       "<anon toTailReport/entries.map(k,o)#1>": 1,
@@ -7298,7 +7219,6 @@
       "stepBaseFastForward": 4.003561788685755,
       "stepEpicRollup": 2,
       "stepLeaseRelease": 3,
-      "stepPlanRunLabelReap": 3,
       "stepRefCleanup": 3,
       "stepTempPurge": 2,
       "stepWorktreeReap": 3,
@@ -8060,21 +7980,6 @@
       "listOpenStories": 3,
       "primeFromListing": 4
     },
-    ".agents/scripts/lib/orchestration/ticket-validator-conflicts.js": {
-      "<anon computeAssembledConflictFindings/map(story)#0>": 2,
-      "<anon computeSharedEditorFindings/entries.map(e)#0>": 1,
-      "<anon renderConflictMessage/finding.storySlugs.map(s)#0>": 1,
-      "collectStoryProducerPaths": 3,
-      "computeAssembledConflictFindings": 2,
-      "computeConflictFindings": 1,
-      "computeSharedEditorFindings": 6,
-      "conflictFindingKey": 2,
-      "indexProducers": 2,
-      "inSameWave": 4,
-      "normalizeStoryBody": 3.0416666666666665,
-      "renderConflictMessage": 4,
-      "storySlugOf": 1
-    },
     ".agents/scripts/lib/orchestration/ticket-validator.js": {
       "<anon assertAllTicketsAreStories/filter(t)#0>": 1,
       "<anon assertAllTicketsAreStories/nonStories.map(t)#0>": 1,
@@ -8096,7 +8001,7 @@
       "assertNoUnknownDeps": 4,
       "assertStoryProvenanceShape": 2,
       "assertVerifyKeepsExitStatus": 2,
-      "attachFindingsAndErrors": 1,
+      "attachReport": 1,
       "collectBacktickedPaths": 4,
       "collectChangesItem": 4,
       "collectMissingVerifyWarnings": 1,
@@ -9547,7 +9452,6 @@
     },
     ".agents/scripts/plan-context.js": {
       "<anon emitPlanContext/map(t)#0>": 1,
-      "<anon main/recordPlanInvocation()#0>": 4.723847879204802,
       "<anon parseTicketIds/ids.some(n)#0>": 2,
       "<anon resolveDefaultOutPath/()#0>": 1,
       "<anon resolveDefaultOutPath/amends()#0>": 1,
@@ -9561,28 +9465,23 @@
       "parseTicketIds": 4,
       "planSessionTitle": 5,
       "resolveDefaultOutPath": 1,
+      "resolveEntryForm": 8,
       "seedFileSummary": 2,
       "slugifyPlanLabel": 1,
       "writeEnvelopeFile": 1.037037037037037,
       "writeStoriesTemplateFile": 1.008
     },
     ".agents/scripts/plan-persist.js": {
-      "<anon runPersistInvocation/recordPlanInvocation()#0>": 1,
       "assertEpicFlagsExclusive": 4,
-      "attachPlanMetrics": 6,
       "buildPersistOptions": 1,
       "loadArtifacts": 6,
       "main": 8.858274481123972,
-      "mergeEvidence": 2,
       "negatableFlag": 2,
       "readJsonFile": 2,
       "readOptional": 12,
       "resolveEpicAdoptionId": 4,
       "resolveEpicRequest": 5,
-      "resolveInputPaths": 3,
-      "runPersistChain": 1,
-      "runPersistInvocation": 3,
-      "shouldChainPersist": 1
+      "resolveInputPaths": 3
     },
     ".agents/scripts/pr-watch-with-update.js": {
       "<anon collectFailures/filter(v)#0>": 4,
@@ -9704,8 +9603,7 @@
     },
     ".agents/scripts/providers/github/labels.js": {
       "assertLabelDescriptionWithinCap": 2,
-      "isLabelAlreadyExistsError": 8.351719926725016,
-      "isLabelNotFoundError": 4
+      "isLabelAlreadyExistsError": 8.351719926725016
     },
     ".agents/scripts/providers/github/mappers.js": {
       "<anon issueToTicket/map(a)#0>": 1,
@@ -9787,14 +9685,6 @@
     },
     ".agents/scripts/providers/github/tickets.js": {
       "answeredTicket": 5
-    },
-    ".agents/scripts/prune-plan-run-labels.js": {
-      "<anon formatReport/report.decisions.map(d)#0>": 1,
-      "formatReport": 5,
-      "main": 2,
-      "parseArgs": 8,
-      "renderDecision": 5,
-      "runSweep": 4
     },
     ".agents/scripts/qa-ledger.js": {
       "<anon askGitHub/searchIssues(sha)#0>": 1,
