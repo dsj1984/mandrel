@@ -23,9 +23,6 @@ function makeRecordingProvider({ ticket }) {
       updateCalls.push({ id, mutations });
     },
     async postComment() {},
-    async getSubTickets() {
-      return [];
-    },
     getTicketCalls,
     updateCalls,
   };
@@ -45,7 +42,6 @@ describe('transitionTicketState — opts.ticketSnapshot seam', () => {
     };
     await transitionTicketState(provider, 42, 'agent::done', {
       notify,
-      cascade: false,
       ticketSnapshot: ticket,
     });
     assert.equal(
@@ -73,7 +69,6 @@ describe('transitionTicketState — opts.ticketSnapshot seam', () => {
     const provider = makeRecordingProvider({ ticket });
     await transitionTicketState(provider, 42, 'agent::done', {
       notify: () => {},
-      cascade: false,
     });
     assert.equal(provider.getTicketCalls.length, 1);
     assert.deepEqual(provider.getTicketCalls, [42]);
@@ -86,7 +81,7 @@ describe('transitionTicketState — opts.ticketSnapshot seam', () => {
     for (const target of ['agent::closing', 'agent::done']) {
       const ticket = { id: 5, labels: ['agent::executing'], body: '' };
       const provider = makeRecordingProvider({ ticket });
-      await transitionTicketState(provider, 5, target, { cascade: false });
+      await transitionTicketState(provider, 5, target);
       assert.deepEqual(
         provider.getTicketCalls,
         [5],
@@ -107,7 +102,7 @@ describe('transitionTicketState — opts.ticketSnapshot seam', () => {
     for (const target of ['agent::executing', 'agent::ready']) {
       const ticket = { id: 5, labels: ['agent::blocked'], body: '' };
       const provider = makeRecordingProvider({ ticket });
-      await transitionTicketState(provider, 5, target, { cascade: false });
+      await transitionTicketState(provider, 5, target);
       assert.equal(
         provider.getTicketCalls.length,
         1,
@@ -134,7 +129,6 @@ describe('transitionTicketState — opts.ticketSnapshot seam', () => {
       notify: (targetId, payload) => {
         notifyArgs.push({ targetId, payload });
       },
-      cascade: false,
       ticketSnapshot: ticket,
     });
     assert.ok(

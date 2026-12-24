@@ -2,10 +2,9 @@ import { TYPE_LABELS } from '../label-constants.js';
 
 /**
  * A checklist row and the first `#N` anywhere on it — deliberately loose so
- * annotated hand-maintained rows (`- [ ] Design (#N): pending`) count.
- * Looser than `_getChecklistChildren` in `providers/github/issues.js` on
- * purpose: a spurious id costs a skipped child, a missed id could close a
- * container over open work.
+ * annotated hand-maintained rows (`- [ ] Design (#N): pending`) count: a
+ * spurious id costs a skipped child, a missed id could close a container over
+ * open work.
  */
 const CHECKLIST_ITEM_RE = /^-\s*\[[ xX]\]\s+.*?#(\d+)\b/gm;
 

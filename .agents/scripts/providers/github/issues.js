@@ -1,11 +1,9 @@
 /**
  * GitHub Provider — IssuesGateway: the raw GraphQL shim, epic reads, label
- * scans, branch probes, issue search, and the sub-ticket aggregator.
+ * scans, branch probes, and issue search.
  */
 
 import { GhRateLimitError } from '../../lib/gh-exec.js';
-import { Logger } from '../../lib/Logger.js';
-import { concurrentMap } from '../../lib/util/concurrent-map.js';
 import { isNotFoundError } from './branch-protection.js';
 import { classifyGithubError, withTransientRetry } from './errors.js';
 import {
@@ -32,8 +30,6 @@ function classifySearchRetry(err) {
   if (err instanceof GhRateLimitError) return 'rate-limited';
   return classifyGithubError(err);
 }
-
-export const SUBTICKET_HYDRATION_CONCURRENCY = 8;
 
 /**
  * Node selection matches `SUB_ISSUES_QUERY` so `subIssueNodeToTicket` maps
@@ -64,19 +60,12 @@ export class IssuesGateway {
    *   gh: object,
    *   owner: string,
    *   repo: string,
-   *   hooks?: {
-   *     getTicket?: (id: number, opts?: object) => Promise<object>,
-   *     getTickets?: (parentId: number) => Promise<object[]>,
-   *     getNativeSubIssues?: (parentNodeId: string, parentId: number) => Promise<number[]>,
-   *     primeTicketCache?: (tickets: object[]) => void,
-   *   },
    * }} deps
    */
-  constructor({ gh, owner, repo, hooks = {}, searchBudget } = {}) {
+  constructor({ gh, owner, repo, searchBudget } = {}) {
     this._gh = gh;
     this.owner = owner;
     this.repo = repo;
-    this._hooks = hooks;
     // Process-wide singleton by default so all gateways share one 30/min
     // `/search/issues` window.
     this._searchBudget = searchBudget ?? defaultSearchBudget;
@@ -250,77 +239,5 @@ export class IssuesGateway {
       if (isNotFoundError(err)) return false;
       throw err;
     }
-  }
-
-  _getChecklistChildren(parentBody) {
-    const re = /-\s*\[[ xX]\]\s+#(\d+)/g;
-    return [...(parentBody ?? '').matchAll(re)].map((m) =>
-      Number.parseInt(m[1], 10),
-    );
-  }
-
-  /** Reverse-search for issues referencing the parent; non-fatal on error. */
-  async _getReferencedChildren(parentId) {
-    const getTickets = this._hooks.getTickets;
-    const primeTicketCache = this._hooks.primeTicketCache;
-    try {
-      const issues = await getTickets(parentId);
-      if (typeof primeTicketCache === 'function') {
-        primeTicketCache(issues);
-      }
-      return issues.map((i) => i.id);
-    } catch (err) {
-      Logger.warn(
-        `[GitHubProvider] reverse dependency lookup (parent #${parentId}): ${err.message}`,
-      );
-      return [];
-    }
-  }
-
-  /**
-   * Union of native sub-issues and body checklist links; the full-repo
-   * reverse search runs only when both are empty.
-   *
-   * @param {number} parentId
-   * @param {{ fresh?: boolean }} [opts] - `fresh` bypasses the ticket cache
-   *   for every child fetch.
-   */
-  async getSubTickets(parentId, opts = {}) {
-    const getTicket = this._hooks.getTicket;
-    const getNativeSubIssues = this._hooks.getNativeSubIssues;
-    const parent = await getTicket(parentId);
-
-    const [nativeChildIds, checklistChildIds] = await Promise.all([
-      getNativeSubIssues(parent.nodeId, parentId),
-      Promise.resolve(this._getChecklistChildren(parent.body)),
-    ]);
-
-    let referencedChildIds = [];
-    if (nativeChildIds.length === 0 && checklistChildIds.length === 0) {
-      referencedChildIds = await this._getReferencedChildren(parentId);
-    }
-
-    const allChildIds = [
-      ...new Set([
-        ...nativeChildIds,
-        ...checklistChildIds,
-        ...referencedChildIds,
-      ]),
-    ];
-
-    const ticketOpts = opts.fresh ? { fresh: true } : undefined;
-    const subTickets = await concurrentMap(
-      allChildIds,
-      (id) =>
-        getTicket(id, ticketOpts).catch((err) => {
-          const msg = err?.message ?? String(err);
-          Logger.warn(
-            `[GitHubProvider] getSubTickets: child #${id} fetch failed (parent #${parentId}): ${msg}`,
-          );
-          return null;
-        }),
-      { concurrency: SUBTICKET_HYDRATION_CONCURRENCY },
-    );
-    return subTickets.filter(Boolean);
   }
 }

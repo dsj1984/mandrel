@@ -20,6 +20,13 @@ export const STATE_LABELS = {
 export const ALL_STATES = Object.values(STATE_LABELS);
 
 /**
+ * Oldest cached ticket a label write may merge into. The write replaces the
+ * whole label set, so a copy from before a long merge wait would erase a label
+ * added meanwhile.
+ */
+export const LABEL_MERGE_MAX_AGE_MS = 60_000;
+
+/**
  * Structured-comment types accepted by the post/upsert paths. The list checks
  * writes only, so a type leaves it with its last writer and the comments of
  * that type already on a ticket stay readable.
@@ -84,17 +91,6 @@ export function structuredCommentMarker(type, attrs = null) {
  * isolated.
  */
 const _structuredCommentCache = new WeakMap();
-
-/**
- * Snapshot of a ticket with `subTickets` pinned (default `[]`); pure.
- *
- * @param {{ subTickets?: Array<object> }} [opts]
- */
-export function buildStorylessTicketSnapshot(ticket, opts = {}) {
-  if (ticket == null) return null;
-  const subTickets = Array.isArray(opts.subTickets) ? opts.subTickets : [];
-  return { ...ticket, subTickets };
-}
 
 /**
  * @returns {Map<string, object|null>}

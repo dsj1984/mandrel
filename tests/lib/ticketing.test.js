@@ -1,13 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ITicketingProvider } from '../../.agents/scripts/lib/ITicketingProvider.js';
-import { cascadeParentState } from '../../.agents/scripts/lib/orchestration/ticketing/bulk.js';
 import {
   isValidStructuredCommentType,
   STRUCTURED_COMMENT_TYPES,
   structuredCommentMarker,
 } from '../../.agents/scripts/lib/orchestration/ticketing/reads.js';
-import { toggleTasklistCheckbox } from '../../.agents/scripts/lib/orchestration/ticketing/state.js';
 import {
   assertValidStructuredCommentType,
   postStructuredComment,
@@ -35,16 +33,6 @@ class MockProvider extends ITicketingProvider {
       },
       3: { id: 3, labels: ['agent::done'], body: 'Story body', state: 'open' },
     };
-    this.deps = {
-      1: { blocks: [], blockedBy: [2] },
-      2: { blocks: [1], blockedBy: [3] },
-      3: { blocks: [2], blockedBy: [] },
-    };
-    this.subTickets = {
-      1: [this.tickets[2]],
-      2: [this.tickets[3]],
-      3: [],
-    };
   }
 
   async getTicket(id) {
@@ -69,15 +57,6 @@ class MockProvider extends ITicketingProvider {
 
   async postComment(id, payload) {
     this.comments.push({ id, payload });
-  }
-
-  async getTicketDependencies(id) {
-    return this.deps[id];
-  }
-
-  async getSubTickets(id) {
-    // Return dynamically from this.tickets based on IDs to simulate state changes
-    return this.subTickets[id].map((t) => this.tickets[t.id]);
   }
 }
 
@@ -146,73 +125,6 @@ test('ticketing.js', async (t) => {
       assert.ok(mock.tickets[2].labels.includes('agent::ready'));
     },
   );
-
-  await t.test(
-    'transitionTicketState skips upward cascade when cascade:false is passed',
-    async () => {
-      const leafOnlyMock = new MockProvider();
-      leafOnlyMock.tickets[3] = {
-        ...leafOnlyMock.tickets[3],
-        labels: ['agent::executing'],
-        body: 'Story #3 body',
-      };
-      await transitionTicketState(leafOnlyMock, 3, 'agent::done', {
-        cascade: false,
-      });
-      assert.ok(leafOnlyMock.tickets[3].labels.includes('agent::done'));
-      assert.ok(
-        leafOnlyMock.tickets[2].labels.includes('agent::executing'),
-        `expected #2 to stay agent::executing; got ${leafOnlyMock.tickets[2].labels.join(',')}`,
-      );
-      assert.ok(
-        !leafOnlyMock.tickets[2].labels.includes('agent::done'),
-        '#2 must not have been cascade-closed',
-      );
-    },
-  );
-
-  await t.test(
-    'transitionTicketState still cascades by default (cascade defaults to true)',
-    async () => {
-      const cascadingMock = new MockProvider();
-      cascadingMock.tickets[2] = {
-        ...cascadingMock.tickets[2],
-        labels: ['agent::executing'],
-      };
-      cascadingMock.tickets[3] = {
-        ...cascadingMock.tickets[3],
-        labels: ['agent::executing'],
-      };
-      await transitionTicketState(cascadingMock, 3, 'agent::done');
-      assert.ok(cascadingMock.tickets[3].labels.includes('agent::done'));
-      assert.ok(
-        cascadingMock.tickets[2].labels.includes('agent::done'),
-        `expected #2 to be cascade-closed; got ${cascadingMock.tickets[2].labels.join(',')}`,
-      );
-    },
-  );
-
-  await t.test(
-    'the cascade forwards notify, so a parent Story it blocks alerts through it',
-    async () => {
-      const isolated = new MockProvider();
-      isolated.tickets[2].labels = ['agent::executing', 'type::story'];
-      isolated.tickets[3].labels = ['agent::blocked'];
-      const calls = [];
-      await cascadeParentState(isolated, 3, {
-        notify: async (id, payload) => calls.push([id, payload.event]),
-      });
-      assert.deepEqual(calls, [[2, 'state-transition']]);
-    },
-  );
-
-  await t.test('toggleTasklistCheckbox logic', async () => {
-    await toggleTasklistCheckbox(mock, 1, 2, { checked: true });
-    assert.strictEqual(mock.tickets[1].body, 'Epic body\n- [x] #2');
-
-    await toggleTasklistCheckbox(mock, 1, 2, { checked: false });
-    assert.strictEqual(mock.tickets[1].body, 'Epic body\n- [ ] #2');
-  });
 
   await t.test('postStructuredComment logic', async () => {
     await postStructuredComment(mock, 1, 'progress', 'Did something');
@@ -303,128 +215,6 @@ test('ticketing.js', async (t) => {
   );
 
   await t.test(
-    'cascadeCompletion isolates per-parent failures and returns them',
-    async () => {
-      mock.tickets[3].labels = ['agent::done'];
-      // `blocks` in this mock = upward parent list (ticket 3's parents).
-      mock.deps[3] = { blocks: [2, 99], blockedBy: [] };
-      mock.tickets[99] = {
-        id: 99,
-        labels: ['agent::executing'],
-        body: '',
-        state: 'open',
-      };
-      mock.subTickets[99] = [mock.tickets[3]];
-      mock.deps[99] = { blocks: [], blockedBy: [] };
-
-      const origGetSub = mock.getSubTickets.bind(mock);
-      mock.getSubTickets = async (id) => {
-        if (id === 99) throw new Error('boom');
-        return origGetSub(id);
-      };
-
-      const result = await cascadeParentState(mock, 3);
-
-      assert.ok(
-        result.cascadedTo.length > 0,
-        'successful parents should still cascade',
-      );
-      assert.equal(
-        result.failed.length,
-        1,
-        'failing parent must be captured, not swallowed',
-      );
-      assert.equal(result.failed[0].parentId, 99);
-      assert.match(result.failed[0].error, /boom/);
-    },
-  );
-
-  await t.test(
-    'cascadeCompletion recursively transitions parents up the tree',
-    async () => {
-      mock.tickets[3].labels = ['agent::done'];
-
-      await cascadeParentState(mock, 3);
-
-      assert.ok(
-        mock.tickets[2].labels.includes('agent::done'),
-        'Feature (parent) should be marked done',
-      );
-      assert.strictEqual(
-        mock.tickets[2].body.includes('- [x] #3'),
-        true,
-        'Checkbox for child in parent should be ticked',
-      );
-
-      assert.ok(
-        mock.tickets[1].labels.includes('agent::done'),
-        'Epic (grandparent) should be marked done',
-      );
-      assert.strictEqual(
-        mock.tickets[1].body.includes('- [x] #2'),
-        true,
-        'Checkbox for feature in epic should be ticked',
-      );
-    },
-  );
-
-  await t.test(
-    'cascadeCompletion leaves a parent with mixed open/closed children open (premature-close regression guard)',
-    async () => {
-      mock.tickets[20] = {
-        id: 20,
-        labels: ['agent::executing', 'type::story'],
-        body: 'Feature body\n- [ ] #21\n- [ ] #22',
-        state: 'open',
-      };
-      mock.tickets[21] = {
-        id: 21,
-        labels: ['agent::done', 'type::story'],
-        body: 'Story 21 body\n\nparent: #20',
-        state: 'open',
-      };
-      mock.tickets[22] = {
-        id: 22,
-        labels: ['agent::executing', 'type::story'],
-        body: 'Story 22 body\n\nparent: #20',
-        state: 'open',
-      };
-
-      mock.deps[20] = { blocks: [], blockedBy: [21, 22] };
-      mock.deps[21] = { blocks: [20], blockedBy: [] };
-      mock.deps[22] = { blocks: [20], blockedBy: [] };
-
-      mock.subTickets[20] = [mock.tickets[21], mock.tickets[22]];
-      mock.subTickets[21] = [];
-      mock.subTickets[22] = [];
-
-      const result = await cascadeParentState(mock, 21);
-
-      assert.equal(
-        result.cascadedTo.length,
-        0,
-        'cascade must not advance when the parent has open siblings',
-      );
-      assert.ok(
-        !mock.tickets[20].labels.includes('agent::done'),
-        'Feature must remain open while a sibling Story is still executing',
-      );
-      assert.ok(
-        mock.tickets[20].labels.includes('agent::executing'),
-        'Feature must retain its prior state label',
-      );
-      assert.ok(
-        mock.tickets[20].body.includes('- [x] #21'),
-        'Done child checkbox must still be ticked even when the parent stays open',
-      );
-      assert.ok(
-        mock.tickets[20].body.includes('- [ ] #22'),
-        'Open sibling checkbox must remain unchecked',
-      );
-    },
-  );
-
-  await t.test(
     'structuredCommentMarker accepts an optional attribute bag',
     () => {
       assert.equal(
@@ -442,229 +232,6 @@ test('ticketing.js', async (t) => {
           extra: null,
         }),
         '<!-- ap:structured-comment type="wave-run-progress" wave="0" -->',
-      );
-    },
-  );
-
-  await t.test(
-    'cascadeCompletion re-fetches sibling state with fresh reads (rec #4)',
-    async () => {
-      // Build a Feature whose only sibling under it shows agent::done in the
-      // initial getSubTickets payload but is actually agent::executing when
-      // re-read fresh. Without fresh-fetch the cascade would close the
-      // Feature; with it the cascade halts.
-      const tickets = {
-        30: {
-          id: 30,
-          labels: ['agent::executing', 'type::story'],
-          body: 'Feature body\n- [ ] #31\n- [ ] #32',
-          state: 'open',
-        },
-        31: {
-          id: 31,
-          labels: ['agent::done', 'type::story'],
-          body: 'parent: #30',
-          state: 'closed',
-        },
-        // Stale-cache scenario: getSubTickets returns this row with done…
-        32: {
-          id: 32,
-          labels: ['agent::done', 'type::story'],
-          body: 'parent: #30',
-          state: 'open',
-        },
-      };
-      const fresh = {
-        // …but a fresh read returns it as still-executing.
-        32: {
-          id: 32,
-          labels: ['agent::executing', 'type::story'],
-          body: 'parent: #30',
-          state: 'open',
-        },
-      };
-      const invalidated = [];
-      const fakeProvider = {
-        async getTicket(id, opts = {}) {
-          if (opts.fresh && fresh[id]) return fresh[id];
-          return tickets[id];
-        },
-        async updateTicket() {},
-        async postComment() {},
-        async getTicketDependencies(id) {
-          if (id === 31) return { blocks: [30], blockedBy: [] };
-          return { blocks: [], blockedBy: [] };
-        },
-        async getSubTickets(id, opts = {}) {
-          if (id === 30) {
-            const subs = [tickets[31], tickets[32]];
-            if (opts.fresh) return subs.map((t) => fresh[t.id] ?? t);
-            return subs;
-          }
-          return [];
-        },
-        invalidateTicket(id) {
-          invalidated.push(id);
-        },
-      };
-
-      const result = await cascadeParentState(fakeProvider, 31);
-
-      assert.equal(
-        result.cascadedTo.length,
-        0,
-        'cascade must halt when a fresh sibling read shows it still executing',
-      );
-      assert.ok(
-        invalidated.includes(30),
-        'parent cache must be invalidated before the fresh sibling read',
-      );
-    },
-  );
-
-  await t.test(
-    'cascadeCompletion auto-closes the full story-only parent chain',
-    async () => {
-      // Build a typed hierarchy: parent P > Feature F > Story S > Task T.
-      mock.tickets[10] = {
-        id: 10,
-        labels: ['agent::executing', 'type::story'],
-        body: 'Parent body\n- [ ] #11',
-        state: 'open',
-      };
-      mock.tickets[11] = {
-        id: 11,
-        labels: ['agent::executing', 'type::story'],
-        body: 'Feature body\n\nparent: #10\n- [ ] #12',
-        state: 'open',
-      };
-      mock.tickets[12] = {
-        id: 12,
-        labels: ['agent::executing', 'type::story'],
-        body: 'Story body\n\nparent: #11\n- [ ] #13',
-        state: 'open',
-      };
-      mock.tickets[13] = {
-        id: 13,
-        labels: ['agent::executing', 'type::task'],
-        body: 'Task body\n\nparent: #12',
-        state: 'open',
-      };
-
-      // `blocks` = upward parent list in this mock.
-      mock.deps[10] = { blocks: [], blockedBy: [11] };
-      mock.deps[11] = { blocks: [10], blockedBy: [12] };
-      mock.deps[12] = { blocks: [11], blockedBy: [13] };
-      mock.deps[13] = { blocks: [12], blockedBy: [] };
-
-      mock.subTickets[10] = [mock.tickets[11]];
-      mock.subTickets[11] = [mock.tickets[12]];
-      mock.subTickets[12] = [mock.tickets[13]];
-      mock.subTickets[13] = [];
-
-      // Drive the cascade through the production entry point: transitioning
-      // the Task to agent::done must fire cascadeCompletion internally.
-      await transitionTicketState(mock, 13, 'agent::done');
-
-      assert.ok(
-        mock.tickets[12].labels.includes('agent::done'),
-        'Story must auto-close via cascade',
-      );
-      assert.ok(
-        mock.tickets[11].labels.includes('agent::done'),
-        'Feature must auto-close via cascade (pinned behavior)',
-      );
-      assert.ok(
-        mock.tickets[10].labels.includes('agent::done'),
-        'Parent must auto-close once every child is done',
-      );
-
-      assert.ok(
-        mock.tickets[10].body.includes('- [x] #11'),
-        'Parent checkbox for Feature must be ticked',
-      );
-    },
-  );
-
-  await t.test(
-    'cascadeCompletion runs shared-ancestor parents sequentially in input order (Story #1665)',
-    async () => {
-      // Child #50 has two parents (#41 and #42), both of which point at a
-      // common grandparent #40 via `parent: #40`. The cascade groups them
-      // into a single shared-ancestor partition, so they must run strictly
-      // sequentially in input order — concurrent execution would race the
-      // "all children done?" check on the shared ancestor.
-      const order = [];
-      const tickets = {
-        40: {
-          id: 40,
-          labels: ['agent::executing', 'type::story'],
-          body: 'Parent 40\n- [ ] #41\n- [ ] #42',
-          state: 'open',
-        },
-        41: {
-          id: 41,
-          labels: ['agent::executing', 'type::story'],
-          body: 'Parent 41\nparent: #40\n- [ ] #50',
-          state: 'open',
-        },
-        42: {
-          id: 42,
-          labels: ['agent::executing', 'type::story'],
-          body: 'Parent 42\nparent: #40\n- [ ] #50',
-          state: 'open',
-        },
-        50: {
-          id: 50,
-          labels: ['agent::done', 'type::story'],
-          body: 'Story 50\nparent: #41\nparent: #42',
-          state: 'closed',
-        },
-      };
-      const fakeProvider = {
-        async getTicket(id) {
-          // Record the read order of the *parent* tickets only — that's
-          // the post-toggle, pre-all-done-check read inside the outer loop.
-          if (id === 41 || id === 42) order.push(`get:${id}`);
-          return tickets[id];
-        },
-        async updateTicket(id) {
-          if (id === 41 || id === 42) order.push(`update:${id}`);
-        },
-        async postComment() {},
-        async getTicketDependencies(id) {
-          if (id === 50) return { blocks: [41, 42], blockedBy: [] };
-          return { blocks: [], blockedBy: [] };
-        },
-        async getSubTickets(id) {
-          if (id === 41 || id === 42) return [tickets[50]];
-          if (id === 40) return [tickets[41], tickets[42]];
-          return [];
-        },
-      };
-
-      await cascadeParentState(fakeProvider, 50);
-
-      // Sequential semantics: the entire #41 sub-flow (toggle → fresh-read →
-      // parent get → updateTicket) must complete before #42 begins.
-      // The invariant is: once #41 starts its
-      // per-parent body, all of its update calls must complete before any
-      // update on #42.
-      const updates42 = order
-        .map((entry, idx) => ({ entry, idx }))
-        .filter(({ entry }) => entry === 'update:42')
-        .map(({ idx }) => idx);
-      const updates41 = order
-        .map((entry, idx) => ({ entry, idx }))
-        .filter(({ entry }) => entry === 'update:41')
-        .map(({ idx }) => idx);
-      assert.ok(
-        updates41.length > 0 && updates42.length > 0,
-        `expected both parents to be updated; got order=${JSON.stringify(order)}`,
-      );
-      assert.ok(
-        Math.max(...updates41) < Math.min(...updates42),
-        `shared-ancestor parents must run sequentially; got order=${JSON.stringify(order)}`,
       );
     },
   );
@@ -717,7 +284,6 @@ test('blocked-Story alert through the default notifier', async (t) => {
       const provider = makeProvider(['agent::executing', 'type::story']);
       await transitionTicketState(provider, 2, 'agent::blocked', {
         config,
-        cascade: false,
         block: {
           reason:
             'line one\nline two\u0007 token ghp_abcdefghijklmnopqrstuvwxyz0123456789',
@@ -747,7 +313,6 @@ test('blocked-Story alert through the default notifier', async (t) => {
     const provider = makeProvider(['agent::executing', 'type::story']);
     await transitionTicketState(provider, 2, 'agent::blocked', {
       config: { github: { ...config.github, owner: undefined } },
-      cascade: false,
     });
     assert.equal(posts.length, 1);
     assert.match(posts[0].body.text, /: Story blocked — Wire the notifier$/);
@@ -757,7 +322,6 @@ test('blocked-Story alert through the default notifier', async (t) => {
     const provider = makeProvider(['agent::executing', 'type::story']);
     await transitionTicketState(provider, 2, 'agent::blocked', {
       config,
-      cascade: false,
       block: { reason: 'r'.repeat(500) },
     });
     assert.ok(posts[0].body.text.includes(`reason: ${'r'.repeat(200)} ·`));
@@ -775,7 +339,7 @@ test('blocked-Story alert through the default notifier', async (t) => {
         provider,
         2,
         'agent::blocked',
-        { config, cascade: false },
+        { config },
       );
       assert.ok(result.boardSync);
       assert.ok(provider.tickets[2].labels.includes('agent::blocked'));
@@ -787,7 +351,7 @@ test('blocked-Story alert through the default notifier', async (t) => {
         makeProvider(['agent::executing', 'type::story']),
         2,
         'agent::blocked',
-        { config, cascade: false, notify: throwing },
+        { config, notify: throwing },
       );
       assert.ok(again.boardSync);
     },
@@ -801,7 +365,6 @@ test('blocked-Story alert through the default notifier', async (t) => {
       'agent::blocked',
       {
         config,
-        cascade: false,
         notify: async (id, payload, opts) => calls.push({ id, payload, opts }),
       },
     );
@@ -820,24 +383,10 @@ test('blocked-Story alert through the default notifier', async (t) => {
           makeProvider(['agent::executing', type]),
           2,
           'agent::blocked',
-          { config, cascade: false },
+          { config },
         );
       }
       assert.equal(posts.length, 0);
-    },
-  );
-
-  await t.test(
-    'a parent reached by the upward cascade sends no alert',
-    async () => {
-      const provider = makeProvider(['agent::executing', 'type::story']);
-      provider.tickets[1] = {
-        ...provider.tickets[1],
-        labels: ['agent::executing', 'type::epic'],
-      };
-      await transitionTicketState(provider, 2, 'agent::blocked', { config });
-      assert.equal(posts.length, 1, 'only the Story alerts');
-      assert.equal(posts[0].body.ticketId, 2);
     },
   );
 });

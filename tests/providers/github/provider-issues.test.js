@@ -104,54 +104,6 @@ describe('GitHubProvider — getTicket()', () => {
   });
 });
 
-describe('GitHubProvider — getTicketDependencies()', () => {
-  it('parses blocked by and blocks patterns', async () => {
-    const gh = makeGh({
-      'GET /issues/5': {
-        status: 200,
-        json: {
-          number: 5,
-          title: 'Dependent task',
-          // `blockedBy` is footer-scoped (Story #5046): only a `blocked by #N`
-          // line inside the `---` footer block declares an edge, so the prose
-          // mentions of #4 and #7 below deliberately declare nothing. The
-          // `blocks #N` parent edge is footer-scoped the same way.
-          body: 'Also depends on #4\nthis blocks #7\n\n---\nblocked by #3\nblocks #6',
-          labels: [],
-          assignees: [],
-          state: 'open',
-        },
-      },
-    });
-    const provider = createTestProvider({ gh });
-    const deps = await provider.getTicketDependencies(5);
-
-    assert.deepEqual(deps.blockedBy, [3]);
-    assert.deepEqual(deps.blocks, [6]);
-  });
-
-  it('returns empty arrays when no dependencies', async () => {
-    const gh = makeGh({
-      'GET /issues/5': {
-        status: 200,
-        json: {
-          number: 5,
-          title: 'Independent task',
-          body: 'No deps here',
-          labels: [],
-          assignees: [],
-          state: 'open',
-        },
-      },
-    });
-    const provider = createTestProvider({ gh });
-    const deps = await provider.getTicketDependencies(5);
-
-    assert.deepEqual(deps.blockedBy, []);
-    assert.deepEqual(deps.blocks, []);
-  });
-});
-
 describe('GitHubProvider — updateTicket()', () => {
   it('patches body and assignees', async () => {
     const gh = makeGh({

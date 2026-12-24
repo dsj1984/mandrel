@@ -83,14 +83,56 @@ describe('providers/github/cache.js — createInlineTicketCache', () => {
     assert.deepStrictEqual([...stored.labelSet], ['a', 'b']);
   });
 
-  it('primeMany: bulk-primes only the new tickets, leaves existing untouched', () => {
+  it('load: shares the read in flight, stores its answer, and forgets it', async () => {
     const cache = createInlineTicketCache();
-    cache.set(1, ticket(1, { title: 'original' }));
-    cache.primeMany([{ id: 1, title: 'overwrite' }, ticket(2), ticket(3)]);
-    assert.strictEqual(cache.peek(1)?.title, 'original');
-    assert.strictEqual(cache.has(2), true);
-    assert.strictEqual(cache.has(3), true);
+    const read = Promise.withResolvers();
+    const loading = cache.load(5, () => read.promise);
+    assert.strictEqual(cache.pending(5), loading);
+    read.resolve(ticket(5));
+    await loading;
+    assert.strictEqual(cache.pending(5), undefined);
+    assert.strictEqual(cache.peek(5)?.id, 5);
   });
+
+  it('load: a failed read rejects and leaves nothing behind', async () => {
+    const cache = createInlineTicketCache();
+    await assert.rejects(
+      cache.load(5, async () => {
+        throw new Error('boom');
+      }),
+      /boom/,
+    );
+    assert.strictEqual(cache.pending(5), undefined);
+    assert.strictEqual(cache.has(5), false);
+  });
+
+  for (const [name, supersede] of [
+    ['set', (cache) => cache.set(5, ticket(5, { title: 'newer' }))],
+    ['invalidate', (cache) => cache.invalidate(5)],
+    [
+      'a newer load',
+      (cache) => cache.load(5, async () => ticket(5, { title: 'newer' })),
+    ],
+  ]) {
+    it(`load: ${name} supersedes the read in flight, answered or failed`, async () => {
+      for (const settle of ['resolve', 'reject']) {
+        const cache = createInlineTicketCache();
+        const read = Promise.withResolvers();
+        const older = cache.load(5, () => read.promise);
+        await supersede(cache);
+        const kept = cache.peek(5);
+        if (settle === 'resolve') {
+          read.resolve(ticket(5, { title: 'older' }));
+          assert.strictEqual((await older).title, 'older');
+        } else {
+          read.reject(new Error('late'));
+          await assert.rejects(older, /late/);
+        }
+        assert.strictEqual(cache.peek(5), kept);
+        assert.notStrictEqual(kept?.title, 'older');
+      }
+    });
+  }
 
   it('invalidate: removes a single entry', () => {
     const cache = createInlineTicketCache();

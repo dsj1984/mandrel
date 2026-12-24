@@ -12,8 +12,6 @@ import {
 import {
   _resetColumnSyncCache,
   postStructuredComment,
-  toggleTasklistCheckbox,
-  transitionStoryDirect,
   transitionTicketState,
   upsertStructuredComment,
 } from '../../../../.agents/scripts/lib/orchestration/ticketing/state.js';
@@ -82,14 +80,6 @@ class MockProvider extends ITicketingProvider {
     comment.body = body;
     return { commentId };
   }
-
-  async getTicketDependencies() {
-    return { blocks: [], blockedBy: [] };
-  }
-
-  async getSubTickets() {
-    return [];
-  }
 }
 
 describe('ticketing/state — transitionTicketState', () => {
@@ -154,24 +144,6 @@ describe('ticketing/state — transitionTicketState', () => {
     assert.equal(update.mutations.state_reason, null);
   });
 
-  it('skips upward cascade when cascade:false is supplied', async () => {
-    mock.tickets[10].labels = ['agent::executing', 'type::task'];
-    mock.tickets[10].body = 'Task body\nparent: #11';
-    let cascadeFired = false;
-    mock.getTicketDependencies = async () => {
-      cascadeFired = true;
-      return { blocks: [11], blockedBy: [] };
-    };
-    await transitionTicketState(mock, 10, STATE_LABELS.DONE, {
-      cascade: false,
-    });
-    assert.equal(
-      cascadeFired,
-      false,
-      'cascade:false should bypass the upward walk',
-    );
-  });
-
   it('sends no notification for a transition that is not a block', async () => {
     const notifyCalls = [];
     const notify = async (...args) => {
@@ -231,6 +203,27 @@ describe('ticketing/state — transitionTicketState', () => {
     assert.equal(mock.tickets[10].state, 'open');
   });
 
+  it('sends one update to one ticket, whatever its footer names', async () => {
+    mock.tickets[10].body = 'Body\n\n---\nblocks #11';
+    const read = [];
+    const getTicket = mock.getTicket.bind(mock);
+    mock.getTicket = async (id) => {
+      read.push(id);
+      return getTicket(id);
+    };
+    mock.getParentIssue = async () => assert.fail('no parent lookup');
+    const parentBefore = structuredClone(mock.tickets[11]);
+
+    await transitionTicketState(mock, 10, STATE_LABELS.DONE);
+
+    assert.deepEqual(read, [10]);
+    assert.deepEqual(
+      mock.updates.map((u) => u.id),
+      [10],
+    );
+    assert.deepEqual(mock.tickets[11], parentBefore);
+  });
+
   // DIP seam: _makeColumnSync is injectable so tests can
   // verify the board-sync path without wiring a real ColumnSync / GraphQL.
   it('invokes _makeColumnSync factory and calls sync on the result', async () => {
@@ -241,7 +234,6 @@ describe('ticketing/state — transitionTicketState', () => {
     const makeColumnSync = () => fakeSync;
 
     await transitionTicketState(mock, 10, STATE_LABELS.EXECUTING, {
-      cascade: false,
       _makeColumnSync: makeColumnSync,
     });
 
@@ -298,15 +290,12 @@ describe('ticketing/state — transitionTicketState', () => {
     // The isolated tempRoot keeps the on-disk meta cache cold so the only
     // resolve is the first transition's (the registry serves the rest).
     await transitionTicketState(mock, 10, STATE_LABELS.EXECUTING, {
-      cascade: false,
       config: isolatedConfig,
     });
     await transitionTicketState(mock, 10, STATE_LABELS.BLOCKED, {
-      cascade: false,
       config: isolatedConfig,
     });
     await transitionTicketState(mock, 10, STATE_LABELS.EXECUTING, {
-      cascade: false,
       config: isolatedConfig,
     });
 
@@ -326,34 +315,14 @@ describe('ticketing/state — transitionTicketState', () => {
     };
 
     await transitionTicketState(mock, 10, STATE_LABELS.EXECUTING, {
-      cascade: false,
       _makeColumnSync: makeColumnSync,
     });
     await transitionTicketState(mock, 10, STATE_LABELS.BLOCKED, {
-      cascade: false,
       _makeColumnSync: makeColumnSync,
     });
 
     assert.equal(factoryCalls.length, 2);
     assert.equal(syncCalls.length, 2);
-  });
-});
-
-describe('ticketing/state — toggleTasklistCheckbox', () => {
-  let mock;
-
-  beforeEach(() => {
-    mock = new MockProvider();
-  });
-
-  it('toggles an unchecked box to checked', async () => {
-    await toggleTasklistCheckbox(mock, 11, 10, { checked: true });
-    assert.equal(mock.tickets[11].body.includes('- [x] #10'), true);
-  });
-
-  it('is a no-op when the sub-issue is not referenced', async () => {
-    await toggleTasklistCheckbox(mock, 11, 999, { checked: true });
-    assert.equal(mock.updates.length, 0);
   });
 });
 
@@ -404,58 +373,5 @@ describe('ticketing/state — upsertStructuredComment', () => {
     assert.deepEqual(mock.edited, [1000]);
     assert.equal(mock.commentStore.length, 1);
     assert.match(mock.commentStore[0].body, /second$/);
-  });
-});
-
-describe('ticketing/state — transitionStoryDirect (Story #3097)', () => {
-  let mock;
-
-  beforeEach(() => {
-    mock = new MockProvider();
-    mock.tickets[10] = {
-      id: 10,
-      labels: ['agent::ready', 'type::story'],
-      body: 'Story body — zero Task children',
-      state: 'open',
-      title: 'Storyless story',
-    };
-    _resetStructuredCommentCache(mock);
-  });
-
-  it('flips a Story directly from ready to executing with exactly one agent::* label', async () => {
-    await transitionStoryDirect(mock, 10, STATE_LABELS.EXECUTING);
-    const agentLabels = mock.tickets[10].labels.filter((l) =>
-      l.startsWith('agent::'),
-    );
-    assert.deepEqual(agentLabels, [STATE_LABELS.EXECUTING]);
-    assert.equal(mock.tickets[10].state, 'open');
-  });
-
-  it('closes the Story when transitioning to done (no cascade walk required)', async () => {
-    await transitionStoryDirect(mock, 10, STATE_LABELS.DONE);
-    const agentLabels = mock.tickets[10].labels.filter((l) =>
-      l.startsWith('agent::'),
-    );
-    assert.deepEqual(agentLabels, [STATE_LABELS.DONE]);
-    assert.equal(mock.tickets[10].state, 'closed');
-  });
-
-  it('forwards opts (cascade override + ticketSnapshot) to transitionTicketState', async () => {
-    const snapshot = { ...mock.tickets[10] };
-    await transitionStoryDirect(mock, 10, STATE_LABELS.EXECUTING, {
-      cascade: false,
-      ticketSnapshot: snapshot,
-    });
-    assert.equal(
-      mock.tickets[10].labels.includes(STATE_LABELS.EXECUTING),
-      true,
-    );
-  });
-
-  it('rejects unknown agent::* states up-front (delegates validation)', async () => {
-    await assert.rejects(
-      () => transitionStoryDirect(mock, 10, 'agent::not-a-state'),
-      /Invalid state: agent::not-a-state/,
-    );
   });
 });
