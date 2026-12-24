@@ -5377,14 +5377,18 @@
       "<anon executeCleanup/(c,r)#0>": 1,
       "<anon executeCleanup/boundDeleteRemote(b,c)#0>": 1,
       "<anon executeCleanup/remoteResults.some(r)#0>": 1,
+      "<anon listRemoteOnly/filter(branch)#0>": 1,
       "<anon planCleanup/()#0>": 1,
       "<anon planCleanup/classify(branch)#0>": 1,
+      "<anon planCleanup/isProbed(branch)#0>": 2,
       "<anon planCleanup/onDegrade(err)#0>": 2,
       "buildGuardedPrProbe": 1,
       "evaluateLocalBranch": 7,
       "executeCleanup": 7,
+      "listRemoteOnly": 1,
       "normalizePrIndex": 3,
       "planCleanup": 3,
+      "readPrIndex": 2,
       "worktreeRootFor": 2
     },
     ".agents/scripts/lib/orchestration/git-cleanup/phases/cli.js": {
@@ -8533,6 +8537,7 @@
     },
     ".agents/scripts/lib/single-story-sweep/reconcile-closing.js": {
       "<anon reconcileOne/reconcileFn(_tag,msg)#0>": 1.0182242309374545,
+      "<anon reconcileStrandedClosing/tickets.filter(t)#0>": 2,
       "byClosedAtDesc": 1,
       "closedAtMs": 2,
       "isStrandedStory": 3,
@@ -8541,13 +8546,23 @@
       "reconcileStrandedClosing": 4
     },
     ".agents/scripts/lib/single-story-sweep/report-stalled-executing.js": {
+      "<anon hasOpenPr/prs.some(pr)#0>": 1,
       "<anon reportStalledExecuting/filter(t)#0>": 2,
       "<anon reportStalledExecuting/sort(a,b)#0>": 1,
+      "hasOpenPr": 1,
+      "idleSince": 2,
       "isExecutingStory": 3,
+      "issueChangedWithin": 1,
+      "listBranchPrs": 2,
+      "parseMs": 1,
       "probeStory": 8,
+      "readLastPushAt": 2,
       "readOriginHead": 4,
+      "repoPath": 3,
       "reportStalledExecuting": 4,
-      "resolveStalledAfterHours": 5
+      "resolveStalledAfterHours": 5,
+      "stalledRow": 1,
+      "summarizePr": 3
     },
     ".agents/scripts/lib/single-story-sweep/sweep-lock.js": {
       "<anon attachSignalRelease/()#0>": 1.0021482998220939,
@@ -9521,6 +9536,24 @@
       "resolveStoryCheckout": 5,
       "sessionToplevel": 3
     },
+    ".agents/scripts/lib/worktree/workspace-installs.js": {
+      "<anon findNestedInstall/find(dir)#0>": 3,
+      "<anon holdsPackages/some(name)#0>": 1,
+      "<anon workspaceGlobs/filter(glob)#0>": 1,
+      "<anon workspacePackageDirs/filter(dir)#0>": 2,
+      "<anon workspacePackageDirs/flatMap(glob)#0/exclude(name)#0>": 1,
+      "<anon workspacePackageDirs/flatMap(glob)#0>": 1,
+      "<anon workspacePackageDirs/globs.filter(g)#0>": 1,
+      "<anon workspacePackageDirs/globs.filter(g)#1>": 1,
+      "<anon workspacePackageDirs/map(file)#0>": 1,
+      "<anon workspacePackageDirs/map(g)#0>": 1,
+      "findNestedInstall": 3,
+      "holdsPackages": 1,
+      "isInside": 3,
+      "readManifest": 1,
+      "workspaceGlobs": 1,
+      "workspacePackageDirs": 1
+    },
     ".agents/scripts/lint-issue-body.js": {
       "<anon findMarkerCommentId/comments.map(line)#0>": 1,
       "<anon findMarkerCommentId/filter(line)#0>": 1,
@@ -10077,6 +10110,7 @@
       "runConfirmMergeCli": 1
     },
     ".agents/scripts/single-story-init.js": {
+      "<anon fastForwardBase/fetchFn()#0>": 1,
       "<anon fastForwardBase/info(m)#0>": 1,
       "<anon fastForwardBase/warn(m)#0>": 1,
       "<anon provisionWorktree/error(m)#0>": 2,
