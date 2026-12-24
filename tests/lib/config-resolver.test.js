@@ -80,6 +80,37 @@ describe('config-resolver — loading + legacy shim', () => {
     );
   });
 
+  it('names each unknown key and the command that removes retired ones', () => {
+    vol.mkdirSync(PROJECT_ROOT, { recursive: true });
+    vol.writeFileSync(
+      path.join(PROJECT_ROOT, '.agentrc.json'),
+      JSON.stringify({
+        ...REQ,
+        delivery: {
+          acceptanceEval: {},
+          routing: {
+            ceremonyProfile: 'strict',
+            agentModels: { 'acceptance-critic': 'opus' },
+          },
+        },
+      }),
+    );
+    assert.throws(
+      () => resolveConfig({ bustCache: true }),
+      (err) => {
+        for (const key of [
+          'acceptanceEval',
+          'ceremonyProfile',
+          'acceptance-critic',
+        ]) {
+          assert.ok(err.message.includes(`"${key}"`), key);
+        }
+        assert.equal(err.message.split('npx mandrel migrate').length, 2);
+        return true;
+      },
+    );
+  });
+
   it('loads a valid doc and surfaces project / github / planning / delivery', () => {
     const agentrcPath = path.join(PROJECT_ROOT, '.agentrc.json');
     vol.mkdirSync(PROJECT_ROOT, { recursive: true });

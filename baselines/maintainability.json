@@ -948,7 +948,7 @@
     },
     {
       "path": ".agents/scripts/lib/config/agentrc-overlay.js",
-      "mi": 110.716
+      "mi": 111.225
     },
     {
       "path": ".agents/scripts/lib/config/baselines.js",
@@ -3291,6 +3291,10 @@
       "mi": 100.975
     },
     {
+      "path": "lib/cli/doctor-checks/config-valid.js",
+      "mi": 101.705
+    },
+    {
       "path": "lib/cli/doctor-checks/coverage-new-file-minimum.js",
       "mi": 122.362
     },
@@ -3364,7 +3368,7 @@
     },
     {
       "path": "lib/cli/guarded-sync.js",
-      "mi": 102.081
+      "mi": 103.894
     },
     {
       "path": "lib/cli/init.js",
@@ -3372,7 +3376,7 @@
     },
     {
       "path": "lib/cli/migrate.js",
-      "mi": 94.74
+      "mi": 96.912
     },
     {
       "path": "lib/cli/registry.js",
@@ -3460,11 +3464,19 @@
     },
     {
       "path": "lib/migrations/helpers/retire-agentrc-key.js",
-      "mi": 102.395
+      "mi": 103.734
     },
     {
       "path": "lib/migrations/index.js",
       "mi": 112.751
+    },
+    {
+      "path": "lib/migrations/pending.js",
+      "mi": 104.295
+    },
+    {
+      "path": "lib/migrations/retired-keys.js",
+      "mi": 103.231
     },
     {
       "path": "lib/migrations/steps/2.1.0-retire-mi-drop-knobs.js",
@@ -3477,14 +3489,6 @@
     {
       "path": "lib/migrations/steps/2.11.0-retire-max-seed-words.js",
       "mi": 115.406
-    },
-    {
-      "path": "lib/migrations/steps/2.136.0-retire-code-review-autofix-severity.js",
-      "mi": 117.829
-    },
-    {
-      "path": "lib/migrations/steps/2.148.0-retire-acceptance-self-eval.js",
-      "mi": 92.547
     },
     {
       "path": "lib/migrations/steps/2.2.0-retire-epic-ac-tags.js",

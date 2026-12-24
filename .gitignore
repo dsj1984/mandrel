@@ -30,6 +30,10 @@ dist
 # from the sync prune pass in lib/cli/sync.js (GENERATED_FILES).
 .agents/.mandrel-version
 
+# The last version whose migrations all succeeded, written by `mandrel sync`
+# and `mandrel migrate`. Also a per-clone record exempted from the prune pass.
+.agents/.mandrel-migrated-version
+
 # Agent local-additions zone (Story #3498, f-drift-local-zone).
 # `.agents/local/` is the consumer-owned, sync-exempt space for hand-authored
 # additions: `mandrel sync` never writes into nor prunes it, so files placed

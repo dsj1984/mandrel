@@ -48,11 +48,11 @@ const TARGET = '1.46.0';
 /**
  * Drive `runUpdate` with a `spawnPhase` seam that makes exactly `failPhase`
  * exit non-zero (all earlier phases succeed) and capture the emitted recovery
- * hint. For sync / sync-commands / migrate the orchestrator throws — the hint
+ * hint. For sync / sync-commands / sync-agents the orchestrator throws — the hint
  * is the thrown message. For doctor it does not throw; it writes to stderr and
  * calls exit(1) — the hint is the captured stderr.
  *
- * @param {'sync' | 'sync-commands' | 'migrate' | 'doctor'} failPhase
+ * @param {'sync' | 'sync-commands' | 'sync-agents' | 'doctor'} failPhase
  */
 async function captureHint(failPhase) {
   const errChunks = [];
@@ -97,7 +97,7 @@ async function captureHint(failPhase) {
 
 describe('mandrel-update partial-upgrade recovery — CLI ↔ workflow drift', () => {
   it('quotes every per-phase recovery hint the CLI actually emits', async () => {
-    const phases = ['sync', 'sync-commands', 'migrate', 'doctor'];
+    const phases = ['sync', 'sync-commands', 'sync-agents', 'doctor'];
     for (const phase of phases) {
       const rawHint = await captureHint(phase);
       const hint = normalizeWs(rawHint);
@@ -112,17 +112,10 @@ describe('mandrel-update partial-upgrade recovery — CLI ↔ workflow drift', (
         `the ${phase} recovery hint did not contain a "Run \`…\`" remedy ` +
           `sentence — got: ${hint}`,
       );
-      // The migrate hint interpolates concrete versions; the workflow quotes
-      // it with `<cur>` / `<target>` placeholders. Map the live versions back
-      // to those placeholders so the verbatim comparison holds for every phase.
-      const remedySentence = m[0]
-        .replaceAll(CURRENT, '<cur>')
-        .replaceAll(TARGET, '<target>');
-
       assert.ok(
-        workflowSrc.includes(remedySentence),
+        workflowSrc.includes(m[0]),
         `.agents/workflows/mandrel-update.md is missing the ${phase} recovery ` +
-          `hint "${remedySentence}" emitted by lib/cli/update.js. The Step 2.5 ` +
+          `hint "${m[0]}" emitted by lib/cli/update.js. The Step 2.5 ` +
           'recovery section must quote the CLI hint strings verbatim.',
       );
     }

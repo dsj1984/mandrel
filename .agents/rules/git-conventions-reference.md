@@ -69,8 +69,9 @@ So a contract change MUST declare itself in one of two places, and close
 
 Close reads both, marks the PR title `<type>!: …`, and appends the collected
 note to the PR body as a footer. Consumers whose on-disk state needs changing
-should also get a step in `lib/migrations/` — see that directory's README;
-`2.32.0-retire-lint-baseline-command.js` is the step #5004 should have shipped.
+also need a migration: a retired config key is one entry in
+`lib/migrations/retired-keys.js`, and anything else is a step, described in
+`lib/migrations/README.md`.
 
 ## Push Validation — the known false-negative signature
 

@@ -172,24 +172,29 @@ gitignored:
 ## Upgrading and local additions
 
 Once installed, the ongoing upgrade path is **`mandrel update`** — it bumps
-`mandrel` to the newest published version, re-runs `mandrel sync`,
-applies version-keyed migrations, and verifies the install with
-`mandrel doctor`. The command performs **no `git` mutation** — it reads the
+`mandrel` to the newest published version, re-runs `mandrel sync` (which also
+applies pending migrations), regenerates the command and agent trees, and
+verifies the install with `mandrel doctor`. The command performs **no `git` mutation** — it reads the
 index read-only and its closing line **reports** whether the dependency bump
 is staged, printing the exact `git add` to run when it is not:
 
 ```bash
-npx mandrel update           # update → sync → migrate → doctor
+npx mandrel update           # install → sync → sync-commands → sync-agents → doctor
 npx mandrel update --dry-run # preview the target version + ordered steps
 ```
 
 Major crossings are applied like any other bump — Mandrel ships hard
 cutovers, so the release notes in the surfaced changelog are the migration
-guide. Migrations can also be run on their own:
+guide. Migrations can also be run on their own, for example when a config
+error names a key that was valid before an upgrade:
 
 ```bash
-npx mandrel migrate --from <version> --to <version> [--dry-run]
+npx mandrel migrate [--dry-run]                      # whatever is pending
+npx mandrel migrate --from <version> --to <version>  # the steps of one range
 ```
+
+npm's postinstall only copies `.agents/`: it never changes your config, so run
+`npx mandrel sync` after a plain `npm install mandrel@<version>`.
 
 **Local additions survive upgrades only inside `.agents/local/`.** Because
 `mandrel sync` overwrites `./.agents/` in place from the package payload,
@@ -211,12 +216,12 @@ Run `mandrel --help` for a subcommand list. Each subcommand supports
 | Subcommand | Purpose | Flags |
 | --- | --- | --- |
 | `init` | Install and configure mandrel in the current project. | `--assume-yes`, `--skip-github`, `--owner`, `--repo`, `--base-branch`, `--project-number`, `--operator-handle`, `--dry-run` |
-| `sync` | Materialize .agents/ payload from installed package. | `--dry-run` |
+| `sync` | Materialize .agents/ from the installed package and apply pending migrations. | `--dry-run` |
 | `sync-commands` | Regenerate .claude/commands/ and the Codex skills from .agents/workflows/. | — |
 | `sync-agents` | Regenerate .claude/agents/ and the Codex role agents from .agents/agents/. | — |
 | `doctor` | Run readiness checks and report remedies. | — |
 | `update` | Upgrade mandrel to the newest published version. | `--dry-run`, `--install-cmd` |
-| `migrate` | Apply version-keyed migrations for a version range. | `--from`, `--to`, `--dry-run` |
+| `migrate` | Apply pending migrations, or the steps of a version range. | `--from`, `--to`, `--dry-run` |
 | `explain` | Print resolved config values and their sources. | `--json` |
 | `dispatch` | Start, resume or stop a Story in a named environment. | `--env`, `--resume`, `--stop`, `--status`, `--json`, `--done-limit`, `--dry-run` |
 | `ui` | Serve the local dispatch board on 127.0.0.1. | `--port` |

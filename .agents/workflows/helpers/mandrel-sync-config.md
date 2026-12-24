@@ -15,7 +15,7 @@ description: >-
 > [`/mandrel-update`](../mandrel-update.md) after a framework update; previously
 > shipped as the standalone `/agents-sync-config` command (later demoted to a
 > helper, then renamed alongside `/mandrel-update`). The reconciliation runs as part of the
-> `mandrel update` upgrade path (bump → sync → migrate → doctor).
+> `mandrel update` upgrade path (bump → sync and migrate → doctor).
 >
 > **Configuration reference.** The full set of configurable keys, defaults,
 > and required-vs-optional flags lives in

@@ -75,18 +75,33 @@ function isMissingOperatorHandle(e) {
   );
 }
 
+const RETIRED_KEY_REMEDY =
+  'if an unknown key was valid before an upgrade, run `npx mandrel migrate`';
+
+/** The key AJV refused by name; its own message leaves the name out. */
+function unknownKey(e) {
+  return e.params?.additionalProperty ?? e.params?.propertyName;
+}
+
+function errorNote(e) {
+  if (isMissingOperatorHandle(e)) return ` — ${OPERATOR_HANDLE_REMEDY}`;
+  return unknownKey(e) ? `: "${unknownKey(e)}"` : '';
+}
+
 /**
  * Render AJV errors for an `.agentrc` validation failure, one string per
- * error. A missing `github.operatorHandle` carries where to put it.
+ * error. A missing `github.operatorHandle` carries where to put it, an unknown
+ * key its name, and the last unknown key the command that removes retired ones.
  *
  * @param {Array<{ instancePath?: string, message?: string, keyword?: string, params?: object }>|null|undefined} errors
  * @returns {string[]}
  */
 export function formatAgentrcErrors(errors) {
-  return (errors || []).map((e) => {
-    const line = `${e.instancePath || '(root)'} ${e.message}`;
-    return isMissingOperatorHandle(e)
-      ? `${line} — ${OPERATOR_HANDLE_REMEDY}`
-      : line;
-  });
+  const all = errors || [];
+  const lastUnknown = all.findLast(unknownKey);
+  const remedy = (e) => (e === lastUnknown ? ` — ${RETIRED_KEY_REMEDY}` : '');
+  return all.map(
+    (e) =>
+      `${e.instancePath || '(root)'} ${e.message}${errorNote(e)}${remedy(e)}`,
+  );
 }

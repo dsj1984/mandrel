@@ -12,11 +12,3 @@ export const SHELL_INJECTION_PATTERN_STRING = '([;&|`]|\\$\\()';
  * are ever legitimate.
  */
 export const SHELL_INJECTION_RE_STRICT = /[&|;`<>()$]/;
-
-export {
-  BASELINE_ENVELOPE_FILE,
-  BASELINE_KIND_SCHEMA_FILES,
-  BASELINE_SCHEMA_FILES,
-  BASELINE_SCHEMAS_DIR,
-  buildBaselineSchemaAjv,
-} from './baseline-schema-registry.js';

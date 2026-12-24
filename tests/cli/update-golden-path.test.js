@@ -7,14 +7,14 @@
  * single end-to-end happy path that an operator actually walks: a minor-ahead
  * release drives the full ordered cycle
  *
- *     resolve → npm-update → sync → sync-commands → migrate → doctor
- *     → surfaceChangelog
+ *     resolve → npm-update → sync → sync-commands → sync-agents
+ *     → doctor → surfaceChangelog
  *
  * against one cohesive, **stateful** fixture and asserts two things the
  * unit tests do not:
  *
- *   1. The doctor-pass success path — doctor reads the post-sync /
- *      post-migration working-tree state the earlier steps produced, finds it
+ *   1. The doctor-pass success path — doctor reads the post-sync
+ *      working-tree state the earlier steps produced, finds it
  *      healthy, and the run reports `action: 'updated'` with a zero exit.
  *   2. An **uncommitted lockfile** — the install rewrites the lockfile and the
  *      orchestrator leaves that change on disk for the operator to review. The
@@ -24,7 +24,7 @@
  *
  * Tier: contract (testing-standards § Contract). The boundary under test is
  * the ordered contract between the update orchestrator and its downstream
- * phases (npm-update, then the sync / sync-commands / migrate / doctor spawn
+ * phases (npm-update, then the sync / sync-commands / sync-agents / doctor spawn
  * phases) plus the staging report the cycle closes with.
  * The `runUpdate` cycles are driven entirely through its injectable surface —
  * no real npm process and no real network — with the git index modelled as a
@@ -145,7 +145,7 @@ function makeWorkingTree({ lockfile = LOCKFILE, tracksAgents = false } = {}) {
  * manager does (`stageInstall`); the `spawnPhase` stub then drives
  * the post-install phases keyed on the phase name — `sync` re-materializes the
  * `.agents/` payload, `sync-commands` regenerates the command tree (no-op
- * here); `sync-agents` regenerates the role-agent tree (no-op here); `migrate` is a no-op (empty registry on the 1.x line); and
+ * here); `sync-agents` regenerates the role-agent tree (no-op here); and
  * `doctor` inspects the resulting tree and returns its verdict via `ok`.
  *
  * The `gitStatus` / `detectLockfile` seams read the same fixture, so the
@@ -182,7 +182,7 @@ function makeGoldenPathSeams(tree, { stageInstall = true, gitStatus } = {}) {
         tree.add(PACKAGE_JSON);
       }
     },
-    spawnPhase: async (phase, args) => {
+    spawnPhase: async (phase) => {
       if (phase === 'sync') {
         calls.push('sync');
         // Re-materialize the `.agents/` payload from the new package version.
@@ -197,13 +197,6 @@ function makeGoldenPathSeams(tree, { stageInstall = true, gitStatus } = {}) {
       }
       if (phase === 'sync-agents') {
         calls.push('sync-agents');
-        return { ok: true, stdout: '', stderr: '' };
-      }
-      if (phase === 'migrate') {
-        const from = args[args.indexOf('--from') + 1];
-        const to = args[args.indexOf('--to') + 1];
-        calls.push(`migrate:${from}->${to}`);
-        // Empty registry on the 1.x line: nothing to apply.
         return { ok: true, stdout: '', stderr: '' };
       }
       // phase === 'doctor': read the post-sync state the earlier steps produced
@@ -266,7 +259,7 @@ async function driveGoldenPath(tree, opts = {}) {
 }
 
 describe('update golden path — full cycle, doctor-pass, uncommitted lockfile', () => {
-  it('drives resolve → npm-update → sync → sync-commands → sync-agents → migrate → doctor → changelog and reports success', async () => {
+  it('drives resolve → npm-update → sync → sync-commands → sync-agents → doctor → changelog and reports success', async () => {
     const tree = makeWorkingTree();
 
     const { result, cap, seams, joined } = await driveGoldenPath(tree);
@@ -279,7 +272,6 @@ describe('update golden path — full cycle, doctor-pass, uncommitted lockfile',
       'sync',
       'sync-commands',
       'sync-agents',
-      `migrate:${CURRENT_VERSION}->${TARGET_VERSION}`,
       'doctor',
       `changelog:${TARGET_VERSION}`,
     ]);
@@ -292,7 +284,6 @@ describe('update golden path — full cycle, doctor-pass, uncommitted lockfile',
       'runSync',
       'sync-commands',
       'sync-agents',
-      'runMigrations',
       'doctor',
     ]);
     assert.equal(cap.exitCode, null);
