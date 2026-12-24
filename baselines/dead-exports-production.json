@@ -124,14 +124,6 @@
       "symbol": "selectMissingRows"
     },
     {
-      "file": ".agents/scripts/lib/bdd-runner-detect.js",
-      "symbol": "BDD_RUNNER_TAG_TABLE"
-    },
-    {
-      "file": ".agents/scripts/lib/bdd-runner-detect.js",
-      "symbol": "PENDING_TAGS"
-    },
-    {
       "file": ".agents/scripts/lib/bdd-scenario-scanner.js",
       "symbol": "extractOutcomeKeywords"
     },
@@ -500,18 +492,6 @@
       "symbol": "parseImportSpecifiers"
     },
     {
-      "file": ".agents/scripts/lib/duplicate-search.js",
-      "symbol": "__test"
-    },
-    {
-      "file": ".agents/scripts/lib/duplicate-search.js",
-      "symbol": "buildOpenStorySearchQuery"
-    },
-    {
-      "file": ".agents/scripts/lib/duplicate-search.js",
-      "symbol": "pickSearchTokens"
-    },
-    {
       "file": ".agents/scripts/lib/error-redactor.js",
       "symbol": "parseQuietErrorsFlag"
     },
@@ -702,10 +682,6 @@
     {
       "file": ".agents/scripts/lib/orchestration/plan-context.js",
       "symbol": "PLAN_CONTEXT_ENVELOPE_BYTE_CEILING"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/plan-critic-conditions.js",
-      "symbol": "evaluateExternalDependencyProbe"
     },
     {
       "file": ".agents/scripts/lib/orchestration/plan-metrics.js",
@@ -1230,38 +1206,6 @@
     {
       "file": ".agents/scripts/lib/test-tiers.js",
       "symbol": "INTEGRATION_INCLUDE"
-    },
-    {
-      "file": ".agents/scripts/lib/ticket-body-sections.js",
-      "symbol": "ACCEPTANCE_TABLE_HEADING"
-    },
-    {
-      "file": ".agents/scripts/lib/ticket-body-sections.js",
-      "symbol": "DELIVERY_SLICING_RE"
-    },
-    {
-      "file": ".agents/scripts/lib/ticket-body-sections.js",
-      "symbol": "hasTechSpecContent"
-    },
-    {
-      "file": ".agents/scripts/lib/ticket-body-sections.js",
-      "symbol": "sliceTicketBodyForDelivery"
-    },
-    {
-      "file": ".agents/scripts/lib/ticket-body-sections.js",
-      "symbol": "stripPlanningArtifactsSection"
-    },
-    {
-      "file": ".agents/scripts/lib/ticket-body-sections.js",
-      "symbol": "stripTicketSection"
-    },
-    {
-      "file": ".agents/scripts/lib/ticket-body-sections.js",
-      "symbol": "TICKET_BODY_SECTIONS"
-    },
-    {
-      "file": ".agents/scripts/lib/ticket-body-sections.js",
-      "symbol": "upsertTicketSection"
     },
     {
       "file": ".agents/scripts/lib/transpile.js",

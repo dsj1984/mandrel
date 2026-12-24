@@ -1,7 +1,6 @@
 /**
- * Gherkin scenario index for `/mandrel-plan`, so planned ACs can be matched
- * against existing scenarios. A cheap regex pass, not a full AST; matching is
- * keyword-based (not embeddings) so re-planning is deterministic.
+ * Gherkin scenario scanner behind the `/qa-run` selection and the step index.
+ * A cheap regex pass, not a full AST.
  */
 
 import { readFileSync, statSync } from 'node:fs';

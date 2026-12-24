@@ -3,21 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { ensureDocsDigest } from '../.agents/scripts/lib/orchestration/docs-digest.js';
-import { buildAuthoringContext } from '../.agents/scripts/lib/orchestration/planning/authoring-context.js';
+import { buildPlanContext } from '../.agents/scripts/lib/orchestration/plan-context.js';
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
-
-function stubProvider(body = '## Scope\n\nSome epic body.') {
-  return {
-    async getEpic(id) {
-      return {
-        id,
-        title: 'Digest-first planning reads',
-        body,
-        labels: ['type::story'],
-      };
-    },
-  };
-}
 
 describe('docs-digest.ensureDocsDigest — shared generate-and-write export (Story #4433)', () => {
   let tmpRoot;
@@ -108,7 +95,7 @@ describe('docs-digest.ensureDocsDigest — shared generate-and-write export (Sto
   });
 });
 
-describe('buildAuthoringContext — digest-first docsContext (Story #4433)', () => {
+describe('plan-context docsContext — the digest rides inline', () => {
   let tmpRoot;
 
   beforeEach(() => {
@@ -119,7 +106,18 @@ describe('buildAuthoringContext — digest-first docsContext (Story #4433)', () 
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   });
 
-  it('ensures a per-Epic docs digest and points docsContext at it when docsContextFiles is configured', async () => {
+  const docsContextFor = async (settings) =>
+    (
+      await buildPlanContext({
+        mode: 'seed',
+        seedText: 'Add a flag.',
+        provider: { listTicketsByLabel: async () => [] },
+        settings,
+        cwd: tmpRoot,
+      })
+    ).docsContext;
+
+  it('carries the digest of the configured docs and writes no file', async () => {
     const docsRoot = path.join(tmpRoot, 'docs');
     fs.mkdirSync(docsRoot, { recursive: true });
     fs.writeFileSync(
@@ -128,75 +126,18 @@ describe('buildAuthoringContext — digest-first docsContext (Story #4433)', () 
       'utf-8',
     );
 
-    const settings = {
-      paths: { docsRoot: 'docs', tempRoot: 'temp' },
+    const docsContext = await docsContextFor({
+      paths: { docsRoot },
       docsContextFiles: ['architecture.md'],
-    };
-
-    const ctx = await buildAuthoringContext(4433, stubProvider(), settings, {
-      cwd: tmpRoot,
     });
 
-    assert.ok(ctx.docsContext, 'docsContext must be present when configured');
-    assert.equal(ctx.docsContext.mode, 'digest');
-    assert.equal('items' in ctx.docsContext, false);
-
-    const expectedRelPath = path.join('temp', 'epic-4433', 'docs-digest.md');
-    assert.equal(ctx.docsContext.digestPath, expectedRelPath);
-
-    const absDigestPath = path.join(tmpRoot, expectedRelPath);
-    assert.ok(
-      fs.existsSync(absDigestPath),
-      'the digest file must be written at the per-Epic temp path',
-    );
-    const digestBody = fs.readFileSync(absDigestPath, 'utf-8');
-    assert.match(digestBody, /### `architecture\.md`/);
-    assert.match(digestBody, /Requests flow inbound\./);
+    assert.equal(docsContext.mode, 'digest-inline');
+    assert.match(docsContext.digest, /### `architecture\.md`/);
+    assert.match(docsContext.digest, /Requests flow inbound\./);
+    assert.deepEqual(fs.readdirSync(tmpRoot), ['docs']);
   });
 
-  it('degrades to a silent no-op when docsContextFiles is not configured', async () => {
-    const ctx = await buildAuthoringContext(
-      4434,
-      stubProvider(),
-      {},
-      {
-        cwd: tmpRoot,
-      },
-    );
-
-    assert.equal(
-      ctx.docsContext,
-      null,
-      'docsContext must be a silent no-op with no docsContextFiles configured',
-    );
-    assert.equal(
-      fs.existsSync(path.join(tmpRoot, 'temp')),
-      false,
-      'no digest file (or temp dir) should be written when there is nothing to digest',
-    );
-  });
-
-  it('reuses the same per-Epic file the /mandrel-deliver story sub-agents consume', async () => {
-    const docsRoot = path.join(tmpRoot, 'docs');
-    fs.mkdirSync(docsRoot, { recursive: true });
-    fs.writeFileSync(
-      path.join(docsRoot, 'decisions.md'),
-      '## D1\n\nUse digests.\n',
-      'utf-8',
-    );
-
-    const settings = {
-      paths: { docsRoot: 'docs', tempRoot: 'temp' },
-      docsContextFiles: ['decisions.md'],
-    };
-
-    const ctx = await buildAuthoringContext(4444, stubProvider(), settings, {
-      cwd: tmpRoot,
-    });
-
-    assert.equal(
-      ctx.docsContext.digestPath,
-      path.join('temp', 'epic-4444', 'docs-digest.md'),
-    );
+  it('is null when no docs are configured', async () => {
+    assert.equal(await docsContextFor({}), null);
   });
 });

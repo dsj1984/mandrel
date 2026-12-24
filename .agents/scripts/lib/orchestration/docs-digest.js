@@ -105,8 +105,8 @@ export async function buildDocsDigest({ docsContextFiles, docsRoot } = {}) {
 }
 
 /**
- * Build and write the digest (`null`, no write, when empty). Shared by the
- * deliver and planner surfaces; callers own path construction.
+ * Build and write the digest (`null`, no write, when empty). Callers own path
+ * construction.
  *
  * @param {{ docsContextFiles?: string[], docsRoot?: string, outputPath: string }} args
  * @returns {Promise<{ digest: string, outputPath: string } | null>}
