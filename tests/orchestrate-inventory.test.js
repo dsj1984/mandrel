@@ -848,10 +848,10 @@ describe('sweeps over a run ledger (AC-8)', () => {
         gh: fakeGh({ prs: [graphqlPr(1)] }).gh,
         now,
       });
-    assert.equal(
-      (await sweep({}, NOW)).sessionTitle,
-      'node .agents/scripts/session-title.js --event orchestrate',
-    );
+    assert.deepEqual((await sweep({}, NOW)).sessionTitle, {
+      title: '◑ Orchestrating',
+      apply: true,
+    });
     assert.equal((await sweep({}, NOW + 60_000)).sessionTitle, null);
     const off = await runInventory({
       config: { delivery: { routing: { sessionTitles: false } } },

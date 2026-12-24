@@ -100,7 +100,7 @@ on the planned path.
 
    Branch on `action` in the JSON envelope:
    - **`proceed-light`** — the receipt Story is authored; read `storyId` and
-     `nextCommands`, run its non-null `sessionTitle`
+     `nextCommands`, apply its non-null `sessionTitle`
      ([runbook](../../docs/runbooks/session-titles.md#applying-a-title)),
      then continue to step 2. The diff backstop in step 4 is
      what bounds the actual change.

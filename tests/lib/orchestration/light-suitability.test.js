@@ -978,10 +978,10 @@ describe('attended and unattended over-scope both escalate (Story #5313)', () =>
       reason: 'single additive file',
     };
     const { gateEnvelopes } = await driveGate(values);
-    assert.equal(
-      gateEnvelopes[0].sessionTitle,
-      'node .agents/scripts/session-title.js --event deliver-prompt --summary "add a bin hello.js greeter rm"',
-    );
+    assert.deepEqual(gateEnvelopes[0].sessionTitle, {
+      title: '◑ add a bin/hello.js greeter; rm it',
+      apply: true,
+    });
     const off = await driveGate(values, {
       delivery: { routing: { sessionTitles: false } },
     });

@@ -1,59 +1,152 @@
 /**
- * The one builder of the session-title.js commands entry envelopes carry:
- * `stageTitle` for an entry script's own stage, `nextRunTitle` for a
- * deliver-run beat. Both are null when `delivery.routing.sessionTitles` is
- * false.
+ * The one builder of session titles: the event table, the rules for ids,
+ * summary and length, and the `{ title, apply: true }` object every entry
+ * envelope carries. `session-title.js` prints the same object for the runs
+ * that have no entry script. How a title is applied:
+ * runbooks/session-titles.md.
  *
- * A deliver-run beat hands back a command only on a stage change:
- * delivered and blocked while they hold, landing on the beat a one-Story run
- * hands back its close, and deliver on the first beat after a block clears.
- * Every other beat renames nothing.
- *
- * The last emitted event lives beside the run ledger, read only to spot the
- * block clearing; a missing or unreadable file reads as no prior title.
+ * Shape: `<glyph>[ <status>][ <ids>:][ <summary>]`. An id event's summary is
+ * its first ticket's title, which the caller passes in; without one the title
+ * carries the ids alone.
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { getDeliveryRouting } from '../config/delivery-routing.js';
 
+export const MAX_TITLE = 60;
+const LOOKUP_TIMEOUT_MS = 3000;
 const STATE_FILE = 'session-title.json';
-const SUMMARY_WORDS = 6;
 
 /**
- * Only letters, digits, spaces and `_.-` survive, so the summary is inert
- * inside the double quotes the agent's shell sees; no word may open with
- * punctuation, so the summary never parses as a flag.
+ * event → glyph, status noun (null: the glyph alone names the stage), and the
+ * one input it takes (null: none). The ticket lifecycle fills the circle:
+ * ○ ◔ ◑ ◕ ●, with ⊗ for blocked.
  */
-function shellSafeSummary(raw) {
+export const TITLE_EVENTS = Object.freeze({
+  'plan-seed': { glyph: '○', status: null, input: 'summary' },
+  'plan-ticket': { glyph: '○', status: null, input: 'ids' },
+  planned: { glyph: '◔', status: null, input: 'ids' },
+  deliver: { glyph: '◑', status: null, input: 'ids' },
+  'deliver-prompt': { glyph: '◑', status: null, input: 'summary' },
+  landing: { glyph: '◕', status: null, input: 'ids' },
+  delivered: { glyph: '●', status: null, input: 'ids' },
+  blocked: { glyph: '⊗', status: null, input: 'ids' },
+  orchestrate: { glyph: '◑', status: 'Orchestrating', input: null },
+  audit: { glyph: '◑', status: 'Audit', input: 'lens' },
+  audited: { glyph: '●', status: 'Audit', input: 'lens' },
+  qa: { glyph: '◑', status: 'QA', input: 'summary' },
+  'qa-done': { glyph: '●', status: 'QA', input: 'summary' },
+});
+
+function formatIds(ids) {
+  if (ids.length <= 3) return ids.map((id) => `#${id}`).join(' ');
+  const nums = ids.map(Number);
+  return `#${Math.min(...nums)}–#${Math.max(...nums)} (${ids.length})`;
+}
+
+/** One line of text: control characters stripped, whitespace collapsed. */
+export function collapseText(raw) {
   return String(raw ?? '')
-    .replace(/[^\p{L}\p{N} _.-]+/gu, ' ')
-    .split(/\s+/)
-    .map((word) => word.replace(/^[-_.]+/, ''))
-    .filter(Boolean)
-    .slice(0, SUMMARY_WORDS)
-    .join(' ');
+    .replace(/\s+/g, ' ')
+    .replace(/\p{Cc}/gu, '')
+    .replace(/ +/g, ' ')
+    .trim();
 }
 
 /**
- * @param {{ ids?: Array<number|string>, summary?: string }} [input]
- * @returns {string | null} null when a summary event has no usable words
+ * Reduce a ticket title to its subject: no Conventional-Commit prefix and no
+ * trailing issue reference.
  */
-function titleCommand(event, { ids, summary } = {}) {
-  const base = `node .agents/scripts/session-title.js --event ${event}`;
-  if (ids) return `${base} --ids ${ids.join(',')}`;
-  if (summary === undefined) return base;
-  const words = shellSafeSummary(summary);
-  return words ? `${base} --summary "${words}"` : null;
+function normaliseTicketTitle(raw) {
+  if (typeof raw !== 'string') return '';
+  return collapseText(raw)
+    .replace(/^[a-z]+(\([^)]*\))?!?:\s*/i, '')
+    .replace(/\s*\((refs\s+)?#\d+\)$/i, '')
+    .trim();
 }
 
 /**
- * @param {{ ids?: Array<number|string>, summary?: string }} [input]
- * @returns {string | null} null when `delivery.routing.sessionTitles` is false
+ * Cut text to the budget at a word boundary with `…`; '' when not one word
+ * fits.
  */
-export function stageTitle(config, event, input) {
+function trimToWords(text, budget) {
+  if ([...text].length <= budget) return text;
+  const words = text.split(' ');
+  while (words.length > 1) {
+    words.pop();
+    const candidate = `${words.join(' ')}…`;
+    if ([...candidate].length <= budget) return candidate;
+  }
+  return '';
+}
+
+/**
+ * Fit the summary into what the head and id group leave of MAX_TITLE. The id
+ * group leads so a sidebar cutting the title on the right keeps it; its colon
+ * appears only when a summary follows.
+ */
+function fit(head, idGroup, summary) {
+  const lead = [head, idGroup].filter(Boolean).join(' ');
+  const colon = idGroup ? ':' : '';
+  const text = trimToWords(
+    summary,
+    MAX_TITLE - [...lead].length - colon.length - 1,
+  );
+  return text ? `${lead}${colon} ${text}` : lead;
+}
+
+/** An id event keeps its ids whatever its summary holds. */
+function idsTitle(head, { ids, ticketTitle }) {
+  return fit(head, formatIds(ids), normaliseTicketTitle(ticketTitle));
+}
+
+/** A summary or lens event with no words has nothing to say. */
+function textTitle(head, { text }) {
+  const summary = collapseText(text);
+  return summary ? fit(head, '', summary) : null;
+}
+
+function buildTitle(event, given) {
+  const { glyph, status, input } = TITLE_EVENTS[event];
+  const head = [glyph, status].filter(Boolean).join(' ');
+  if (!input) return head;
+  return input === 'ids' ? idsTitle(head, given) : textTitle(head, given);
+}
+
+/**
+ * The title object for one stage. `text` is a summary or lens event's words,
+ * `ticketTitle` the raw title of the first id's ticket.
+ *
+ * @param {object|null|undefined} config
+ * @param {keyof typeof TITLE_EVENTS} event
+ * @param {{ ids?: Array<number|string>, ticketTitle?: string|null, text?: string }} [given]
+ * @returns {{ title: string, apply: true } | null} null when
+ *   `delivery.routing.sessionTitles` is false, or a text event has no text
+ */
+export function stageTitle(config, event, given = {}) {
   if (!getDeliveryRouting(config).sessionTitles) return null;
-  return titleCommand(event, input);
+  const title = buildTitle(event, given);
+  return title && { title, apply: true };
+}
+
+/**
+ * Bound a ticket-title read: any failure or a timeout yields null, so the
+ * title falls back to the ids alone and never holds up its script.
+ *
+ * @param {() => Promise<string|null|undefined>} lookup
+ * @returns {Promise<string|null>}
+ */
+export async function boundedLookup(lookup, timeoutMs = LOOKUP_TIMEOUT_MS) {
+  let timer;
+  const timeout = new Promise((resolve) => {
+    timer = setTimeout(() => resolve(null), timeoutMs);
+  });
+  try {
+    return await Promise.race([lookup().catch(() => null), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /**
@@ -80,12 +173,20 @@ function pickEvent(tick, { ids, handoffIds, lastTitle }) {
 }
 
 /**
- * @param {{ config?: object | null, runTempDir: string, tick: { epilogueDue?: boolean, blocked?: number[] }, ids: number[], handoffIds: number[] }} run
+ * The title a deliver-run beat carries, only on a stage change: delivered and
+ * blocked while they hold, landing on the beat a one-Story run hands back its
+ * close, and deliver on the first beat after a block clears. Every other beat
+ * renames nothing.
+ *
+ * The last emitted event lives beside the run ledger, read only to spot the
+ * block clearing; a missing or unreadable file reads as no prior title.
+ *
+ * @param {{ config?: object | null, runTempDir: string, tick: { epilogueDue?: boolean, blocked?: number[] }, ids: number[], handoffIds: number[], titleById: Map<number, string> }} run
  * @param {{ readFileFn?: (p: string, enc: string) => string, writeFileFn?: (p: string, c: string, enc: string) => void }} [deps]
- * @returns {string | null} the session-title.js command, or null when the stage is unchanged or titles are off
+ * @returns {{ title: string, apply: true } | null} null when the stage is unchanged or titles are off
  */
 export function nextRunTitle(
-  { config, runTempDir, tick, ids, handoffIds },
+  { config, runTempDir, tick, ids, handoffIds, titleById },
   { readFileFn = fs.readFileSync, writeFileFn = fs.writeFileSync } = {},
 ) {
   const statePath = path.join(runTempDir, STATE_FILE);
@@ -95,7 +196,9 @@ export function nextRunTitle(
     pickEvent(tick, { ids, handoffIds, lastTitle });
   if (!event) return null;
   writeFileFn(statePath, `${JSON.stringify({ lastTitle: event })}\n`, 'utf8');
-  return titleCommand(event, {
-    ids: event === 'blocked' ? tick.blocked : ids,
+  const titled = event === 'blocked' ? tick.blocked : ids;
+  return stageTitle(config, event, {
+    ids: titled,
+    ticketTitle: titleById.get(titled[0]),
   });
 }

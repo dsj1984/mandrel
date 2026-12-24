@@ -51,7 +51,7 @@ node .agents/scripts/plan-context.js --seed "<seed>"
 # or: --seed-file <path> | --tickets 123,456 | --amends #<id>
 ```
 
-Run the digest's non-null `sessionTitle` ([runbook](../docs/runbooks/session-titles.md#applying-a-title)).
+Apply the digest's non-null `sessionTitle` ([runbook](../docs/runbooks/session-titles.md#applying-a-title)).
 
 It writes the envelope and **`stories.template.json`** (step 2's skeleton) to
 `<tempRoot>/plan-<slug>/` and prints a digest naming both; `--out` overrides
