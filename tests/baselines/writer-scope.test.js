@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 
 import { write } from '../../.agents/scripts/lib/baselines/writer.js';
 
-const PRIOR_MI_ROWS = [
+const PRIOR_ROWS = [
   { path: 'src/a.js', score: 70, killed: 1, survived: 0 },
   { path: 'src/b.js', score: 80, killed: 1, survived: 0 },
   { path: 'src/c.js', score: 65, killed: 1, survived: 0 },
@@ -19,7 +19,7 @@ describe('writer.write — scope parameter (Story #1974)', () => {
     const env = write({
       kind: 'mutation',
       rows: regen,
-      prior: PRIOR_MI_ROWS,
+      prior: PRIOR_ROWS,
       scope: { mode: 'diff', files: new Set(['src/a.js']) },
     });
     const byPath = Object.fromEntries(env.rows.map((r) => [r.path, r.score]));
@@ -45,7 +45,7 @@ describe('writer.write — scope parameter (Story #1974)', () => {
     const env = write({
       kind: 'mutation',
       rows: regen,
-      prior: PRIOR_MI_ROWS,
+      prior: PRIOR_ROWS,
     });
     const byPath = Object.fromEntries(env.rows.map((r) => [r.path, r.score]));
     assert.equal(byPath['src/a.js'], 90);
@@ -61,7 +61,7 @@ describe('writer.write — scope parameter (Story #1974)', () => {
     const env = write({
       kind: 'mutation',
       rows: regen,
-      prior: PRIOR_MI_ROWS,
+      prior: PRIOR_ROWS,
       scope: { mode: 'full', files: new Set() },
     });
     const byPath = Object.fromEntries(env.rows.map((r) => [r.path, r.score]));
@@ -70,7 +70,7 @@ describe('writer.write — scope parameter (Story #1974)', () => {
   });
 
   it('AC: two concurrent stories on disjoint files produce non-overlapping baseline diffs', () => {
-    // Both stories see PRIOR_MI_ROWS as their baseline starting point.
+    // Both stories see PRIOR_ROWS as their baseline starting point.
     // Story A touches src/a.js only; Story B touches src/b.js only.
     // The resulting envelopes must each preserve the OTHER story's rows
     // verbatim — this is the in-process moral equivalent of "git merge
@@ -91,13 +91,13 @@ describe('writer.write — scope parameter (Story #1974)', () => {
     const envA = write({
       kind: 'mutation',
       rows: storyARegen,
-      prior: PRIOR_MI_ROWS,
+      prior: PRIOR_ROWS,
       scope: { mode: 'diff', files: new Set(['src/a.js']) },
     });
     const envB = write({
       kind: 'mutation',
       rows: storyBRegen,
-      prior: PRIOR_MI_ROWS,
+      prior: PRIOR_ROWS,
       scope: { mode: 'diff', files: new Set(['src/b.js']) },
     });
 
@@ -119,13 +119,13 @@ describe('writer.write — scope parameter (Story #1974)', () => {
     // merge of the two envelopes against PRIOR collides on zero rows.
     const driftedA = envA.rows
       .filter((r) => {
-        const prior = PRIOR_MI_ROWS.find((p) => p.path === r.path);
+        const prior = PRIOR_ROWS.find((p) => p.path === r.path);
         return !prior || prior.score !== r.score;
       })
       .map((r) => r.path);
     const driftedB = envB.rows
       .filter((r) => {
-        const prior = PRIOR_MI_ROWS.find((p) => p.path === r.path);
+        const prior = PRIOR_ROWS.find((p) => p.path === r.path);
         return !prior || prior.score !== r.score;
       })
       .map((r) => r.path);
@@ -147,7 +147,7 @@ describe('writer.write — scope parameter (Story #1974)', () => {
     const env = write({
       kind: 'mutation',
       rows: regen,
-      prior: PRIOR_MI_ROWS,
+      prior: PRIOR_ROWS,
       scope: { mode: 'diff', files: new Set(['src/a.js']) },
       epsilon: 0.5,
     });
@@ -163,7 +163,7 @@ describe('writer.write — scope parameter (Story #1974)', () => {
     const env = write({
       kind: 'mutation',
       rows: regen,
-      prior: PRIOR_MI_ROWS,
+      prior: PRIOR_ROWS,
       scope: null,
     });
     const byPath = Object.fromEntries(env.rows.map((r) => [r.path, r.score]));

@@ -554,7 +554,7 @@ test('renderFindings: a healthy review body is byte-identical with an absent or 
 
 /**
  * The maintainability dimension honours
- * `delivery.quality.gates.maintainability.ignoreGlobs`.
+ * `delivery.quality.gates.crap.ignoreGlobs`.
  *
  * The bar these tests hold: an exempted file produces NO finding at ANY
  * severity — not a downgraded one. The matching rules themselves are unit-tested

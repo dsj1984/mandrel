@@ -186,7 +186,7 @@ describe('writeFile()', () => {
   });
 
   it('leaves every other kind in the rows[] layout, byte for byte (AC-11)', () => {
-    for (const kind of ['coverage', 'mutation', 'mutation', 'bundle-size']) {
+    for (const kind of ['coverage', 'mutation', 'bundle-size']) {
       const env = write(FIXTURES[kind]);
       const filePath = path.join(workDir, `${kind}.json`);
       writeFile(filePath, env);

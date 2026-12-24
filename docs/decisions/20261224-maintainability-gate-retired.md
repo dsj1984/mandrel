@@ -50,6 +50,6 @@ methods that are gone, and the row of a dead export that was deleted goes too;
 in a file that holds a clone the duplication percentage can be re-recorded,
 because the clone is now a larger share of the file; and in a partly covered
 file the coverage percentage can fall, which that gate's `tolerance` judges.
-A file can now drift
-towards many mediocre functions without a gate saying so. Review and the
-clean-code audit are where that is judged.
+
+A file can now drift towards many mediocre functions without a gate saying so.
+Review and the clean-code audit are where that is judged.
