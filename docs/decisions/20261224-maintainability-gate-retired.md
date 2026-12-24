@@ -43,7 +43,7 @@ most, and could be passed by padding a file.
 
 ### Consequences
 
-A change that only deletes code passes, and the only baseline edit it can cause
-is the removal of CRAP rows for methods that are gone. A file can now drift
+A change that only deletes code passes. Nothing has to be accepted for it: the
+handoff drops the CRAP rows of the methods that are gone. A file can now drift
 towards many mediocre functions without a gate saying so. Review and the
 clean-code audit are where that is judged.
