@@ -257,6 +257,106 @@ describe('file-ci-gap — friction comment and block (AC-9)', () => {
   });
 });
 
+/**
+ * With no ports injected the filing goes through the real `gh` module, so a
+ * fake `gh` on PATH sees what GitHub would.
+ */
+describe('file-ci-gap — the live GitHub requests', () => {
+  const posix = { skip: process.platform === 'win32' && 'POSIX shim only' };
+
+  /** Run one filing against a `gh` whose behaviour `answers` scripts. */
+  async function fileThrough(answers, { found = [], ...ctx } = {}) {
+    const dir = makeTempDir('mandrel-ci-gap-gh-');
+    const log = path.join(dir, 'argv.ndjson');
+    writeFileSync(
+      path.join(dir, 'gh'),
+      `#!${process.execPath}
+const args = process.argv.slice(2);
+require('node:fs').appendFileSync(${JSON.stringify(log)}, JSON.stringify(args) + '\\n');
+const { code = 0, stdout = '', stderr = '' } = ${JSON.stringify(answers)}[args.slice(0, 2).join(' ')] ?? {};
+process.stdout.write(stdout);
+process.stderr.write(stderr);
+process.exitCode = code;
+`,
+      { mode: 0o755 },
+    );
+    const originalPath = process.env.PATH;
+    process.env.PATH = `${dir}${path.delimiter}${originalPath}`;
+    try {
+      const result = await runFileCiGap({
+        ...BASE,
+        verdict: 'capacity',
+        owner: 'platform',
+        provider: { ...stubProvider(), searchIssues: async () => found },
+        ...ctx,
+      });
+      const argv = readFileSync(log, 'utf8').trim().split('\n');
+      return { result, argv: argv.map((line) => JSON.parse(line)) };
+    } finally {
+      process.env.PATH = originalPath;
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  const LABELS = { stdout: '[{"name":"meta::platform-gap"}]' };
+  const URL = 'https://github.com/acme/platform/issues/11';
+
+  it(
+    'mints the missing label, then files in the owning repository',
+    posix,
+    async () => {
+      const { result, argv } = await fileThrough({
+        'label list': LABELS,
+        'issue create': { stdout: `${URL}\n` },
+      });
+      assert.deepEqual(result.errors, []);
+      assert.deepEqual(result.issue, { number: 11, url: URL });
+      assert.deepEqual(
+        argv.map((args) => args.slice(0, 2).join(' ')),
+        ['label list', 'label create', 'issue create'],
+      );
+      assert.equal(argv[1][2], 'friction::capacity');
+      for (const args of argv) {
+        assert.equal(args[args.indexOf('--repo') + 1], 'acme/platform');
+      }
+    },
+  );
+
+  it(
+    'updates the open issue of a known signature instead of filing',
+    posix,
+    async () => {
+      const first = await fileThrough({
+        'label list': LABELS,
+        'issue create': { stdout: `${URL}\n` },
+      });
+      const { result, argv } = await fileThrough(
+        { 'issue edit': { stdout: `${URL}\n` } },
+        {
+          found: [
+            { number: 11, state: 'open', url: URL, body: first.result.body },
+          ],
+        },
+      );
+      assert.equal(result.decision, 'update-existing');
+      assert.deepEqual(result.errors, []);
+      assert.deepEqual(
+        argv.map((args) => args.slice(0, 3)),
+        [['issue', 'edit', '11']],
+      );
+    },
+  );
+
+  it('reports a refused write without throwing', posix, async () => {
+    const { result } = await fileThrough({
+      'label list': LABELS,
+      'issue create': { code: 1, stderr: 'HTTP 403: Resource not accessible' },
+    });
+    assert.equal(result.issue?.url ?? null, null);
+    assert.match(result.errors.join('\n'), /issue create failed: .*HTTP 403/);
+  });
+});
+
 describe('file-ci-gap — friction comment body', () => {
   it('states the verdict does not license a re-run', () => {
     const body = renderFrictionComment({

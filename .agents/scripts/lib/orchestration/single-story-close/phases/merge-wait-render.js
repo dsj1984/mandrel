@@ -4,7 +4,7 @@
  */
 
 import { recoveryOf } from '../../block-class-recovery.js';
-import { MERGED_FLIP_FAILED_BLOCK_CLASS } from '../../lifecycle/emit-merge-flip-failed.js';
+import { MERGED_FLIP_FAILED_BLOCK_CLASS } from '../../merge-block-class.js';
 import {
   ADVISORY_GATE_INCONCLUSIVE_CLASS,
   ADVISORY_GATE_RED_CLASS,

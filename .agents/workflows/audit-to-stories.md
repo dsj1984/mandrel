@@ -298,9 +298,8 @@ the `classifications` array:
 list in memory. A match needs a canonical footer: a body that mentions a sha in
 prose is not one. A finding reworded but unmoved still confirms, because the
 filers stamp a location-based `audit-semantic-keys` footer beside
-`audit-fingerprints`; so do
-[`retro-proposals-graduator`](../scripts/lib/feedback-loop/retro-proposals-graduator.js)
-filings, which a sweep therefore never re-files.
+`audit-fingerprints`. The friction issues Mandrel once filed on its own carry
+the same footers.
 
 **The lens key.** The same footer also carries `lens␟<lens>␟<file>`, so a
 finding whose dimension was reworded ("DRY", then "DRY (Don't Repeat

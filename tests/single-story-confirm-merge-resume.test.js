@@ -2,7 +2,7 @@
  * `NEXT_COMMANDS.resumeLand` is what a `pending` terminal tells the caller to
  * run. It used to be a bare `--story <id>` confirm: a SINGLE probe that
  * answered `pending` and exited. So the cumulative `maxBudgetSeconds` give-up
- * — the only thing that emits `merge.unlanded` and flips a wedged Story to
+ * — the only thing that posts the friction and flips a wedged Story to
  * `agent::blocked` — was reachable only inside the original close invocation.
  * A PR that wedged after the close returned could be resumed forever, always
  * answering `pending`, never escalating to anyone.
@@ -150,7 +150,6 @@ describe('single-story-confirm-merge --wait', () => {
         confirmed: true,
         terminal: 'landed',
         tail: {
-          followUps: true,
           statusResync: true,
           worktreeReap: true,
           refCleanup: true,
@@ -165,7 +164,6 @@ describe('single-story-confirm-merge --wait', () => {
     });
 
     assert.equal(terminal.status, 'landed');
-    assert.equal(terminal.tail.followUps, true);
     assert.equal(
       terminal.sessionTitle,
       'node .agents/scripts/session-title.js --event delivered --ids 555',
@@ -189,7 +187,6 @@ describe('single-story-confirm-merge --wait', () => {
         confirmed: true,
         terminal: 'landed',
         tail: {
-          followUps: true,
           statusResync: true,
           worktreeReap: true,
           refCleanup: true,
@@ -363,7 +360,6 @@ describe('single-story-confirm-merge --wait — the shared wait recovery (Story 
       '../.agents/scripts/lib/orchestration/single-story-close/phases/confirm-merge.js'
     );
     const tail = {
-      followUps: true,
       statusResync: true,
       worktreeReap: true,
       refCleanup: true,
@@ -597,7 +593,6 @@ describe('single-story-confirm-merge --wait — the shared wait recovery (Story 
           ...(nowMsFn && { nowMsFn }),
           confirmStoryMergedFn: async () => ({ action: 'done', merged: true }),
           runPostLandTailFn: async () => ({
-            followUps: true,
             statusResync: true,
             worktreeReap: true,
             refCleanup: true,

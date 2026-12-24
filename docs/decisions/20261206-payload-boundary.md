@@ -12,7 +12,7 @@
 
 Contributor-only CLIs live in the root `scripts/`, outside the npm `files` array. Two ratcheted rules hold the boundary:
 
-1. Every top-level `.agents/scripts/*.js` CLI is named by a consumer surface: the workflows, skills, rules, agent files, templates, docs and `instructions.md` under `.agents/`; the package's `bin/` and `lib/`; or comment-stripped payload code, including `lib/bootstrap/`. A CLI never vouches for itself, and the basename catalogue in `source-classifier.js` is not evidence of use.
+1. Every top-level `.agents/scripts/*.js` CLI is named by a consumer surface: the workflows, skills, rules, agent files, templates, docs and `instructions.md` under `.agents/`; the package's `bin/` and `lib/`; or comment-stripped payload code, including `lib/bootstrap/`. A CLI never vouches for itself.
 2. No shipped file imports a module that does not ship. `bin/` and `lib/` may import `.agents/`, `bin/` or `lib/`; a file under `.agents/` may import only `.agents/`.
 
 Rejected: leaving contributor tooling in the payload, and accepting a mention in a code comment as proof of use.

@@ -296,7 +296,6 @@ describe('second delivery reaches the landed state (AC-2)', () => {
       runPostLandTailFn: async () => {
         tailRan = true;
         return {
-          followUps: true,
           statusResync: true,
           worktreeReap: true,
           refCleanup: true,
@@ -307,8 +306,6 @@ describe('second delivery reaches the landed state (AC-2)', () => {
           details: {},
         };
       },
-      emitMergeUnlandedFn: () => {},
-      emitMergeFlipFailedFn: () => {},
     });
     assert.equal(outcome.confirmed, true);
     assert.equal(outcome.terminal, 'landed');

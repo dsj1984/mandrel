@@ -1,30 +1,19 @@
 #!/usr/bin/env node
 
 /**
- * check-lifecycle-lint.js — enforce the lifecycle lint rules that biome's
- * stock ruleset cannot express.
+ * check-lifecycle-lint.js — the auto-merge lockout, which biome's stock
+ * ruleset cannot express.
  *
- * Rule 1 — "No Promise.all over the lifecycle surface".
- *   Files under `.agents/scripts/lib/orchestration/lifecycle/**` MUST NOT
- *   contain `Promise.all(`. The surface is the append-only ledger writer, and
- *   record ordering is the whole point of an append-only trail: a parallel
- *   write interleaves records and breaks the ordering a reader relies on.
- *   Tests under `tests/lifecycle/**` are exempt — fixtures that prove the rule
- *   bites need to carry the pattern.
- *
- * Rule 3 — "Auto-merge lockout".
- *   String literals containing the substring `gh pr merge` MUST NOT
- *   appear in any file under `.agents/scripts/**` EXCEPT
- *   `lib/orchestration/single-story-close/phases/auto-merge.js`.
- *
- *   The rule scans STRING LITERALS only (single-quoted, double-quoted,
- *   or back-ticked) — comments are exempt.
+ * String literals containing the substring `gh pr merge` MUST NOT appear in
+ * any file under `.agents/scripts/**` EXCEPT
+ * `lib/orchestration/single-story-close/phases/auto-merge.js`. The rule scans
+ * STRING LITERALS only (single-quoted, double-quoted, or back-ticked) —
+ * comments are exempt.
  *
  * Scan root:
- *   --root <dir>  Scan <dir> instead of this checkout. Both surfaces are
- *                 derived from it, so one flag moves the whole scan.
- *                 Defaults to the repository this script ships in, which is
- *                 what `npm run lint` gets by passing nothing.
+ *   --root <dir>  Scan <dir> instead of this checkout. Defaults to the
+ *                 repository this script ships in, which is what
+ *                 `npm run lint` gets by passing nothing.
  *
  * Exit codes:
  *   0 — clean.
@@ -46,17 +35,6 @@ const walkJs = (dir) =>
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..');
-
-function lifecycleDirFor(root) {
-  return path.join(
-    root,
-    '.agents',
-    'scripts',
-    'lib',
-    'orchestration',
-    'lifecycle',
-  );
-}
 
 function scriptsDirFor(root) {
   return path.join(root, '.agents', 'scripts');
@@ -82,61 +60,18 @@ const MERGE_LOCKOUT_ALLOWED_SUFFIXES = Object.freeze([
 ]);
 
 /**
- * Files exempt from the merge-lockout rule because they ARE the rule
- * (fixtures + the lint runner itself necessarily carry the literal so
- * they can match against it). Maintainers: do NOT add production code
- * here — see `MERGE_LOCKOUT_ALLOWED_SUFFIXES`.
- */
-const MERGE_LOCKOUT_INFRASTRUCTURE_SUFFIXES = Object.freeze([
-  path.join('scripts', 'check-lifecycle-lint.js'),
-]);
-
-/**
- * Rule 1 enforcement. Returns an array of `{ file, line, hint }`
- * violations. Inline disable comments (`// lint-lifecycle-disable`) on
- * the same line opt out — but reviewers should require justification.
- */
-export function findPromiseAllViolations(
-  rootDir,
-  { read = readFileSync } = {},
-) {
-  const violations = [];
-  for (const file of walkJs(rootDir)) {
-    const text = read(file, 'utf8');
-    const lines = text.split('\n');
-    for (let i = 0; i < lines.length; i += 1) {
-      const line = lines[i];
-      if (line.includes('lint-lifecycle-disable')) continue;
-      if (/\bPromise\.all\s*\(/.test(line)) {
-        violations.push({
-          file,
-          line: i + 1,
-          hint: 'Promise.all on the lifecycle surface interleaves ledger writes. The ledger is append-only; writes must stay sequential.',
-        });
-      }
-    }
-  }
-  return violations;
-}
-
-/**
- * Rule 3 enforcement. Returns an array of `{ file, line, hint }` violations for
- * any file under `rootDir` (recursively) whose source — with comments
- * stripped — contains a string literal carrying the substring
- * `gh pr merge`. The allow-list and the
- * infrastructure list (the lint script + fixtures it owns) are
- * matched by absolute-path suffix.
+ * The violations of any file under `rootDir` (recursively) whose source — with
+ * comments stripped — contains a string literal carrying the substring
+ * `gh pr merge`. The allow-list is matched by absolute-path suffix.
  *
  * Exposed for unit tests so the lockout contract can be exercised
  * against synthetic fixture trees without polluting the live source.
+ *
+ * @returns {Array<{ file: string, line: number, hint: string }>}
  */
 export function findMergeLockoutViolations(
   rootDir,
-  {
-    read = readFileSync,
-    allowSuffixes = MERGE_LOCKOUT_ALLOWED_SUFFIXES,
-    infrastructureSuffixes = MERGE_LOCKOUT_INFRASTRUCTURE_SUFFIXES,
-  } = {},
+  { read = readFileSync, allowSuffixes = MERGE_LOCKOUT_ALLOWED_SUFFIXES } = {},
 ) {
   const violations = [];
   // The literal we forbid. Kept in a constant so we can refer to it in
@@ -146,8 +81,7 @@ export function findMergeLockoutViolations(
   const FORBIDDEN = 'gh pr merge';
   const lineRe = /(['"`])((?:\\.|(?!\1).)*)\1/g;
   for (const file of walkJs(rootDir)) {
-    const allExempt = [...allowSuffixes, ...infrastructureSuffixes];
-    if (allExempt.some((suffix) => file.endsWith(suffix))) continue;
+    if (allowSuffixes.some((suffix) => file.endsWith(suffix))) continue;
 
     const raw = read(file, 'utf8');
     const rawLines = raw.split('\n');
@@ -157,7 +91,7 @@ export function findMergeLockoutViolations(
       const line = lines[i];
       // Honour the opt-out marker; it lives in a comment (and is
       // therefore stripped above), so consult the RAW line for the
-      // marker check. Kept consistent with Rule 1.
+      // marker check.
       const rawLine = rawLines[i] ?? '';
       if (rawLine.includes('lint-lifecycle-disable')) continue;
       lineRe.lastIndex = 0;
@@ -198,24 +132,19 @@ function parseArgv(argv) {
 
 async function main() {
   const { root } = parseArgv(process.argv.slice(2));
-  // Per-rule discovery. Both rules' exemptions match by absolute-path
-  // SUFFIX, which is what lets an injected root keep the same allow-list
-  // semantics as the live tree — do not re-anchor them to `root`.
-  const v1 = findPromiseAllViolations(lifecycleDirFor(root));
-  const v3 = findMergeLockoutViolations(scriptsDirFor(root));
-  const all = [
-    ...v1.map((v) => ({ rule: 'no-promise-all-lifecycle', ...v })),
-    ...v3.map((v) => ({ rule: 'merge-lockout', ...v })),
-  ];
-  if (all.length === 0) {
+  // The allow-list matches by absolute-path SUFFIX, which is what lets an
+  // injected root keep the same semantics as the live tree — do
+  // not re-anchor it to `root`.
+  const violations = findMergeLockoutViolations(scriptsDirFor(root));
+  if (violations.length === 0) {
     process.stdout.write(
-      '[lifecycle-lint] clean: no Promise.all on the lifecycle surface; no merge-lockout violations.\n',
+      '[lifecycle-lint] clean: no merge-lockout violations.\n',
     );
     return 0;
   }
-  for (const v of all) {
+  for (const v of violations) {
     process.stderr.write(
-      `[lifecycle-lint][${v.rule}] ${v.file}:${v.line}\n  ${v.hint}\n`,
+      `[lifecycle-lint][merge-lockout] ${v.file}:${v.line}\n  ${v.hint}\n`,
     );
   }
   return 1;
@@ -227,11 +156,11 @@ await runAsCli(import.meta.url, main, {
   usage: {
     invocation: 'node scripts/check-lifecycle-lint.js [--root <dir>]',
     summary:
-      'Enforce the two lifecycle lint rules biome cannot express: no Promise.all on the append-only lifecycle surface, and the auto-merge lockout on string literals under .agents/scripts/.',
+      'Enforce the auto-merge lockout biome cannot express: no `gh pr merge` string literal under .agents/scripts/ outside the auto-merge module.',
     flags: [
       [
         '--root <dir>',
-        'Repository root to scan (default: the checkout this script ships in). Both rule surfaces derive from it; used by tests so a planted violation never touches the shared tree.',
+        'Repository root to scan (default: the checkout this script ships in). Used by tests so a planted violation never touches the shared tree.',
       ],
     ],
     notes: [

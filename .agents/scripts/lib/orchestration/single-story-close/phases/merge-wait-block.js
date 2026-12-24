@@ -1,7 +1,7 @@
 /**
- * The merge wait's non-landed terminals: red-check handling, the
- * `merge.unlanded` / `merge.flip-failed` emits, friction, and — for an
- * operator-recovery class only — the `agent::blocked` flip; all best-effort.
+ * The merge wait's non-landed terminals: red-check handling, friction, and —
+ * for an operator-recovery class only — the `agent::blocked` flip; all
+ * best-effort.
  */
 
 import { tempRootFrom } from '../../../config/temp-paths.js';
@@ -48,7 +48,7 @@ async function postFriction({ provider, storyId, body, progress }) {
 /**
  * The merge landed and only the `agent::done` write failed: a resumable
  * `pending` whose next command is the idempotent confirm, labels untouched.
- * Emits `merge.flip-failed` (not `merge.unlanded`); best-effort throughout.
+ * Best-effort throughout.
  */
 export async function pendOnFlipFailed({
   storyId,
@@ -58,26 +58,8 @@ export async function pendOnFlipFailed({
   elapsedSeconds,
   provider,
   progress,
-  emitMergeFlipFailedFn,
   prProbe,
 }) {
-  if (Number.isInteger(prNumber) && prNumber > 0) {
-    try {
-      emitMergeFlipFailedFn({
-        scope: 'story',
-        ticketId: storyId,
-        prNumber,
-        reason,
-        elapsedSeconds,
-      });
-    } catch (err) {
-      progress?.(
-        'CONFIRM',
-        `⚠️ merge.flip-failed emit failed (continuing): ${err?.message ?? err}`,
-      );
-    }
-  }
-
   const frictionCommentId = await postFriction({
     provider,
     storyId,
@@ -203,7 +185,7 @@ async function blockIfOperatorOwned({
   }
 }
 
-/** Classify, emit `merge.unlanded`, post friction, block — all best-effort. */
+/** Classify, post friction, block — all best-effort. */
 export async function blockOnUnlanded({
   storyId,
   prNumber,
@@ -214,12 +196,11 @@ export async function blockOnUnlanded({
   provider,
   progress,
   classifyMergeBlockFn,
-  emitMergeUnlandedFn,
   blockClassOverride,
   reasonOverride,
   redRecord,
 }) {
-  // A verdict decided at detection is emitted as-is, never re-derived (the
+  // A verdict decided at detection stands as-is, never re-derived (the
   // classifier reads an advisory-gate PR as healthy); the classifier runs
   // only for arm-failure and budget exhaustion.
   const { blockClass, reason } = blockClassOverride
@@ -233,32 +214,6 @@ export async function blockOnUnlanded({
         budget,
       });
   const elapsedSeconds = budget?.elapsedSeconds ?? 0;
-  // `per-run` | `consecutive-probe` for `checks-failed`; absent otherwise.
-  const evidencePath = prProbe?.evidencePath;
-
-  if (Number.isInteger(prNumber) && prNumber > 0) {
-    try {
-      emitMergeUnlandedFn({
-        scope: 'story',
-        ticketId: storyId,
-        prNumber,
-        blockClass,
-        reason,
-        elapsedSeconds,
-        ...(evidencePath ? { evidencePath } : {}),
-      });
-    } catch (err) {
-      progress?.(
-        'CONFIRM',
-        `⚠️ merge.unlanded emit failed (continuing): ${err?.message ?? err}`,
-      );
-    }
-  } else {
-    progress?.(
-      'CONFIRM',
-      '⚠️ No parseable PR number — skipping merge.unlanded emit (schema requires prNumber).',
-    );
-  }
 
   const frictionCommentId = await postFriction({
     provider,
@@ -306,7 +261,6 @@ export function blockNeverArmed({
   provider,
   progress,
   classifyMergeBlockFn,
-  emitMergeUnlandedFn,
 }) {
   progress?.(
     'CONFIRM',
@@ -321,7 +275,6 @@ export function blockNeverArmed({
     provider,
     progress,
     classifyMergeBlockFn,
-    emitMergeUnlandedFn,
     ...neverArmedOverride(autoMergeReason, advisoryGate),
   });
 }

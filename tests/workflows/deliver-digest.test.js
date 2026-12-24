@@ -468,7 +468,6 @@ describe('reference docs point at script help that carries the moved facts', () 
       'closeout-audit.js',
       ['board-status', 'sweep lock'],
     ],
-    ['deliver-reference.md', 'plan-run-epilogue.js', ['follow-up-rollup']],
     ['deliver-reference.md', 'deliver-run.js', ['stalledDispatch']],
     [
       'deliver-story-reference.md',

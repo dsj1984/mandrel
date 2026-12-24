@@ -76,9 +76,9 @@ describe('emitFrictionSignal', () => {
     assert.equal(parsed.category, 'unit-test');
     assert.deepEqual(parsed.emitter, { tool: 'gate-friction.test.js' });
     // Bare-string `details` is normalised to an object per the canonical
-    // envelope; the classifier injects a string `source` tag.
+    // envelope, and the writer adds nothing of its own.
     assert.deepEqual(parsed.details, { message: 'one regression detected' });
-    assert.ok(parsed.source === 'framework' || parsed.source === 'consumer');
+    assert.equal(Object.hasOwn(parsed, 'source'), false);
     assert.deepEqual(parsed.violations, [{ file: 'a.js', drop: 0.5 }]);
     assert.equal(typeof parsed.ts, 'string');
   });

@@ -8,7 +8,7 @@
  * rework had to get right:
  *
  *   1. **The split timing model.** `maxWaitSeconds` bounds ONE invocation and
- *      its expiry is `pending` — no label flip, no `merge.unlanded` event.
+ *      its expiry is `pending` — no label flip, no friction comment.
  *      `maxBudgetSeconds` bounds the CUMULATIVE wait anchored at the latest
  *      auto-merge arm (else the PR's `createdAt`), so a resume continues the
  *      clock instead of restarting it while a re-arming re-close starts fresh,
@@ -195,7 +195,6 @@ function phaseArgs(overrides = {}) {
     sleepFn: async () => {},
     nowMsFn: makeClock(0),
     runPostLandTailFn: async () => ({
-      followUps: true,
       statusResync: true,
       worktreeReap: true,
       refCleanup: true,
@@ -205,8 +204,6 @@ function phaseArgs(overrides = {}) {
       epicRollup: true,
       details: {},
     }),
-    emitMergeUnlandedFn: () => {},
-    emitMergeFlipFailedFn: () => {},
     disarmAutoMergeFn: async () => ({
       disarmed: true,
       alreadyUnarmed: false,
@@ -237,7 +234,6 @@ describe('merge wait — the confirmed path', () => {
         runPostLandTailFn: async (args) => {
           tailArgs = args;
           return {
-            followUps: true,
             statusResync: true,
             worktreeReap: true,
             refCleanup: true,
@@ -254,7 +250,6 @@ describe('merge wait — the confirmed path', () => {
     assert.equal(outcome.terminal, 'landed');
     assert.equal(confirmCalls, 1, 'confirmStoryMerged runs exactly once');
     // The land tail is reached on the DEFAULT path.
-    assert.equal(outcome.tail.followUps, true);
     assert.equal(tailArgs.storyBranch, 'story-4428');
     assert.equal(tailArgs.baseBranch, 'main');
     // The tail needs the PR to supply its review record.
@@ -377,9 +372,8 @@ describe('merge wait — the confirmed path', () => {
 });
 
 describe('merge wait — pending (the resumable terminal)', () => {
-  it('returns pending on per-invocation expiry WITHOUT flipping a label or emitting unlanded', async () => {
+  it('returns pending on per-invocation expiry WITHOUT flipping a label or posting friction', async () => {
     const provider = makeFakeProvider();
-    const emitted = [];
     const outcome = await runConfirmMergePhase(
       phaseArgs({
         provider,
@@ -390,13 +384,11 @@ describe('merge wait — pending (the resumable terminal)', () => {
         // exceeds the 60s bound.
         nowMsFn: makeClock(40_000),
         readPrWaitProbeFn: async () => openProbe(),
-        emitMergeUnlandedFn: () => emitted.push('unlanded'),
       }),
     );
     assert.equal(outcome.confirmed, false);
     assert.equal(outcome.terminal, 'pending');
     // The three things that make it resumable rather than a block.
-    assert.equal(emitted.length, 0, 'no merge.unlanded event');
     assert.equal(provider._updates().length, 0, 'no label mutation');
     assert.equal(provider._comments().length, 0, 'no friction comment');
     assert.equal(outcome.waitBudget.maxWaitSeconds, 60);
@@ -433,7 +425,6 @@ describe('merge wait — pending (the resumable terminal)', () => {
     // new head and a fresh arm. Anchored at createdAt the wait read 32458s of
     // 3600s and blocked after the poll floor; anchored at the arm it waits.
     const provider = makeFakeProvider();
-    const emitted = [];
     const startMs = Date.parse('2026-10-15T10:25:30Z');
     const outcome = await runConfirmMergePhase(
       phaseArgs({
@@ -453,11 +444,10 @@ describe('merge wait — pending (the resumable terminal)', () => {
             createdAt: '2026-10-15T01:34:00Z',
             autoMergeEnabledAt: '2026-10-15T10:25:00Z',
           }),
-        emitMergeUnlandedFn: (rec) => emitted.push(rec),
       }),
     );
     assert.equal(outcome.terminal, 'pending', 'checks still running → pending');
-    assert.equal(emitted.length, 0, 'no merge.unlanded');
+    assert.equal(provider._comments().length, 0, 'no friction comment');
     assert.equal(provider._updates().length, 0, 'no agent::blocked flip');
     assert.ok(
       outcome.waitBudget.cumulativeSeconds < 3600,
@@ -494,7 +484,6 @@ describe('merge wait — pending (the resumable terminal)', () => {
 
 describe('merge wait — blocked terminals', () => {
   it('an out-of-vocabulary checks status blocks on its first poll (Story #6054 AC-5)', async () => {
-    const emitted = [];
     let polls = 0;
     const outcome = await runConfirmMergePhase(
       phaseArgs({
@@ -503,19 +492,16 @@ describe('merge wait — blocked terminals', () => {
           polls += 1;
           return openProbe({ checksStatus: 'neutral' });
         },
-        emitMergeUnlandedFn: (rec) => emitted.push(rec),
       }),
     );
     assert.equal(outcome.terminal, 'blocked');
     assert.equal(outcome.blockClass, 'api-race-other');
     assert.match(outcome.reason, /unrecognised checks status \(neutral\)/);
     assert.equal(polls, 1, 'exactly one probe was read');
-    assert.equal(emitted[0].blockClass, 'api-race-other');
   });
 
   it('a GENUINELY red required check fails fast as checks-failed on the first evidence-bearing probe (Story #4695 AC-2)', async () => {
     const provider = makeFakeProvider();
-    const emitted = [];
     let polls = 0;
     const outcome = await runConfirmMergePhase(
       phaseArgs({
@@ -533,15 +519,13 @@ describe('merge wait — blocked terminals', () => {
             },
           });
         },
-        emitMergeUnlandedFn: (rec) => emitted.push(rec),
       }),
     );
     assert.equal(outcome.terminal, 'blocked');
     // Not branch-protection-human-required.
     assert.equal(outcome.blockClass, 'checks-failed');
     assert.equal(polls, 1, 'failed fast on the first evidence-bearing probe');
-    assert.equal(emitted[0].blockClass, 'checks-failed');
-    assert.equal(emitted[0].evidencePath, 'per-run');
+    assert.equal(outcome.prProbe.evidencePath, 'per-run');
     assert.equal(
       provider._updates().length,
       0,
@@ -564,7 +548,6 @@ describe('merge wait — blocked terminals', () => {
     // The measured false positive: rollup `failure` (a cancelled superseded
     // run) + `BLOCKED` while a required run is queued.
     const provider = makeFakeProvider();
-    const emitted = [];
     let polls = 0;
     const states = [
       openProbe({
@@ -585,13 +568,12 @@ describe('merge wait — blocked terminals', () => {
           return states.shift();
         },
         confirmStoryMergedFn: async () => ({ action: 'done', merged: true }),
-        emitMergeUnlandedFn: (rec) => emitted.push(rec),
       }),
     );
     assert.equal(outcome.terminal, 'landed');
     assert.equal(outcome.confirmed, true);
     assert.equal(polls, 2, 'kept polling past the pending required run');
-    assert.equal(emitted.length, 0, 'no merge.unlanded against a merged PR');
+    assert.equal(provider._comments().length, 0, 'no friction comment');
     assert.equal(provider._updates().length, 0, 'no agent::blocked flip');
   });
 
@@ -600,7 +582,6 @@ describe('merge wait — blocked terminals', () => {
     // failing snapshot must not hard-block; only a SECOND consecutive failing
     // probe (one poll interval later) fail-fasts as checks-failed.
     const provider = makeFakeProvider();
-    const emitted = [];
     let polls = 0;
     let sleeps = 0;
     const outcome = await runConfirmMergePhase(
@@ -624,14 +605,13 @@ describe('merge wait — blocked terminals', () => {
             mergeStateStatus: 'BLOCKED',
           };
         },
-        emitMergeUnlandedFn: (rec) => emitted.push(rec),
       }),
     );
     assert.equal(outcome.terminal, 'blocked');
     assert.equal(outcome.blockClass, 'checks-failed');
     assert.equal(polls, 2, 'the second consecutive failing probe fail-fasts');
     assert.equal(sleeps, 1, 'slept once between the two failing probes');
-    assert.equal(emitted[0].evidencePath, 'consecutive-probe');
+    assert.equal(outcome.prProbe.evidencePath, 'consecutive-probe');
     assert.equal(
       provider._updates().length,
       0,
@@ -643,7 +623,6 @@ describe('merge wait — blocked terminals', () => {
     // The complement of AC-3: one failing snapshot, then the PR merges. The
     // single snapshot must not have hard-blocked in the meantime.
     const provider = makeFakeProvider();
-    const emitted = [];
     const states = [
       {
         state: 'OPEN',
@@ -660,11 +639,10 @@ describe('merge wait — blocked terminals', () => {
         nowMsFn: makeClock(1000),
         readPrWaitProbeFn: async () => states.shift(),
         confirmStoryMergedFn: async () => ({ action: 'done', merged: true }),
-        emitMergeUnlandedFn: (rec) => emitted.push(rec),
       }),
     );
     assert.equal(outcome.terminal, 'landed');
-    assert.equal(emitted.length, 0, 'no block from a single failing snapshot');
+    assert.equal(provider._comments().length, 0, 'no friction comment');
     assert.equal(provider._updates().length, 0);
   });
 
@@ -675,7 +653,6 @@ describe('merge wait — blocked terminals', () => {
     // the next morning would flip agent::blocked against a healthy PR that was
     // seconds from merging, having never waited.
     const provider = makeFakeProvider();
-    const emitted = [];
     const states = [
       openProbe({ createdAt: '2026-07-01T00:00:00Z' }), // created weeks ago
       { state: 'MERGED', mergedAt: 'x' },
@@ -695,11 +672,10 @@ describe('merge wait — blocked terminals', () => {
         nowMsFn: makeClock(1000, Date.parse('2026-07-16T00:00:00Z')),
         readPrWaitProbeFn: async () => states.shift(),
         confirmStoryMergedFn: async () => ({ action: 'done', merged: true }),
-        emitMergeUnlandedFn: (rec) => emitted.push(rec),
       }),
     );
     assert.equal(outcome.confirmed, true, 'the healthy PR was allowed to land');
-    assert.equal(emitted.length, 0, 'no merge.unlanded against a healthy PR');
+    assert.equal(provider._comments().length, 0, 'no friction comment');
     assert.equal(provider._updates().length, 0, 'no agent::blocked flip');
     // The floor is a real bound, not an unbounded reprieve: a stuck PR still
     // blocks within a poll cycle (see the next case).
@@ -736,7 +712,6 @@ describe('merge wait — blocked terminals', () => {
 
   it('blocks when the cumulative budget is exhausted', async () => {
     const provider = makeFakeProvider();
-    const emitted = [];
     const outcome = await runConfirmMergePhase(
       phaseArgs({
         provider,
@@ -751,13 +726,11 @@ describe('merge wait — blocked terminals', () => {
         },
         nowMsFn: makeClock(40_000),
         readPrWaitProbeFn: async () => openProbe(),
-        emitMergeUnlandedFn: (rec) => emitted.push(rec),
       }),
     );
     assert.equal(outcome.terminal, 'blocked');
     assert.equal(outcome.blockClass, 'checks-pending-timeout');
-    assert.equal(emitted.length, 1);
-    assert.equal(emitted[0].scope, 'story');
+    assert.equal(provider._comments().length, 1);
     assert.equal(
       provider._updates().length,
       0,
@@ -788,7 +761,6 @@ describe('merge wait — blocked terminals', () => {
             mergeStateStatus: 'BLOCKED',
             inMergeQueue: true,
           }),
-        emitMergeUnlandedFn: () => {},
       }),
     );
     assert.equal(outcome.terminal, 'blocked');
@@ -798,7 +770,6 @@ describe('merge wait — blocked terminals', () => {
 
   it('a PR opened hours ago but queued within the budget ends pending, measured from its queue entry', async () => {
     const provider = makeFakeProvider();
-    const emitted = [];
     const startMs = Date.parse('2026-11-30T12:00:00Z');
     const outcome = await runConfirmMergePhase(
       phaseArgs({
@@ -821,11 +792,9 @@ describe('merge wait — blocked terminals', () => {
             inMergeQueue: true,
             mergeQueueEnqueuedAt: '2026-11-30T11:50:00Z',
           }),
-        emitMergeUnlandedFn: (rec) => emitted.push(rec),
       }),
     );
     assert.equal(outcome.terminal, 'pending');
-    assert.equal(emitted.length, 0, 'no merge.unlanded');
     assert.equal(provider._updates().length, 0, 'no label change');
     assert.equal(provider._comments().length, 0, 'no friction comment');
     assert.ok(
@@ -870,7 +839,6 @@ describe('merge wait — blocked terminals', () => {
             inMergeQueue: true,
             mergeQueueEnqueuedAt: '2026-11-30T10:30:00Z',
           }),
-        emitMergeUnlandedFn: () => {},
       }),
     );
     assert.equal(outcome.terminal, 'blocked');
@@ -883,18 +851,16 @@ describe('merge wait — blocked terminals', () => {
 
   it('an un-armed PR blocks immediately as arm-failure', async () => {
     const provider = makeFakeProvider();
-    const emitted = [];
     const outcome = await runConfirmMergePhase(
       phaseArgs({
         provider,
         autoMergeEnabled: false,
         autoMergeReason: 'gh pr merge --auto exited 1',
-        emitMergeUnlandedFn: (rec) => emitted.push(rec),
       }),
     );
     assert.equal(outcome.terminal, 'blocked');
     assert.equal(outcome.blockClass, 'arm-failure');
-    assert.equal(emitted[0].ticketId, 4428);
+    assert.equal(provider._comments()[0].id, 4428);
     assert.deepEqual(provider._updates()[0].patch.labels.add, [
       'agent::blocked',
     ]);
@@ -922,12 +888,10 @@ describe('merge wait — blocked terminals', () => {
   });
 
   it('a merged PR whose agent::done flip failed ends pending, labels untouched, not unlanded', async () => {
-    // The merge landed, so reporting merge.unlanded would be
+    // The merge landed, so reporting an unlanded class would be
     // false and its friction would send the operator to branch protection
     // instead of the one-line idempotent remedy.
     const provider = makeFakeProvider();
-    const unlanded = [];
-    const flipFailed = [];
     const outcome = await runConfirmMergePhase(
       phaseArgs({
         provider,
@@ -937,8 +901,6 @@ describe('merge wait — blocked terminals', () => {
           merged: true,
           reason: 'labels API 500',
         }),
-        emitMergeUnlandedFn: (rec) => unlanded.push(rec),
-        emitMergeFlipFailedFn: (rec) => flipFailed.push(rec),
       }),
     );
     assert.equal(outcome.terminal, 'pending');
@@ -948,8 +910,7 @@ describe('merge wait — blocked terminals', () => {
       0,
       'only the tail is owed — no agent::blocked flip',
     );
-    assert.equal(unlanded.length, 0, 'the merge landed — no unlanded event');
-    assert.equal(flipFailed.length, 1);
+    assert.equal(provider._comments().length, 1);
     assert.match(
       provider._comments()[0].payload.body,
       /label-write fault, not a merge fault/,
@@ -970,23 +931,21 @@ describe('merge wait — blocked terminals', () => {
       return write(...a);
     };
     const slept = [];
-    const flipFailed = [];
     const outcome = await runConfirmMergePhase(
       phaseArgs({
         provider,
         injectedNotify: async () => {},
         sleepFn: async (ms) => slept.push(ms),
         readPrWaitProbeFn: async () => ({ state: 'MERGED', mergedAt: 'x' }),
-        emitMergeFlipFailedFn: (rec) => flipFailed.push(rec),
       }),
     );
     assert.equal(outcome.terminal, 'landed');
     assert.ok(provider._story().labels.includes('agent::done'));
     assert.ok(!provider._story().labels.includes('agent::blocked'));
     assert.equal(
-      flipFailed.length,
+      provider._comments().length,
       0,
-      'no merged-flip-failed on a retried flip',
+      'no merged-flip-failed friction on a retried flip',
     );
     assert.ok(slept.length >= 1, 'the retry backed off on the injected clock');
   });
@@ -1005,7 +964,6 @@ describe('merge wait — blocked terminals', () => {
 describe('merge wait — async mode (Story #4698)', () => {
   it('AC-1: an unmerged healthy PR returns pending after a single bounded probe, with a resumable nextCommand', async () => {
     const provider = makeFakeProvider();
-    const emitted = [];
     const outcome = await runConfirmMergePhase(
       phaseArgs({
         provider,
@@ -1015,14 +973,12 @@ describe('merge wait — async mode (Story #4698)', () => {
         // window returns pending after ONE bounded probe — no 300s burn.
         nowMsFn: makeClock(40_000),
         readPrWaitProbeFn: async () => openProbe(),
-        emitMergeUnlandedFn: () => emitted.push('unlanded'),
       }),
     );
     assert.equal(outcome.confirmed, false);
     assert.equal(outcome.terminal, 'pending');
     // The async window returns the SAME resumable pending contract as a sync
-    // per-invocation expiry: no label flip, no merge.unlanded, no friction.
-    assert.equal(emitted.length, 0, 'no merge.unlanded from the async window');
+    // per-invocation expiry: no label flip, no friction.
     assert.equal(provider._updates().length, 0, 'no label mutation');
     assert.equal(provider._comments().length, 0, 'no friction comment');
     // The clamped per-invocation bound is the async probe window, not 300s.
@@ -1048,7 +1004,6 @@ describe('merge wait — async mode (Story #4698)', () => {
 
   it('AC-2: an instantly-red required check still fails fast within the async probe window', async () => {
     const provider = makeFakeProvider();
-    const emitted = [];
     let polls = 0;
     const outcome = await runConfirmMergePhase(
       phaseArgs({
@@ -1068,13 +1023,12 @@ describe('merge wait — async mode (Story #4698)', () => {
             },
           });
         },
-        emitMergeUnlandedFn: (rec) => emitted.push(rec),
       }),
     );
     assert.equal(outcome.terminal, 'blocked');
     assert.equal(outcome.blockClass, 'checks-failed');
     assert.equal(polls, 1, 'failed fast on the first evidence-bearing probe');
-    assert.equal(emitted[0].evidencePath, 'per-run');
+    assert.equal(outcome.prProbe.evidencePath, 'per-run');
     assert.equal(
       provider._updates().length,
       0,
@@ -1161,7 +1115,6 @@ describe('merge wait — async mode (Story #4698)', () => {
 
   it('Story #5479 AC-2: a blocking advisory red on the first async probe disarms and blocks', async () => {
     const disarms = [];
-    const emitted = [];
     const outcome = await runConfirmMergePhase(
       phaseArgs({
         config: { delivery: { mergeWatch: { mode: 'async' } } },
@@ -1177,12 +1130,11 @@ describe('merge wait — async mode (Story #4698)', () => {
           disarms.push(a.prNumber);
           return true;
         },
-        emitMergeUnlandedFn: (rec) => emitted.push(rec),
       }),
     );
     assert.equal(outcome.terminal, 'blocked');
     assert.deepEqual(disarms, [99]);
-    assert.equal(emitted[0].blockClass, 'advisory-gate-red');
+    assert.equal(outcome.blockClass, 'advisory-gate-red');
   });
 
   it('Story #5479 AC-3: a green first probe keeps polling at the green cadence and lands on the merge', async () => {
@@ -1344,7 +1296,6 @@ describe('merge wait — --merge-watch-mode override (Story #4949)', () => {
 
   it('AC-1: the phase honours the override — a sync-configured close returns pending inside the probe window', async () => {
     const provider = makeFakeProvider();
-    const emitted = [];
     const outcome = await runConfirmMergePhase(
       phaseArgs({
         provider,
@@ -1353,7 +1304,6 @@ describe('merge wait — --merge-watch-mode override (Story #4949)', () => {
         mergeWatchMode: 'async',
         nowMsFn: makeClock(40_000),
         readPrWaitProbeFn: async () => openProbe(),
-        emitMergeUnlandedFn: () => emitted.push('unlanded'),
       }),
     );
     assert.equal(outcome.terminal, 'pending');
@@ -1363,7 +1313,6 @@ describe('merge wait — --merge-watch-mode override (Story #4949)', () => {
       'the flag must reach resolveMergeWaitConfig, not just the log line',
     );
     // The async ending is the SAME resumable pending contract: nothing mutated.
-    assert.equal(emitted.length, 0);
     assert.equal(provider._updates().length, 0);
     assert.equal(provider._comments().length, 0);
   });
@@ -2147,7 +2096,6 @@ describe('Story #4681 — local branch-delete failure never blocks a landed merg
         runPostLandTailFn: async (args) => {
           tailCalls.push(args);
           return {
-            followUps: true,
             statusResync: true,
             worktreeReap: true,
             refCleanup: true,
@@ -2549,7 +2497,6 @@ describe('runConfirmMergePhase — in-poll advisory disarm (Story #5096)', () =>
 
   function runWith(overrides = {}) {
     const disarms = [];
-    const emitted = [];
     const lines = [];
     const args = {
       cwd: '/repo',
@@ -2562,7 +2509,6 @@ describe('runConfirmMergePhase — in-poll advisory disarm (Story #5096)', () =>
       progress: (tag, msg) => lines.push(`${tag} ${msg}`),
       confirmStoryMergedFn: async () => ({ merged: true, action: 'flipped' }),
       runPostLandTailFn: async () => ({}),
-      emitMergeUnlandedFn: (record) => emitted.push(record),
       disarmAutoMergeFn: async (a) => {
         disarms.push(a.prNumber);
         return true;
@@ -2572,7 +2518,7 @@ describe('runConfirmMergePhase — in-poll advisory disarm (Story #5096)', () =>
       nowMsFn: makeClock(0),
       ...overrides,
     };
-    return { args, disarms, emitted, lines };
+    return { args, disarms, lines };
   }
 
   it('disarms and blocks when an advisory gate reddens AFTER the arm', async () => {
@@ -2587,23 +2533,29 @@ describe('runConfirmMergePhase — in-poll advisory disarm (Story #5096)', () =>
 
     assert.equal(outcome.confirmed, false);
     assert.deepEqual(ctx.disarms, [1850], 'auto-merge must be disarmed');
-    assert.equal(ctx.emitted.length, 1);
-    assert.equal(ctx.emitted[0].blockClass, 'advisory-gate-red');
-    assert.match(ctx.emitted[0].reason, /Bundle-size ratchet → FAILURE/);
+    assert.equal(ctx.args.provider._comments().length, 1);
+    assert.equal(outcome.blockClass, 'advisory-gate-red');
+    assert.match(outcome.reason, /Bundle-size ratchet → FAILURE/);
   });
 
   it('disarms BEFORE recording the block, so GitHub cannot land underneath it', async () => {
     const order = [];
     const ctx = runWith({
+      provider: {
+        ...makeFakeProvider(),
+        postComment: async () => {
+          order.push('comment');
+          return { id: 'c' };
+        },
+      },
       readPrWaitProbeFn: async () => advisoryProbe(),
       disarmAutoMergeFn: async () => {
         order.push('disarm');
         return true;
       },
-      emitMergeUnlandedFn: () => order.push('emit'),
     });
     await runConfirmMergePhase(ctx.args);
-    assert.deepEqual(order, ['disarm', 'emit']);
+    assert.deepEqual(order, ['disarm', 'comment']);
   });
 
   it('leaves the PR open — no merge, no post-land tail', async () => {
@@ -2665,11 +2617,11 @@ describe('runConfirmMergePhase — in-poll advisory disarm (Story #5096)', () =>
           },
         }),
     });
-    await runConfirmMergePhase(ctx.args);
+    const outcome = await runConfirmMergePhase(ctx.args);
     // The required-check path owns this case and disarms through
     // the shared first-red handling, not the advisory branch.
     assert.deepEqual(ctx.disarms, [1850]);
-    assert.equal(ctx.emitted[0].blockClass, 'checks-failed');
+    assert.equal(outcome.blockClass, 'checks-failed');
   });
 
   it('an UNKNOWN merge state never disarms, so a healthy PR still lands', async () => {
@@ -2693,7 +2645,7 @@ describe('runConfirmMergePhase — in-poll advisory disarm (Story #5096)', () =>
     });
     const outcome = await runConfirmMergePhase(ctx.args);
     assert.equal(outcome.confirmed, false);
-    assert.equal(ctx.emitted[0].blockClass, 'advisory-gate-red');
+    assert.equal(outcome.blockClass, 'advisory-gate-red');
   });
 
   // A scan that never FINISHED is not a scan that found
@@ -2750,9 +2702,9 @@ describe('runConfirmMergePhase — in-poll advisory disarm (Story #5096)', () =>
     const outcome = await runConfirmMergePhase(ctx.args);
 
     assert.equal(outcome.confirmed, false);
-    assert.equal(ctx.emitted[0].blockClass, 'advisory-gate-inconclusive');
-    assert.match(ctx.emitted[0].reason, /FAILED WITHOUT FINISHING/);
-    assert.match(ctx.emitted[0].reason, /a11y scan → FAILURE/);
+    assert.equal(outcome.blockClass, 'advisory-gate-inconclusive');
+    assert.match(outcome.reason, /FAILED WITHOUT FINISHING/);
+    assert.match(outcome.reason, /a11y scan → FAILURE/);
     assert.deepEqual(ctx.disarms, [1850], 'the gate still blocks and disarms');
     assert.ok(
       gh.calls.some((c) => c.includes('/commits/deadbeef/check-runs')),
@@ -2770,9 +2722,9 @@ describe('runConfirmMergePhase — in-poll advisory disarm (Story #5096)', () =>
       injectedGh: gh,
       readPrWaitProbeFn: async () => timedOutProbe(),
     });
-    await runConfirmMergePhase(ctx.args);
-    assert.equal(ctx.emitted[0].blockClass, 'advisory-gate-red');
-    assert.match(ctx.emitted[0].reason, /concluded red on the PR head/);
+    const outcome = await runConfirmMergePhase(ctx.args);
+    assert.equal(outcome.blockClass, 'advisory-gate-red');
+    assert.match(outcome.reason, /concluded red on the PR head/);
   });
 
   it('falls back to advisory-gate-red when the output cannot be read', async () => {
@@ -2786,8 +2738,8 @@ describe('runConfirmMergePhase — in-poll advisory disarm (Story #5096)', () =>
       injectedGh: gh,
       readPrWaitProbeFn: async () => timedOutProbe(),
     });
-    await runConfirmMergePhase(ctx.args);
-    assert.equal(ctx.emitted[0].blockClass, 'advisory-gate-red');
+    const outcome = await runConfirmMergePhase(ctx.args);
+    assert.equal(outcome.blockClass, 'advisory-gate-red');
   });
 
   it('reruns NOTHING and mutates no GitHub state with no flag and no config (AC-6)', async () => {
@@ -2802,7 +2754,7 @@ describe('runConfirmMergePhase — in-poll advisory disarm (Story #5096)', () =>
       [],
       'the default allowance is 0 — close spends no CI minutes unasked',
     );
-    assert.equal(ctx.emitted.length, 1, 'it still blocks');
+    assert.equal(ctx.args.provider._comments().length, 1, 'it still blocks');
   });
 
   it('at --rerun-advisory 1 it reruns once, re-polls, and lands on the green re-run (AC-7)', async () => {
@@ -2850,17 +2802,14 @@ describe('runConfirmMergePhase — in-poll advisory disarm (Story #5096)', () =>
       injectedGh: gh,
       readPrWaitProbeFn: async () => probes[i++] ?? probes[1],
     });
-    await runConfirmMergePhase(ctx.args);
+    const outcome = await runConfirmMergePhase(ctx.args);
     assert.equal(
       gh.calls.filter((c) => c.startsWith('POST')).length,
       1,
       'the allowance is spent across the wait, not per poll',
     );
-    assert.equal(ctx.emitted[0].blockClass, 'advisory-gate-inconclusive');
-    assert.match(
-      ctx.emitted[0].reason,
-      /rerun allowance \(1\) is already spent/,
-    );
+    assert.equal(outcome.blockClass, 'advisory-gate-inconclusive');
+    assert.match(outcome.reason, /rerun allowance \(1\) is already spent/);
   });
 
   it('blocks rather than silently skipping when the rerun request fails', async () => {
@@ -2871,7 +2820,7 @@ describe('runConfirmMergePhase — in-poll advisory disarm (Story #5096)', () =>
       readPrWaitProbeFn: async () => timedOutProbe(),
     });
     await runConfirmMergePhase(ctx.args);
-    assert.equal(ctx.emitted.length, 1);
+    assert.equal(ctx.args.provider._comments().length, 1);
     assert.deepEqual(ctx.disarms, [1850]);
   });
 
@@ -2885,8 +2834,8 @@ describe('runConfirmMergePhase — in-poll advisory disarm (Story #5096)', () =>
       },
       readPrWaitProbeFn: async () => timedOutProbe(),
     });
-    await runConfirmMergePhase(ctx.args);
-    assert.equal(ctx.emitted[0].blockClass, 'advisory-gate-inconclusive');
+    const outcome = await runConfirmMergePhase(ctx.args);
+    assert.equal(outcome.blockClass, 'advisory-gate-inconclusive');
   });
 
   it('carries the pre-arm refusal through as advisory-gate-red, not arm-failure', async () => {
@@ -2898,9 +2847,9 @@ describe('runConfirmMergePhase — in-poll advisory disarm (Story #5096)', () =>
       },
       readPrWaitProbeFn: async () => advisoryProbe(),
     });
-    await runConfirmMergePhase(ctx.args);
-    assert.equal(ctx.emitted[0].blockClass, 'advisory-gate-red');
-    assert.match(ctx.emitted[0].reason, /Bundle-size ratchet/);
+    const outcome = await runConfirmMergePhase(ctx.args);
+    assert.equal(outcome.blockClass, 'advisory-gate-red');
+    assert.match(outcome.reason, /Bundle-size ratchet/);
   });
 
   // Both advisory classes used to fall through to the generic remedy, whose
@@ -2913,12 +2862,12 @@ describe('runConfirmMergePhase — in-poll advisory disarm (Story #5096)', () =>
   async function frictionBodyFor(overrides) {
     const provider = makeFakeProvider();
     const ctx = runWith({ provider, ...overrides });
-    await runConfirmMergePhase(ctx.args);
+    const outcome = await runConfirmMergePhase(ctx.args);
     const posted = provider._comments();
     assert.equal(posted.length, 1, 'exactly one friction comment');
     return {
       body: posted[0].payload.body,
-      blockClass: ctx.emitted[0]?.blockClass,
+      blockClass: outcome.blockClass,
     };
   }
 
@@ -2960,7 +2909,6 @@ describe('runConfirmMergePhase — in-poll advisory disarm (Story #5096)', () =>
 
 describe('merge wait — decisions made once (Story #5383)', () => {
   const TAIL_OK = async () => ({
-    followUps: true,
     statusResync: true,
     worktreeReap: true,
     refCleanup: true,
@@ -3055,7 +3003,6 @@ describe('merge wait — decisions made once (Story #5383)', () => {
 
   it('AC-2: the fail-fast checks-failed verdict reaches the terminal without re-running the classifier', async () => {
     let classifierCalls = 0;
-    const emitted = [];
     const redProbe = openProbe({
       checksStatus: 'failure',
       mergeStateStatus: 'BLOCKED',
@@ -3071,7 +3018,6 @@ describe('merge wait — decisions made once (Story #5383)', () => {
           classifierCalls += 1;
           return { blockClass: 'api-race-other', reason: 'should not run' };
         },
-        emitMergeUnlandedFn: (rec) => emitted.push(rec),
       }),
     );
     assert.equal(
@@ -3089,7 +3035,7 @@ describe('merge wait — decisions made once (Story #5383)', () => {
       'failure',
       'observed, not fabricated',
     );
-    assert.equal(emitted[0].evidencePath, 'per-run');
+    assert.equal(outcome.prProbe.evidencePath, 'per-run');
     const envelope = envelopeFor(outcome);
     assert.equal(envelope.blocked.blockClass, 'checks-failed');
   });
@@ -4235,19 +4181,16 @@ describe('merge wait — merge-on-green over REST (Story #5793)', () => {
   });
 
   it('blocks a merge-queue refusal with its named class and remedy', async () => {
-    const emitted = [];
     const outcome = await runConfirmMergePhase(
       phaseArgs({
         autoMergeEnabled: false,
         autoMergeReason: 'merge-queue-rest-unsupported',
-        emitMergeUnlandedFn: (event) => emitted.push(event),
       }),
     );
     assert.equal(outcome.terminal, 'blocked');
     assert.equal(outcome.blockClass, 'merge-queue-rest-unsupported');
     assert.match(outcome.reason, /merge queue/);
     assert.match(outcome.reason, /CCR auto-merge route refused/);
-    assert.equal(emitted[0].blockClass, 'merge-queue-rest-unsupported');
     const terminal = terminalFromWaitOutcome({
       waitOutcome: outcome,
       storyId: 4428,

@@ -1,14 +1,13 @@
 /**
  * tests/single-story-confirm-merge-backfill.test.js
  *
- * The belated-manual-confirm backfill (Story #4543).
+ * The belated-manual-confirm backfill.
  *
- * `phases/post-land.js` and `story-follow-ups.js` both document the gap this
- * pins: a Story whose `agent::done` label was already set (auto-merge's
+ * The gap this pins: a Story whose `agent::done` label was already set (auto-merge's
  * `Closes #<id>` footer, or an interrupted run) makes `confirmStoryMerged`
  * return `action: 'noop', merged: true`. Gating the land tail on
  * `action === 'done'` therefore skipped it for exactly the case the tail is
- * supposed to rescue — follow-ups uncaptured, base never fast-forwarded, and
+ * supposed to rescue — lease unreleased, base never fast-forwarded, and
  * no way to backfill by re-running confirm.
  *
  * The gate is `merged`, not `action`. Re-running is safe because every tail
@@ -34,7 +33,6 @@ const SUT_URL = new URL(
 ).href;
 
 const TAIL = Object.freeze({
-  followUps: true,
   statusResync: true,
   worktreeReap: true,
   refCleanup: true,
@@ -109,7 +107,6 @@ describe('single-story-confirm-merge — land-tail backfill', () => {
       'the tail must run even though this invocation did not flip the label',
     );
     assert.equal(terminal.status, 'landed');
-    assert.equal(terminal.tail.followUps, true);
     assert.equal(terminal.tail.baseFastForward, true);
   });
 

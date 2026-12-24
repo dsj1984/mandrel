@@ -58,7 +58,6 @@ describe('signals/schema — EVENT_KINDS enumeration', () => {
     assert.equal(Object.hasOwn(FIELDS, 'TASK_ID'), false);
     assert.equal(FIELDS.KIND, 'kind');
     assert.equal(FIELDS.EMITTER, 'emitter');
-    assert.equal(FIELDS.SOURCE, 'source');
     assert.equal(FIELDS.CATEGORY, 'category');
     assert.equal(Object.hasOwn(FIELDS, 'TIMESTAMP'), false);
     assert.equal(Object.hasOwn(FIELDS, 'EPIC'), false);

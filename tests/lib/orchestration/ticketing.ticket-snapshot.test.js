@@ -2,8 +2,7 @@
  * `opts.ticketSnapshot` seam contract tests.
  *
  * `transitionTicketState` historically issued two `getTicket` calls per
- * invocation when `opts.notify` was set: once for the notify
- * `fromState` snapshot, once inside the provider's label-merge path.
+ * invocation: once for the prior-state snapshot, once inside the provider's label-merge path.
  * Threading `opts.ticketSnapshot` from a caller that already holds the
  * ticket eliminates both reads.
  */
@@ -80,7 +79,7 @@ describe('transitionTicketState — opts.ticketSnapshot seam', () => {
     assert.deepEqual(provider.getTicketCalls, [42]);
   });
 
-  it('loads the snapshot once for a non-recovery target with neither notify nor ticketSnapshot set', async () => {
+  it('loads the snapshot once with neither notify nor ticketSnapshot set', async () => {
     // The invalid-transition observer needs the prior state on every flip.
     // The provider's label merge would otherwise issue its
     // own read, so threading the snapshot keeps production at one read.
@@ -101,10 +100,9 @@ describe('transitionTicketState — opts.ticketSnapshot seam', () => {
     }
   });
 
-  it('loads the snapshot once for a block-recovery target and threads it into updateTicket (Story #4622)', async () => {
-    // A `→ agent::executing|ready` transition needs the *prior* state to
-    // detect a block→active recovery. The snapshot is loaded once and
-    // forwarded as `_ticketSnapshot`, so the provider's label-merge path
+  it('loads the snapshot once on leaving a block and threads it into updateTicket (Story #4622)', async () => {
+    // Leaving `agent::blocked` reads the prior state too. The snapshot is
+    // loaded once and forwarded as `_ticketSnapshot`, so the provider's label-merge path
     // reuses it rather than issuing its own read — net-neutral in production.
     for (const target of ['agent::executing', 'agent::ready']) {
       const ticket = { id: 5, labels: ['agent::blocked'], body: '' };
@@ -123,7 +121,7 @@ describe('transitionTicketState — opts.ticketSnapshot seam', () => {
     }
   });
 
-  it('derives fromState from the supplied ticketSnapshot for the notify payload', async () => {
+  it('reads the ticket type and title off the supplied ticketSnapshot for the blocked alert', async () => {
     const ticket = {
       id: 9,
       title: 'Sample',
@@ -132,7 +130,7 @@ describe('transitionTicketState — opts.ticketSnapshot seam', () => {
     };
     const provider = makeRecordingProvider({ ticket });
     const notifyArgs = [];
-    await transitionTicketState(provider, 9, 'agent::done', {
+    await transitionTicketState(provider, 9, 'agent::blocked', {
       notify: (targetId, payload) => {
         notifyArgs.push({ targetId, payload });
       },
@@ -141,9 +139,11 @@ describe('transitionTicketState — opts.ticketSnapshot seam', () => {
     });
     assert.ok(
       notifyArgs.length === 1,
-      'notify should fire once for story-done',
+      'notify should fire once for a blocked Story',
     );
     assert.equal(notifyArgs[0].payload.event, 'state-transition');
     assert.equal(notifyArgs[0].payload.level, 'story');
+    assert.match(notifyArgs[0].payload.message, /Sample/);
+    assert.deepEqual(provider.getTicketCalls, []);
   });
 });

@@ -1148,7 +1148,6 @@ describe('auto-merge arm — transport-class failures', () => {
       provider,
       progress: () => {},
       classifyMergeBlockFn: () => assert.fail('no block is classified'),
-      emitMergeUnlandedFn: () => assert.fail('no unlanded emit'),
     });
     assert.equal(waitOutcome.terminal, 'pending');
     assert.deepEqual(ticketWrites, []);

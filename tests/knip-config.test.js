@@ -73,8 +73,7 @@ test('buildInvocationPatterns: joinedSpawn requires the "scripts" sibling argume
   assert.ok(
     joinedSpawn.test(`path.join(\n  root,\n  'scripts',\n  'foo.js',\n)`),
   );
-  // A bare catalogue entry — the shape of source-classifier's basename
-  // inventory — is a list of names, not a call.
+  // A bare catalogue entry is a list of names, not a call.
   assert.ok(!joinedSpawn.test(`const NAMES = ['bar.js', 'foo.js'];`));
 });
 

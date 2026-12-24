@@ -26,7 +26,7 @@ const moduleUrl = (rel) => pathToFileURL(path.join(SCRIPTS, rel)).href;
 const PRELUDE = `
 import { EventEmitter } from 'node:events';
 import * as ghExec from '${moduleUrl('lib/gh-exec.js')}';
-import { runChild } from '${moduleUrl('lib/feedback-loop/graduator-gh.js')}';
+import { requestGh } from '${moduleUrl('lib/feedback-loop/intake-issues.js')}';
 import { createRateLimiter } from '${moduleUrl('lib/gh-rate-limiter.js')}';
 import { withTransientRetry } from '${moduleUrl('providers/github/errors.js')}';
 const received = [];
@@ -175,7 +175,7 @@ await ghExec.runGh(call('flaky'), { limiter: limiter() },
     'the feedback loop': {
       body: `
 for (const how of ['ok', 'unchanged', 'refused', 'flaky']) {
-  await runChild({ cmd: 'gh', args: call(how), spawnImpl, limiter: limiter() });
+  await requestGh(call(how), { spawnImpl, limiter: limiter() });
 }`,
       expected: { ok: 1, notModified: 1, refused: 1, error: 1 },
     },
@@ -197,7 +197,7 @@ for (const how of ['ok', 'unchanged', 'refused', 'flaky']) {
     const run = runDriver(`
 await ghExec.exec({ args: call('usedUp'), spawnImpl, limiter: limiter() }).catch(() => {});
 ghExec.runGh(call('usedUp'), { limiter: limiter() }, runner);
-await runChild({ cmd: 'gh', args: call('usedUp'), spawnImpl, limiter: limiter() });
+await requestGh(call('usedUp'), { spawnImpl, limiter: limiter() });
 ${REPORT}`);
     assert.equal(run.lines.length, 1, run.stderr);
     assert.equal(countOf(run.lines[0]), JSON.parse(run.stdout).length);
@@ -217,7 +217,7 @@ for (let i = 0; i < 3; i += 1) {
   ghExec.runGh(call('usedUp'), { limiter: shared }, runner);
 }
 await ghExec.exec({ args: call('ok'), spawnImpl, limiter: shared }).catch(() => {});
-await runChild({ cmd: 'gh', args: call('ok'), spawnImpl, limiter: shared });
+await requestGh(call('ok'), { spawnImpl, limiter: shared });
 ${REPORT}`);
     assert.equal(JSON.parse(run.stdout).length, 2);
     assert.deepEqual(resultsByShape(run.lines[0]), {
@@ -226,19 +226,8 @@ ${REPORT}`);
     });
   });
 
-  it('does not count a git command of the feedback loop', () => {
-    const run = runDriver(`
-await runChild({ cmd: 'git', args: ['cat-file', '-e', 'main:x'], spawnImpl });
-await runChild({ cmd: 'gh', args: call('ok'), spawnImpl, limiter: limiter() });
-${REPORT}`);
-    assert.equal(JSON.parse(run.stdout).length, 2);
-    assert.equal(countOf(run.lines[0]), 1);
-  });
-
   it('is not written by a command that called no gh', () => {
-    const run = runDriver(
-      `await runChild({ cmd: 'git', args: ['status'], spawnImpl });`,
-    );
+    const run = runDriver(`console.log('no gh');`);
     assert.equal(run.status, 0, run.stderr);
     assert.deepEqual(run.lines, []);
   });

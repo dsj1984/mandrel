@@ -72,12 +72,8 @@ const tasks = [
       '!.worktrees/**',
     ],
   },
-  // Lifecycle surface. Enforces (1) no `Promise.all` under
-  // `.agents/scripts/lib/orchestration/lifecycle/**` — the ledger is
-  // append-only and a parallel write interleaves records; and (2) the
-  // auto-merge lockout: the `gh pr merge` literal appears only in
-  // `single-story-close/phases/auto-merge.js`. Neither has a biome
-  // equivalent.
+  // The auto-merge lockout: the `gh pr merge` literal appears only in
+  // `single-story-close/phases/auto-merge.js`. No biome equivalent.
   nodeGate('lifecycle-lint', 'scripts/check-lifecycle-lint.js'),
   // Workflow prose surface. No workflow may instruct calling
   // an exported library function that has no CLI entrypoint. See

@@ -292,7 +292,7 @@ describe('generated mirror — cross-dialect agreement with the runtime AJV sche
           owner: 'o',
           repo: 'r',
           operatorHandle: '@me',
-          notifications: { commentEvents: ['merge.unlanded'] },
+          notifications: { commentEvents: ['state-transition'] },
         },
       },
       'webhook-only event on the comment channel',

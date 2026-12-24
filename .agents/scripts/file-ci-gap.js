@@ -14,11 +14,11 @@ import { runAsCli } from './lib/cli-utils.js';
 import { tempRootFrom } from './lib/config/temp-paths.js';
 import { resolveConfig } from './lib/config-resolver.js';
 import {
-  createFollowUpIssue,
+  createIssue,
   ensureIssueLabels,
-  updateFollowUpIssue,
-} from './lib/feedback-loop/graduator-core.js';
-import { issueNumberFromUrl } from './lib/feedback-loop/retro-proposals-graduator.js';
+  issueNumberFromUrl,
+  updateIssue,
+} from './lib/feedback-loop/intake-issues.js';
 import { runGh } from './lib/gh-exec.js';
 import { throwIfRateLimited } from './lib/gh-rate-limit.js';
 import {
@@ -90,8 +90,7 @@ const USAGE = {
 /**
  * `gh` rather than the provider facade: a filing may target another repo.
  */
-function liveIntakePorts({ provider, searchRepo, cwd, logger }) {
-  const labelCache = new Map();
+function liveIntakePorts({ provider, searchRepo, logger }) {
   return {
     searchIssues: (query) =>
       provider.searchIssues({
@@ -99,33 +98,14 @@ function liveIntakePorts({ provider, searchRepo, cwd, logger }) {
         owner: searchRepo.owner,
         repo: searchRepo.repo,
       }),
-    createIssue: async ({ owner, repo, title, body, labels }) => {
-      // `gh issue create` fails outright on an absent label; ensure first.
-      const ensured = await ensureIssueLabels({
-        owner,
-        repo,
-        labels,
-        labelCache,
-        cwd,
-      });
-      for (const err of ensured.errors) logger?.warn?.(`[file-ci-gap] ${err}`);
-      const created = await createFollowUpIssue({
-        owner,
-        repo,
-        title,
-        body,
-        labels,
-        ghPath: 'gh',
-        cwd,
-      });
-      return {
-        url: created.url,
-        number: created.url ? issueNumberFromUrl(created.url) : null,
-        error: created.error,
-      };
+    createIssue: async (filing) => {
+      for (const err of await ensureIssueLabels(filing)) {
+        logger?.warn?.(`[file-ci-gap] ${err}`);
+      }
+      const { url, error } = await createIssue(filing);
+      return { url, number: url ? issueNumberFromUrl(url) : null, error };
     },
-    updateIssue: ({ owner, repo, number, body }) =>
-      updateFollowUpIssue({ owner, repo, number, body, ghPath: 'gh', cwd }),
+    updateIssue,
   };
 }
 
@@ -241,7 +221,6 @@ export async function runFileCiGap({
     liveIntakePorts({
       provider: ticketing ?? createProvider(resolved),
       searchRepo,
-      cwd,
       logger,
     });
 

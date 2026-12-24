@@ -565,7 +565,7 @@ _judgement_ around it, which a schema cannot express.
 name for a close-and-land whose CI outlived the host's ~10-minute
 tool-invocation ceiling:
 
-- It is **resumable**: no label was mutated, no `merge.unlanded` was emitted,
+- It is **resumable**: no label was mutated, no friction comment was posted,
   and `nextCommand` names the one command that continues it. The cumulative
   budget is anchored at the latest of PR creation, auto-merge arm, queue
   entry and head commit, none of which a resume on the same head moves, so

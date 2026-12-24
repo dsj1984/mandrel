@@ -637,7 +637,7 @@ There is no SDK barrel: callers import each module directly, with
 `scripts/lib/orchestration/ticketing.js` as the authoritative ticketing SDK.
 Key families include Story resolution and delivery (`single-story-init.js`
 / `single-story-close.js` internals), planning state, label transitions,
-retro proposals, and structured error capture.
+and structured error capture.
 
 ### GitHub authentication
 
@@ -770,16 +770,6 @@ in declaration order. The reviewers, the entry fields (`name`, `scopes`,
 `optional`, `when`) and what a host without a reviewer records are documented
 once in
 [`docs/configuration.md` § delivery.codeReview](docs/configuration.md#deliverycodereview--provider-chain).
-
-## Feedback loop — verification-results auto-graduation
-
-When a Story (or plan-run) finalize path runs, the retro's actionable routed
-proposals can be auto-graduated into follow-up issues, routed by source
-classification into the framework or consumer repo. The toggle
-(`delivery.feedbackLoop.retroProposals`, default `false` since Story #5341),
-the opt-in example, and the idempotency-marker behaviour are documented once
-in
-[`docs/configuration.md` § delivery.feedbackLoop](docs/configuration.md#deliveryfeedbackloop--retro-auto-graduation-and-the-outcome-record).
 
 ## Worktree dependency strategies
 
