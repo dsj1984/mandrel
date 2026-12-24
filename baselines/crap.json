@@ -1828,7 +1828,6 @@
       "<anon mergeRows/scopeKey(row)#0>": 1,
       "<anon rollup/filter(r)#0>": 2.5,
       "<anon sortRows/sort(a,b)#0>": 1,
-      "<anon worsening/filter(delta)#0>": 1,
       "<anon worsening/map(axis)#0>": 1,
       "aggregate": 3,
       "applyEpsilon": 5,
@@ -1931,7 +1930,6 @@
       "<anon makeBaselineKind/rollup/filter(r)#0>": 1,
       "<anon makeBaselineKind/sortRows/sort(a,b)#0>": 1,
       "<anon makeBaselineKind/worsening/axes.map(axis)#0>": 1,
-      "<anon makeBaselineKind/worsening/filter(m)#0>": 1,
       "<anon priorStillHolds/axes.every(axis)#0>": 2,
       "<anon priorStillHolds/drift(axis)#0>": 1,
       "<anon priorStillHolds/epsilonAxes.some(axis)#0>": 1,
@@ -3456,7 +3454,6 @@
       "resolveBaselinesFromGates": 1,
       "resolveCoverageGate": 4,
       "resolveCrapCoverageSource": 4,
-      "resolveGatesWithFloors": 4,
       "resolveIncrementalCoverage": 5,
       "resolveMaintainabilityCrap": 4,
       "resolveMaintainabilityQuality": 5,
@@ -3464,7 +3461,6 @@
       "resolveRatchets": 2,
       "resolveResolutionRate": 5.2,
       "slashed": 1,
-      "toleranceScalar": 5,
       "warnUnknownKeys": 2
     },
     ".agents/scripts/lib/config/review-provider-clis.js": {
@@ -5539,8 +5535,6 @@
     },
     ".agents/scripts/lib/orchestration/check-baselines/phases/compare.js": {
       "<anon assertNewFileMinimumIdsDeclared/unknown.map(id)#0>": 1,
-      "<anon regressionExceedsTolerance/magnitudes.some(m)#0>": 1,
-      "absoluteThreshold": 4,
       "applyTolerance": 6,
       "assertNewFileMinimumIdsDeclared": 3,
       "baseIsComparable": 1,
@@ -5552,9 +5546,7 @@
       "evaluateCompare": 5.2,
       "readBaseBaselinePayload": 2,
       "regressionExceedsTolerance": 2,
-      "resolveDispatchScope": 1,
-      "runCompareStage": 7.228120743095177,
-      "worsenedMagnitudes": 1
+      "runCompareStage": 7.228120743095177
     },
     ".agents/scripts/lib/orchestration/check-baselines/phases/evaluate.js": {
       "<anon floorRollupOf/rows.filter(row)#0>": 2,
@@ -12661,8 +12653,6 @@
     "scripts/run-coverage.js": {
       "<anon parseCoverageArgv/flags.filter(a)#0>": 1,
       "<anon parseCoverageArgv/parsed.argv.filter(a)#0>": 1,
-      "<anon reportAndGate/flatMap(p)#0>": 1,
-      "<anon reportAndGate/flatMap(p)#1>": 1,
       "<anon runAsCli()#0>": 1,
       "buildCoverageTestArgs": 1,
       "parseCoverageArgv": 4,

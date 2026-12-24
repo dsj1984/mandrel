@@ -443,6 +443,10 @@
       "mi": 102.785
     },
     {
+      "path": ".agents/scripts/lib/baselines/base-ref.js",
+      "mi": 105.874
+    },
+    {
       "path": ".agents/scripts/lib/baselines/bundle-size-scorer.js",
       "mi": 107.258
     },
@@ -609,6 +613,10 @@
     {
       "path": ".agents/scripts/lib/baselines/seat-missing.js",
       "mi": 104.359
+    },
+    {
+      "path": ".agents/scripts/lib/baselines/tolerance.js",
+      "mi": 117.654
     },
     {
       "path": ".agents/scripts/lib/baselines/writer.js",
@@ -3709,6 +3717,10 @@
     {
       "path": "scripts/lib/knip-entry-sync.js",
       "mi": 97.092
+    },
+    {
+      "path": "scripts/lib/measured-coverage.js",
+      "mi": 107.728
     },
     {
       "path": "scripts/lib/payload-boundary.js",
