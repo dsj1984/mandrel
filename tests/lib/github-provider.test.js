@@ -3,9 +3,6 @@ import test from 'node:test';
 import { createGh } from '../../.agents/scripts/lib/gh-exec.js';
 import { GitHubProvider } from '../../.agents/scripts/providers/github.js';
 
-const originalFetch = global.fetch;
-process.env.GITHUB_TOKEN = 'mock-token';
-
 /**
  * Build a fake gh-exec facade that routes on the argv shape
  * `['api', '-X', <METHOD>, <ENDPOINT>, ...]` produced by `gh.api(...)`.
@@ -123,12 +120,12 @@ test('GitHubProvider: postComment accepts a bare string body', async () => {
   assert.equal(result.commentId, 'comment-1');
 });
 
-test('GitHubProvider._updateLabels: add-only fast path uses labels endpoint', async () => {
+test('GitHubProvider._applyLabelMutations: add-only fast path uses labels endpoint', async () => {
   const gh = makeFakeGh({
     'POST /issues/42/labels': { status: 200, json: {} },
   });
   const provider = new GitHubProvider({ owner: 'o', repo: 'r' }, { gh });
-  const result = await provider._updateLabels(
+  const result = await provider._applyLabelMutations(
     42,
     { add: ['agent::executing'] },
     /* hasOtherPatchFields */ false,
@@ -140,7 +137,7 @@ test('GitHubProvider._updateLabels: add-only fast path uses labels endpoint', as
   assert.equal(gh.__exec.calls[0].args[2], 'POST');
 });
 
-test('GitHubProvider._updateLabels: removal path merges current labels', async () => {
+test('GitHubProvider._applyLabelMutations: removal path merges current labels', async () => {
   const gh = makeFakeGh({
     'GET /issues/42': {
       status: 200,
@@ -157,7 +154,7 @@ test('GitHubProvider._updateLabels: removal path merges current labels', async (
     },
   });
   const provider = new GitHubProvider({ owner: 'o', repo: 'r' }, { gh });
-  const result = await provider._updateLabels(
+  const result = await provider._applyLabelMutations(
     42,
     { add: ['agent::done'], remove: ['agent::executing'] },
     /* hasOtherPatchFields */ false,
@@ -169,7 +166,7 @@ test('GitHubProvider._updateLabels: removal path merges current labels', async (
   assert.ok(!result.mergedLabels.includes('agent::executing'));
 });
 
-test('GitHubProvider._updateLabels: combined patch path skips fast endpoint', async () => {
+test('GitHubProvider._applyLabelMutations: combined patch path skips fast endpoint', async () => {
   const gh = makeFakeGh({
     'GET /issues/42': {
       status: 200,
@@ -186,7 +183,7 @@ test('GitHubProvider._updateLabels: combined patch path skips fast endpoint', as
     },
   });
   const provider = new GitHubProvider({ owner: 'o', repo: 'r' }, { gh });
-  const result = await provider._updateLabels(
+  const result = await provider._applyLabelMutations(
     42,
     { add: ['x'] },
     /* hasOtherPatchFields */ true,
@@ -357,8 +354,4 @@ test('GitHubProvider: getTicket returns labelSet in sync with labels', async () 
   assert.ok(t.labelSet instanceof Set);
   assert.equal(t.labelSet.size, t.labels.length);
   for (const l of t.labels) assert.ok(t.labelSet.has(l));
-});
-
-test('GitHubProvider: cleanup', () => {
-  global.fetch = originalFetch;
 });

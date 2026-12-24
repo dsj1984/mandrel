@@ -103,16 +103,6 @@ describe('providers/github/comments.js — CommentGateway', () => {
     assert.equal(out.length, 6007);
   });
 
-  it('deleteComment: issues a DELETE call against the comments endpoint', async () => {
-    const gh = makeFakeGh({
-      'DELETE /issues/comments/123': { status: 204, json: {} },
-    });
-    const gw = new CommentGateway({ gh, owner: 'o', repo: 'r' });
-    await gw.deleteComment(123);
-    assert.equal(gh.__exec.calls.length, 1);
-    assert.equal(gh.__exec.calls[0].args[2], 'DELETE');
-  });
-
   it('updateComment: one PATCH on the comment, badged as a posted one', async () => {
     const gh = makeFakeGh({
       'PATCH /repos/o/r/issues/comments/123': {

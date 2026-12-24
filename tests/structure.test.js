@@ -175,7 +175,6 @@ describe('Workflows — each file must contain ## Constraint', () => {
 
 describe('v5 Infrastructure files', () => {
   const v5Files = [
-    'scripts/lib/ITicketingProvider.js',
     'scripts/lib/config-resolver.js',
     'scripts/lib/provider-factory.js',
     'scripts/providers/github.js',
@@ -190,18 +189,6 @@ describe('v5 Infrastructure files', () => {
       );
     });
   }
-
-  it('ITicketingProvider exports a class', async () => {
-    const mod = await import(
-      pathToFileURL(
-        path.join(AGENTS, 'scripts', 'lib', 'ITicketingProvider.js'),
-      ).href
-    );
-    assert.ok(
-      typeof mod.ITicketingProvider === 'function',
-      'ITicketingProvider must be a class',
-    );
-  });
 
   it('config-resolver exports validateOrchestrationConfig', async () => {
     const mod = await import(

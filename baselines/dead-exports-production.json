@@ -1304,18 +1304,6 @@
       "symbol": "isTransientStatus"
     },
     {
-      "file": ".agents/scripts/providers/github/auth.js",
-      "symbol": "__setExecSyncForTests"
-    },
-    {
-      "file": ".agents/scripts/providers/github/auth.js",
-      "symbol": "execSyncHolder"
-    },
-    {
-      "file": ".agents/scripts/providers/github/auth.js",
-      "symbol": "readGhCliToken"
-    },
-    {
       "file": ".agents/scripts/providers/github/errors.js",
       "symbol": "TRANSIENT_RETRY_DEFAULTS"
     },

@@ -65,13 +65,6 @@ export class CommentGateway {
     );
   }
 
-  async deleteComment(commentId) {
-    await this._gh.api({
-      method: 'DELETE',
-      endpoint: `${this._issues()}/comments/${commentId}`,
-    });
-  }
-
   /**
    * Edit a comment in place, badged as a posted one. Answers null when GitHub
    * reports the comment gone; any other failure throws once the transient

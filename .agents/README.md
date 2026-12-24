@@ -622,11 +622,9 @@ To add a workflow:
 top-level CLI under `scripts/` should be a thin wrapper that parses argv,
 resolves config, and delegates business logic to the SDK.
 
-Provider operations are mediated through `ITicketingProvider`. The shipped
-ticketing provider is GitHub, resolved by `provider-factory.js` from the
-`github` config block. CLI scripts receive provider
-instances from the SDK surface rather than importing provider
-implementations directly. Execution is Claude-Code-in-session — there is
+GitHub is the ticketing backend. `createProvider(config)` in
+`lib/provider-factory.js` builds the `GitHubProvider` from the `github` config
+block; CLI scripts call it rather than constructing the class themselves. Execution is Claude-Code-in-session — there is
 no separate adapter abstraction; a Story's GitHub labels and structured
 comments are the cross-runtime contract.
 
@@ -638,19 +636,23 @@ and structured error capture.
 
 ### GitHub authentication
 
-The GitHub provider resolves credentials in this order:
+Mandrel has one GitHub client, the `gh` CLI: every request goes through it,
+Projects V2 included. `gh` picks the credential, in this order:
 
-| Priority | Method | Environment |
-| -------- | ------ | ----------- |
-| 1 | `GITHUB_TOKEN` or `GH_TOKEN` | CI/CD and background scripts |
-| 2 | `gh auth token` | Local developer workflow |
+| Priority | Credential | Environment |
+| -------- | ---------- | ----------- |
+| 1 | `GH_TOKEN`, then `GITHUB_TOKEN` | CI/CD and background scripts |
+| 2 | The `gh auth login` store | Local developer workflow |
+
+Mandrel never reads the login token out of the `gh` store, so child processes
+do not receive it. An exported token reaches them like any other variable.
 
 Fine-grained PATs should grant GitHub Projects V2 read/write, Issues
 read/write, Metadata read-only, and Pull requests read/write. Classic
 PATs need `repo` and `project`.
 
 Set `GITHUB_TOKEN` in the process environment or in `.env` at the
-project root; the resolver auto-loads `.env`. For local interactive
+project root; config resolution loads `.env`. For local interactive
 sessions, `gh auth login` is sufficient.
 
 **Pinning one account (`github.cliConfigDir`).** With several GitHub

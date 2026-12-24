@@ -1,24 +1,19 @@
 /**
  * Surface-parity test for the thin-composer GitHubProvider.
  *
- * This test asserts:
- *
- *   1. Every async/sync method declared on `ITicketingProvider` is present
- *      on `GitHubProvider`.
- *   2. The thin composer delegates each one to a concrete gateway — i.e.
- *      a fixture-stubbed gateway return value is returned verbatim by the
- *      provider's method.
+ * Asserts that the thin composer delegates each public method to a concrete
+ * gateway — i.e. a fixture-stubbed gateway return value is returned verbatim
+ * by the provider's method — and that it installs no other forward.
  */
 
 import { strict as assert } from 'node:assert';
 import { describe, it } from 'node:test';
-import { ITicketingProvider } from '../../.agents/scripts/lib/ITicketingProvider.js';
 import { GitHubProvider } from '../../.agents/scripts/providers/github.js';
 
 function buildProvider() {
   const provider = new GitHubProvider(
     { owner: 'octo', repo: 'demo', projectNumber: 1, projectOwner: 'octo' },
-    { token: 'ghp_test', gh: { api: async () => ({ stdout: '{}' }) } },
+    { gh: { api: async () => ({ stdout: '{}' }) } },
   );
 
   // Every gateway is replaced with an object whose method names match the
@@ -26,6 +21,7 @@ function buildProvider() {
   // the parity assertion in the second test can pick up the exact return.
   provider.tickets = {
     getTicket: async () => 'tickets.getTicket',
+    createIssue: async () => 'tickets.createIssue',
     updateTicket: async () => 'tickets.updateTicket',
     _applyLabelMutations: async () => 'tickets._applyLabelMutations',
   };
@@ -35,14 +31,13 @@ function buildProvider() {
   provider.comments = {
     getTicketComments: async () => 'comments.getTicketComments',
     getRepoCommentsSince: async () => 'comments.getRepoCommentsSince',
-    deleteComment: async () => 'comments.deleteComment',
     updateComment: async () => 'comments.updateComment',
     postComment: async () => 'comments.postComment',
   };
   provider.labels = {
     ensureLabels: async () => 'labels.ensureLabels',
-    _reconcileLabelsPresence: async () => 'labels._reconcileLabelsPresence',
-    _normalizeLabelListResult: () => 'labels._normalizeLabelListResult',
+    listLabels: async () => 'labels.listLabels',
+    deleteLabel: async () => 'labels.deleteLabel',
   };
   provider.branchProtection = {
     getBranchProtection: async () => 'branchProtection.getBranchProtection',
@@ -59,6 +54,7 @@ function buildProvider() {
   };
   provider.issues = {
     ghGraphql: async () => 'issues.ghGraphql',
+    searchIssues: async () => 'issues.searchIssues',
     listIssuesByLabel: async () => 'issues.listIssuesByLabel',
     listTicketsByLabel: async () => 'issues.listTicketsByLabel',
     getParentIssue: async () => 'issues.getParentIssue',
@@ -68,34 +64,15 @@ function buildProvider() {
   return provider;
 }
 
-const REQUIRED_INTERFACE_METHODS = Object.getOwnPropertyNames(
-  ITicketingProvider.prototype,
-).filter((name) => name !== 'constructor');
-
 describe('providers/github.js — surface parity (Story #2462 / Task #2481)', () => {
-  it('GitHubProvider exposes every method declared on ITicketingProvider', () => {
-    const proto = Object.getOwnPropertyNames(GitHubProvider.prototype);
-    for (const method of REQUIRED_INTERFACE_METHODS) {
-      assert.ok(
-        proto.includes(method),
-        `GitHubProvider is missing the ITicketingProvider method '${method}'`,
-      );
-      assert.equal(
-        typeof GitHubProvider.prototype[method],
-        'function',
-        `GitHubProvider.${method} is not a function`,
-      );
-    }
-  });
-
   it('every thin-composer method delegates verbatim to its gateway', async () => {
     const provider = buildProvider();
 
     // Map of public method on the provider → expected sentinel from the
-    // stubbed gateway. Together these cover the ITicketingProvider surface
-    // plus the underscore-prefixed accessors external tests reach for.
+    // stubbed gateway.
     const cases = [
       ['getTicket', [1], 'tickets.getTicket'],
+      ['createIssue', [{}], 'tickets.createIssue'],
       ['updateTicket', [1, {}], 'tickets.updateTicket'],
       ['_applyLabelMutations', [1, {}, false], 'tickets._applyLabelMutations'],
       ['getNativeSubIssues', ['NODE', 1], 'subIssues.getNativeSubIssues'],
@@ -107,11 +84,11 @@ describe('providers/github.js — surface parity (Story #2462 / Task #2481)', ()
         ['2026-11-01T00:00:00Z'],
         'comments.getRepoCommentsSince',
       ],
-      ['deleteComment', [1], 'comments.deleteComment'],
       ['updateComment', [1, {}], 'comments.updateComment'],
       ['postComment', [1, {}], 'comments.postComment'],
       ['ensureLabels', [[]], 'labels.ensureLabels'],
-      ['_reconcileLabelsPresence', [[]], 'labels._reconcileLabelsPresence'],
+      ['listLabels', [], 'labels.listLabels'],
+      ['deleteLabel', ['x'], 'labels.deleteLabel'],
       ['getBranchProtection', ['main'], 'branchProtection.getBranchProtection'],
       [
         'setBranchProtection',
@@ -124,6 +101,7 @@ describe('providers/github.js — surface parity (Story #2462 / Task #2481)', ()
       ['ensureStatusField', [[]], 'projectBoard.ensureStatusField'],
       ['ensureProjectFields', [[]], 'projectBoard.ensureProjectFields'],
       ['graphql', ['query {}'], 'issues.ghGraphql'],
+      ['searchIssues', [{}], 'issues.searchIssues'],
       ['listIssuesByLabel', [{}], 'issues.listIssuesByLabel'],
       ['getEpic', [1], 'issues.getEpic'],
       ['branchExists', ['main'], 'issues.branchExists'],
@@ -138,9 +116,12 @@ describe('providers/github.js — surface parity (Story #2462 / Task #2481)', ()
       );
     }
 
-    assert.equal(
-      provider._normalizeLabelListResult({}),
-      'labels._normalizeLabelListResult',
+    const own = ['constructor', 'getDependencyWriteContext'];
+    assert.deepEqual(
+      Object.getOwnPropertyNames(GitHubProvider.prototype)
+        .filter((name) => !own.includes(name))
+        .sort(),
+      cases.map(([name]) => name).sort(),
     );
   });
 });

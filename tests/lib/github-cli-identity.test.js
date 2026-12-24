@@ -30,25 +30,13 @@ import {
   runGh,
 } from '../../.agents/scripts/lib/gh-exec.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
-import {
-  __setExecSyncForTests,
-  readGhCliToken,
-  resolveToken,
-} from '../../.agents/scripts/providers/github/auth.js';
-import {
-  describeTokenFailure,
-  resolveTokenSource,
-} from '../../.agents/scripts/providers/github/gh-token-diagnostics.js';
+import { failureDetail } from '../../.agents/scripts/providers/github/gh-token-diagnostics.js';
+import { addItemToProject } from '../../.agents/scripts/providers/github/projects-v2-graphql.js';
 import { GitHubProvider } from '../../.agents/scripts/providers/github.js';
 
 /** Synthetic sentinel — asserted absent from every diagnostic. */
 const SENTINEL = 'ghp_SYNTHETICsentinelTOKEN000000000000';
-const ENV_KEYS = [
-  'GITHUB_TOKEN',
-  'GH_TOKEN',
-  'GH_CONFIG_DIR',
-  'MANDREL_GH_TOKEN_SOURCE',
-];
+const ENV_KEYS = ['GITHUB_TOKEN', 'GH_TOKEN', 'GH_CONFIG_DIR'];
 const FIXTURE_ROOT = path.resolve(
   PROJECT_ROOT,
   '.worktrees/story-5693-identity-fixture',
@@ -73,7 +61,6 @@ afterEach(() => {
     if (savedEnv[k] === undefined) delete process.env[k];
     else process.env[k] = savedEnv[k];
   }
-  __setExecSyncForTests(null);
 });
 
 const BASE_CONFIG = {
@@ -221,7 +208,7 @@ describe('#5740 the gh boundary owns GH_CONFIG_DIR', () => {
     fs.rmSync(project, { recursive: true, force: true });
   });
 
-  it('the first gh spawn through exec() sets GH_CONFIG_DIR, and `gh auth token` inherits it', async () => {
+  it('the first gh spawn through exec() sets GH_CONFIG_DIR', async () => {
     const store = path.join(project, 'gh-store');
     let spawnedEnv = null;
     const spawnImpl = (_cmd, _args, opts) => {
@@ -237,14 +224,6 @@ describe('#5740 the gh boundary owns GH_CONFIG_DIR', () => {
     await exec({ args: ['issue', 'list'], spawnImpl });
     assert.equal(spawnedEnv.GH_CONFIG_DIR, store);
     assert.equal(process.env.GH_CONFIG_DIR, store);
-
-    let tokenEnv = null;
-    __setExecSyncForTests((_file, _args, opts) => {
-      tokenEnv = opts.env;
-      return `${SENTINEL}\n`;
-    });
-    assert.equal(readGhCliToken().verdict, 'ok');
-    assert.equal(tokenEnv.GH_CONFIG_DIR, store);
   });
 
   it('runGh layers the ensured store over a caller-built env', () => {
@@ -344,6 +323,40 @@ describe('AC-2 identity preflight before the first mutation', () => {
     assert.ok(!calls.some((c) => c.includes('user --jq')));
   });
 
+  it('a Projects change is refused before it is sent', async () => {
+    const board = {
+      createProjectV2: { projectV2: { id: 'P', number: 9 } },
+      addProjectV2ItemById: { item: { id: 'I' } },
+      user: { id: 'U', projectV2: { id: 'P' } },
+    };
+    const changes = {
+      createProjectV2: (p) => p.resolveOrCreateProject(),
+      addProjectV2ItemById: (p) => {
+        p.projectNumber = 9;
+        return addItemToProject(p._ctx, 'N');
+      },
+    };
+    for (const [mutation, change] of Object.entries(changes)) {
+      for (const login of ['someone-else', 'expected-op']) {
+        process.env.GH_CONFIG_DIR = path.join(
+          FIXTURE_ROOT,
+          `${mutation}-${login}`,
+        );
+        const sent = [];
+        const raw = createGh(async ({ args, input }) => {
+          if (args.includes('user')) return { stdout: `${login}\n` };
+          sent.push(JSON.parse(input).query);
+          return { stdout: JSON.stringify({ data: board }) };
+        });
+        const outcome = change(provider(raw));
+        if (login === 'expected-op') await outcome;
+        else await assert.rejects(outcome, { code: 'identity-mismatch' });
+        const mutations = sent.filter((query) => query.includes(mutation));
+        assert.equal(mutations.length, login === 'expected-op' ? 1 : 0);
+      }
+    }
+  });
+
   it('a GraphQL mutation is gated', async () => {
     const { raw, calls } = fakeGh({ login: 'someone-else' });
     await assert.rejects(
@@ -386,17 +399,6 @@ describe('AC-3 exemptions', () => {
     });
   }
 
-  it('a GITHUB_TOKEN memoised out of the gh store is still checked', async () => {
-    process.env.GITHUB_TOKEN = SENTINEL;
-    process.env.MANDREL_GH_TOKEN_SOURCE = 'gh-cli';
-    assert.equal(resolveTokenSource(), 'gh-cli');
-    const { raw } = fakeGh({ login: 'someone-else' });
-    await assert.rejects(mutate(provider(raw)), {
-      name: 'GitHubIdentityError',
-      code: 'identity-mismatch',
-    });
-  });
-
   for (const handle of [null, '@[USERNAME]', '@']) {
     it(`operatorHandle ${JSON.stringify(handle)} skips the identity check`, async () => {
       const { raw, calls } = fakeGh({ login: 'someone-else' });
@@ -407,56 +409,6 @@ describe('AC-3 exemptions', () => {
 });
 
 describe('AC-4 transport is never read as expired auth', () => {
-  it('a sandboxed `gh auth token` spawn yields a transport diagnostic without `gh auth login`', () => {
-    __setExecSyncForTests(() => {
-      throw Object.assign(new Error('spawnSync /bin/sh EPERM'), {
-        code: 'EPERM',
-      });
-    });
-    const result = readGhCliToken();
-    assert.equal(result.verdict, 'transport');
-    assert.throws(resolveToken, (err) => {
-      assert.match(err.message, /sandbox or network fault/);
-      assert.match(err.message, /re-authenticating will not help/);
-      assert.doesNotMatch(err.message, /gh auth login/);
-      return true;
-    });
-  });
-
-  it('a timed-out or network-failed `gh auth token` is transport', () => {
-    __setExecSyncForTests(() => {
-      throw Object.assign(new Error('spawnSync /bin/sh ETIMEDOUT'), {
-        code: 'ETIMEDOUT',
-      });
-    });
-    assert.equal(readGhCliToken().verdict, 'transport');
-    __setExecSyncForTests(() => {
-      throw Object.assign(new Error('Command failed'), {
-        status: 1,
-        stderr: 'error connecting to api.github.com',
-      });
-    });
-    assert.equal(readGhCliToken().verdict, 'transport');
-  });
-
-  it('only a confirmed not-logged-in result carries `gh auth login`', () => {
-    __setExecSyncForTests(() => {
-      throw Object.assign(new Error('Command failed'), {
-        status: 1,
-        stderr: 'no oauth token found for github.com',
-      });
-    });
-    const result = readGhCliToken();
-    assert.equal(result.verdict, 'auth-rejected');
-    assert.match(describeTokenFailure(result), /gh auth login/);
-    for (const verdict of ['transport', 'not-installed', 'unknown']) {
-      assert.doesNotMatch(
-        describeTokenFailure({ verdict, detail: null }),
-        /gh auth login/,
-      );
-    }
-  });
-
   it('a transport failure on the /user probe is reported as transport, not mismatch', async () => {
     const userError = classify({
       args: ['api'],
@@ -516,20 +468,22 @@ describe('AC-4 transport is never read as expired auth', () => {
 
 describe('AC-6 no token in any diagnostic', () => {
   it('redacts a token-shaped string gh echoes into stderr', () => {
-    __setExecSyncForTests(() => {
-      throw Object.assign(new Error('Command failed'), {
-        status: 1,
-        stderr: `unexpected value ${SENTINEL}`,
-      });
-    });
-    const result = readGhCliToken();
-    assertNoToken(result.detail);
-    assertNoToken(describeTokenFailure(result));
+    const detail = failureDetail(
+      Object.assign(new Error('Command failed'), {
+        stderr: `first line\nunexpected value ${SENTINEL}\n`,
+      }),
+    );
+    assert.equal(detail, 'unexpected value [redacted]');
+    assertNoToken(failureDetail(new Error(`no stderr ${SENTINEL}`)));
   });
 
-  it('a mismatch diagnostic with an env-memoised token never carries it', async () => {
-    process.env.GITHUB_TOKEN = SENTINEL;
-    process.env.MANDREL_GH_TOKEN_SOURCE = 'gh-cli';
+  it('a failure that says nothing is still described', () => {
+    for (const failure of [undefined, null, {}, { stderr: ' \n' }]) {
+      assert.equal(failureDetail(failure), 'unknown error');
+    }
+  });
+
+  it('a failed identity check never carries a token gh echoed', async () => {
     const userError = Object.assign(new Error(`boom ${SENTINEL}`), {
       stderr: `HTTP 500 ${SENTINEL}`,
     });

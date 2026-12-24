@@ -107,7 +107,6 @@ export function retryAfterMsOf(failure) {
 
 /** `x-ratelimit-reset` in epoch milliseconds, or `null` when not carried. */
 export function headerResetMsOf(failure) {
-  if (Number.isFinite(failure?.resetAtMs)) return failure.resetAtMs;
   const text = [failure?.stderr, failure?.stdout, failure?.message]
     .filter(Boolean)
     .join('\n');

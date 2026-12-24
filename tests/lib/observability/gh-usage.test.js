@@ -232,35 +232,6 @@ ${REPORT}`);
     assert.deepEqual(run.lines, []);
   });
 
-  it('counts the GraphQL requests sent without gh', () => {
-    const run = runDriver(`
-const { resolveOrCreateProject } = await import('${moduleUrl('providers/github/projects-v2-graphql.js')}');
-let sent = 0;
-const headers = new Headers({
-  'x-ratelimit-resource': 'graphql',
-  'x-ratelimit-limit': '5000',
-  'x-ratelimit-remaining': '4321',
-});
-const fetchImpl = async () => {
-  sent += 1;
-  return new Response(JSON.stringify({ data: { user: { projectV2: { id: 'P' } } } }), { headers });
-};
-await resolveOrCreateProject({
-  fetchImpl, token: 't', projectNumber: 1, projectOwner: 'acme', state: {},
-  limiter: limiter(),
-}).catch(() => {});
-console.log(sent);`);
-    const sent = Number(run.stdout);
-    assert.ok(sent > 0, run.stderr);
-    const graphql = run.lines[0].calls.find((c) => c.shape === 'graphql');
-    assert.equal(graphql.ok, sent);
-    assert.equal(graphql.method, 'POST');
-    assert.deepEqual(run.lines[0].limits.graphql, {
-      limit: 5000,
-      remaining: 4321,
-    });
-  });
-
   it('keeps the last limit figures the headers of an answer carried', () => {
     const run = runDriver(`
 const answers = [4999, 4998].map((left) => [

@@ -9,7 +9,7 @@
  *
  * Usage:
  *   node scripts/post-structured-comment.js \
- *     --ticket <id> --marker <type> --body-file <path> [--provider github]
+ *     --ticket <id> --marker <type> --body-file <path>
  *
  * Exit codes:
  *   0 — upsert succeeded
@@ -27,14 +27,13 @@ import {
 import { createProvider } from '../.agents/scripts/lib/provider-factory.js';
 
 const HELP = `Usage: node scripts/post-structured-comment.js \\
-  --ticket <id> --marker <type> --body-file <path> [--provider github]
+  --ticket <id> --marker <type> --body-file <path>
 
 Flags:
   --ticket       GitHub issue number to comment on (required).
   --marker       Structured-comment type (e.g. progress, friction,
                  notification) (required).
   --body-file    Path to a file containing the markdown body (required).
-  --provider     Provider name (default: inferred from .agentrc.json github block).
   --help         Show this message.
 `;
 
@@ -61,7 +60,6 @@ export function parseArgv(argv) {
       ticket: { type: 'string' },
       marker: { type: 'string' },
       'body-file': { type: 'string' },
-      provider: { type: 'string' },
       help: { type: 'boolean' },
     },
     strict: false,
@@ -103,11 +101,7 @@ export async function main(argv = process.argv.slice(2)) {
 
   const body = await fs.readFile(values['body-file'], 'utf8');
 
-  const config = resolveConfig();
-  const effectiveConfig = values.provider
-    ? { ...config, provider: values.provider }
-    : config;
-  const provider = createProvider(effectiveConfig);
+  const provider = createProvider(resolveConfig());
 
   const envelope = await runPostStructuredComment({
     ticketId,

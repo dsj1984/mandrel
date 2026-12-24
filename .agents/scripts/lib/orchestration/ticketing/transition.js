@@ -190,7 +190,7 @@ async function emitBlockedFriction(ticketId, newState, opts) {
  * Set a ticket's `agent::*` state label, removing the others; `done` also
  * closes the issue.
  *
- * @param {import('../../ITicketingProvider.js').ITicketingProvider} provider
+ * @param {import('../../../providers/github.js').GitHubProvider} provider
  * @param {number} ticketId
  * @param {string} newState - Must be one of STATE_LABELS.
  * @param {{ notify?: Function, ticketSnapshot?: object, block?: { reason?: string, phase?: string, resume?: string, prUrl?: string }, _makeColumnSync?: Function, _runBlockedCommand?: Function }} [opts]
