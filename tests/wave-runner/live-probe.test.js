@@ -30,6 +30,7 @@ import {
   probeLiveState,
   validateProbeFlags,
 } from '../../.agents/scripts/lib/wave-runner/live-probe.js';
+import { GitHubProvider } from '../../.agents/scripts/providers/github.js';
 import {
   runProbedStoriesWaveTick,
   runStoriesWaveTick,
@@ -1140,5 +1141,120 @@ describe('probe-mode tick — confirm[] for closed Stories missing agent::done (
     assert.deepEqual(finished.envelope.confirm, [101, 102]);
     assert.equal(finished.envelope.epilogueDue, true);
     assert.equal(finished.exitCode, 0);
+  });
+});
+
+describe('probe-mode tick — what one beat asks GitHub', () => {
+  /** A REST issue as GitHub sends it. `totalBlockedBy: null` omits the count. */
+  function restIssue(id, { totalBlockedBy = 0, ...over } = {}) {
+    const { assignees, ...rest } = issue(id, over);
+    return {
+      ...rest,
+      id: id + 900_000,
+      node_id: `N${id}`,
+      assignees: assignees.map((login) => ({ login })),
+      ...(totalBlockedBy === null
+        ? {}
+        : { issue_dependencies_summary: { total_blocked_by: totalBlockedBy } }),
+    };
+  }
+
+  /**
+   * A beat through the real provider over a fake GitHub that counts requests.
+   *
+   * @param {object[]} issues
+   * @param {(endpoint: string) => boolean} [refuse] Requests answered 403.
+   */
+  async function countedTick(
+    issues,
+    { ids, native = {}, refuse = () => false } = {},
+  ) {
+    const requests = [];
+    const answer = (endpoint) => {
+      const { pathname, searchParams } = new URL(endpoint, 'https://gh.test');
+      const [, number, dependencies] =
+        pathname.match(/\/issues(?:\/(\d+))?(\/dependencies)?/) ?? [];
+      if (dependencies) return native[number] ?? [];
+      if (number) return issues.find((i) => i.number === Number(number));
+      return issues.filter((i) => i.state === searchParams.get('state'));
+    };
+    const provider = new GitHubProvider(
+      { owner: 'dsj1984', repo: 'mandrel' },
+      {
+        token: 'test-token',
+        gh: {
+          api: async ({ endpoint }) => {
+            requests.push(endpoint);
+            if (refuse(endpoint)) throw new Error('HTTP 403: refused');
+            return { stdout: JSON.stringify(answer(endpoint)) };
+          },
+        },
+      },
+    );
+    const result = await runProbedStoriesWaveTick({
+      stories: ids ?? issues.map((i) => i.number).join(','),
+      config: CONFIG,
+      context: () => ({ provider, owner: 'dsj1984', repo: 'mandrel' }),
+    });
+    return { ...result, requests };
+  }
+
+  const tenOpen = () =>
+    Array.from({ length: 10 }, (_, i) => restIssue(101 + i));
+
+  it('is one listing for 10 open Stories without native blockers', async () => {
+    const { requests, envelope, exitCode } = await countedTick(tenOpen());
+    assert.equal(exitCode, 0);
+    assert.deepEqual(envelope.ready, [101, 102, 103]);
+    assert.equal(requests.length, 1, requests.join('\n'));
+  });
+
+  it('adds one request for one closed Story in the set', async () => {
+    const [first, ...rest] = tenOpen();
+    const { requests, envelope } = await countedTick([
+      { ...first, state: 'closed' },
+      ...rest,
+    ]);
+    assert.equal(requests.length, 2, requests.join('\n'));
+    assert.match(requests[1], /\/issues\/101$/);
+    assert.deepEqual(envelope.done, [101]);
+  });
+
+  it('reads the dependencies of a Story whose blocker total is above zero or missing', async () => {
+    const { requests, envelope } = await countedTick(
+      [
+        restIssue(101),
+        restIssue(102, { totalBlockedBy: 1 }),
+        restIssue(103, { totalBlockedBy: null }),
+      ],
+      { native: { 102: [{ number: 101 }] } },
+    );
+    assert.deepEqual(
+      requests
+        .map((r) => r.match(/issues\/(\d+)\/dependencies/)?.[1])
+        .filter(Boolean),
+      ['102', '103'],
+    );
+    assert.deepEqual(envelope.ready, [101, 103]);
+  });
+
+  it('stops on a failed dependency read, naming the Story', async () => {
+    const { envelope, exitCode } = await countedTick(
+      [restIssue(101), restIssue(102, { totalBlockedBy: 1 })],
+      { refuse: (endpoint) => endpoint.includes('/dependencies') },
+    );
+    assert.equal(exitCode, 1);
+    assert.match(envelope.inputError, /blocked_by edges for #102/);
+    assert.deepEqual(envelope.ready, []);
+  });
+
+  it('a failed listing changes neither the ready set nor the exit code', async () => {
+    const listed = await countedTick(tenOpen());
+    const failed = await countedTick(tenOpen(), {
+      refuse: (endpoint) => endpoint.includes('state=open'),
+    });
+    assert.equal(failed.exitCode, listed.exitCode);
+    assert.deepEqual(failed.envelope.ready, listed.envelope.ready);
+    assert.equal(failed.envelope.crossRunOverlapProbe, 'unavailable');
   });
 });

@@ -75,6 +75,33 @@ describe('expandEpicIds', () => {
     assert.deepEqual(out.ids, [20, 10, 11], '#10 must not appear twice');
   });
 
+  it('reads several at a time and keeps the order when later reads answer first', async () => {
+    const childIds = [10, 11, 12, 13];
+    const issues = new Map([
+      [1, epic(1, childIds)],
+      [20, story(20)],
+      ...childIds.map((id) => [id, story(id)]),
+    ]);
+    let active = 0;
+    let peak = 0;
+    const out = await expandEpicIds({
+      ids: [20, 1],
+      getTicket: async (id) => {
+        active += 1;
+        peak = Math.max(peak, active);
+        for (let turn = 20 - id; turn > 0; turn -= 1) await null;
+        active -= 1;
+        return issues.get(id) ?? null;
+      },
+    });
+    assert.deepEqual(out.ids, [20, ...childIds]);
+    assert.deepEqual(
+      out.tickets.map((t) => t.number),
+      out.ids,
+    );
+    assert.ok(peak > 1, 'the children are not read one by one');
+  });
+
   it('unions native sub-issue edges with the body checklist', async () => {
     const issues = new Map([
       [1, epic(1, [10])],

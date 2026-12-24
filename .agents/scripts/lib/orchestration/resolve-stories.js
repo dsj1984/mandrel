@@ -35,7 +35,8 @@ function normalizeIssueLabels(issue) {
  *
  * @param {{ allowUnlabelled?: boolean }} [options] `allowUnlabelled` waives the
  *   `agent::*` guard (deliberate escape hatch).
- * @returns {{ id, title, body, url, labels, state, assignees }}
+ * @returns {{ id, title, body, url, labels, state, stateReason, assignees,
+ *   blockedByTotal }}
  */
 export function toStoryRecord(issue, requestedId, { allowUnlabelled } = {}) {
   const id = Number(issue?.number ?? issue?.id ?? requestedId);
@@ -74,6 +75,8 @@ export function toStoryRecord(issue, requestedId, { allowUnlabelled } = {}) {
     assignees: Array.isArray(issue?.assignees)
       ? issue.assignees.filter((a) => typeof a === 'string' && a.length > 0)
       : [],
+    // Unknown keeps the native edge read; only a known 0 skips it.
+    blockedByTotal: issue?.blockedByTotal,
   };
 }
 
@@ -288,8 +291,9 @@ export function buildStoriesEnvelope({
 }
 
 /**
- * The provider with each ticket read once per resolve, plus `ticketTitle`,
- * which answers from those reads and throws for a ticket never read.
+ * The provider with each ticket read once per resolve, plus `primeTickets`,
+ * which answers later reads from a listing, and `ticketTitle`, which answers
+ * from those reads and throws for a ticket never read.
  */
 export function withTicketCache(provider) {
   const tickets = new Map();
@@ -297,6 +301,13 @@ export function withTicketCache(provider) {
   cached.getTicket = (id) => {
     if (!tickets.has(id)) tickets.set(id, provider.getTicket(id));
     return tickets.get(id);
+  };
+  cached.primeTickets = (listed) => {
+    for (const ticket of listed) {
+      if (!tickets.has(ticket.id)) {
+        tickets.set(ticket.id, Promise.resolve(ticket));
+      }
+    }
   };
   cached.ticketTitle = (id) => readTitle(tickets.get(Number(id)));
   return cached;

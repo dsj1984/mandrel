@@ -7,7 +7,7 @@
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -1003,5 +1003,95 @@ describe('deliver-run — a blocked sibling does not stop the run', () => {
     );
     assert.strictEqual(exitCode, 4);
     assert.strictEqual(readFileSync(ledgerPath, 'utf8'), before);
+  });
+});
+
+describe('deliver-run — a container Epic id', () => {
+  const EPIC = 200;
+  const labelled = (number, labels, over = {}) => ({
+    number,
+    title: `Issue ${number}`,
+    body: bodyFor(number, `lib/story-${number}.js`),
+    labels,
+    state: 'open',
+    blockedByTotal: 0,
+    ...over,
+  });
+
+  /** One beat over the real probe; `closed` names the child Stories landed. */
+  async function epicBeat({ stories, closed = [], cwd }) {
+    const child = (id) =>
+      labelled(
+        id,
+        ['type::story', closed.includes(id) ? 'agent::done' : 'agent::ready'],
+        {
+          state: closed.includes(id) ? 'closed' : 'open',
+        },
+      );
+    const issues = {
+      101: child(101),
+      102: child(102),
+      103: labelled(103, ['type::story', 'agent::ready']),
+      [EPIC]: labelled(EPIC, ['type::epic'], {
+        body: '- [ ] #102\n- [ ] #101\n',
+      }),
+    };
+    return runDeliverRunBeat({
+      stories,
+      cwd,
+      config: CONFIG,
+      context: () => ({
+        provider: { getTicket: async (id) => issues[id] ?? null },
+        owner: 'o',
+        repo: 'r',
+        self: null,
+      }),
+    });
+  }
+
+  /** Every file a beat left under the checkout. */
+  const filesUnder = (cwd) =>
+    readdirSync(cwd, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => entry.name);
+
+  it('exits 1 with the --stories value to use, and hands nothing out', async () => {
+    const cwd = makeTempDir('deliver-run-');
+    const { envelope, exitCode } = await epicBeat({
+      stories: `103,${EPIC}`,
+      cwd,
+    });
+    assert.strictEqual(exitCode, 1);
+    assert.match(envelope.inputError, /#200/);
+    assert.match(envelope.inputError, /--stories 103,102,101$/);
+    assert.strictEqual(envelope.ready, undefined);
+    assert.deepEqual(filesUnder(cwd), []);
+  });
+
+  it('says so when every child has landed', async () => {
+    const { envelope, exitCode } = await epicBeat({
+      stories: String(EPIC),
+      closed: [101, 102],
+      cwd: makeTempDir('deliver-run-'),
+    });
+    assert.strictEqual(exitCode, 1);
+    assert.match(envelope.inputError, /every one is closed or agent::done/);
+  });
+
+  it('reports done for the child ids once all of them have landed', async () => {
+    const cwd = makeTempDir('deliver-run-');
+    const first = await epicBeat({ stories: '102,101', cwd });
+    assert.strictEqual(first.envelope.done, false);
+    assert.deepEqual(
+      first.envelope.ready.map((r) => r.id),
+      [101, 102],
+    );
+    const last = await epicBeat({
+      stories: '102,101',
+      closed: [101, 102],
+      cwd,
+    });
+    assert.strictEqual(last.exitCode, 0);
+    assert.strictEqual(last.envelope.done, true);
   });
 });
