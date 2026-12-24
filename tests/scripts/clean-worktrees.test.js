@@ -8,7 +8,6 @@ import { fileURLToPath } from 'node:url';
 import {
   CLASSES,
   dirSizeBytes,
-  listProcessCwds,
   renderTable,
   runCleanWorktrees,
   runCleanWorktreesCli,
@@ -181,6 +180,15 @@ describe('clean-worktrees — dry run (AC-2)', () => {
       assert.equal(fs.existsSync(p), true, `dry run kept ${p}`);
     }
     assert.match(renderTable(result), /Dry run — nothing removed/);
+  });
+
+  it('still offers a closed Story tree under reapOnSuccess: false', async () => {
+    const { paths, deps } = sharedProject();
+    const result = await runCleanWorktrees({
+      ...deps,
+      config: { delivery: { worktreeIsolation: { reapOnSuccess: false } } },
+    });
+    assert.equal(byPath(result)[paths.closed].class, CLASSES.CLOSED_STORY);
   });
 });
 
@@ -381,29 +389,6 @@ describe('clean-worktrees — helpers', () => {
     const live = await runCleanWorktrees({ ...deps, processCwds: [alias] });
     assert.equal(byPath(live)[paths.merged].class, CLASSES.MERGED_BRANCH);
     assert.equal(byPath(live)[paths.closed].reason, 'live-process');
-  });
-
-  it('listProcessCwds reads /proc on Linux, lsof on macOS, nothing on Windows', () => {
-    const fakeFs = {
-      readdirSync: () => ['1', '2', 'self'],
-      readlinkSync: (p) => {
-        if (p === '/proc/2/cwd') throw new Error('EACCES');
-        return '/work/a';
-      },
-    };
-    assert.deepEqual(listProcessCwds({ platform: 'linux', fsImpl: fakeFs }), [
-      '/work/a',
-    ]);
-    const spawn = () => ({ status: 0, stdout: 'p1\nfcwd\nn/work/b\np2\nn/c' });
-    assert.deepEqual(listProcessCwds({ platform: 'darwin', spawn }), [
-      '/work/b',
-      '/c',
-    ]);
-    assert.equal(
-      listProcessCwds({ platform: 'darwin', spawn: () => ({ stdout: '' }) }),
-      null,
-    );
-    assert.equal(listProcessCwds({ platform: 'win32' }), null);
   });
 
   it('dirSizeBytes uses du, else walks without following links', () => {

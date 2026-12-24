@@ -183,7 +183,7 @@ test('sweepStaleStoryWorktrees: leaves a host-owned Story checkout in place, rep
   );
 });
 
-test('sweepStaleStoryWorktrees: reaps closed (state=closed, no agent::done label) stories', async () => {
+test('sweepStaleStoryWorktrees: drops the registration of a closed Story tree already gone from disk', async () => {
   const provider = new MockProvider({
     tickets: {
       300: { id: 300, title: 'S300', labels: ['type::story'], state: 'closed' },
@@ -479,6 +479,11 @@ test('sweepStaleStoryWorktrees: keeps stuck manifest entry and logs persistent-l
     assert.ok(
       sink.error.some((m) => m.includes('persistent-lock')),
       'expected OPERATOR ACTION REQUIRED: persistent-lock log',
+    );
+    // The holder hunt that ends in `taskkill` always logs; it must never run.
+    assert.deepEqual(
+      sink.warn.filter((m) => m.includes('force-drain')),
+      [],
     );
     const post = readManifest(wtRoot);
     assert.equal(post.length, 1);

@@ -51,6 +51,7 @@ function probesFor(world) {
     branch: async () => ({
       local: world.local,
       worktreePath: world.worktreePath,
+      keepWorktree: world.keepWorktree,
     }),
     remote: async () => ({ ok: true, sha: world.remoteSha }),
     scratch: async () => ({ paths: world.scratch }),
@@ -147,6 +148,26 @@ describe('closeout-audit core', () => {
     ]) {
       assert.equal(check(env, name).status, 'drift');
     }
+  });
+
+  it('a worktree kept by reapOnSuccess: false, and its branch, are not drift', async () => {
+    const env = await audit(
+      closedWorld({
+        local: true,
+        worktreePath: '.worktrees/story-42',
+        keepWorktree: true,
+      }),
+    );
+    for (const name of ['local-branch', 'worktree']) {
+      assert.equal(check(env, name).status, 'ok');
+      assert.match(check(env, name).evidence, /reapOnSuccess: false/);
+    }
+    assert.equal(exitCodeFor(env), 0);
+  });
+
+  it('a leftover branch with no worktree is still drift under reapOnSuccess: false', async () => {
+    const env = await audit(closedWorld({ local: true, keepWorktree: true }));
+    assert.equal(check(env, 'local-branch').status, 'drift');
   });
 
   it('AC-4: an unreachable board is unknown, never repaired, exit unaffected', async () => {
@@ -390,6 +411,36 @@ describe('closeout-audit live wiring (injected)', () => {
     };
     const pr = await buildProbes({ cwd: '/r', gh }).pr(5);
     assert.equal(pr.body, 'Coverage-deferred: x');
+  });
+
+  it('reads reapOnSuccess from the config and hands it to both sweeps', async () => {
+    const config = {
+      delivery: { worktreeIsolation: { reapOnSuccess: false, root: '/ext' } },
+    };
+    const gitSpawnFn = () => ({ status: 1, stdout: '', stderr: '' });
+    const keep = (cfg) =>
+      buildProbes({ cwd: '/r', config: cfg, gitSpawnFn }).branch(5)
+        .keepWorktree;
+    assert.equal(keep(config), true);
+    assert.equal(keep({}), false);
+
+    const seen = {};
+    const repairs = buildRepairs({
+      cwd: '/r',
+      config,
+      provider: {},
+      sweepBranchesFn: async (args) => {
+        seen.branches = args.protectionCtx.config;
+        return { reaped: ['story-5'] };
+      },
+      sweepWorktreesFn: async (args) => {
+        seen.worktrees = args.config;
+        return { reaped: [], skipped: [] };
+      },
+    });
+    await repairs['local-branch']({ storyId: 5 });
+    await repairs.worktree({ storyId: 5 });
+    assert.deepEqual(seen, { branches: config, worktrees: config });
   });
 
   const entry = {

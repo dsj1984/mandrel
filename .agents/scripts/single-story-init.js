@@ -388,7 +388,7 @@ export async function reapMergedStoryBranches({
     cwd,
     baseBranch,
     storyBranch,
-    provider,
+    protectionCtx: buildProtectionCtx({ cwd, provider, config }),
     sweepFn,
     lockPath,
     lockTimeoutMs,
@@ -436,7 +436,7 @@ async function reapMergedBranches({
   cwd,
   baseBranch,
   storyBranch,
-  provider,
+  protectionCtx,
   sweepFn,
   lockPath,
   lockTimeoutMs,
@@ -450,7 +450,7 @@ async function reapMergedBranches({
         info: (m) => progress('CLEANUP', m),
         warn: (m) => progress('CLEANUP', `⚠️ ${m}`),
       },
-      protectionCtx: buildProtectionCtx({ cwd, provider }),
+      protectionCtx,
       lockPath,
       lockTimeoutMs,
     });
@@ -463,7 +463,7 @@ async function reapMergedBranches({
       progress('CLEANUP', `⏭ sweep skipped (${sweep.reason}); init continues.`);
     } else if (sweep.candidates > 0) {
       const protectedNote =
-        sweep.protected && sweep.protected.length > 0
+        sweep.protected?.length > 0
           ? `; protected ${sweep.protected.length} (${sweep.protected
               .map((p) => `${p.branch}:${p.reason}`)
               .join(', ')})`
