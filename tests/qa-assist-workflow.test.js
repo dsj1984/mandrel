@@ -133,6 +133,14 @@ describe('qa-assist workflow contract', () => {
     assertDocMentions(source, /rolling/i, 'must be a rolling session');
   });
 
+  it('resumes one fixed session through the command', () => {
+    assertDocMentions(
+      source,
+      /qa-ledger\.js start --mode assist --session-id qa-assist/,
+      'a derived id would start a new ledger on every invocation',
+    );
+  });
+
   it('gates every phase transition and every write on explicit operator confirmation (HITL)', () => {
     assertDocMentions(
       source,
@@ -164,15 +172,10 @@ describe('qa-assist workflow contract', () => {
     );
   });
 
-  it('consumes the shared core helpers by path (qa-session, tiers, classify, route, promote)', () => {
+  it('names the command, the ledger schema and the testing tiers by path', () => {
     const referencedPaths = [
-      '.agents/scripts/lib/qa/qa-session.js',
+      '.agents/scripts/qa-ledger.js',
       '.agents/rules/testing-standards.md',
-      '.agents/scripts/lib/qa/redact-evidence.js',
-      '.agents/scripts/lib/qa/resolve-qa-contract.js',
-      '.agents/scripts/lib/findings/classify-finding.js',
-      '.agents/scripts/lib/findings/route-finding.js',
-      '.agents/scripts/lib/findings/promote-finding.js',
       '.agents/schemas/qa-ledger.schema.json',
     ];
     for (const ref of referencedPaths) {

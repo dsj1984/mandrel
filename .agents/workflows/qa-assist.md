@@ -14,12 +14,10 @@ once the operator says they are done.
 
 Unlike [`/qa-explore`](qa-explore.md) (where the *agent* drives exploration of
 a named surface), `/qa-assist` is **human-led**: the human owns the signal, the
-agent owns the enrichment. Each observation is a `QaLedgerItem` on the same
-ledger `/qa-explore` produces, so it flows through the identical dedup,
-classification, and promotion machinery in Phase 4.
+agent owns the enrichment. Each observation is an item on the same kind of
+ledger `/qa-explore` produces, triaged the same way in Phase 4.
 
-The shared machinery — contract resolution + loud failure, the session & ledger
-contract, redact-first, the `QaLedgerItem` shape, the triage procedure, and the
+The shared machinery — starting a session, recording findings, triage, and the
 HITL write gate — lives once in [`helpers/qa-core.md`](helpers/qa-core.md); this
 workflow states only the `/qa-assist`-specific phases.
 
@@ -56,15 +54,18 @@ inventing the signal. Set up, announce ready, and wait.
 
 ## Contract & session — persistent, resumable, rolling
 
-Resolve the `qa` contract and the session per
-[`helpers/qa-core.md`](helpers/qa-core.md) during Setup — the resolver fails
-**loudly** when the harness is unbound; surface that verbatim and stop.
-`/qa-assist` **defaults to a persistent rolling session**: the same session is
-resumed across invocations so an operator can top up the same ledger across a
-working day or a multi-launch pass. A reused session **appends** (never
-overwrites) and surfaces the carried `untriaged` items as the rolling backlog so
-the operator sees what is still open. Pass `--session-id <id>` (or
-`QA_SESSION_ID`) to resume or fork a named session.
+Start the session per [`helpers/qa-core.md`](helpers/qa-core.md#start-the-session)
+during Setup:
+
+```bash
+node .agents/scripts/qa-ledger.js start --mode assist --session-id qa-assist
+```
+
+It needs only `qa.environments`, and fails **loudly** when the harness is
+unbound; relay the message verbatim and stop. The fixed id is what makes this a
+**persistent rolling session** under `temp/qa/`: every `/qa-assist` resumes the
+same ledger, appends to it (never overwrites), and surfaces its backlog so the
+operator sees what is still open. For a separate session, use another id.
 
 ## Phase gates (HITL)
 
@@ -98,8 +99,7 @@ Goal: become the operator's QA assistant before any observation arrives.
    (architecture, decisions, patterns) and, when the testing touches UI/routing,
    `docs/style-guide.md` / `docs/web-routes.md`. This is the context you will
    draw on to enrich observations without guessing.
-3. **Resolve the `qa` contract and the rolling session** (above). Compute the
-   ledger path and load any carried `untriaged` backlog.
+3. **Start the rolling session** (above) and read any carried backlog.
 4. **Announce readiness.** Tell the operator, in one short message: which
    session this is (new vs. resumed) and how many items are already on the
    ledger; what you will do with each observation (enrich bugs with repro +
@@ -145,14 +145,9 @@ first, then run Intake for **each** before returning for the next message.
 
 ## Phase 2 — Enrich (per observation)
 
-Goal: turn the observation into a high-quality, triage-ready finding. The
-classification comes from its deterministic helper and tier placement from the
-three path rules; context lookup and the missing-test sentence are your own
-judgment.
+Goal: turn the observation into a high-quality, triage-ready finding.
 
-1. **Redact first** (per [`helpers/qa-core.md`](helpers/qa-core.md)) — scrub the
-   evidence string through `redactEvidence` before it touches disk or GitHub.
-2. **Branch on what kind of observation it is.**
+1. **Branch on what kind of observation it is.**
    - **Bug.** Establish a clean, minimal, deterministic **repro**. Investigate
      the **root cause** (read the relevant code, console, and logs) and pin the
      locus as a concrete **`file:line`** reference (say so explicitly if you
@@ -161,18 +156,14 @@ judgment.
      surfaces it touches, the **options**, and a brief **recommendation** with
      trade-offs. Still pin the relevant `file:line` anchor(s) where the change
      would land.
-3. **Locate the code.** Read the source ticket with
-   `gh issue view <ticketNumber> --json title,body,labels`, and verify each
-   surface-map path resolves with `git cat-file -e HEAD:<path>` — flag every
-   miss rather than citing a path that does not exist.
-4. **Read the coverage tiers and name the missing test** per
-   [`helpers/qa-core.md`](helpers/qa-core.md) § Coverage tiers, recording the
-   sentence as the ledger item's `missingTest`.
-5. **Classify** the finding via
-   [`classify-finding.js`](../scripts/lib/findings/classify-finding.js) so the
-   tentative `class` resolves to the correct focus/meta label set. The helper
-   **throws** on an absent/unknown class — fix the finding's class rather than
-   defaulting.
+2. **Check every path you cite.** If the observation names a ticket, read it.
+   Confirm each file exists before you put it in a `locus` or in `notes`, and
+   flag every miss rather than citing a path that does not exist.
+3. **Read the coverage tiers and name the missing test** per
+   [`helpers/qa-core.md`](helpers/qa-core.md#coverage-tiers-and-the-missing-test),
+   recording the sentence as the item's `missingTest`.
+4. **Choose the class** from the five in
+   [`helpers/qa-core.md`](helpers/qa-core.md#record-a-finding).
 
 ---
 
@@ -182,17 +173,15 @@ Goal: persist the enriched finding to the rolling ledger and **return to
 intake**. **No triage, routing, ticket-filing, or `/mandrel-plan` happens here** — that
 is Phase 4, and only after the operator says they are done.
 
-1. **Append a `QaLedgerItem`** to the ledger (shape per
-   [`helpers/qa-core.md`](helpers/qa-core.md)): a stable `id` (appended after any
-   carried backlog), the redacted `evidence`, the repro and root-cause
-   `file:line` notes (or the enhancement analysis/options/recommendation), the
-   `coverage` label, the `class` and `severity`, the `missingTest`, and a
-   `disposition` of **untriaged** (intake does not decide disposition — Phase 4
-   does).
+1. **Record it** with `add`, per
+   [`helpers/qa-core.md`](helpers/qa-core.md#record-a-finding), which redacts it
+   before it reaches disk. The root cause goes in `locus` as `file:line`; the
+   repro, or an enhancement's analysis, options and recommendation, goes in
+   `notes`. A brain dump goes in as one JSON array. Disposition waits for
+   Phase 4.
 2. **Echo the recorded item** back in one short line — its `class`, `severity`,
    root-cause locus or recommendation, and coverage verdict — so the operator can
-   correct it on the spot. When a brain dump produced several items, append them
-   all, then echo a **compact batch summary** (one line per new `Lx` item).
+   correct it on the spot. When a brain dump produced several items, echo a **compact batch summary** (one line per new `Lx` item).
 3. **Loop back to Phase 1** and wait for the next message. Keep doing this for as
    many observations as the operator reports — one at a time or in batches, in
    any order — until they say they are done testing.
@@ -210,20 +199,17 @@ its transition is **explicitly operator-gated**.
    verdict. Confirm it is complete and ask any **last clarifying questions** —
    missing repro, an item that should be split or merged, a severity to adjust.
    Let the operator set each item's disposition (`file` / `defer` / `dismiss`).
-2. **Triage the ledger** through the shared classify → route → disposition →
-   promote procedure in [`helpers/qa-core.md`](helpers/qa-core.md): dedup/route
-   each `file` finding against open + closed Issues, then promote the
-   `file`-dispositioned findings through `promoteFindings` → `/mandrel-plan` (never a raw
-   Issue), stamping each cluster's `fingerprintFooter(sha)` into the seed.
-   `defer` carries an item forward as backlog; `dismiss` marks it non-actionable.
-3. **Gate:** every write inside this phase (seed write, `/mandrel-plan`
-   invocation, ticket-filing, label mutation) is **operator-gated** — confirm
-   each one. The plan→deliver hard stop is preserved.
+2. **Triage** per [`helpers/qa-core.md`](helpers/qa-core.md#triage-the-ledger):
+   list, decide, plan the seed through `/mandrel-plan` (never a raw Issue), and
+   link each filed item to the Story it became. `defer` keeps an item in the
+   backlog; `dismiss` marks it non-actionable.
+3. **Gate:** every write inside this phase (recording decisions, the
+   `/mandrel-plan` invocation, any label mutation) is **operator-gated** —
+   confirm each one. The plan→deliver hard stop is preserved.
 
-After planning, summarize: the findings recorded, the route/promotion decisions
-(`new`/`update-existing`/`duplicate`/`regression-of-closed`), whether each
-cluster became a Story via `/mandrel-plan --seed-file`, and any `defer` backlog a
-resumed session will pick up.
+After planning, summarize: the findings recorded, the GitHub decisions
+(`new`/`update-existing`/`duplicate`/`regression-of-closed`, or unchecked), the
+Stories planned and linked, and the backlog a resumed session will pick up.
 
 ---
 
@@ -241,5 +227,5 @@ observation, record during intake, and plan only on "done" (§ Phase gates).
   surface and triages through the same `/mandrel-plan` handoff.
 - [`/audit-to-stories`](audit-to-stories.md) — the precedent for the
   findings → `/mandrel-plan` handoff and the shared fingerprint-footer dedup contract.
-- [`helpers/qa-core.md`](helpers/qa-core.md) — the shared contract/session/
-  redaction/QaLedgerItem/triage/HITL core.
+- [`helpers/qa-core.md`](helpers/qa-core.md) — the shared start/record/triage/HITL
+  core.

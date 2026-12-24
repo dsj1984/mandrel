@@ -1,5 +1,5 @@
 ---
-description: Agent-led exploratory-QA loop — the agent Plans a surface with an explicit static-vs-drive method choice, drives it (browser MCP or static), and captures ledger items read-only, then Triages — a bounded per-surface session, HITL-gated at every phase transition, routed through the shared dedup/coverage/classification/missing-test/redaction/session core under temp/qa/
+description: Agent-led exploratory-QA loop — the agent Plans a surface with an explicit static-vs-drive method choice, drives it (browser MCP or static), and captures ledger items read-only, then Triages — a bounded per-surface session, HITL-gated at every phase transition, recorded and triaged with qa-ledger.js under temp/qa/
 claude-description: Run agent-led exploratory QA on one surface and capture findings to a ledger.
 ---
 
@@ -15,8 +15,7 @@ Unlike [`/qa-run`](qa-run.md) (a known set of Gherkin `.feature` scenarios),
 this is **open-ended exploration** for product bugs, environment-setup
 friction, tooling/DX gaps, missing tests, and enhancement ideas.
 
-The shared machinery — contract resolution + loud failure, the session & ledger
-contract, redact-first, the `QaLedgerItem` shape, the triage procedure, and the
+The shared machinery — starting a session, recording findings, triage, and the
 HITL write gate — lives once in [`helpers/qa-core.md`](helpers/qa-core.md); this
 workflow states only the `/qa-explore`-specific phases (Plan / Capture).
 
@@ -42,7 +41,7 @@ static driving as the documented interim chosen at Plan time only where no seam
 resolves; authenticated driving through the resolved environment's
 `signInSeam`; broken navigation is a finding, not a workaround). Its § 5 carries
 the exploratory-mode deltas. The driving method (drive vs. static) is a
-**Plan-phase decision recorded in the ledger**; do not switch methods
+**Plan-phase decision recorded on every ledger item**; do not switch methods
 mid-surface without a new Plan note. Do not restate these conventions inline —
 the skill owns them.
 
@@ -63,10 +62,16 @@ invent scope.
 
 ## Contract & session
 
-Resolve the `qa` contract and the session (under `temp/qa/`) per
-[`helpers/qa-core.md`](helpers/qa-core.md) before exploring — the resolver fails
-**loudly** when the project has not bound the harness; surface that verbatim and
-stop. A reused session appends and carries its `untriaged` backlog forward.
+Start the session (its ledger lives under `temp/qa/`) per
+[`helpers/qa-core.md`](helpers/qa-core.md#start-the-session) before exploring:
+
+```bash
+node .agents/scripts/qa-ledger.js start --mode explore
+```
+
+It needs only `qa.environments`, and fails **loudly** when the project has not
+bound the harness; relay the message verbatim and stop. A resumed session
+appends and carries its backlog forward.
 
 ## Bounded per-surface session
 
@@ -82,7 +87,7 @@ an open-ended sweep:
   exhausted the app. The agent proposes when it believes the surface is
   covered; the operator decides.
 - **Resumable, not unbounded.** A reused session appends to the same ledger and
-  carries its untriaged backlog forward; it does not widen the surface.
+  carries its backlog forward; it does not widen the surface.
 
 ## Phase gates (HITL)
 
@@ -99,16 +104,13 @@ then the captured ledger), and wait. If the operator does not confirm, hold.
 Goal: agree on **what** will be explored and **how the agent will drive it**
 before touching the surface.
 
-1. Re-read the `stack/qa/qa-harness` skill and resolve the contract and
-   session (above).
-2. **Resolve the target environment** via
-   [`resolveQaEnvironment`](../scripts/lib/qa/resolve-qa-contract.js) — it keys
-   each deployment target to `{ name, baseUrl, signInSeam, allowWrites }`. When
-   the operator's `surface` does not pin an unambiguous target and the contract
-   declares more than one environment, **prompt** the operator (or accept
-   `defaultEnvironment`) — never silently pick one. The resolver throws loudly
-   (naming the known environments) on an unknown name or unmatched URL; surface
-   that verbatim and stop.
+1. Re-read the `stack/qa/qa-harness` skill and start the session (above).
+2. **Settle the target environment.** `start` prints the resolved one and every
+   declared one. When the operator's `surface` does not pin an unambiguous target
+   and the project declares more than one, **prompt** the operator — never
+   silently pick one — and start again with `--env <name|url>` and the
+   `--session-id` just printed. An unknown name or unmatched URL fails naming the
+   known environments; relay it and stop.
 3. **Choose the driving method explicitly** for the named `surface` on the
    resolved environment:
    - **Drive (default):** a seam resolves, so drive through the browser MCP
@@ -122,9 +124,8 @@ before touching the surface.
    `baseUrl`), the sub-surfaces / flows / states to drive, the classes of signal
    being hunted (the [ledger `class` enum](../schemas/qa-ledger.schema.json)),
    the chosen method and its rationale, and any rolling backlog carried forward.
-   Record the resolved **environment name**, the chosen method, and the reason on
-   the ledger (e.g. `environment: staging, method: drive, seam: skill` or
-   `environment: preview, method: static, reason: no seam resolves`).
+   Record the resolved **environment name** and the chosen method on every item
+   (`environment`, `method`), and the reason for a static pass in its `notes`.
 5. Present the plan, the resolved environment, the chosen method, and the
    resolved `ledgerPath` to the operator.
 6. **Gate:** ask the operator to confirm the plan, the environment, and the
@@ -157,18 +158,15 @@ authenticated surface only through the resolved environment's `signInSeam`:
 
 For each observation the agent makes while driving:
 
-1. **Redact first** (per [`helpers/qa-core.md`](helpers/qa-core.md)) — scrub the
-   evidence string through `redactEvidence` before it touches disk.
-2. **Read the coverage tiers and name the missing test** per
-   [`helpers/qa-core.md`](helpers/qa-core.md) § Coverage tiers, recording the
-   sentence as the ledger item's `missingTest` (or `null`).
-3. **Append a `QaLedgerItem`** to the ledger (shape per
-   [`helpers/qa-core.md`](helpers/qa-core.md)): a stable `id`, the redacted
-   `evidence`, the `coverage` label (the `surface`, or `unknown`), a tentative
-   `class` and `severity`, the `missingTest`, and `disposition` left untriaged.
-4. Continue driving until the agent believes the surface is covered, then
+1. **Read the coverage tiers and name the missing test** per
+   [`helpers/qa-core.md`](helpers/qa-core.md#coverage-tiers-and-the-missing-test).
+2. **Record it** with `add`, per
+   [`helpers/qa-core.md`](helpers/qa-core.md#record-a-finding): it redacts before
+   anything reaches disk. `coverage` is the `surface` or the sub-surface reached
+   from it; `class` and `severity` are tentative.
+3. Continue driving until the agent believes the surface is covered, then
    propose that exploration is complete.
-5. **Gate:** present the captured ledger (item count, classes, the driving
+4. **Gate:** present the captured ledger (item count, classes, the driving
    method used, the rolling backlog) and ask the operator to confirm moving to
    Triage. Do **not** triage until they confirm.
 
@@ -176,18 +174,16 @@ For each observation the agent makes while driving:
 
 ## Phase 3 — Triage
 
-Route the captured ledger through the shared classify → route → disposition →
-promote procedure in [`helpers/qa-core.md`](helpers/qa-core.md), with the
+Triage per [`helpers/qa-core.md`](helpers/qa-core.md#triage-the-ledger), with the
 operator deciding each `file` / `defer` / `dismiss` and every write
-operator-gated. `file` findings are promoted through `/mandrel-plan` (never a raw
-Issue); `defer` carries an item forward as backlog; `dismiss` marks it
+operator-gated. `file` findings become Stories through `/mandrel-plan` (never a
+raw Issue); `defer` keeps an item in the backlog; `dismiss` marks it
 non-actionable.
 
-After triage, write the updated dispositions back to the ledger (still under
-`temp/qa/`), and summarize: items captured, the driving method used, classes,
-routes (`new`/`update-existing`/`duplicate`/`regression-of-closed`), the
-Stories (`/mandrel-plan --seed-file`) promoted, and the deferred rolling backlog a
-resumed session will pick up.
+Then summarize: items captured, the driving method used, classes, GitHub
+decisions (`new`/`update-existing`/`duplicate`/`regression-of-closed`, or
+unchecked), the Stories planned and linked, and the backlog a resumed session
+will pick up.
 
 ---
 
@@ -206,5 +202,5 @@ surface per session, the method chosen at Plan time, and a read-only Capture.
   operator observation and triages through the same `/mandrel-plan` handoff.
 - [`/audit-to-stories`](audit-to-stories.md) — the precedent for the
   findings → `/mandrel-plan` handoff and the shared fingerprint-footer dedup contract.
-- [`helpers/qa-core.md`](helpers/qa-core.md) — the shared contract/session/
-  redaction/QaLedgerItem/triage/HITL core.
+- [`helpers/qa-core.md`](helpers/qa-core.md) — the shared start/record/triage/HITL
+  core.

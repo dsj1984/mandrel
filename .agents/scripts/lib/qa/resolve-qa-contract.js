@@ -7,6 +7,7 @@
  */
 
 import Ajv from 'ajv';
+import { getGherkinLint } from '../config/qa.js';
 import { QA_SCHEMA } from '../config-settings-schema.js';
 import { PROJECT_ROOT } from '../project-root.js';
 import {
@@ -14,16 +15,24 @@ import {
   SKILL_SEARCH_ROOTS,
 } from '../skills/walk-skill-files.js';
 
-/**
- * Optional in the schema (shape for any repo), required here (binding
- * completeness only when the harness actually runs).
- */
-export const QA_REQUIRED_FIELDS = Object.freeze([
+/** The fields any QA mode reads; a block with none of them is unbound. */
+const QA_BINDING_FIELDS = Object.freeze([
   'featureRoot',
   'fixturesManifest',
   'environments',
   'personas',
 ]);
+
+/**
+ * Optional in the schema (shape for any repo), required here: each mode asks
+ * only for what it reads. A sweep also needs a feature folder, which has two
+ * sources (`featureRootsOf`).
+ */
+export const QA_MODE_FIELDS = Object.freeze({
+  run: Object.freeze(['fixturesManifest', 'environments', 'personas']),
+  explore: Object.freeze(['environments']),
+  assist: Object.freeze(['environments']),
+});
 
 // The only environment whose `allowWrites` (and `database.allowAudit`)
 // defaults to true; every other target is read-only and unaudited unless the
@@ -86,12 +95,42 @@ function describeError(err) {
 }
 
 /**
+ * `qa.featureRoot` when set, otherwise the feature folders of every app under
+ * `qa.gherkinLint.scopes`, in scope-name order.
+ *
+ * @returns {string[]}
+ */
+function featureRootsOf(qa) {
+  if (qa.featureRoot !== undefined) return [qa.featureRoot];
+  const scopes = getGherkinLint({ qa })?.scopes ?? [];
+  return [...new Set(scopes.flatMap((scope) => scope.featureRoots))];
+}
+
+/**
+ * @param {string[]} featureRoots
+ * @returns {string[]} The missing fields, as the error names them.
+ */
+function missingFields(qa, mode, featureRoots) {
+  const missing = QA_MODE_FIELDS[mode]
+    .filter((key) => qa[key] === undefined)
+    .map((key) => `\`${key}\``);
+  if (mode === 'run' && featureRoots.length === 0) {
+    missing.unshift(
+      '`featureRoot` (or `featureRoots` under `gherkinLint.scopes`)',
+    );
+  }
+  return missing;
+}
+
+/**
  * Accepts the full config or the bare `qa` bag; returns a fresh normalized
  * contract.
  *
+ * @param {object} config
+ * @param {{ mode?: 'run'|'explore'|'assist' }} [options]
  * @returns {{
- *   featureRoot: string,
- *   fixturesManifest: string,
+ *   featureRoots: string[],
+ *   fixturesManifest: string | null,
  *   environments: Record<string, { baseUrl: string, signInSeam: object, allowWrites?: boolean, database?: { urlEnv: string, allowAudit?: boolean } }>,
  *   defaultEnvironment: string,
  *   personas: Record<string, object>,
@@ -101,18 +140,15 @@ function describeError(err) {
  * }}
  * @throws {Error} when the block is absent or malformed.
  */
-export function resolveQaContract(config) {
+export function resolveQaContract(config, { mode = 'run' } = {}) {
   const qa = config?.qa ?? config;
 
   if (qa == null || typeof qa !== 'object' || Array.isArray(qa)) {
     throw new Error(ABSENT_MESSAGE);
   }
 
-  // A scaffolded `qa: {}` with no required field is "absent", not malformed.
-  const presentRequired = QA_REQUIRED_FIELDS.filter(
-    (key) => qa[key] !== undefined,
-  );
-  if (presentRequired.length === 0) {
+  // A scaffolded `qa: {}` with no binding field is "absent", not malformed.
+  if (QA_BINDING_FIELDS.every((key) => qa[key] === undefined)) {
     throw new Error(ABSENT_MESSAGE);
   }
 
@@ -123,16 +159,17 @@ export function resolveQaContract(config) {
     throw new Error(`qa: malformed contract — ${detail}`);
   }
 
-  const missing = QA_REQUIRED_FIELDS.filter((key) => qa[key] === undefined);
+  const featureRoots = featureRootsOf(qa);
+  const missing = missingFields(qa, mode, featureRoots);
   if (missing.length > 0) {
     throw new Error(
       `qa: malformed contract — missing required field${
         missing.length > 1 ? 's' : ''
-      } \`${missing.join('`, `')}\``,
+      } ${missing.join(', ')}`,
     );
   }
 
-  const { personas, personaNames } = normalizePersonas(qa.personas);
+  const { personas, personaNames } = normalizePersonas(qa.personas ?? []);
 
   const environments = {};
   for (const [name, env] of Object.entries(qa.environments)) {
@@ -148,8 +185,8 @@ export function resolveQaContract(config) {
     : environmentNames[0];
 
   return {
-    featureRoot: qa.featureRoot,
-    fixturesManifest: qa.fixturesManifest,
+    featureRoots,
+    fixturesManifest: qa.fixturesManifest ?? null,
     environments,
     defaultEnvironment,
     personas,

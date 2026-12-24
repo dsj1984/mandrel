@@ -5,12 +5,11 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import {
-  isUntriaged,
+  isBacklog,
   ledgerPathFor,
   readLedger,
   resolveQaSession,
   resolveSessionId,
-  TRIAGED_DISPOSITIONS,
 } from '../../../.agents/scripts/lib/qa/qa-session.js';
 import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
 import { createAjv } from '../../../.agents/scripts/lib/util/ajv.js';
@@ -120,23 +119,33 @@ describe('ledgerPathFor — path under temp/qa/', () => {
   });
 });
 
-describe('isUntriaged — rolling-backlog predicate', () => {
-  it('treats each triaged disposition as triaged', () => {
-    for (const disposition of TRIAGED_DISPOSITIONS) {
-      assert.equal(isUntriaged({ disposition }), false);
-    }
+const LINK = {
+  issue: 4242,
+  url: 'https://github.com/dsj1984/mandrel/issues/4242',
+  kind: 'story',
+};
+
+describe('isBacklog — what a resumed session offers again', () => {
+  it('drops a dismissed item and a filed item linked to its Story', () => {
+    assert.equal(isBacklog({ disposition: 'dismiss' }), false);
+    assert.equal(isBacklog({ disposition: 'file', routedTo: LINK }), false);
   });
 
-  it('treats a missing, null, or unknown disposition as untriaged', () => {
-    assert.equal(isUntriaged({}), true);
-    assert.equal(isUntriaged({ disposition: null }), true);
-    assert.equal(isUntriaged({ disposition: '' }), true);
-    assert.equal(isUntriaged({ disposition: 'pending' }), true);
+  it('keeps a deferred item and a filed item with no Story recorded', () => {
+    assert.equal(isBacklog({ disposition: 'defer' }), true);
+    assert.equal(isBacklog({ disposition: 'file' }), true);
+  });
+
+  it('keeps an item with a missing, null, or unknown disposition', () => {
+    assert.equal(isBacklog({}), true);
+    assert.equal(isBacklog({ disposition: null }), true);
+    assert.equal(isBacklog({ disposition: '' }), true);
+    assert.equal(isBacklog({ disposition: 'pending' }), true);
   });
 });
 
-describe('readLedger — parse items + untriaged subset', () => {
-  it('returns parsed items and the un-triaged subset', () => {
+describe('readLedger — parse items + backlog', () => {
+  it('returns parsed items and the open subset', () => {
     const ledgerPath = ledgerPathFor('read', configFor(tmpRoot));
     seedLedger(ledgerPath, [
       { id: 'L1', disposition: 'file' },
@@ -145,13 +154,13 @@ describe('readLedger — parse items + untriaged subset', () => {
       { id: 'L4', disposition: null },
     ]);
 
-    const { exists, items, untriaged } = readLedger(ledgerPath);
+    const { exists, items, backlog } = readLedger(ledgerPath);
 
     assert.equal(exists, true);
     assert.equal(items.length, 4);
     assert.deepEqual(
-      untriaged.map((i) => i.id),
-      ['L2', 'L4'],
+      backlog.map((i) => i.id),
+      ['L1', 'L2', 'L3', 'L4'],
     );
   });
 
@@ -164,20 +173,26 @@ describe('readLedger — parse items + untriaged subset', () => {
       'utf8',
     );
 
-    const { items, untriaged } = readLedger(ledgerPath);
+    const { items, backlog, unreadableLines } = readLedger(ledgerPath);
 
     assert.deepEqual(
       items.map((i) => i.id),
       ['L1'],
     );
-    assert.equal(untriaged.length, 1);
+    assert.equal(backlog.length, 1);
+    assert.equal(unreadableLines, 1);
   });
 
   it('reports a missing ledger as empty, not an error', () => {
     const ledgerPath = ledgerPathFor('absent', configFor(tmpRoot));
     const result = readLedger(ledgerPath);
 
-    assert.deepEqual(result, { exists: false, items: [], untriaged: [] });
+    assert.deepEqual(result, {
+      exists: false,
+      items: [],
+      backlog: [],
+      unreadableLines: 0,
+    });
   });
 });
 
@@ -195,7 +210,7 @@ describe('resolveQaSession — resume contract', () => {
     );
     assert.equal(session.reused, false);
     assert.deepEqual(session.items, []);
-    assert.deepEqual(session.untriaged, []);
+    assert.deepEqual(session.backlog, []);
   });
 
   it('reads parsed items and the un-triaged backlog from an existing ledger', () => {
@@ -211,7 +226,7 @@ describe('resolveQaSession — resume contract', () => {
     assert.equal(session.reused, true);
     assert.equal(session.items.length, 2);
     assert.deepEqual(
-      session.untriaged.map((i) => i.id),
+      session.backlog.map((i) => i.id),
       ['L2'],
     );
   });
@@ -233,7 +248,7 @@ describe('resolveQaSession — resume contract', () => {
 describe('untriaged-backlog round-trip — schema validity (Story #3738)', () => {
   const validate = compileLedgerSchema();
 
-  it('every untriaged item readLedger returns validates against the schema', () => {
+  it('every open item readLedger returns validates against the schema', () => {
     const config = configFor(tmpRoot);
     const ledgerPath = ledgerPathFor('round-trip', config);
     // A realistic mixed ledger: a triaged item plus the captured-but-untriaged
@@ -245,21 +260,21 @@ describe('untriaged-backlog round-trip — schema validity (Story #3738)', () =>
       fullLedgerItem({ id: 'L4', disposition: 'pending' }),
     ]);
 
-    const { untriaged } = readLedger(ledgerPath);
+    const { backlog } = readLedger(ledgerPath);
 
     assert.deepEqual(
-      untriaged.map((i) => i.id),
-      ['L2', 'L3', 'L4'],
+      backlog.map((i) => i.id),
+      ['L1', 'L2', 'L3', 'L4'],
     );
-    for (const item of untriaged) {
+    for (const item of backlog) {
       const ok = validate(item);
       assert.equal(
         ok,
         true,
-        `untriaged item ${item.id} failed schema: ${JSON.stringify(validate.errors)}`,
+        `open item ${item.id} failed schema: ${JSON.stringify(validate.errors)}`,
       );
-      // The predicate the resume path keys off must agree it is untriaged.
-      assert.equal(isUntriaged(item), true);
+      // The predicate the resume path keys off must agree it is open.
+      assert.equal(isBacklog(item), true);
     }
   });
 
@@ -298,10 +313,10 @@ describe('untriaged-backlog round-trip — schema validity (Story #3738)', () =>
 
     assert.equal(session.reused, true);
     assert.deepEqual(
-      session.untriaged.map((i) => i.id),
+      session.backlog.map((i) => i.id),
       ['L2'],
     );
-    for (const item of session.untriaged) {
+    for (const item of session.backlog) {
       const ok = validate(item);
       assert.equal(
         ok,

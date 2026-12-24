@@ -8,16 +8,14 @@ claude-description: Drive Gherkin scenarios through a real browser as a QA sweep
 Execute a consumer's Gherkin `.feature` scenarios through a **real browser**
 (the chrome-devtools MCP surface), with the agent acting as the step executor
 and a human observing: resolve a run envelope, drive each scenario through
-[`helpers/qa-run-scenario.md`](helpers/qa-run-scenario.md), record findings as
-`QaLedgerItem`s, and triage after operator sign-off.
+[`helpers/qa-run-scenario.md`](helpers/qa-run-scenario.md), record findings on
+the session ledger, and triage after operator sign-off.
 
-The shared machinery — contract resolution + loud failure, the session & ledger
-contract, redact-first, the `QaLedgerItem` shape, the triage procedure, and the
+The shared machinery — starting a session, recording findings, triage, and the
 HITL write gate — lives once in [`helpers/qa-core.md`](helpers/qa-core.md); this
 workflow states only the `/qa-run`-specific phases (env → scope → sign-in →
-drive). Deterministic Node helpers under `.agents/scripts/lib/qa/` own
-contract, environment, and scenario resolution; the agent never invents those
-decisions in prose.
+drive). `node .agents/scripts/qa-ledger.js` owns contract, environment, and
+scenario resolution; the agent never invents those decisions in prose.
 
 > **When to run**: during sprint testing to exercise a targeted slice of the
 > acceptance suite (a feature, a tag expression, or a domain), for regression
@@ -44,19 +42,17 @@ env-then-scope flow; supplying an argument skips the corresponding prompt.
 | `env`      | no       | `local`, `staging`, `https://staging.app.example` | Selects one of the contract's `environments`. Omit to be **prompted**. A raw URL resolves by origin match. |
 | `selector` | no       | `feature:login`, `tag:@smoke and not @wip`, `domain:billing` | Scopes the sweep to a concrete scenario set. Omit to be **prompted** for scope. One of three kinds — see below. |
 
-The selector is resolved by
-[`resolve-selection.js`](../scripts/lib/qa/resolve-selection.js) into a
-deterministic, `(file, line)`-sorted scenario set under `featureRoot`. Its
-three kinds:
+The selector resolves to a deterministic, `(file, line)`-sorted scenario set
+across every feature folder of the project. Its three kinds:
 
-- **`feature:<id>`** — the single `.feature` file whose `featureRoot`-relative
-  path stem (or basename) equals the id (case-insensitive; ambiguous ids throw
-  — qualify with a relative path).
+- **`feature:<id>`** — the single `.feature` file whose name, folder-relative
+  path or repo-relative path equals the id (case-insensitive). An id that
+  matches files in two places is an error naming both: use the full path.
 - **`tag:<expression>`** — the scenario set whose tags satisfy the cucumber
   boolean expression (`@tag` atoms with `and` / `or` / `not` and parentheses;
   quote expressions containing spaces).
-- **`domain:<name>`** — every scenario under the `featureRoot`-relative
-  subdirectory `name`.
+- **`domain:<name>`** — every scenario under the subdirectory `name` of any
+  feature folder.
 
 ### Examples
 
@@ -77,15 +73,9 @@ invent tags inside a feature file; add new tags to the rule first.
 
 The outcome of Steps 0–2 is a single resolved envelope — **`{ environment,
 scenario set, authenticated persona session }`** — that the per-scenario driver
-(Step 3) consumes. The deterministic resolvers own every decision; the agent
-narrates none of their internal return shapes. Every resolver **throws loudly**
-on bad input, and the terminal behavior is the same in every case: **relay the
-resolver's verbatim message and STOP** — never guess an environment, a
-`featureRoot`, or a sign-in seam.
-
-First resolve the `qa` contract and the session per
-[`helpers/qa-core.md`](helpers/qa-core.md) (contract resolution + loud failure;
-session & ledger under `temp/qa/`). Then build the rest of the envelope:
+(Step 3) consumes. `start` builds all of it but the sign-in, and fails loudly on
+bad input: relay the message verbatim and STOP, per
+[`helpers/qa-core.md`](helpers/qa-core.md#start-the-session).
 
 ### The chrome-devtools MCP surface must be available
 
@@ -99,38 +89,33 @@ back to a retired headless BDD runner.
 
 ### Step 1 — Resolve the environment, then the scope
 
-**Environment** — resolve which of the contract's `environments` this sweep
-runs against via
-[`resolveQaEnvironment`](../scripts/lib/qa/resolve-qa-contract.js), yielding
-`{ name, baseUrl, signInSeam, allowWrites }` (`allowWrites` defaults to an
-explicit boolean — `true` only for the conventional `local` environment;
-`signInSeam` is `null` when the environment declares none). A `{ skill }` seam
-is resolved here too: the resolver throws when the id resolves to no
-`SKILL.md`, so a dangling seam fails before the browser is driven, never
-mid-sweep. When
-`<env>` is supplied, pass it straight through (an exact name wins; a raw URL
-matches by origin). When it is omitted (bare `/qa-run`), **prompt** the
-operator, enumerating every environment as `name → baseUrl` (marking
-`defaultEnvironment`); they answer with a name or a raw URL. On an unknown name
-or unmatched URL the resolver throws (naming the known environments) — relay it
-and stop; never silently fall back to the default.
+With both arguments, one call resolves the whole envelope:
 
-**Scope** — when `<selector>` is supplied, parse it into the resolver's
-selector shape. When omitted, **prompt** the operator: enumerate the selectable
-scope under `featureRoot` via `resolve-selection.js` (domains, feature stems,
-canonical tags) as a **multi-select** the operator composes into a selector
-set. Always include a final **"No coverage here → hand off to `/qa-explore`"**
-option: when the surface has no authored `.feature` coverage, choosing it ends
-the sweep and routes to [`/qa-explore`](qa-explore.md) rather than running an
-empty selection.
+```bash
+node .agents/scripts/qa-ledger.js start --mode run --env staging --selector "tag:@smoke and not @wip"
+```
 
-**Scenario set + write guard** — pass the resolved selector(s) and `featureRoot`
-to [`resolveSelection`](../scripts/lib/qa/resolve-selection.js), which returns
-the `(file, line)`-sorted scenario set (determinism is load-bearing: the same
-selector scopes the identical set across sweeps). Load `fixturesManifest` to
-resolve each persona's seed before sign-in. An empty selection is operator
-error (a typo'd id or domain), not a passing sweep — report "no scenarios
-matched `<selector>`" and stop.
+**Environment.** An exact name wins; a raw URL matches by origin. When `<env>`
+is omitted and the project declares more than one, **prompt** the operator with
+every environment as `name → baseUrl`, marking the default, and start again with
+the answer. A `{ skill }` sign-in seam that resolves to no `SKILL.md` fails here,
+before the browser is driven.
+
+**Scope.** Without a selector, `start` lists what can be selected: features,
+domains and tags.
+
+```bash
+node .agents/scripts/qa-ledger.js start --mode run --env staging
+```
+
+Offer the list as a **multi-select**, then start again with one `--selector` per
+choice (their union runs) and the `--session-id` just printed. Always include a
+final **"No coverage here → hand off to `/qa-explore`"** option: when the surface
+has no authored `.feature` coverage, choosing it ends the sweep and routes to
+[`/qa-explore`](qa-explore.md). A selector that matches nothing is an error, not
+a passing sweep.
+
+Load `fixturesManifest` to resolve each persona's seed before sign-in.
 
 > **`allowWrites` guardrail (non-local safety).** When the resolved environment
 > has `allowWrites: false`, **exclude any mutating scenario** from the selection
@@ -179,37 +164,26 @@ helper its input contract:
 - **`environment`** — the resolved `{ name, baseUrl, allowWrites }` (Step 1).
 - **`persona`** — the persona name **plus** the confirmed authenticated-session
   precondition from Step 2 (the helper re-verifies it on entry).
-- **`scenario`** — the scenario ref (`.feature` file path and `(file, line)`).
-- **`consoleAllowlist`** and **`designTokens`** — from the resolved contract.
+- **`scenario`** — the scenario ref, one entry of `scenarios` (`file`, `line`).
+- **`sessionId`** and **`designTokens`** — from the `start` envelope.
 
 The helper returns **one structured per-scenario result** —
 `{ scenario, intent, verdict (pass | fail | blocked), surface, findings[] }`.
 Collect one result per scenario for the sweep report (Step 5).
 
-## Step 4 — Record findings onto the ledger
+## Step 4 — Check the ledger
 
-The per-scenario helper captures console and network per surface and turns
-genuine problems into structured `F#` findings, applying the contract's
-`consoleAllowlist` via
-[`filterConsoleMessages`](../scripts/lib/qa/console-allowlist.js) (each
-non-allowlisted console **error** becomes one finding; allowlisted patterns and
-non-error levels are suppressed) and spot-checking against `designTokens` when
-set. The allowlist is a **noise filter, not a security control** — never expand
-it to silence a genuine error signal.
-
-Record each returned `F#` finding as a `QaLedgerItem` on the session ledger
-(shape and append-never-overwrite rule per [`helpers/qa-core.md`](helpers/qa-core.md)):
-map the finding's `symptom` to the redacted `evidence`, its `surface` to
-`coverage`, its `classification` onto the ledger `class` enum (a product defect
-is `product-bug`, a tooling gap is `tooling-dx`, …) plus a `severity`,
-`missingTest` (`null` when no gap applies), and `disposition` left untriaged.
+The per-scenario helper records each finding as it drives, so every
+`findings[]` entry is already an item on the session ledger. Confirm that each
+`fail` verdict has an item, and record any that is missing per
+[`helpers/qa-core.md`](helpers/qa-core.md#record-a-finding).
 
 ## Step 5 — Triage the ledger, then report
 
-Route the ledger through the shared classify → route → disposition → promote
-procedure in [`helpers/qa-core.md`](helpers/qa-core.md), under its HITL write
-gate: the harness MUST NOT create tickets autonomously — present the routed
-dispositions and confirm each `file` / `defer` / `dismiss` before any write.
+Triage per [`helpers/qa-core.md`](helpers/qa-core.md#triage-the-ledger), under
+its HITL write gate: the harness MUST NOT create tickets autonomously — present
+each item with what GitHub knows about it, and confirm each `file` / `defer` /
+`dismiss` before any write.
 
 Then summarize the sweep in chat with:
 
@@ -218,15 +192,14 @@ Then summarize the sweep in chat with:
 - the resolved scenario count, plus the **`allowWrites` exclusion count** when
   mutating scenarios were skipped on a read-only environment;
 - scenario totals (passed / failed / blocked);
-- findings totals by classification and the ledger routes
-  (`new` / `update-existing` / `duplicate` / `regression-of-closed`);
+- findings totals by class and by GitHub decision (`new` / `update-existing` /
+  `duplicate` / `regression-of-closed`, or unchecked);
 - a per-scenario line pairing each scenario's plain-English intent with its
   verdict, grouped by feature file or domain — "what was checked → what
   happened", not a tag list;
 - for each failure: the scenario name, file path, the surface it ended on, and
   a one-line user-visible symptom;
-- the ledger path (under `temp/qa/`) and a pointer to any routed dispositions
-  awaiting operator sign-off.
+- the ledger path (under `temp/qa/`) and the items still in the backlog.
 
 ## Constraints
 
