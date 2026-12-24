@@ -7,7 +7,14 @@
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -276,6 +283,48 @@ describe('deliver-run — the run ledger (AC-2)', () => {
     assert.strictEqual(ledger.kind, 'deliver-run-ledger');
     assert.deepEqual(ledger.dispatched, [101, 102]);
     assert.deepEqual(readLedgerDispatched(ledgerPath), [101, 102]);
+  });
+
+  it('names the run folder after --run-id, and refuses one with a separator', async () => {
+    const cwd = makeTempDir('deliver-run-');
+    const probed = { nodes: [node(101)] };
+    const { envelope } = await beat(probed, {
+      stories: '101',
+      cwd,
+      runId: 'nightly',
+    });
+    assert.equal(envelope.runTempDir, path.join(cwd, 'temp', 'run-nightly'));
+
+    for (const runId of ['../../escape', 'a/b', 'a\\b', '']) {
+      const bare = makeTempDir('deliver-run-');
+      const res = await beat(probed, { stories: '101', cwd: bare, runId });
+      assert.strictEqual(res.exitCode, 1);
+      assert.match(res.envelope.inputError, /^\[deliver-run\] --run-id: /);
+      assert.equal(existsSync(path.join(bare, 'temp')), false);
+    }
+  });
+
+  it('dates the ledger on a beat that hands nothing out, so the run reads as alive', async () => {
+    const cwd = makeTempDir('deliver-run-');
+    const first = await beat({ nodes: [node(101)] }, { stories: '101', cwd });
+    const ledgerPath = path.join(first.envelope.runTempDir, 'ledger.json');
+    const old = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    utimesSync(ledgerPath, old, old);
+    const before = readFileSync(ledgerPath, 'utf8');
+
+    const { exitCode } = await runDeliverRunBeat(
+      { stories: '101', cwd, config: CONFIG },
+      {
+        tickFn: async () => ({
+          envelope: { ready: [], blocked: [101], epilogueDue: false },
+          exitCode: 4,
+          records: [],
+        }),
+      },
+    );
+    assert.strictEqual(exitCode, 4);
+    assert.strictEqual(readFileSync(ledgerPath, 'utf8'), before);
+    assert.ok(Date.now() - statSync(ledgerPath).mtimeMs < 60_000);
   });
 
   it('derives one stable run id per Story set', () => {
