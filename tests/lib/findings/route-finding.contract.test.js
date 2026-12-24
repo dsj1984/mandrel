@@ -416,7 +416,7 @@ test('a normalised finding still routes against the Issue filed from its raw for
 
 /**
  * A store whose issues carry a fingerprint footer, a semantic-key footer, or
- * both, plus the GitHub close reason; both ports scan the whole store.
+ * both, plus the GitHub close reason; the port returns the whole store.
  */
 function makeLocatedStore(issues) {
   const all = issues.map((i) => ({
@@ -430,8 +430,7 @@ function makeLocatedStore(issues) {
     ].join('\n'),
   }));
   return {
-    searchIssues: async (sha) => all.filter((i) => i.body.includes(sha)),
-    searchCandidates: async () => all,
+    searchIssues: async () => all,
   };
 }
 

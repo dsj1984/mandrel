@@ -1,13 +1,26 @@
 /**
- * Classify each group `create`, `skip-open` (any open match) or
- * `skip-reoccurring` (any closed match) by folding `route-finding.js`
- * decisions. No I/O.
+ * Answer each finding against the issue corpus, then fold the answers into one
+ * verdict per group: `create`, `skip-open` (any open match) or
+ * `skip-reoccurring` (any closed match). The answer rides on the finding, so a
+ * saved plan can be regrouped without asking GitHub again.
  */
 
 import { routeFinding, semanticKeyFor } from '../findings/route-finding.js';
-import { toCanonicalFinding } from './finding-adapter.js';
-import { prepareDedupRouting } from './issue-corpus.js';
+import {
+  lensKeyForAuditFinding,
+  toCanonicalFinding,
+} from './finding-adapter.js';
+import { resolveIssueIndex } from './issue-corpus.js';
 import { lookupLocally } from './issue-index.js';
+
+/**
+ * @typedef {object} DedupAnswer
+ * @property {'new'|'update-existing'|'duplicate'|'regression-of-closed'} decision
+ * @property {{ number: number, state: string }|null} matchedIssue
+ * @property {boolean} byLens — matched by lens and file alone.
+ * @property {{ number: number, state: string, stateReason: string|null }[]} priorIssues
+ *   — closed location neighbours a `new` answer disregarded as context.
+ */
 
 /**
  * @typedef {object} GroupClassification
@@ -16,179 +29,151 @@ import { lookupLocally } from './issue-index.js';
  * @property {{ number: number, state: string }[]} matchedIssues
  * @property {string[]} matchedFingerprints — full sha1 list that triggered the match.
  * @property {{ number: number, state: string, stateReason: string|null }[]} priorIssues
- *   — closed location neighbours a `new` route disregarded as context.
+ * @property {{ finding: string, issue: number }[]} lensMatches — findings
+ *   matched by lens and file alone, by title, so a reader can check them.
  */
 
 /**
- * One vocabulary for both degrade paths (index pre-fetch and per-group lookup).
- */
-function describeDegradeReason(err) {
-  const status = err?.status;
-  const message = err?.message ?? String(err);
-  if (status === 422 || /\b422\b/.test(message)) {
-    return 'search query rejected (HTTP 422)';
-  }
-  if (/rate limit/i.test(message)) {
-    return 'rate limit still exhausted after cooldown';
-  }
-  return `dedup lookup failed: ${message}`;
-}
-
-function groupLabel(group) {
-  return group?.groupKey ?? group?.title ?? '(unlabelled group)';
-}
-
-/**
- * Throws on lookup failure; caught per group by the caller.
+ * The answer of a run that checked nothing.
  *
- * @returns {Promise<{ action: string, matchedIssues: Array, matchedFingerprints: string[], priorIssues: Array }>}
+ * @param {object} finding
  */
-async function classifyOneGroup(
-  group,
-  { searchIssues, semanticPort, routeOptions, index },
-) {
-  const findings = group.findings ?? [];
-  const matchedIssues = [];
-  const matchedFingerprints = [];
-  const priorIssues = [];
-  let sawOpen = false;
-  let sawClosed = false;
-
-  for (const finding of findings) {
-    const sha = finding?.fingerprint?.full;
-    if (typeof sha !== 'string' || sha.length !== 40) continue;
-
-    const canonical = toCanonicalFinding(finding);
-    const route = await routeFinding(
-      canonical,
-      portsFor(canonical, sha, { searchIssues, semanticPort, index }),
-      routeOptions,
-    );
-
-    const { decision, matchedIssue, fingerprint } = route;
-    if (decision === 'new') {
-      addPriorIssues(priorIssues, route.priorIssues);
-      continue;
-    }
-
-    if (matchedIssue) {
-      matchedIssues.push({
-        number: matchedIssue.number,
-        state: matchedIssue.state,
-      });
-    }
-    if (!matchedFingerprints.includes(fingerprint)) {
-      matchedFingerprints.push(fingerprint);
-    }
-    if (decision === 'update-existing' || decision === 'duplicate') {
-      sawOpen = true;
-    } else if (decision === 'regression-of-closed') {
-      sawClosed = true;
-    }
-  }
-
-  let action = 'create';
-  if (sawOpen) action = 'skip-open';
-  else if (sawClosed) action = 'skip-reoccurring';
-
-  return { action, matchedIssues, matchedFingerprints, priorIssues };
-}
-
-function addPriorIssues(into, issues) {
-  for (const issue of issues ?? []) {
-    if (!into.some((i) => i.number === issue.number)) into.push(issue);
-  }
+export function withUncheckedAnswer(finding) {
+  return {
+    ...finding,
+    dedup: {
+      decision: 'new',
+      matchedIssue: null,
+      byLens: false,
+      priorIssues: [],
+    },
+  };
 }
 
 /**
- * With an index, the exact lookup is answered from memory and the semantic
- * search (the only network call left) runs only when there is no exact hit.
- *
- * @param {{ searchIssues: Function, semanticPort?: Function, index?: object }} routing
- * @returns {{ searchIssues: Function, searchCandidates?: Function }}
+ * @param {object} finding — fingerprinted.
+ * @param {object} index
+ * @returns {Promise<object>} the finding with its {@link DedupAnswer}.
  */
-function portsFor(canonical, sha, { searchIssues, semanticPort, index }) {
-  const withSemantic = (ports) =>
-    semanticPort
-      ? { ...ports, searchCandidates: () => semanticPort(canonical) }
-      : ports;
-  if (!index) return withSemantic({ searchIssues });
-
-  const { exact, pool } = lookupLocally(index, sha, semanticKeyFor(canonical));
-  const local = { searchIssues: () => pool };
-  return exact.length > 0 ? local : withSemantic(local);
+async function answerFinding(finding, index) {
+  const sha = finding?.fingerprint?.full;
+  if (typeof sha !== 'string') return withUncheckedAnswer(finding);
+  const canonical = toCanonicalFinding(finding);
+  const lensKey = lensKeyForAuditFinding(finding);
+  const pool = lookupLocally(index, sha, [semanticKeyFor(canonical), lensKey]);
+  const route = await routeFinding(
+    canonical,
+    { searchIssues: () => pool },
+    { semanticKeyConfirm: true, lensKey },
+  );
+  const { matchedIssue } = route;
+  return {
+    ...finding,
+    dedup: {
+      decision: route.decision,
+      matchedIssue: matchedIssue
+        ? { number: matchedIssue.number, state: matchedIssue.state }
+        : null,
+      byLens: route.matchedBy === 'lens-key',
+      priorIssues: route.priorIssues ?? [],
+    },
+  };
 }
 
 /**
  * @param {object} params
- * @param {Array<object>} params.groups — output of `groupFindings`.
- * @param {{ findIssuesByFingerprint: (sha: string) => Promise<Array<{ number: number, state: string, body?: string }>> }} params.provider
- *   Only read on the un-indexed path.
- * @param {(finding: object) => Promise<Array<{ number: number, state: string, title?: string, body?: string }>>} [params.searchCandidates]
- *   Enables the semantic pass and semantic-key confirmation.
+ * @param {Array<object>} params.findings — fingerprinted findings to answer.
+ * @param {Array<object>} [params.corpusFindings] — the findings whose labels
+ *   are listed. A severity-filtered run passes every parsed finding, so
+ *   filtering before or after the listing cannot change an answer.
  * @param {(labels: string[]) => Promise<Array<object>>} [params.listAuditIssues]
- *   Fetched once and indexed.
- * @param {Array<object>} [params.issues] Pre-fetched corpus, preferred over
- *   `listAuditIssues`; lets a host with no `gh` dedup. `[]` is a valid corpus.
- * @param {(entry: { group: object, reason: string }) => void} [params.onDegraded]
- *   Notified per group whose lookup failed; that group soft-fails to `create`.
- * @returns {Promise<{ classifications: GroupClassification[], summary: { create: number, createWithPriorIssues: number, skipOpen: number, skipReoccurring: number, dedupDegraded: { count: number, groups: Array<{ group: string, reason: string }> } } }>}
+ * @param {Array<object>|null} [params.issues] — pre-fetched corpus, preferred
+ *   over `listAuditIssues`.
+ * @returns {Promise<{ findings: Array<object>, dedupIndex?: { source: string, size: number } }>}
  */
-export async function classifyGroupsAgainstGitHub({
-  groups,
-  provider,
-  searchCandidates,
-  onDegraded,
+export async function answerFindings({
+  findings,
+  corpusFindings = findings,
   listAuditIssues,
   issues,
 }) {
-  if (!Array.isArray(groups)) {
-    throw new Error('classifyGroupsAgainstGitHub: groups must be an array');
+  if (!Array.isArray(findings)) {
+    throw new Error('answerFindings: findings must be an array');
   }
-
-  const { routing, summary, error } = await prepareDedupRouting({
-    groups,
-    provider,
-    searchCandidates,
+  if (findings.length === 0) return { findings: [] };
+  const { index, source } = await resolveIssueIndex({
+    findings: corpusFindings,
     listAuditIssues,
     issues,
   });
-  if (error) {
-    // Not counted as a degraded group: per-finding search still checks each.
-    const reason = `issue-index pre-fetch failed: ${describeDegradeReason(error)}`;
-    summary.dedupDegraded.indexPrefetch = reason;
-    if (typeof onDegraded === 'function') onDegraded({ group: null, reason });
+  return {
+    findings: await Promise.all(findings.map((f) => answerFinding(f, index))),
+    dedupIndex: { source, size: index.size },
+  };
+}
+
+function addPriorIssues(into, issues) {
+  for (const issue of issues) {
+    if (!into.some((i) => i.number === issue.number)) into.push(issue);
   }
+}
 
-  const classifications = [];
+const OPEN_DECISIONS = new Set(['update-existing', 'duplicate']);
 
-  for (const group of groups) {
-    let result;
-    try {
-      result = await classifyOneGroup(group, routing);
-    } catch (err) {
-      const reason = describeDegradeReason(err);
-      const entry = { group: groupLabel(group), reason };
-      summary.dedupDegraded.count += 1;
-      summary.dedupDegraded.groups.push(entry);
-      if (typeof onDegraded === 'function') onDegraded({ group, reason });
-      result = {
-        action: 'create',
-        matchedIssues: [],
-        matchedFingerprints: [],
-        priorIssues: [],
-      };
-    }
+/**
+ * @param {DedupAnswer[]} answers — the answers that matched an issue.
+ * @returns {GroupClassification['action']}
+ */
+function actionFor(answers) {
+  if (answers.length === 0) return 'create';
+  return answers.some((a) => OPEN_DECISIONS.has(a.decision))
+    ? 'skip-open'
+    : 'skip-reoccurring';
+}
 
-    if (result.action === 'skip-open') summary.skipOpen += 1;
-    else if (result.action === 'skip-reoccurring') summary.skipReoccurring += 1;
-    else summary.create += 1;
+/**
+ * @param {object} group — its findings answered.
+ * @returns {GroupClassification}
+ */
+function classifyGroup(group) {
+  const findings = group.findings ?? [];
+  const matched = findings.filter((f) => f.dedup.decision !== 'new');
+  const priorIssues = [];
+  for (const f of findings) addPriorIssues(priorIssues, f.dedup.priorIssues);
+  return {
+    group,
+    action: actionFor(matched.map((f) => f.dedup)),
+    matchedIssues: matched.map((f) => f.dedup.matchedIssue),
+    matchedFingerprints: [...new Set(matched.map((f) => f.fingerprint.full))],
+    priorIssues,
+    lensMatches: matched
+      .filter((f) => f.dedup.byLens)
+      .map((f) => ({ finding: f.title, issue: f.dedup.matchedIssue.number })),
+  };
+}
 
-    classifications.push({ group, ...result });
+/**
+ * Pure: reads only the answers already on the findings.
+ *
+ * @param {Array<object>} groups — output of `groupFindings` over answered findings.
+ * @returns {{ classifications: GroupClassification[], summary: { create: number, createWithPriorIssues: number, skipOpen: number, skipReoccurring: number } }}
+ */
+export function classifyGroups(groups) {
+  if (!Array.isArray(groups)) {
+    throw new Error('classifyGroups: groups must be an array');
   }
-
-  summary.createWithPriorIssues = classifications.filter(
-    (c) => c.action === 'create' && c.priorIssues.length > 0,
-  ).length;
-  return { classifications, summary };
+  const classifications = groups.map(classifyGroup);
+  const count = (action) =>
+    classifications.filter((c) => c.action === action).length;
+  return {
+    classifications,
+    summary: {
+      create: count('create'),
+      createWithPriorIssues: classifications.filter(
+        (c) => c.action === 'create' && c.priorIssues.length > 0,
+      ).length,
+      skipOpen: count('skip-open'),
+      skipReoccurring: count('skip-reoccurring'),
+    },
+  };
 }

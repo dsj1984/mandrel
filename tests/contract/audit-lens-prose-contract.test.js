@@ -15,15 +15,25 @@
  *     both of its concrete shapes (AC-7).
  *  3. `ci-remediation.md` defines the capacity verdict and still forbids
  *     rerunning to green under every verdict (AC-8).
+ *  4. A scanner snippet never reports an installed scanner as missing because
+ *     it found something, and asks `gh run list` for fields that exist.
  */
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import {
+  chmodSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { SEVERITIES } from '../../.agents/scripts/lib/findings/severity.js';
+import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 
 const REPO_ROOT = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -289,4 +299,117 @@ describe('the runtime-pass scaffold is shared, not restated (Story #5281)', () =
       }
     });
   }
+});
+
+/** The fenced bash block of `lens` that contains `marker`, dedented. */
+function bashBlock(lens, marker) {
+  const blocks = [
+    ...read(`.agents/workflows/${lens}.md`).matchAll(
+      /^ *```bash\n([\s\S]*?)^ *```/gm,
+    ),
+  ].map((m) => m[1].replace(/^ {3}/gm, ''));
+  const block = blocks.find((b) => b.includes(marker));
+  assert.ok(block, `${lens} has no bash block running ${marker}`);
+  return block;
+}
+
+/**
+ * Run `script` with only the `tools` on its PATH, each a stub that prints its
+ * name (or the given output) and exits 1, as a scanner with findings does.
+ */
+function runWithTools(script, tools) {
+  const root = makeTempDir('lens-snippet-');
+  const bin = path.join(root, 'bin');
+  mkdirSync(bin);
+  for (const [name, output] of Object.entries(tools)) {
+    const file = path.join(bin, name);
+    writeFileSync(file, `#!/bin/sh\nprintf '%s\\n' '${output}'\nexit 1\n`);
+    chmodSync(file, 0o755);
+  }
+  // `grep` belongs to the shell, not to the scanners under test.
+  const run = spawnSync(
+    '/bin/bash',
+    [
+      '-c',
+      `grep() { /usr/bin/env -i PATH=/usr/bin:/bin grep "$@"; }\n${script}`,
+    ],
+    { cwd: root, encoding: 'utf8', env: { PATH: bin } },
+  );
+  rmSync(root, { recursive: true, force: true });
+  assert.equal(run.error, undefined);
+  return run.stdout;
+}
+
+const POSIX_ONLY = {
+  skip: process.platform === 'win32' && 'the lens snippets are POSIX shell',
+};
+
+describe(
+  'a scanner that finds something is not reported missing (Story #6471)',
+  POSIX_ONLY,
+  () => {
+    const RAN = 'FOUND SOMETHING';
+    const MISSING = /not installed|unavailable|no secret scanner/;
+    const SNIPPETS = [
+      ['audit-devops', 'actionlint', /actionlint: not installed/],
+      ['audit-devops', 'zizmor', /zizmor: not installed/],
+      ['audit-devops', 'hadolint', /hadolint: not installed/],
+      ['audit-devops', 'glab', /glab: not installed/],
+      ['audit-security', 'gitleaks', /no secret scanner installed/],
+      ['audit-security', 'trufflehog', /no secret scanner installed/],
+    ];
+
+    for (const [lens, tool, absent] of SNIPPETS) {
+      it(`${lens}: ${tool}`, () => {
+        const block = bashBlock(lens, `command -v ${tool}`)
+          .replace('<Dockerfile paths>', 'Dockerfile')
+          // The pipeline history after `glab ci lint` has its own message.
+          .replace(/^glab ci list[\s\S]*$/m, '');
+        const found = runWithTools(block, { [tool]: RAN });
+        assert.match(found, new RegExp(RAN));
+        assert.doesNotMatch(found, MISSING);
+        assert.match(runWithTools(block, {}), absent);
+      });
+    }
+
+    it('audit-security runs only the first secret scanner present', () => {
+      const out = runWithTools(bashBlock('audit-security', 'trufflehog'), {
+        gitleaks: 'LEAK',
+        trufflehog: 'SECOND',
+      });
+      assert.equal(out, 'LEAK\n');
+    });
+
+    it('audit-privacy runs its fallback only when gitleaks is absent', () => {
+      const block = bashBlock('audit-privacy', 'gitleaks');
+      const tools = { gitleaks: 'LEAK', rg: 'FALLBACK' };
+      assert.equal(runWithTools(block, tools), 'LEAK\n');
+      assert.equal(runWithTools(block, { rg: 'FALLBACK' }), 'FALLBACK\n');
+    });
+
+    it('audit-security calls npm audit unavailable only without a result', () => {
+      const block = bashBlock('audit-security', 'npm audit').replace(
+        /^pip-audit[\s\S]*$/m,
+        '',
+      );
+      const result = '{"metadata": {"vulnerabilities": {"high": 2}}}';
+      assert.equal(runWithTools(block, { npm: result }), `${result}\n`);
+      for (const tools of [{ npm: '{"message": "ECONNREFUSED"}' }, {}]) {
+        assert.equal(runWithTools(block, tools), 'npm audit unavailable\n');
+      }
+    });
+  },
+);
+
+describe('the CI history query (Story #6471)', () => {
+  it('audit-devops asks gh run list for fields it returns', () => {
+    const block = bashBlock('audit-devops', 'gh run list');
+    const fields = /--json (\S+)/.exec(block)[1].split(',');
+    assert.deepEqual(fields.sort(), [
+      'conclusion',
+      'startedAt',
+      'updatedAt',
+      'workflowName',
+    ]);
+  });
 });

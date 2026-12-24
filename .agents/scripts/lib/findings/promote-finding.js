@@ -158,8 +158,7 @@ function routedToLink(issue, kind) {
  *
  * @param {Array<object>} ledgerItems
  * @param {object} ports
- * @param {(sha: string) => Promise<Array<{ number: number, state: string, body?: string }>>} [ports.searchIssues]
- * @param {(finding: object) => Promise<Array<{ number: number, state: string, title?: string, body?: string }>>} [ports.searchCandidates]
+ * @param {(sha: string) => Promise<Array<{ number: number, state: string, body?: string }>>} ports.searchIssues
  * @param {(cluster: object) => Promise<{ number: number, url?: string }>} ports.createStory
  * @param {(cluster: object) => Promise<{ number: number, url?: string }>} ports.createPlanSeed
  * @returns {Promise<{
@@ -177,14 +176,9 @@ function routedToLink(issue, kind) {
  * @throws {Error} when a required create port is missing for a routed cluster.
  */
 export async function promoteFindings(ledgerItems, ports = {}) {
-  const { searchIssues, searchCandidates, createStory, createPlanSeed } = ports;
-  if (
-    typeof searchCandidates !== 'function' &&
-    typeof searchIssues !== 'function'
-  ) {
-    throw new Error(
-      'promoteFindings: a searchCandidates or searchIssues port is required',
-    );
+  const { searchIssues, createStory, createPlanSeed } = ports;
+  if (typeof searchIssues !== 'function') {
+    throw new Error('promoteFindings: a searchIssues port is required');
   }
 
   const clusters = clusterLedgerItems(ledgerItems);
@@ -192,10 +186,7 @@ export async function promoteFindings(ledgerItems, ports = {}) {
 
   for (const cluster of clusters) {
     const finding = clusterToFinding(cluster);
-    const route = await routeFinding(finding, {
-      searchIssues,
-      searchCandidates,
-    });
+    const route = await routeFinding(finding, { searchIssues });
 
     const target = targetForCluster(cluster);
     let issue;

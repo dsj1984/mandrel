@@ -1,7 +1,6 @@
 /**
- * Local index of `audit::*` Issues by provenance footer, listed once per run.
- * Search is far more rate-limited than list, so exact-fingerprint lookups are
- * answered here and search is spent only on findings with no exact hit. Pure.
+ * Local index of `audit::*` Issues by provenance footer, listed once per run,
+ * so no lookup needs a search. Pure.
  */
 
 import {
@@ -42,14 +41,18 @@ export function buildIssueIndex(issues) {
 }
 
 /**
- * Fingerprint hits first: `routeFinding` keeps the first record per issue
- * number, and the exact-identity one should survive into confirmation.
+ * Every issue sharing the finding's fingerprint or one of its footer keys,
+ * each once. An empty key matches nothing.
  *
  * @param {{ byFingerprint: Map, bySemanticKey: Map }} index
- * @returns {{ exact: object[], pool: object[] }}
+ * @param {string} sha
+ * @param {string[]} keys
+ * @returns {object[]}
  */
-export function lookupLocally(index, sha, semanticKey) {
+export function lookupLocally(index, sha, keys) {
   const exact = index.byFingerprint.get(sha) ?? [];
-  const byKey = semanticKey ? (index.bySemanticKey.get(semanticKey) ?? []) : [];
-  return { exact, pool: [...exact, ...byKey] };
+  const byKey = keys
+    .filter(Boolean)
+    .flatMap((key) => index.bySemanticKey.get(key) ?? []);
+  return [...new Set([...exact, ...byKey])];
 }

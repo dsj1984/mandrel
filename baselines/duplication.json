@@ -111,12 +111,6 @@
       "percentage": 5.99
     },
     {
-      "path": ".agents/scripts/lib/findings/semantic-issue-search.js",
-      "duplicatedLines": 10,
-      "totalLines": 172,
-      "percentage": 5.81
-    },
-    {
       "path": ".agents/scripts/lib/onboard/init-tail.js",
       "duplicatedLines": 11,
       "totalLines": 133,
@@ -193,12 +187,6 @@
       "duplicatedLines": 6,
       "totalLines": 204,
       "percentage": 2.94
-    },
-    {
-      "path": ".agents/scripts/providers/github/search-query.js",
-      "duplicatedLines": 10,
-      "totalLines": 39,
-      "percentage": 25.64
     },
     {
       "path": ".agents/scripts/providers/github/sub-issue-add.js",

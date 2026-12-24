@@ -299,7 +299,7 @@ test('promoteFindings: routes a closed-fingerprint match as regression-of-closed
 test('promoteFindings: requires a search port', async () => {
   await assert.rejects(
     () => promoteFindings([untriagedItem()], { createStory: async () => ({}) }),
-    /searchCandidates or searchIssues port is required/,
+    /a searchIssues port is required/,
   );
 });
 

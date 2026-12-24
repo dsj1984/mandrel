@@ -43,8 +43,11 @@ not reported missing.
    `.github/workflows/` contains any `*.yml` / `*.yaml`, run:
 
    ```bash
-   command -v actionlint >/dev/null 2>&1 && actionlint -color=never || \
+   if command -v actionlint >/dev/null 2>&1; then
+     actionlint -color=never
+   else
      echo "actionlint: not installed — recommend adding it (Standardization gap)"
+   fi
    ```
 
    Every diagnostic `actionlint` emits is a finding (shell-quoting bugs,
@@ -54,8 +57,11 @@ not reported missing.
    `.github/workflows/` set, run:
 
    ```bash
-   command -v zizmor >/dev/null 2>&1 && zizmor --no-progress .github/workflows/ || \
+   if command -v zizmor >/dev/null 2>&1; then
+     zizmor --no-progress .github/workflows/
+   else
      echo "zizmor: not installed — recommend adding it (Standardization gap)"
+   fi
    ```
 
    Treat each `zizmor` finding (unpinned action refs, `pull_request_target`
@@ -66,20 +72,23 @@ not reported missing.
    the change set (or repo) contains a `Dockerfile*`:
 
    ```bash
-   command -v hadolint >/dev/null 2>&1 && hadolint <Dockerfile paths> || \
+   if command -v hadolint >/dev/null 2>&1; then
+     hadolint <Dockerfile paths>
+   else
      echo "hadolint: not installed — recommend adding it (Standardization gap)"
+   fi
    ```
 
 4. **Pipeline reliability history (`gh run list`).** Cite real durations and
    failure rates rather than guessing which steps are slow or flaky:
 
    ```bash
-   gh run list --limit 50 --json conclusion,durationMs,workflowName,createdAt 2>/dev/null || \
+   gh run list --limit 50 --json conclusion,workflowName,startedAt,updatedAt 2>/dev/null || \
      echo "gh run history unavailable — Performance/Reliability findings degrade to config-only reasoning"
    ```
 
-   Compute the failure rate (`failure` + `cancelled` / total) and the p50/p95
-   duration per workflow; a workflow whose recent failure rate is non-trivial
+   A run's duration is `updatedAt − startedAt`. Compute the failure rate
+   (`failure` + `cancelled` / total) and the p50/p95 duration per workflow; a workflow whose recent failure rate is non-trivial
    or whose p95 duration is an outlier is a Reliability or Performance finding
    with the observed number cited in **Current State**.
 
@@ -102,7 +111,11 @@ not reported missing.
    missing `rules:` / `interruptible:`, and absent `cache:` keys:
 
    ```bash
-   glab ci lint 2>/dev/null || echo "glab: not installed — recommend adding it (Standardization gap)"
+   if command -v glab >/dev/null 2>&1; then
+     glab ci lint
+   else
+     echo "glab: not installed — recommend adding it (Standardization gap)"
+   fi
    glab ci list --per-page 50 -F json 2>/dev/null || \
      echo "glab pipeline history unavailable — GitLab findings degrade to config-only reasoning"
    ```

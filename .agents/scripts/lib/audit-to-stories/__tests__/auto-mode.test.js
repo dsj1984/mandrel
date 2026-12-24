@@ -98,9 +98,8 @@ test('AC-6: an explicit --severity floor overrides the default', () => {
 });
 
 /**
- * `--auto` opens no Issues itself, so the group keys are the only
- * thing standing between its summary and the `--wire-edges --ids` map a
- * scheduled sweep needs to record what it filed.
+ * `--auto` opens no Issues itself, so the group keys are how a scheduled
+ * sweep knows which groups to file.
  */
 test('--auto names the group keys of every group classified create', () => {
   const summary = runAuto([]);
@@ -117,4 +116,39 @@ test('--auto names the group keys of every group classified create', () => {
     assert.equal(typeof key, 'string');
     assert.ok(key.length > 0);
   }
+});
+
+test('--auto keeps every summary field a sweep reads and reports lens matches', () => {
+  const issues = [
+    {
+      number: 71,
+      state: 'open',
+      body: '<!-- audit-semantic-keys: injection␟src/auth/login.js,lens␟security␟src/auth/login.js -->',
+    },
+    {
+      number: 72,
+      state: 'closed',
+      state_reason: 'completed',
+      body: '<!-- audit-semantic-keys: clean-code␟src/util/helper.js -->',
+    },
+  ];
+  fs.writeFileSync(path.join(workDir, 'issues.json'), JSON.stringify(issues));
+  const summary = runAuto([
+    '--severity',
+    'all',
+    '--issues-file',
+    'issues.json',
+  ]);
+  assert.deepEqual(summary.createGroupKeys, ['file:src/util/helper.js']);
+  assert.deepEqual(summary.reDetected, [71]);
+  assert.deepEqual(summary.priorIssues, [
+    { groupKey: 'file:src/util/helper.js', issues: [72] },
+  ]);
+  assert.deepEqual(summary.lensMatches, [
+    {
+      groupKey: 'tracked:file:src/auth/login.js',
+      finding: 'SQLi in login handler',
+      issue: 71,
+    },
+  ]);
 });

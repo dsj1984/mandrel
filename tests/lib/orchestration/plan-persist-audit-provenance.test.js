@@ -331,6 +331,38 @@ describe('Story #5597: per-Story attribution of an audit seed', () => {
     }
   });
 
+  it('each Story carries the lens key of its own finding only', () => {
+    const lensOne = 'lens␟clean-code␟a/one.js';
+    const lensTwo = 'lens␟performance␟b/two.js';
+    const seed = [
+      `<!-- audit-fingerprints: ${SHA_ONE},${SHA_TWO} -->`,
+      `<!-- audit-semantic-keys: ${[KEY_ONE, lensOne, KEY_TWO, lensTwo].join(',')} -->`,
+      auditFindingRecord({
+        sha: SHA_ONE,
+        key: KEY_ONE,
+        lensKey: lensOne,
+        files: ['a/one.js'],
+      }),
+      auditFindingRecord({
+        sha: SHA_TWO,
+        key: KEY_TWO,
+        lensKey: lensTwo,
+        files: ['b/two.js'],
+      }),
+    ].join('\n');
+    const { stories } = persistAttributed(
+      [storyOver('one', ['a/one.js']), storyOver('two', ['b/two.js'])],
+      seed,
+    );
+    assert.deepEqual(
+      stories.map((s) => parseSemanticKeyFooter(s.body)),
+      [
+        [KEY_ONE, lensOne],
+        [KEY_TWO, lensTwo],
+      ],
+    );
+  });
+
   it('a finding covered by several Stories is stamped on each', () => {
     const { stories } = persistAttributed(
       [
