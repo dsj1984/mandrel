@@ -54,36 +54,10 @@ function gitStatusDirty(ctx, worktreePath) {
 }
 
 /**
- * The PR's `headRefOid` — the commit GitHub actually merged.
- *
- * @param {{ ghRunner: Function }} ctx
- */
-function probePrHeadRefOid(ctx, prNumber, repoRoot) {
-  try {
-    const stdout = ctx.ghRunner(
-      ['pr', 'view', String(prNumber), '--json', 'headRefOid'],
-      { cwd: repoRoot },
-    );
-    const parsed = JSON.parse(stdout);
-    if (
-      typeof parsed?.headRefOid !== 'string' ||
-      parsed.headRefOid.length === 0
-    ) {
-      return { ok: false, reason: 'pr-head-missing' };
-    }
-    return { ok: true, sha: parsed.headRefOid };
-  } catch (err) {
-    return {
-      ok: false,
-      reason: `gh-pr-view-failed: ${err?.message ?? err}`,
-    };
-  }
-}
-
-/**
  * Branch HEAD must equal the PR's `headRefOid`; any mismatch (post-merge
  * push, force-push, amend) protects. Unlike `merge-base --is-ancestor`, this
- * is correct for squash merges.
+ * is correct for squash merges. The candidate carries the `headRefOid` it was
+ * detected with, so the PR is not read a second time.
  */
 export function checkUnpushedWork({ candidate, ctx }) {
   if (typeof candidate?.prNumber !== 'number') {
@@ -93,11 +67,10 @@ export function checkUnpushedWork({ candidate, ctx }) {
   if (!branchHead.ok) {
     return { protected: true, reason: branchHead.reason };
   }
-  const prHead = probePrHeadRefOid(ctx, candidate.prNumber, ctx.repoRoot);
-  if (!prHead.ok) {
-    return { protected: true, reason: prHead.reason };
+  if (!candidate.headRefOid) {
+    return { protected: true, reason: 'pr-head-missing' };
   }
-  if (branchHead.sha !== prHead.sha) {
+  if (branchHead.sha !== candidate.headRefOid) {
     return { protected: true, reason: 'unpushed-work' };
   }
   return { protected: false };
@@ -158,13 +131,13 @@ export async function checkTicketNotDone({ candidate, ctx }) {
  *   candidate: {
  *     branch: string,
  *     prNumber?: number|null,
+ *     headRefOid?: string|null,
  *     hasWorktree?: boolean,
  *     worktreePath?: string|null,
  *   },
  *   ctx: {
  *     repoRoot: string,
  *     gitSpawn: Function,
- *     ghRunner: Function,
  *     getTicket?: (id: number) => Promise<object>,
  *     config?: object,
  *   },

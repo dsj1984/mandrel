@@ -13,8 +13,12 @@ const hoursAgo = (h) => new Date(NOW - h * 3_600_000).toISOString();
 const quiet = { info: () => {}, warn: () => {} };
 const CONFIG = { github: { owner: 'acme', repo: 'widgets' } };
 
-function story(id, labels = ['type::story', 'agent::executing']) {
-  return { id, state: 'open', labels };
+function story(
+  id,
+  labels = ['type::story', 'agent::executing'],
+  updatedAt = hoursAgo(48),
+) {
+  return { id, state: 'open', labels, updatedAt };
 }
 
 /** Records every call; only the read methods exist, so a write would throw. */
@@ -219,11 +223,49 @@ describe('reportStalledExecuting (Story #5980)', () => {
     assert.equal(out.stalled[0].headPushedAt, null);
   });
 
+  it('makes one request for 19 Stories whose issues changed within the threshold', async () => {
+    const labels = ['type::story', 'agent::executing'];
+    const provider = fakeProvider(
+      Array.from({ length: 19 }, (_, i) => story(300 + i, labels, hoursAgo(6))),
+    );
+    const gh = fakeGh();
+    const out = await run(provider, gh);
+    assert.equal(provider.calls.length + gh.calls.length, 1);
+    assert.deepEqual(out.stalled, []);
+    assert.equal(out.unprobed, 0);
+  });
+
+  it('spends the probe limit on idle Stories only, and probes an undated one', async () => {
+    const labels = ['type::story', 'agent::executing'];
+    const fresh = Array.from({ length: 20 }, (_, i) =>
+      story(1 + i, labels, hoursAgo(1)),
+    );
+    const undated = { id: 500, state: 'open', labels };
+    const gh = fakeGh({
+      heads: {
+        'story-499': { sha: 'a', at: hoursAgo(9) },
+        'story-500': { sha: 'b', at: hoursAgo(9) },
+      },
+    });
+    const out = await run(
+      fakeProvider([...fresh, story(499, labels, hoursAgo(6.1)), undated]),
+      gh,
+    );
+    assert.deepEqual(
+      out.stalled.map((s) => s.storyId),
+      [499, 500],
+    );
+  });
+
   it('honours a custom threshold', async () => {
     const gh = fakeGh({ heads: { 'story-7': { sha: 'x', at: hoursAgo(3) } } });
-    const out = await run(fakeProvider([story(7)]), gh, {
-      stalledAfterHours: 2,
-    });
+    const out = await run(
+      fakeProvider([story(7, undefined, hoursAgo(3))]),
+      gh,
+      {
+        stalledAfterHours: 2,
+      },
+    );
     assert.equal(out.thresholdHours, 2);
     assert.equal(out.stalled.length, 1);
   });

@@ -1,7 +1,7 @@
 /**
- * The one builder of the `evaluateProtection` ctx for every sweep caller.
- * `ghRunner` stays synchronous (gh-exec's `runGh`, not the async `exec()`
- * facade) because the checks run inside a synchronous candidate-filter loop.
+ * The one builder of the `evaluateProtection` ctx, and the synchronous `gh`
+ * runner (gh-exec's `runGh`, not the async `exec()` facade) that
+ * `clean-worktrees.js` reads merged PRs through.
  */
 
 import { runGh } from '../gh-exec.js';
@@ -39,7 +39,6 @@ function makeTicketReader(provider) {
  * @returns {{
  *   repoRoot: string,
  *   gitSpawn: typeof gitSpawn,
- *   ghRunner: (args: string[], opts?: { cwd?: string }) => string,
  *   getTicket: (id: number) => Promise<object>,
  *   config?: object,
  * }}
@@ -48,7 +47,6 @@ export function buildProtectionCtx({ cwd, provider, config }) {
   return {
     repoRoot: cwd,
     gitSpawn,
-    ghRunner: makeGhRunner(cwd),
     getTicket: makeTicketReader(provider),
     config,
   };

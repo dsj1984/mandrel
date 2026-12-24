@@ -105,8 +105,9 @@ owned by `boot-sweep.js` / `clean-git.js`:
 - **Merged local refs are reaped** at the next workflow boot's protected sweep
   (`boot-sweep.js`) — every local branch whose PR is already merged, skipping
   any candidate with unpushed work, a dirty worktree, or a still-open parent
-  ticket. `/mandrel-plan` and `/git-deliver` widen the sweep's `--include` scope beyond
-  the default `story-*` to their own branch namespaces at their boot call site.
+  ticket. `/mandrel-deliver` starts it once per run, in the background, for
+  `story-*`; `/git-deliver` runs it at its own boot and widens `--include` to its
+  own branch namespaces. Initializing a Story sweeps nothing.
 - **Content-merged branches are report-only.** A branch detected only via the
   weaker content-equivalence signal (`detectedBy: 'content-merged'` — content
   already landed in the base by another route, with no merged PR or git
@@ -114,10 +115,10 @@ owned by `boot-sweep.js` / `clean-git.js`:
   under `contentMerged` for the operator to send to `/clean-git` for a
   confirmed, eyeballed reap.
 - **Stalled deliveries are reported, never touched.** The same boot sweep
-  (`boot-sweep.js` and `single-story-init.js`) automatically lists every open
-  `agent::executing` Story whose `story-<id>` origin head has not moved (no
-  commit and no push) for 6 hours (`--stalled-after-hours <n>`) and that has no open PR — a session
-  that died silently. It reads origin over the REST API, writes nothing, and
+  (`boot-sweep.js`) automatically lists every open `agent::executing` Story
+  whose issue has not changed and whose `story-<id>` origin head has not moved
+  (no commit and no push) for 6 hours (`--stalled-after-hours <n>`) and that
+  has no open PR — a session that died silently. It reads origin over the REST API, writes nothing, and
   is advisory: each row names `deliver-recover.js --story <id>`, which owns
   the verdict.
 - **`/clean-git` is recovery, not routine.** Run it by hand only for a state
