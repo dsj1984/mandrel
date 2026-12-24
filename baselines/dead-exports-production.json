@@ -1684,10 +1684,6 @@
       "symbol": "MAX_SWEEP_ATTEMPTS"
     },
     {
-      "file": ".agents/scripts/lib/worktree/lifecycle/pending-cleanup.js",
-      "symbol": "removePendingCleanup"
-    },
-    {
       "file": ".agents/scripts/lib/worktree/lifecycle/precheck.js",
       "symbol": "checkWorktreeDirty"
     },
