@@ -6,13 +6,15 @@
 import { rethrowPrimaryLimit } from '../gh-rate-limit.js';
 import { gitSpawn } from '../git-utils.js';
 import { parse as parseStoryBody } from '../story-body/story-body.js';
+import { isLightReceipt } from './light-suitability.js';
 import {
   classifyVerifyEntries,
   normalizeVerifyCommand,
 } from './verify-credit.js';
 
 /**
- * @typedef {{ acceptance: string[], verify: string[] }} StoryContract
+ * @typedef {{ acceptance: string[], verify: string[], light: boolean }} StoryContract
+ *   `light` marks a receipt the light path opened.
  * @typedef {{ command: string, reason: string }} VerifyWaiver
  */
 
@@ -28,7 +30,11 @@ export async function readStoryContract({ storyId, provider }) {
     const ticket = await resolved.getTicket(Number(storyId));
     if (typeof ticket?.body !== 'string') return null;
     const { acceptance, verify } = parseStoryBody(ticket.body).body;
-    return { acceptance: acceptance ?? [], verify: verify ?? [] };
+    return {
+      acceptance: acceptance ?? [],
+      verify: verify ?? [],
+      light: isLightReceipt(ticket.body),
+    };
   } catch (err) {
     rethrowPrimaryLimit(err);
     return null;

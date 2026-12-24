@@ -1,8 +1,8 @@
 /**
  * lib/orchestration/light-suitability.js — pure `/deliver-light` decision
  * core (no git/PR/label mutation). Nothing the caller declares about its own
- * size decides: the gate reads risk off predicted paths plus a recorded
- * reason, and the diff backstop is the only size block.
+ * size decides: the gate reads risk off predicted paths, and the diff backstop
+ * the handoff runs is the only size block.
  *
  * @module lib/orchestration/light-suitability
  */
@@ -116,67 +116,35 @@ function resolveDiffCeilings(ceilings) {
 }
 
 /**
- * No recorded reason fails closed to `full`.
- *
- * @param {{ reason?: unknown }} [verdict]
- * @returns {{
- *   reason: string|null,
- *   recorded: boolean,
- *   note: string,
- * }}
- */
-export function resolveLedgeredVerdict({ reason } = {}) {
-  const recordedReason = typeof reason === 'string' ? reason.trim() : '';
-  if (recordedReason === '') {
-    return {
-      reason: null,
-      recorded: false,
-      note: 'no recorded reason — fails closed to full (the light verdict must be ledgered)',
-    };
-  }
-  return {
-    reason: recordedReason,
-    recorded: true,
-    note: `light verdict (recorded reason): ${recordedReason}`,
-  };
-}
-
-/**
- * Refuses only on un-waivable risk or an un-ledgered verdict; size is bounded
- * later by {@link checkLightDiffBackstop}.
+ * Refuses only on un-waivable risk; size is bounded later by
+ * {@link checkLightDiffBackstop}.
  *
  * @param {{
  *   predictedChanges?: unknown,
- *   verdict?: { reason?: unknown },
  *   injectedRules?: object,
  *   selectSensitivePathClassesFn?: Function,
  * }} [args]
  * @returns {{
  *   suitable: boolean,
  *   shape: ReturnType<typeof deriveStoryShape>,
- *   ledger: ReturnType<typeof resolveLedgeredVerdict>,
  *   unwaivable: ReturnType<typeof deriveUnwaivableRisk>,
  *   reasons: string[],
  * }}
  */
 export function deriveLightSuitability({
   predictedChanges,
-  verdict,
   injectedRules,
   selectSensitivePathClassesFn,
 } = {}) {
-  const ledger = resolveLedgeredVerdict(verdict ?? {});
   const shape = deriveStoryShape({
     changes: predictedChanges,
     injectedRules,
     selectSensitivePathClassesFn,
   });
   const unwaivable = deriveUnwaivableRisk(shape);
-  const suitable = ledger.recorded && !unwaivable.present;
   const reasons = [`shape: ${shape.reasons[0]}`];
   if (unwaivable.present) reasons.push(unwaivable.reason);
-  reasons.push(`verdict: ${ledger.note}`);
-  return { suitable, shape, ledger, unwaivable, reasons };
+  return { suitable: !unwaivable.present, shape, unwaivable, reasons };
 }
 
 /**
@@ -198,7 +166,7 @@ export function resolveLightGateOutcome({ suitability } = {}) {
       action: 'proceed-light',
       reasons: [
         ...reasons,
-        'ledgered verdict recorded and no un-waivable risk rule fired — proceed light; the diff backstop bounds the actual change set',
+        "no un-waivable risk rule fired — proceed light; the handoff's diff backstop bounds the actual change set",
       ],
     };
   }
@@ -207,7 +175,7 @@ export function resolveLightGateOutcome({ suitability } = {}) {
     action: 'escalate-plan',
     reasons: [
       ...reasons,
-      'the verdict is un-ledgered or an un-waivable risk rule fired — fails closed to /mandrel-plan (never silently proceeds light)',
+      'an un-waivable risk rule fired — fails closed to /mandrel-plan (never silently proceeds light)',
     ],
   };
 }
@@ -220,18 +188,13 @@ export function resolveLightGateOutcome({ suitability } = {}) {
  */
 export const LIGHT_REFUSAL_CLASSES = Object.freeze({
   CHANGE_SET_UNKNOWN: 'change-set-unknown',
-  /** Enumerated-empty, but the worktree carries uncommitted changes. */
-  UNCOMMITTED_WORK: 'uncommitted-work',
+  /** Enumerated-empty: the caller commits and re-runs, nothing is refused. */
+  NOTHING_COMMITTED: 'nothing-committed',
   SENSITIVE_PATH: 'sensitive-path',
   SENSITIVITY_UNKNOWN: 'sensitivity-unknown',
   MAGNITUDE_UNKNOWN: 'magnitude-unknown',
   OVER_CEILING: 'over-ceiling',
 });
-
-function describeStoryBranch(storyBranch) {
-  const name = typeof storyBranch === 'string' ? storyBranch.trim() : '';
-  return name === '' ? 'the Story branch' : name;
-}
 
 /**
  * Re-check the ACTUAL diff; anything unmeasurable blocks. `changedFiles` is
@@ -244,9 +207,7 @@ function describeStoryBranch(storyBranch) {
  *   ceilings?: { maxImplLines?: number, maxImplChurn?: number, maxImplFiles?: number },
  *   injectedRules?: object,
  *   selectSensitivePathClassesFn?: Function,
- *   storyBranch?: string,
- *   uncommittedWork?: boolean,
- * }} [args] `uncommittedWork` only redirects guidance to `git commit`.
+ * }} [args]
  * @returns {{
  *   blocked: boolean,
  *   level: 'low'|'high'|null,
@@ -264,8 +225,6 @@ export function checkLightDiffBackstop({
   ceilings,
   injectedRules,
   selectSensitivePathClassesFn,
-  storyBranch,
-  uncommittedWork = false,
 } = {}) {
   const resolved = resolveDiffCeilings(ceilings);
   const files = Array.isArray(changedFiles)
@@ -273,8 +232,6 @@ export function checkLightDiffBackstop({
     : null;
 
   if (files === null || files.length === 0) {
-    // `files === null` (git diff failed) can never be the uncommitted case.
-    const uncommitted = files !== null && uncommittedWork === true;
     return {
       blocked: true,
       level: null,
@@ -282,14 +239,7 @@ export function checkLightDiffBackstop({
       fileCount: files === null ? null : 0,
       magnitude: null,
       ceilings: resolved,
-      refusalClass: uncommitted
-        ? LIGHT_REFUSAL_CLASSES.UNCOMMITTED_WORK
-        : LIGHT_REFUSAL_CLASSES.CHANGE_SET_UNKNOWN,
-      reasons: [
-        uncommitted
-          ? `the change set is empty but the worktree has uncommitted changes — commit them on ${describeStoryBranch(storyBranch)}, then re-run the backstop; nothing here is over-scope, so do NOT escalate to /mandrel-plan`
-          : 'actual change set is unknown or empty — cannot verify the diff is light; escalate to /mandrel-plan',
-      ],
+      ...describeNoFiles(files),
     };
   }
 
@@ -325,6 +275,21 @@ export function checkLightDiffBackstop({
             `(${files.length} file(s) total, companions exempt), no refusing sensitive-path class — safe to land`,
         ],
   };
+}
+
+/** `null` is a diff git could not read: nothing about it is known. */
+function describeNoFiles(files) {
+  return files === null
+    ? {
+        refusalClass: LIGHT_REFUSAL_CLASSES.CHANGE_SET_UNKNOWN,
+        reasons: [
+          'the actual change set could not be read — cannot verify the diff is light; escalate to /mandrel-plan',
+        ],
+      }
+    : {
+        refusalClass: LIGHT_REFUSAL_CLASSES.NOTHING_COMMITTED,
+        reasons: ['the branch changes no file against its base'],
+      };
 }
 
 /**
@@ -442,6 +407,21 @@ function overCeiling(measured, name, limit) {
   };
 }
 
+/** Marks a receipt Story's body, so the handoff knows to measure its diff. */
+export const LIGHT_RECEIPT_MARKER = '<!-- light-receipt -->';
+
+const ACCEPTANCE_HEADING_RE = /^## Acceptance\s*$/m;
+
+/**
+ * Whether an issue body is a light receipt's. The marker counts only on a line
+ * of its own from the acceptance list on: a planned Story that quotes it in
+ * its prose is not a receipt.
+ */
+export function isLightReceipt(body) {
+  const lists = body.slice(Math.max(0, body.search(ACCEPTANCE_HEADING_RE)));
+  return lists.split('\n').some((line) => line.trim() === LIGHT_RECEIPT_MARKER);
+}
+
 const RECEIPT_SLUG_MAX = 48;
 
 function slugifyPrompt(text) {
@@ -516,7 +496,6 @@ export function buildReceiptStoryTicket({ prompt, changedFiles, amends } = {}) {
   }
   const amendsId = normalizeAmends(amends);
   const amendNote = amendsId !== null ? ` Amends #${amendsId}.` : '';
-  const changes = toReceiptChanges(changedFiles);
 
   return {
     slug: slugifyPrompt(text),
@@ -524,17 +503,11 @@ export function buildReceiptStoryTicket({ prompt, changedFiles, amends } = {}) {
     labels: [],
     body: {
       goal: `${text}${amendNote}`,
-      spec:
-        `Delivered via /deliver-light as a validated single-session change — ` +
-        `the /mandrel-plan session is removed for genuinely small work while every ` +
-        `single-story-close gate runs byte-identical.${amendNote} ` +
-        `Operator prompt: ${text}`,
-      changes,
-      acceptance: [
-        'The change described by the prompt is implemented and lands through ' +
-          'the unchanged single-story-close path with every close gate passing.',
-      ],
-      verify: ['npm test (unit)'],
+      changes: toReceiptChanges(changedFiles),
+      // One line: a list entry ends at its line break. Few shared words: the
+      // duplicate check compares receipts by theirs.
+      acceptance: [`This is done: ${text.replace(/\s+/g, ' ')}${amendNote}`],
+      verify: ['npm test'],
     },
   };
 }

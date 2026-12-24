@@ -10,6 +10,7 @@ import {
   AGENT_LABELS,
   TYPE_LABELS,
 } from '../../.agents/scripts/lib/label-constants.js';
+import { LIGHT_RECEIPT_MARKER } from '../../.agents/scripts/lib/orchestration/light-suitability.js';
 import { runPlanPersist } from '../../.agents/scripts/lib/orchestration/plan-persist/run-plan-persist.js';
 import { resolveRewriteTarget } from '../../.agents/scripts/lib/orchestration/plan-persist/source-rewrite.js';
 import { serialize } from '../../.agents/scripts/lib/story-body/story-body.js';
@@ -431,6 +432,40 @@ describe('a trailing HTML-comment marker survives the rewrite (Story #5948)', ()
     assert.equal(provider.issues.size, 1, 'no duplicate is created');
     assert.equal(result.stories[0].adopted, true);
     assert.equal(count(provider.issues.get(SOURCE_ID).body), 1);
+  });
+});
+
+describe('a light receipt rewritten in place is a planned Story', () => {
+  const RECEIPT = `## Goal\nx\n\n## Verify\n- npm test\n\n${LIGHT_RECEIPT_MARKER}`;
+  const FINGERPRINT = '<!-- plan-story: 0123456789abcdef -->';
+  const CONSUMER = '<!-- design-lab-ship branch=lab/x sha=abc123 -->';
+
+  for (const [label, body, kept] of [
+    ['as persisted', `${RECEIPT}\n\n${FINGERPRINT}`, false],
+    ['with the marker last', RECEIPT, false],
+    [
+      'with a consumer line last',
+      `${RECEIPT}\n\n${FINGERPRINT}\n${CONSUMER}`,
+      true,
+    ],
+  ]) {
+    it(`${label}: drops the marker and ${kept ? 'keeps the consumer line' : 'carries nothing'}`, async () => {
+      const provider = recordingProvider({ body });
+      const result = await persist(provider);
+      const rewritten = provider.issues.get(SOURCE_ID).body;
+      assert.equal(rewritten.includes(LIGHT_RECEIPT_MARKER), false);
+      assert.equal(result.rewrite.preservedMarker, kept);
+      assert.equal(rewritten.endsWith(`\n${CONSUMER}`), kept);
+    });
+  }
+
+  it('a re-plan does not restore it from the preserved original', async () => {
+    const provider = recordingProvider({ body: RECEIPT });
+    await persist(provider);
+    await persist(provider, {}, [draft('A second plan.')]);
+    const { body } = provider.issues.get(SOURCE_ID);
+    assert.match(body, /A second plan\./);
+    assert.equal(body.includes(LIGHT_RECEIPT_MARKER), false);
   });
 });
 

@@ -1,4 +1,4 @@
-// A forgotten --reason is a usage error, not an escalation: nothing was
+// A forgotten --prompt is a usage error, not an escalation: nothing was
 // judged, so the gate emits no terminal envelope and records no refusal.
 
 import assert from 'node:assert/strict';
@@ -8,7 +8,10 @@ import path from 'node:path';
 import test, { describe } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { runGateMode } from '../../.agents/scripts/deliver-light.js';
+import {
+  createLightReceipt,
+  runGateMode,
+} from '../../.agents/scripts/deliver-light.js';
 import { TEST_TEMP_ROOT_ENV } from '../../.agents/scripts/lib/config/temp-paths.js';
 import { TERMINAL_BEGIN_MARKER } from '../../.agents/scripts/lib/orchestration/story-deliver-terminal.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
@@ -23,21 +26,13 @@ const DELIVER_LIGHT = path.resolve(
   'deliver-light.js',
 );
 
-describe('deliver-light.js with no --reason', () => {
+describe('deliver-light.js with no --prompt', () => {
   test('exits 1 with a usage message and emits no envelope or refusal signal', () => {
     const cwd = makeTempDir('light-usage-');
     const scratchRoot = makeTempDir('light-usage-signals-');
     const result = spawnSync(
       process.execPath,
-      [
-        DELIVER_LIGHT,
-        '--prompt',
-        'fix a typo',
-        '--refactors',
-        'src/billing/x.js',
-        '--amends',
-        '#999998',
-      ],
+      [DELIVER_LIGHT, '--refactors', 'src/billing/x.js', '--amends', '#999998'],
       {
         cwd,
         encoding: 'utf8',
@@ -46,7 +41,7 @@ describe('deliver-light.js with no --reason', () => {
     );
     assert.equal(result.status, 1, result.stderr);
     assert.match(result.stderr, /Usage:/);
-    assert.match(result.stderr, /--reason <text> is required/);
+    assert.match(result.stderr, /--prompt <text> is required/);
     assert.equal(result.stdout.includes(TERMINAL_BEGIN_MARKER), false);
     assert.equal(result.stdout.trim(), '');
     assert.equal(
@@ -56,13 +51,13 @@ describe('deliver-light.js with no --reason', () => {
     );
   });
 
-  test('a blank reason never reaches the gate, the terminal or the recorder', async () => {
+  test('a blank prompt never reaches the gate, the terminal or the recorder', async () => {
     const reached = [];
     const spy = (name) => () => reached.push(name);
-    for (const reason of [undefined, '', '   ']) {
+    for (const prompt of [undefined, '', '   ']) {
       await assert.rejects(
         runGateMode(
-          { prompt: 'fix a typo', refactors: 'src/billing/x.js', reason },
+          { prompt, refactors: 'src/billing/x.js' },
           {
             emitFn: spy('emit'),
             emitTerminalFn: spy('terminal'),
@@ -70,9 +65,70 @@ describe('deliver-light.js with no --reason', () => {
             createReceiptFn: async () => reached.push('receipt'),
           },
         ),
-        /--reason <text> is required/,
+        /--prompt <text> is required/,
       );
     }
     assert.deepEqual(reached, []);
+  });
+});
+
+describe('deliver-light.js with a retired flag', () => {
+  for (const flag of ['--backstop', '--story', '--reason']) {
+    test(`${flag} is an unknown option: nothing is judged or opened`, () => {
+      const result = spawnSync(
+        process.execPath,
+        [DELIVER_LIGHT, '--prompt', 'fix a typo', flag, '1'],
+        { cwd: makeTempDir('light-retired-'), encoding: 'utf8' },
+      );
+      assert.equal(result.status, 1, result.stderr);
+      assert.match(result.stderr, new RegExp(`Unknown option '${flag}'`));
+      assert.equal(result.stdout, '');
+    });
+  }
+});
+
+describe('the envelope a proceeding gate prints', () => {
+  /** What `runGateMode` writes to stdout, through its own emitter. */
+  async function printed(t, values) {
+    const chunks = [];
+    t.mock.method(process.stdout, 'write', (chunk) => chunks.push(chunk));
+    try {
+      await runGateMode(
+        { prompt: 'fix a typo', refactors: 'src/x.js', ...values },
+        {
+          createProviderFn: () => ({}),
+          resolveConfigFn: () => ({}),
+          createReceiptFn: async () => ({ storyId: 7, url: 'u', title: 't' }),
+        },
+      );
+    } finally {
+      t.mock.restoreAll();
+    }
+    return chunks.find((chunk) => String(chunk).startsWith('{'));
+  }
+
+  test('is one JSON line, or indented under --pretty, with the same content', async (t) => {
+    const line = await printed(t, {});
+    const pretty = await printed(t, { pretty: true });
+    assert.equal(line.trimEnd().includes('\n'), false);
+    assert.ok(pretty.trimEnd().includes('\n'));
+    assert.deepEqual(JSON.parse(pretty), JSON.parse(line));
+    const envelope = JSON.parse(line);
+    assert.equal(envelope.action, 'proceed-light');
+    assert.equal(envelope.storyId, 7);
+    assert.match(envelope.nextCommands.init, /--story 7$/);
+  });
+
+  test('a creation that returns no id is an error, not a receipt', async () => {
+    for (const created of [[], [{ id: undefined }]]) {
+      await assert.rejects(
+        createLightReceipt({
+          provider: {},
+          prompt: 'fix a typo',
+          createFn: async () => ({ created }),
+        }),
+        /did not return a numeric id/,
+      );
+    }
   });
 });

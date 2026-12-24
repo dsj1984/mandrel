@@ -6,7 +6,7 @@
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import test, { describe } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -19,14 +19,13 @@ import {
   runLightGate,
 } from '../../../.agents/scripts/deliver-light.js';
 import { syncClaudeCommands } from '../../../.agents/scripts/lib/claude/commands-projection.js';
-import { TEST_TEMP_ROOT_ENV } from '../../../.agents/scripts/lib/config/temp-paths.js';
+import { findSimilarOpenStories } from '../../../.agents/scripts/lib/duplicate-search.js';
 import {
   lightScopeRejectedCategory,
   RUNTIME_FRICTION_CATEGORIES,
 } from '../../../.agents/scripts/lib/observability/runtime-friction.js';
 import { resolveBackstopOutcome } from '../../../.agents/scripts/lib/orchestration/light-backstop.js';
 import {
-  blockAndRecycle,
   preserveRefusedWork,
   recordGateRefusal,
 } from '../../../.agents/scripts/lib/orchestration/light-escalation.js';
@@ -34,10 +33,11 @@ import {
   buildReceiptStoryTicket,
   checkLightDiffBackstop,
   deriveLightSuitability,
+  isLightReceipt,
   LIGHT_DIFF_CEILINGS,
+  LIGHT_RECEIPT_MARKER,
   LIGHT_REFUSAL_CLASSES,
   LIGHT_REFUSING_SENSITIVE_CLASSES,
-  resolveLedgeredVerdict,
   resolveLightGateOutcome,
 } from '../../../.agents/scripts/lib/orchestration/light-suitability.js';
 import {
@@ -49,6 +49,10 @@ import {
   TERMINAL_END_MARKER,
   validateTerminalEnvelope,
 } from '../../../.agents/scripts/lib/orchestration/story-deliver-terminal.js';
+import {
+  parse as parseStoryBody,
+  serialize as serializeStoryBody,
+} from '../../../.agents/scripts/lib/story-body/story-body.js';
 import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
 import {
   assertDocMentions,
@@ -73,56 +77,16 @@ const RULES = {
   },
 };
 
-const LITE_VERDICT = { reason: 'one-file additive helper' };
-
-describe('resolveLedgeredVerdict — light only with a recorded reason (AC-2)', () => {
-  test('a verdict with a recorded reason is honored', () => {
-    const v = resolveLedgeredVerdict(LITE_VERDICT);
-    assert.equal(v.recorded, true);
-    assert.equal(v.reason, 'one-file additive helper');
-  });
-
-  test('a verdict WITHOUT a recorded reason fails closed to full', () => {
-    for (const reason of ['', '   ', undefined, null, 42]) {
-      const v = resolveLedgeredVerdict({ reason });
-      assert.equal(v.recorded, false, `reason ${JSON.stringify(reason)}`);
-      assert.equal(v.reason, null);
-    }
-  });
-
-  test('Story #5344: the route half is gone — a stray route key decides nothing', () => {
-    assert.equal(
-      resolveLedgeredVerdict({ route: 'full', reason: 'why' }).recorded,
-      true,
-    );
-  });
-
-  test('Story #5366: the verdict carries no route field restating `recorded`', () => {
-    for (const v of [
-      resolveLedgeredVerdict(LITE_VERDICT),
-      resolveLedgeredVerdict({}),
-    ]) {
-      assert.equal('route' in v, false);
-      assert.deepEqual(Object.keys(v).sort(), ['note', 'reason', 'recorded']);
-    }
-  });
-
-  test('is total: a missing verdict fails closed, never throws', () => {
-    assert.equal(resolveLedgeredVerdict().recorded, false);
-    assert.equal(resolveLedgeredVerdict({}).recorded, false);
-  });
-});
-
-describe('deriveLightSuitability — only risk and the ledger decide (AC-2, Story #5344)', () => {
-  test('a clearly-small prompt with a ledgered verdict is suitable', () => {
+describe('deriveLightSuitability — only risk decides (AC-2, Story #5344)', () => {
+  test('a clearly-small footprint is suitable, with no reason asked for', () => {
     const s = deriveLightSuitability({
       predictedChanges: [{ path: 'bin/hello.js', assumption: 'creates' }],
-      verdict: LITE_VERDICT,
       injectedRules: RULES,
     });
     assert.equal(s.suitable, true);
     assert.equal(s.shape.route, 'lite');
-    assert.equal(s.ledger.recorded, true);
+    assert.equal('ledger' in s, false);
+    assert.doesNotMatch(s.reasons.join(' '), /verdict/);
     // `suitable` is the whole verdict; nothing restates it.
     assert.equal('route' in s, false);
   });
@@ -133,7 +97,6 @@ describe('deriveLightSuitability — only risk and the ledger decide (AC-2, Stor
         { path: 'apps/api/src/a.js', assumption: 'refactors-existing' },
         { path: 'apps/web/src/b.js', assumption: 'refactors-existing' },
       ],
-      verdict: LITE_VERDICT,
       injectedRules: RULES,
     });
     assert.equal(s.shape.route, 'lite', 'no absolute risk rule fires');
@@ -143,7 +106,6 @@ describe('deriveLightSuitability — only risk and the ledger decide (AC-2, Stor
   test('Story #5344: no decision carries a warnings[] any more', () => {
     const s = deriveLightSuitability({
       predictedChanges: [{ path: 'bin/hello.js', assumption: 'creates' }],
-      verdict: LITE_VERDICT,
       injectedRules: RULES,
     });
     assert.equal('warnings' in s, false);
@@ -155,7 +117,6 @@ describe('deriveLightSuitability — only risk and the ledger decide (AC-2, Stor
       predictedChanges: [
         { path: 'src/reporting.js', assumption: 'refactors-existing' },
       ],
-      verdict: LITE_VERDICT,
       injectedRules: RULES,
     };
     const plain = deriveLightSuitability(base);
@@ -176,7 +137,6 @@ describe('deriveLightSuitability — only risk and the ledger decide (AC-2, Stor
         path: `src/${p}.js`,
         assumption: 'refactors-existing',
       })),
-      verdict: LITE_VERDICT,
       injectedRules: RULES,
     });
     assert.equal(mechanical.suitable, true);
@@ -188,7 +148,6 @@ describe('deriveLightSuitability — only risk and the ledger decide (AC-2, Stor
         path: `src/widgets/${p}.js`,
         assumption: 'refactors-existing',
       })),
-      verdict: LITE_VERDICT,
       injectedRules: RULES,
     });
     assert.equal(
@@ -205,7 +164,6 @@ describe('deriveLightSuitability — only risk and the ledger decide (AC-2, Stor
         { path: 'package.json', assumption: 'refactors-existing' },
         { path: 'tests/server.test.js', assumption: 'creates' },
       ],
-      verdict: LITE_VERDICT,
       injectedRules: RULES,
     });
     assert.equal(s.suitable, true);
@@ -216,7 +174,6 @@ describe('deriveLightSuitability — only risk and the ledger decide (AC-2, Stor
       predictedChanges: [
         { path: 'src/auth/session.js', assumption: 'creates' },
       ],
-      verdict: LITE_VERDICT,
       injectedRules: RULES,
     });
     assert.equal(s.suitable, false);
@@ -230,7 +187,6 @@ describe('deriveLightSuitability — only risk and the ledger decide (AC-2, Stor
       predictedChanges: [
         { path: 'src/billing/invoice.js', assumption: 'refactors-existing' },
       ],
-      verdict: LITE_VERDICT,
       injectedRules: RULES,
     });
     assert.equal(s.suitable, false);
@@ -244,27 +200,14 @@ describe('deriveLightSuitability — only risk and the ledger decide (AC-2, Stor
         { path: 'src/repo/user.js', assumption: 'refactors-existing' },
       ],
       injectedRules: { sensitivePaths: {} },
-      verdict: LITE_VERDICT,
     });
     assert.equal(s.suitable, false);
     assert.equal(s.shape.code, 'migration-span');
     assert.equal(s.unwaivable.present, true);
   });
 
-  test('a small shape with an UNLEDGERED verdict is not suitable (verdict wins)', () => {
-    const s = deriveLightSuitability({
-      predictedChanges: [{ path: 'bin/hello.js', assumption: 'creates' }],
-      verdict: { reason: '' },
-      injectedRules: RULES,
-    });
-    assert.equal(s.suitable, false);
-    assert.equal(s.ledger.recorded, false);
-  });
-
-  test('is total: empty args yield a non-suitable full decision, never a throw', () => {
-    const s = deriveLightSuitability();
-    assert.equal(s.suitable, false);
-    assert.equal(s.suitable, false);
+  test('is total: a prompt naming no path trips no risk rule', () => {
+    assert.equal(deriveLightSuitability().suitable, true);
   });
 });
 
@@ -381,7 +324,6 @@ describe('checkLightDiffBackstop — blocks over-magnitude actual diffs (AC-4)',
           path,
           assumption: 'refactors-existing',
         })),
-        verdict: LITE_VERDICT,
         injectedRules: RULES,
       }).suitable,
       true,
@@ -402,6 +344,7 @@ describe('checkLightDiffBackstop — blocks over-magnitude actual diffs (AC-4)',
         magnitude: magnitudeOf(1, 1),
       });
       assert.equal(r.blocked, true);
+      assert.equal(r.fileCount, Array.isArray(changedFiles) ? 0 : null);
     }
   });
 
@@ -525,18 +468,17 @@ describe('checkLightDiffBackstop — blocks over-magnitude actual diffs (AC-4)',
 });
 
 describe('buildReceiptStoryTicket — minimal receipt Story (AC-5)', () => {
-  test('carries the prompt (goal + spec) and the diff-derived footprint', () => {
+  test('says only what was asked, and carries the named footprint', () => {
     const ticket = buildReceiptStoryTicket({
       prompt: 'Fix the footer copyright year',
       changedFiles: ['src/footer.js', 'tests/footer.test.js'],
     });
-    assert.match(ticket.body.goal, /footer copyright year/);
-    assert.match(ticket.body.spec, /Fix the footer copyright year/);
-    assert.deepEqual(
-      ticket.body.changes.map((c) => c.path),
-      ['src/footer.js', 'tests/footer.test.js'],
-    );
-    assert.ok(ticket.body.acceptance.length >= 1);
+    assert.deepEqual(ticket.body, {
+      goal: 'Fix the footer copyright year',
+      changes: [{ path: 'src/footer.js' }, { path: 'tests/footer.test.js' }],
+      acceptance: ['This is done: Fix the footer copyright year'],
+      verify: ['npm test'],
+    });
     assert.ok(typeof ticket.slug === 'string' && ticket.slug.length > 0);
   });
 
@@ -547,7 +489,33 @@ describe('buildReceiptStoryTicket — minimal receipt Story (AC-5)', () => {
       amends: '#123',
     });
     assert.match(ticket.title, /^Amend #123:/);
-    assert.match(ticket.body.goal, /Amends #123\./);
+    assert.equal(ticket.body.goal, 'tweak the label color Amends #123.');
+    assert.deepEqual(ticket.body.acceptance, [
+      'This is done: tweak the label color Amends #123.',
+    ]);
+  });
+
+  test('a prompt of several lines is still one acceptance item', () => {
+    const { body } = buildReceiptStoryTicket({
+      prompt: 'Rename the flag\n- in the help\n- in the docs',
+    });
+    assert.deepEqual(parseStoryBody(serializeStoryBody(body)).body.acceptance, [
+      'This is done: Rename the flag - in the help - in the docs',
+    ]);
+  });
+
+  test('two unrelated receipts do not look alike to the duplicate check', () => {
+    const [source, open] = [
+      'Fix the footer copyright year',
+      'Raise the webServer boot timeout',
+    ].map((prompt, id) => {
+      const { title, body } = buildReceiptStoryTicket({ prompt });
+      return { id, url: null, title, body: serializeStoryBody(body) };
+    });
+    assert.deepEqual(
+      findSimilarOpenStories({ sources: [source], openStories: [open] }),
+      [],
+    );
   });
 
   test('rejects an empty prompt — a receipt with nothing to record', () => {
@@ -573,11 +541,10 @@ describe('deliver-light entry helpers', () => {
 });
 
 describe('runLightGate — end-to-end gate over the entry inputs (AC-3, AC-6)', () => {
-  test('a small prompt with a ledgered lite verdict proceeds light', () => {
+  test('a small prompt proceeds light with no reason given', () => {
     const gate = runLightGate({
       prompt: 'add a bin/hello.js greeter',
       creates: ['bin/hello.js'],
-      reason: 'single additive file',
       injectedRules: RULES,
     });
     assert.equal(gate.action, 'proceed-light');
@@ -587,7 +554,6 @@ describe('runLightGate — end-to-end gate over the entry inputs (AC-3, AC-6)', 
     const gate = runLightGate({
       prompt: 'rework the whole billing pipeline',
       refactors: ['src/billing/a.js', 'src/billing/b.js', 'src/billing/c.js'],
-      reason: 'claims small but is not',
       injectedRules: RULES,
     });
     assert.equal(gate.action, 'escalate-plan');
@@ -598,7 +564,6 @@ describe('runLightGate — end-to-end gate over the entry inputs (AC-3, AC-6)', 
     const gate = runLightGate({
       prompt: 'fix the off-by-one in the counter',
       refactors: ['src/counter.js'],
-      reason: 'one-line fix in an existing file',
       amends: '#4200',
       injectedRules: RULES,
     });
@@ -612,7 +577,6 @@ describe('runLightGate — end-to-end gate over the entry inputs (AC-3, AC-6)', 
       kinds: ['a', 'b', 'c', 'd'],
       magnitude: 'substantial',
       uncertainty: 'needs-design',
-      reason: 'one file, but the shape is not decided',
       injectedRules: RULES,
     });
     assert.equal(gate.action, 'proceed-light');
@@ -623,7 +587,6 @@ describe('runLightGate — end-to-end gate over the entry inputs (AC-3, AC-6)', 
     const gate = runLightGate({
       prompt: 'amend: overhaul auth and add a migration',
       creates: ['src/auth/new.js'],
-      reason: 'claims small but touches auth',
       amends: '#4200',
       injectedRules: RULES,
     });
@@ -657,6 +620,49 @@ describe('createLightReceipt — authors the receipt via the plan-persist surfac
     assert.equal(calls.length, 1);
     assert.match(calls[0].body, /add a bin\/hello\.js greeter/);
   });
+
+  test('the posted body carries the marker after the last list, where the parser ignores it', async () => {
+    let posted;
+    await createLightReceipt({
+      provider: {
+        createIssue: async ({ body }) => {
+          posted = body;
+          return { id: 4741 };
+        },
+      },
+      prompt: 'add a bin/hello.js greeter',
+      changedFiles: ['bin/hello.js'],
+    });
+    const lines = posted.split('\n');
+    assert.ok(lines.indexOf(LIGHT_RECEIPT_MARKER) > lines.indexOf('## Verify'));
+    assert.equal(isLightReceipt(posted), true);
+    assert.deepEqual(parseStoryBody(posted).body.verify, ['npm test']);
+  });
+});
+
+describe('isLightReceipt — which body is a receipt', () => {
+  const planned = '## Goal\ng\n\n## Spec\nSPEC\n\n## Acceptance\n- [ ] AC-1: a';
+
+  test('a marker line after the lists counts, whatever follows it', () => {
+    for (const tail of [
+      LIGHT_RECEIPT_MARKER,
+      `${LIGHT_RECEIPT_MARKER}\r\n\r\n<!-- plan-story: 0123456789abcdef -->`,
+      `${LIGHT_RECEIPT_MARKER}\n\n> **Amended:** also the docs.`,
+    ]) {
+      assert.equal(isLightReceipt(`${planned}\n\n${tail}`), true, tail);
+    }
+  });
+
+  test('a planned Story that only quotes the marker is no receipt', () => {
+    for (const body of [
+      planned,
+      planned.replace('SPEC', LIGHT_RECEIPT_MARKER),
+      `${planned}\n- [ ] AC-2: writes \`${LIGHT_RECEIPT_MARKER}\``,
+      '',
+    ]) {
+      assert.equal(isLightReceipt(body), false, body);
+    }
+  });
 });
 
 const rowsOf = (...triples) =>
@@ -673,7 +679,7 @@ const rowsOf = (...triples) =>
 const backstop = async (args) =>
   (
     await resolveBackstopOutcome({
-      handleBlockedFn: async () => '/mandrel-plan x',
+      emitFn: async () => true,
       // Never shell out to git from a unit test — the preservation push has
       // its own coverage below.
       preserveFn: () => ({
@@ -817,7 +823,6 @@ describe('deliver-light.js is a thin entry point, not a second engine (AC-8)', (
 const OVER_SCOPE = {
   prompt: 'rework the whole billing pipeline end to end',
   refactors: 'src/billing/report.js,src/billing/ledger.js',
-  reason: 'claims small but is not',
 };
 
 /**
@@ -922,8 +927,6 @@ describe('an escalated run starts nothing (AC-2)', () => {
         OVER_SCOPE.prompt,
         '--refactors',
         OVER_SCOPE.refactors,
-        '--reason',
-        OVER_SCOPE.reason,
       ],
       { cwd, encoding: 'utf8' },
     );
@@ -959,7 +962,6 @@ describe('attended and unattended over-scope both escalate (Story #5313)', () =>
     const { code, terminals, gateEnvelopes, created } = await driveGate({
       prompt: 'add a bin/hello.js greeter',
       creates: 'bin/hello.js',
-      reason: 'single additive file',
     });
     assert.equal(code, 0);
     assert.equal(created, 1);
@@ -972,7 +974,6 @@ describe('attended and unattended over-scope both escalate (Story #5313)', () =>
     const values = {
       prompt: 'add a bin/hello.js greeter; rm it',
       creates: 'bin/hello.js',
-      reason: 'single additive file',
     };
     const { gateEnvelopes } = await driveGate(values);
     assert.deepEqual(gateEnvelopes[0].sessionTitle, {
@@ -990,7 +991,6 @@ describe('attended and unattended over-scope both escalate (Story #5313)', () =>
       prompt: 'raise the webServer boot timeout',
       refactors:
         'apps/web/playwright.config.ts,apps/staff/playwright.config.ts',
-      reason: 'one constant, two identical call sites',
     });
     assert.equal(code, 0);
     assert.equal(created, 1);
@@ -1156,8 +1156,7 @@ describe('the light path does not project a command (AC-7, Story #4760)', () => 
 
 /**
  * The consumer shape that motivated the retired override: one mechanical
- * constant bump at sites that straddle two apps, with the ledgered verdict in
- * place.
+ * constant bump at sites that straddle two apps.
  */
 const SPANNING_SCOPE = Object.freeze({
   predictedChanges: [
@@ -1167,7 +1166,6 @@ const SPANNING_SCOPE = Object.freeze({
       assumption: 'refactors-existing',
     },
   ],
-  verdict: LITE_VERDICT,
   injectedRules: RULES,
 });
 
@@ -1204,25 +1202,6 @@ describe('the predicted shape no longer objects at all (Story #5344 AC-2)', () =
     assert.equal(s.suitable, false);
     assert.equal(s.unwaivable.code, 'sensitive-path');
   });
-
-  test('the ledgered verdict still stands on its own', () => {
-    for (const verdict of [{ reason: '' }, { reason: '   ' }, undefined]) {
-      const s = deriveLightSuitability({ ...SPANNING_SCOPE, verdict });
-      assert.equal(s.suitable, false, JSON.stringify(verdict));
-      assert.equal(
-        resolveLightGateOutcome({ suitability: s }).action,
-        'escalate-plan',
-      );
-    }
-  });
-
-  test('the receipt Story carries no override paragraph', () => {
-    const ticket = buildReceiptStoryTicket({
-      prompt: 'raise the boot timeout',
-      changedFiles: ['apps/web/playwright.config.ts'],
-    });
-    assert.doesNotMatch(ticket.body.spec, /OPERATOR SCOPE OVERRIDE/);
-  });
 });
 
 describe('deliver-light.js CLI — the retired flags are gone (Story #5344 AC-1)', () => {
@@ -1231,13 +1210,7 @@ describe('deliver-light.js CLI — the retired flags are gone (Story #5344 AC-1)
       encoding: 'utf8',
     });
     assert.equal(result.status, 0, result.stderr);
-    for (const flag of [
-      '--prompt',
-      '--creates',
-      '--refactors',
-      '--reason',
-      '--amends',
-    ]) {
+    for (const flag of ['--prompt', '--creates', '--refactors', '--amends']) {
       assert.ok(result.stdout.includes(flag), `--help must document ${flag}`);
     }
     assert.doesNotMatch(result.stdout, /--operator-proceed-light/);
@@ -1246,6 +1219,7 @@ describe('deliver-light.js CLI — the retired flags are gone (Story #5344 AC-1)
     assert.doesNotMatch(result.stdout, /--route\b/);
     assert.doesNotMatch(result.stdout, /--acceptance\b/);
     assert.doesNotMatch(result.stdout, /--yes\b/);
+    assert.doesNotMatch(result.stdout, /--(?:backstop|story|reason)\b/);
   });
 
   test('each retired flag is REJECTED as unknown, not silently ignored', () => {
@@ -1255,13 +1229,18 @@ describe('deliver-light.js CLI — the retired flags are gone (Story #5344 AC-1)
       '--uncertainty',
       '--route',
       '--acceptance',
+      '--backstop',
+      '--story',
+      '--reason',
     ]) {
       const result = spawnSync(
         process.execPath,
-        [DELIVER_LIGHT_SRC, '--prompt', 'x', '--reason', 'y', flag, 'z'],
+        [DELIVER_LIGHT_SRC, '--prompt', 'x', flag, 'z'],
         { encoding: 'utf8' },
       );
-      assert.notEqual(result.status, 0, `${flag} must exit non-zero`);
+      assert.equal(result.status, 1, `${flag} must be a usage error`);
+      assert.match(result.stderr, new RegExp(`Unknown option '${flag}'`));
+      assert.equal(result.stdout, '');
     }
   });
 
@@ -1277,6 +1256,9 @@ describe('deliver-light.js CLI — the retired flags are gone (Story #5344 AC-1)
       'route',
       'acceptance',
       'yes',
+      'backstop',
+      'story',
+      'reason',
     ]) {
       assert.doesNotMatch(
         options,
@@ -1314,96 +1296,40 @@ describe('the workflow describes one gate, not a size declaration (Story #5344)'
   });
 });
 
-describe('a blocked backstop recycles the receipt Story (Story #4856)', () => {
-  test('the recycle command hands the receipt to /mandrel-plan tickets mode', async () => {
-    // Tickets mode already rewrites a ticket into planned Stories and closes it
-    // as superseded — so the receipt becomes the plan's INPUT rather than an
-    // open issue with no successor.
-    const next = await blockAndRecycle({
-      storyId: 4741,
-      result: {
-        reasons: ['too big'],
-        magnitude: { implFiles: 9, implLines: 4000 },
-      },
-      emitFn: async () => true,
-    });
-    assert.equal(next, '/mandrel-plan 4741');
+/** An over-ceiling refusal through the public entry point, seams stubbed. */
+const refuse = (seams) =>
+  resolveBackstopOutcome({
+    storyId: 4741,
+    injectedRules: RULES,
+    computeFn: () => ({ files: ['a.js', 'b.js'] }),
+    readRowsFn: () => rowsOf([2000, 500, 'a.js'], [10, 2, 'b.js']),
+    preserveFn: ({ storyId }) => ({
+      preserved: true,
+      branch: `story-${storyId}`,
+      remoteRef: `origin/story-${storyId}`,
+      detail: `refused work preserved on origin/story-${storyId}`,
+    }),
+    emitFn: async () => true,
+    ...seams,
   });
 
-  test('the CLI emits the recycle nextCommand on a blocked backstop', () => {
-    // This spawns the REAL CLI at the REAL repository root, so the child
-    // resolves the real `.agentrc` and its refusal telemetry
-    // (`emitRuntimeFriction` → `appendSignal`) resolves the real tempRoot:
-    // without an injected root the fixture Story's friction lands in the
-    // operator's live ledger at `temp/standalone/stories/story-999999/`, where
-    // every friction reader counts it as real.
-    // Injecting an absolute per-test root makes the isolation a property of
-    // this spawn rather than of whatever the child infers about its context.
-    const scratchRoot = makeTempDir('light-backstop-signals-');
-    const liveStream = path.join(
-      REPO_ROOT,
-      'temp',
-      'standalone',
-      'stories',
-      'story-999999',
-      'signals.ndjson',
-    );
-    const liveSizeBefore = existsSync(liveStream)
-      ? statSync(liveStream).size
-      : null;
-    const res = spawnSync(
-      process.execPath,
-      [DELIVER_LIGHT_SRC, '--backstop', '--story', '999999'],
-      {
-        encoding: 'utf8',
-        cwd: REPO_ROOT,
-        // No token and an empty gh store: the Story block fails offline.
-        env: {
-          ...process.env,
-          [TEST_TEMP_ROOT_ENV]: scratchRoot,
-          GITHUB_TOKEN: '',
-          GH_TOKEN: '',
-          GH_CONFIG_DIR: scratchRoot,
-        },
-      },
-    );
-    // A branch that does not exist yields an unenumerable diff → blocked (3).
-    assert.equal(res.status, 3);
-    const envelope = JSON.parse(res.stdout.trim().split('\n').pop());
-    assert.equal(envelope.blocked, true);
-    assert.equal(envelope.nextCommand, '/mandrel-plan 999999');
-    // The refusal signal exists — this test would pass vacuously against a
-    // child that emitted nothing at all.
-    assert.equal(
-      existsSync(
-        path.join(
-          scratchRoot,
-          'temp',
-          'standalone',
-          'stories',
-          'story-999999',
-          'signals.ndjson',
-        ),
-      ),
-      true,
-      'the spawned CLI must write its friction signal into the injected root',
-    );
-    assert.equal(
-      existsSync(liveStream) ? statSync(liveStream).size : null,
-      liveSizeBefore,
-      'a fixture Story id must never grow the repository-root signals tree',
-    );
+describe('a blocked backstop recycles the receipt Story (Story #4856)', () => {
+  test('the recycle command hands the receipt to /mandrel-plan tickets mode', async () => {
+    // Tickets mode files planned work and closes the receipt as superseded, so
+    // it becomes the plan's INPUT rather than an open issue with no successor.
+    const outcome = await refuse({});
+    assert.equal(outcome.nextCommand, '/mandrel-plan 4741');
   });
 
   test('a clean backstop carries no recycle command', async () => {
-    const r = await backstop({
+    const outcome = await resolveBackstopOutcome({
       storyId: 4741,
       injectedRules: RULES,
       computeFn: () => ({ files: ['bin/hello.js'] }),
       readRowsFn: () => [{ additions: 2, deletions: 0, path: 'bin/hello.js' }],
     });
-    assert.equal(r.blocked, false);
-    assert.equal(r.nextCommand, undefined);
+    assert.equal(outcome.result.blocked, false);
+    assert.equal(outcome.nextCommand, null);
   });
 
   test('the workflow routes the receipt through /mandrel-plan rather than orphaning it', () => {
@@ -1425,7 +1351,7 @@ describe('a blocked backstop recycles the receipt Story (Story #4856)', () => {
       assertDocMentions(
         doc,
         pattern,
-        'step 4 must route a blocked backstop through /mandrel-plan tickets mode rather than leaving the receipt open',
+        'the handoff step must route a blocked backstop through /mandrel-plan tickets mode rather than leaving the receipt open',
       );
     }
   });
@@ -1434,93 +1360,34 @@ describe('a blocked backstop recycles the receipt Story (Story #4856)', () => {
 describe('light-path rejections are telemetered (Story #4856)', () => {
   test('a scope rejection emits one light-scope-rejected friction signal', async () => {
     const seen = [];
-    const next = await blockAndRecycle({
-      storyId: 4741,
-      result: {
-        reasons: ['too big'],
-        fileCount: 20,
-        magnitude: { implFiles: 9, implLines: 4000 },
-        ceilings: { maxImplLines: 1000, maxImplFiles: 15 },
-        classes: [],
-      },
+    const config = { project: {} };
+    await refuse({
+      config,
       emitFn: async (args) => {
         seen.push(args);
         return true;
       },
     });
-    assert.equal(next, '/mandrel-plan 4741');
     assert.equal(seen.length, 1);
-    assert.equal(seen[0].category, 'light-scope-rejected');
-    assert.equal(seen[0].tool, 'deliver-light');
+    assert.equal(seen[0].category, 'light-scope-rejected-over-ceiling');
+    assert.equal(seen[0].tool, 'story-handoff');
     assert.equal(seen[0].storyId, 4741);
+    assert.equal(seen[0].config, config, 'the handoff’s own signals root');
     assert.equal(seen[0].details.surface, 'diff-backstop');
-    assert.equal(seen[0].details.implLines, 4000);
-    assert.equal(seen[0].details.implFiles, 9);
-  });
-
-  const blockingProvider = () => {
-    const calls = { comments: [], updates: [] };
-    return {
-      calls,
-      provider: {
-        async getTicketComments() {
-          return [];
-        },
-        async postComment(id, payload) {
-          calls.comments.push({ id, body: payload.body });
-          return { id: 1 };
-        },
-        async deleteComment() {},
-        async updateTicket(id, payload) {
-          calls.updates.push({ id, payload });
-        },
-      },
-    };
-  };
-
-  test('a scope refusal blocks the Story with a friction comment through the provider', async () => {
-    const { calls, provider } = blockingProvider();
-    const next = await blockAndRecycle({
-      storyId: 4741,
-      result: {
-        reasons: ['too big'],
-        refusalClass: LIGHT_REFUSAL_CLASSES.OVER_CEILING,
-      },
-      provider,
-      emitFn: async () => true,
-    });
-    assert.equal(next, '/mandrel-plan 4741');
-    assert.equal(calls.comments[0].id, 4741);
-    assert.match(calls.comments[0].body, /too big/);
-    assert.match(calls.comments[0].body, /\/mandrel-plan 4741/);
-    assert.equal(calls.updates.length, 1);
-    assert.deepEqual(calls.updates[0].payload.labels.add, ['agent::blocked']);
-  });
-
-  test('the uncommitted-work refusal does not block the Story', async () => {
-    const { calls, provider } = blockingProvider();
-    const next = await blockAndRecycle({
-      storyId: 4741,
-      result: {
-        reasons: ['nothing committed'],
-        refusalClass: LIGHT_REFUSAL_CLASSES.UNCOMMITTED_WORK,
-      },
-      provider,
-      emitFn: async () => true,
-    });
-    assert.match(next, /deliver-light\.js --backstop --story 4741/);
-    assert.deepEqual(calls, { comments: [], updates: [] });
+    assert.equal(seen[0].details.implLines, 2512);
+    assert.equal(seen[0].details.implAdded, 2010);
+    assert.equal(seen[0].details.implFiles, 2);
+    assert.deepEqual(seen[0].details.ceilings, { ...LIGHT_DIFF_CEILINGS });
   });
 
   test('telemetry never changes the verdict — a throwing emitter is swallowed', async () => {
-    const next = await blockAndRecycle({
-      storyId: 4741,
-      result: { reasons: ['too big'] },
+    const outcome = await refuse({
       emitFn: async () => {
         throw new Error('signals unwritable');
       },
     });
-    assert.equal(next, '/mandrel-plan 4741');
+    assert.equal(outcome.result.blocked, true);
+    assert.equal(outcome.nextCommand, '/mandrel-plan 4741');
   });
 
   test('an escalating gate hands the refusal to the recorder', async () => {
@@ -1529,7 +1396,6 @@ describe('light-path rejections are telemetered (Story #4856)', () => {
       {
         prompt: 'rework the whole reporting pipeline end to end',
         refactors: 'apps/billing/x.js,apps/web/y.js',
-        reason: 'claims small but is not',
         amends: '#4321',
       },
       {
@@ -1596,7 +1462,6 @@ const DOUBLE_OBJECTION_SCOPE = Object.freeze({
     { path: 'src/report.ts', assumption: 'creates' },
     { path: 'docs/notes.md', assumption: 'documents' },
   ],
-  verdict: LITE_VERDICT,
   injectedRules: RULES,
 });
 
@@ -1686,7 +1551,7 @@ describe('a risk rule escalates and names itself (AC-1)', () => {
 });
 
 describe('a refused light run leaves its work recoverable (AC-3)', () => {
-  test('the story branch is published to origin, and no PR is opened', () => {
+  test('the story branch is published to origin', () => {
     const calls = [];
     const r = preserveRefusedWork({
       storyId: 4741,
@@ -1699,6 +1564,8 @@ describe('a refused light run leaves its work recoverable (AC-3)', () => {
     assert.equal(r.preserved, true);
     assert.equal(r.branch, 'story-4741');
     assert.equal(r.remoteRef, 'origin/story-4741');
+    // A re-run can find a pull request open, so the text claims nothing of one.
+    assert.doesNotMatch(r.detail, /PR/);
     assert.deepEqual(calls, [
       ['/repo', 'push', '--set-upstream', 'origin', 'story-4741'],
     ]);
@@ -1718,24 +1585,22 @@ describe('a refused light run leaves its work recoverable (AC-3)', () => {
     }
   });
 
-  test('a blocked backstop preserves before it reports, and says so', async () => {
-    const outcome = await resolveBackstopOutcome({
-      storyId: 4741,
-      injectedRules: RULES,
-      computeFn: () => ({ files: ['a.js', 'b.js'] }),
-      readRowsFn: () => rowsOf([2000, 500, 'a.js'], [10, 2, 'b.js']),
-      handleBlockedFn: async () => '/mandrel-plan 4741',
-      preserveFn: ({ storyId }) => ({
-        preserved: true,
-        branch: `story-${storyId}`,
-        remoteRef: `origin/story-${storyId}`,
-        detail: `refused work preserved on origin/story-${storyId}`,
-      }),
+  test('a blocked backstop preserves before it reports, in the caller’s worktree', async () => {
+    const order = [];
+    const gitFn = () => ({ status: 0, stdout: '' });
+    const outcome = await refuse({
+      cwd: '/wt',
+      gitFn,
+      preserveFn: (args) => {
+        order.push('push');
+        assert.deepEqual(args, { storyId: 4741, cwd: '/wt', gitFn });
+        return { preserved: true };
+      },
+      emitFn: async () => order.push('record'),
     });
     assert.equal(outcome.result.blocked, true);
     assert.equal(outcome.preservation.preserved, true);
-    assert.match(outcome.message, /origin\/story-4741/);
-    assert.match(outcome.message, /recycle the receipt/);
+    assert.deepEqual(order, ['push', 'record']);
   });
 
   test('a clean backstop preserves nothing — there is nothing to recover', async () => {
@@ -1748,16 +1613,14 @@ describe('a refused light run leaves its work recoverable (AC-3)', () => {
         throw new Error('must not preserve on a clean backstop');
       },
     });
-    assert.equal(outcome.exitCode, 0);
+    assert.equal(outcome.result.blocked, false);
     assert.equal(outcome.preservation, null);
   });
 
   test('the refusal telemetry records whether the work was preserved', async () => {
     const seen = [];
-    await blockAndRecycle({
-      storyId: 4741,
-      result: { reasons: ['too big'] },
-      preservation: { preserved: false },
+    await refuse({
+      preserveFn: () => ({ preserved: false }),
       emitFn: async (args) => {
         seen.push(args);
         return true;
@@ -1809,17 +1672,16 @@ describe('checkLightDiffBackstop — refusalClass is the machine-readable half',
       assert.equal(typeof value, 'string', `${cause} carries a class`);
       assert.ok(value.length > 0, `${cause} class is non-empty`);
     }
-    // ...and the four DISTINCT causes are four distinct classes. An empty and
-    // an unenumerable change set deliberately share one: neither can be
-    // verified, and both refuse for that same reason.
-    assert.equal(seen.emptyChangeSet, seen.unenumerable);
+    // An empty change set is not an unreadable one: the first asks for a
+    // commit, the second refuses because nothing can be verified.
     const distinct = new Set([
       seen.emptyChangeSet,
+      seen.unenumerable,
       seen.sensitive,
       seen.unmeasurable,
       seen.overCeiling,
     ]);
-    assert.equal(distinct.size, 4, 'unrelated causes must not share a class');
+    assert.equal(distinct.size, 5, 'unrelated causes must not share a class');
   });
 
   test('an unreadable sensitive-path manifest is its own class, not a magnitude verdict', () => {
@@ -1851,41 +1713,23 @@ describe('checkLightDiffBackstop — refusalClass is the machine-readable half',
     assert.match(r.reasons.join(' '), /maxImplLines/);
   });
 
-  test('an enumerated-empty diff over uncommitted work names the commit door, not an escalation', () => {
+  test('an enumerated-empty diff asks for a commit, never for an escalation', () => {
     const r = checkLightDiffBackstop({
       changedFiles: [],
-      magnitude: magnitudeOf(1, 10),
-      uncommittedWork: true,
-      storyBranch: 'story-4741',
+      magnitude: magnitudeOf(0, 0),
     });
-    assert.equal(r.blocked, true, 'blocking is still right');
-    assert.equal(r.refusalClass, LIGHT_REFUSAL_CLASSES.UNCOMMITTED_WORK);
-    const reason = r.reasons.join(' ');
-    assert.match(reason, /commit them on story-4741/);
-    assert.match(reason, /re-run the backstop/);
-    assert.match(reason, /do NOT escalate/);
+    assert.equal(r.blocked, true, 'nothing committed is nothing to hand off');
+    assert.equal(r.refusalClass, LIGHT_REFUSAL_CLASSES.NOTHING_COMMITTED);
+    assert.doesNotMatch(r.reasons.join(' '), /mandrel-plan/);
   });
 
-  test('an UNENUMERABLE diff stays unverifiable however dirty the tree', () => {
-    // `files === null` is a git read that failed outright — the one case where
-    // nothing about the change is known, so a friendlier story is not available.
+  test('an UNENUMERABLE diff is refused as unverifiable', () => {
     const r = checkLightDiffBackstop({
       changedFiles: null,
       magnitude: magnitudeOf(1, 10),
-      uncommittedWork: true,
-      storyBranch: 'story-4741',
     });
     assert.equal(r.refusalClass, LIGHT_REFUSAL_CLASSES.CHANGE_SET_UNKNOWN);
     assert.match(r.reasons.join(' '), /escalate to \/mandrel-plan/);
-  });
-
-  test('a commit-first refusal with no branch name still reads as an instruction', () => {
-    const r = checkLightDiffBackstop({
-      changedFiles: [],
-      magnitude: magnitudeOf(1, 10),
-      uncommittedWork: true,
-    });
-    assert.match(r.reasons.join(' '), /commit them on the Story branch/);
   });
 });
 
@@ -1933,19 +1777,12 @@ describe('the light-refusal friction category encodes the refusal class', () => 
 
   test('the diff-backstop refusal emits the CLASSED category and records the class', async () => {
     const seen = [];
-    const emitFor = async (refusalClass) => {
-      await blockAndRecycle({
-        storyId: 4741,
-        result: { reasons: ['blocked'], refusalClass },
-        preservation: { preserved: true },
-        emitFn: async (args) => {
-          seen.push(args);
-          return true;
-        },
-      });
+    const emitFn = async (args) => {
+      seen.push(args);
+      return true;
     };
-    await emitFor(LIGHT_REFUSAL_CLASSES.SENSITIVE_PATH);
-    await emitFor(LIGHT_REFUSAL_CLASSES.CHANGE_SET_UNKNOWN);
+    await refuse({ computeFn: () => ({ files: ['src/auth/a.js'] }), emitFn });
+    await refuse({ computeFn: () => ({ files: null }), emitFn });
 
     assert.equal(seen[0].category, 'light-scope-rejected-sensitive-path');
     assert.equal(seen[1].category, 'light-scope-rejected-change-set-unknown');
@@ -1958,168 +1795,19 @@ describe('the light-refusal friction category encodes the refusal class', () => 
     }
   });
 
-  test('an uncommitted-work refusal hands back the backstop RE-RUN, not the recycle command', async () => {
-    const next = await blockAndRecycle({
-      storyId: 4741,
-      result: {
-        reasons: ['empty but dirty'],
-        refusalClass: LIGHT_REFUSAL_CLASSES.UNCOMMITTED_WORK,
-      },
-      emitFn: async () => true,
-    });
-    assert.match(next, /--backstop --story 4741/);
-    assert.ok(
-      !next.includes('/mandrel-plan'),
-      'committing is not an escalation',
-    );
-  });
-});
-
-describe('resolveBackstopOutcome — the commit-first refusal end to end', () => {
-  /** A `git worktree list --porcelain` block for one branch checkout. */
-  const porcelain = (branch, wtPath) =>
-    `worktree ${wtPath}\nHEAD abc123\nbranch refs/heads/${branch}\n`;
-
-  test('an empty diff over a dirty Story worktree blocks with commit-first guidance', async () => {
-    const outcome = await resolveBackstopOutcome({
-      storyId: 4741,
-      injectedRules: RULES,
+  test('a branch with nothing committed is neither pushed nor recorded', async () => {
+    const outcome = await refuse({
       computeFn: () => ({ files: [] }),
-      readRowsFn: () => rowsOf([1, 0, 'bin/hello.js']),
-      dirtyProbeFn: () => true,
       preserveFn: () => {
         throw new Error('must not push a branch with nothing committed');
       },
+      emitFn: () => {
+        throw new Error('must not record a refusal');
+      },
     });
-
     assert.equal(outcome.result.blocked, true);
-    assert.equal(outcome.exitCode, 3);
-    assert.equal(
-      outcome.result.refusalClass,
-      LIGHT_REFUSAL_CLASSES.UNCOMMITTED_WORK,
-    );
+    assert.equal(outcome.nextCommand, null);
     assert.equal(outcome.preservation, null);
-    assert.match(outcome.message, /commit on story-4741/);
-    assert.match(outcome.message, /commit them on story-4741/);
-    assert.match(outcome.message, /--backstop --story 4741/);
-    assert.ok(
-      !outcome.nextCommand.includes('/mandrel-plan'),
-      'the receipt is not recycled for work that was merely not committed',
-    );
-  });
-
-  test('an empty diff over a CLEAN worktree is unchanged — escalate and recycle', async () => {
-    const outcome = await resolveBackstopOutcome({
-      storyId: 4741,
-      injectedRules: RULES,
-      computeFn: () => ({ files: [] }),
-      readRowsFn: () => rowsOf([1, 0, 'bin/hello.js']),
-      dirtyProbeFn: () => false,
-      handleBlockedFn: async () => '/mandrel-plan 4741',
-      preserveFn: () => ({
-        preserved: true,
-        branch: 'story-4741',
-        remoteRef: 'origin/story-4741',
-        detail: 'stub',
-      }),
-    });
-
-    assert.equal(outcome.exitCode, 3);
-    assert.equal(
-      outcome.result.refusalClass,
-      LIGHT_REFUSAL_CLASSES.CHANGE_SET_UNKNOWN,
-    );
-    assert.equal(outcome.nextCommand, '/mandrel-plan 4741');
-    assert.match(outcome.message, /recycle the receipt/);
-    assert.equal(outcome.preservation.preserved, true);
-  });
-
-  test('the dirty probe reads the STORY branch worktree, and only when the diff is empty', async () => {
-    const calls = [];
-    const gitFn = (cwd, ...args) => {
-      calls.push({ cwd, args });
-      if (args[0] === 'worktree') {
-        return {
-          status: 0,
-          stdout: `${porcelain('main', '/repo')}\n${porcelain('story-4741', '/repo/.worktrees/story-4741')}`,
-        };
-      }
-      return { status: 0, stdout: ' M bin/hello.js\n' };
-    };
-
-    const dirty = await resolveBackstopOutcome({
-      storyId: 4741,
-      cwd: '/repo',
-      injectedRules: RULES,
-      computeFn: () => ({ files: [] }),
-      readRowsFn: () => rowsOf([1, 0, 'bin/hello.js']),
-      gitFn,
-      preserveFn: () => {
-        throw new Error('unreachable');
-      },
-    });
-    assert.equal(
-      dirty.result.refusalClass,
-      LIGHT_REFUSAL_CLASSES.UNCOMMITTED_WORK,
-    );
-    // The status read is scoped to the Story branch's own checkout — the main
-    // checkout's dirt is not the Story's evidence.
-    const status = calls.find((c) => c.args[0] === 'status');
-    assert.equal(status.cwd, '/repo/.worktrees/story-4741');
-
-    calls.length = 0;
-    await resolveBackstopOutcome({
-      storyId: 4741,
-      baseRef: 'origin/main',
-      cwd: '/repo',
-      injectedRules: RULES,
-      computeFn: () => ({ files: ['bin/hello.js'] }),
-      readRowsFn: () => rowsOf([1, 0, 'bin/hello.js']),
-      gitFn,
-    });
-    assert.deepEqual(calls, [], 'the probe is skipped when it cannot matter');
-  });
-
-  test('an unreadable probe surface answers "clean" — it cannot invent friendlier guidance', async () => {
-    const surfaces = [
-      // `git worktree list` failed.
-      () => ({ status: 1, stdout: '' }),
-      // The branch has no checkout at all.
-      (_cwd, ...args) =>
-        args[0] === 'worktree'
-          ? { status: 0, stdout: porcelain('main', '/repo') }
-          : { status: 0, stdout: ' M x\n' },
-      // `git status` failed in the resolved worktree.
-      (_cwd, ...args) =>
-        args[0] === 'worktree'
-          ? { status: 0, stdout: porcelain('story-4741', '/wt') }
-          : { status: 128, stdout: '' },
-      () => {
-        throw new Error('git exploded');
-      },
-    ];
-
-    for (const gitFn of surfaces) {
-      const outcome = await resolveBackstopOutcome({
-        storyId: 4741,
-        cwd: '/repo',
-        injectedRules: RULES,
-        computeFn: () => ({ files: [] }),
-        readRowsFn: () => rowsOf([1, 0, 'bin/hello.js']),
-        gitFn,
-        handleBlockedFn: async () => '/mandrel-plan 4741',
-        preserveFn: () => ({
-          preserved: true,
-          branch: 'story-4741',
-          remoteRef: 'origin/story-4741',
-          detail: 'stub',
-        }),
-      });
-      assert.equal(
-        outcome.result.refusalClass,
-        LIGHT_REFUSAL_CLASSES.CHANGE_SET_UNKNOWN,
-      );
-    }
   });
 });
 
@@ -2136,33 +1824,11 @@ describe('the backstop verdict stays pure (Story #5238)', () => {
       ),
       'utf8',
     );
-    // The dirty-tree probe is I/O and belongs to the wrapper; the verdict must
-    // remain a pure function of what it is handed.
+    // Git reads belong to the wrapper; the verdict must remain a pure function
+    // of what it is handed.
     for (const forbidden of [/gitSpawn/, /child_process/, /execFileSync/]) {
       assert.doesNotMatch(src, forbidden);
     }
-  });
-
-  test('the workflow tells the agent the backstop reads COMMITTED state', () => {
-    const doc = readDoc(
-      path.join(
-        REPO_ROOT,
-        '.agents',
-        'workflows',
-        'helpers',
-        'deliver-light.md',
-      ),
-    );
-    assertDocMentions(
-      doc,
-      /measures \*\*committed\*\* state/i,
-      'deliver-light.md must say the backstop reads committed state',
-    );
-    assertDocMentions(
-      doc,
-      /commit on `story-<id>`, then re-run the backstop/i,
-      'deliver-light.md must name the commit-first fix',
-    );
   });
 });
 
@@ -2189,7 +1855,6 @@ describe('only security, billing and data-migration refuse the light path', () =
     test(`${cls} passes the gate and the backstop, and still derives level high`, () => {
       const gate = runLightGate({
         refactors: [file],
-        reason: 'one small edit',
       });
       assert.equal(
         gate.action,
@@ -2211,7 +1876,6 @@ describe('only security, billing and data-migration refuse the light path', () =
     test(`${cls} is refused at the gate and at the backstop`, () => {
       const gate = runLightGate({
         refactors: [file],
-        reason: 'one small edit',
       });
       assert.equal(gate.action, 'escalate-plan');
       assert.deepEqual(gate.suitability.unwaivable.classes, [cls]);
@@ -2226,17 +1890,29 @@ describe('only security, billing and data-migration refuse the light path', () =
   }
 });
 
-describe('the workflow runs the backstop before the handoff and names the refusing classes', () => {
+describe('the workflow leaves the backstop to the handoff and names the refusing classes', () => {
   const doc = readFileSync(
     path.join(REPO_ROOT, '.agents', 'workflows', 'helpers', 'deliver-light.md'),
     'utf8',
   );
 
-  test('the backstop step precedes the handoff step', () => {
-    const backstop = doc.indexOf('deliver-light.js --backstop');
-    const handoff = doc.indexOf('`story-handoff.js --story');
-    assert.ok(backstop > 0 && handoff > 0);
-    assert.ok(backstop < handoff, 'the backstop must run before the handoff');
+  test('no step runs the size check; the handoff step says what a refusal asks for', () => {
+    assert.doesNotMatch(doc, /--backstop|--reason/);
+    const procedure = doc.slice(doc.indexOf('## Procedure'));
+    const steps = [...procedure.matchAll(/^\d+\. \*\*([^*]+)\*\*/gm)];
+    assert.deepEqual(
+      steps.map((m) => m[1]),
+      [
+        'Predict + gate.',
+        'Init (same engine).',
+        'Implement.',
+        'Handoff.',
+        'Close and land (same engine).',
+      ],
+    );
+    const handoff = procedure.slice(steps[3].index, steps[4].index);
+    assert.match(handoff, /`cause: "light-scope"`/);
+    assert.match(handoff, /run the envelope's `nextCommand`/);
   });
 
   test('the refusing classes are named, as the exported constant', () => {

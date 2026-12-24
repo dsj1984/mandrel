@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import { spawnStreamAsync } from '../../../.agents/scripts/lib/child-exec.js';
+import { LIGHT_RECEIPT_MARKER } from '../../../.agents/scripts/lib/orchestration/light-suitability.js';
 import {
   judgingAcceptance,
   readStoryContract,
@@ -203,8 +204,28 @@ describe('readStoryContract', () => {
         provider: () =>
           provider('## Goal\ng\n\n## Acceptance\n- [ ] AC-1: it holds\n'),
       }),
-      { acceptance: ['it holds'], verify: [] },
+      { acceptance: ['it holds'], verify: [], light: false },
     );
+  });
+
+  it('reads the light marker from the same request', async () => {
+    let reads = 0;
+    const body = `## Goal\ng\n\n## Acceptance\n- [ ] AC-1: it holds\n\n${LIGHT_RECEIPT_MARKER}\n`;
+    const contract = await readStoryContract({
+      storyId: 7,
+      provider: {
+        getTicket: async () => {
+          reads += 1;
+          return { body };
+        },
+      },
+    });
+    assert.deepEqual(contract, {
+      acceptance: ['it holds'],
+      verify: [],
+      light: true,
+    });
+    assert.equal(reads, 1);
   });
 
   it('reads any failure as null', async () => {
