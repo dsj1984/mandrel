@@ -313,6 +313,7 @@ function stageSeams(deps) {
 async function runHandoff(ctx, seams, inputs) {
   const steps = [];
   let stop;
+  ctx.storyProgress.phase('precheck');
   try {
     [stop] = await timed(ctx, async () =>
       [await precheck(ctx, inputs)].filter(Boolean),

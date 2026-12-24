@@ -1901,6 +1901,17 @@ describe('story-handoff — the story-progress record (Story #5553)', () => {
     assert.deepEqual(observed, phases);
   });
 
+  test('the run is on record before its first read of the Story', async () => {
+    const h = harness();
+    let phase = null;
+    h.deps.readContract = async () => {
+      phase = JSON.parse(readFileSync(progressFile(), 'utf8')).phase;
+      return null;
+    };
+    await h.run();
+    assert.equal(phase, 'precheck');
+  });
+
   test('AC-4: an unwritable progress target leaves the envelope and exit code unchanged', async () => {
     const baseline = await harness().run();
     rmSync(path.join(tempRoot, 'orchestration'), {

@@ -28,7 +28,7 @@
     "phase": {
       "type": "string",
       "minLength": 1,
-      "description": "For close, the phase name close passes to setPhase (the phaseDurations keys). For handoff, the step name: base-merge, seat-static, restore-banked, preflight, bank-lower-baselines, verify, credited-run, seat, post-capture, push, review."
+      "description": "For close, the phase name close passes to setPhase (the phaseDurations keys). For handoff, the step name: precheck, base-merge, seat-static, restore-banked, preflight, bank-lower-baselines, verify, credited-run, seat, post-capture, push, review."
     },
     "stageStartedAt": {
       "type": "string",
