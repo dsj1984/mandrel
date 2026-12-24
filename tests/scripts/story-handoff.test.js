@@ -6334,7 +6334,10 @@ describe('story-handoff — a light receipt is measured before anything runs', (
     });
     plain.deps.logDir = path.join(root, 'orchestration');
     const settled = ({ envelope }) =>
-      JSON.stringify(envelope).replaceAll(root, tempRoot);
+      // Per value: serialized, a Windows path has its backslashes escaped.
+      JSON.stringify(envelope, (_key, value) =>
+        typeof value === 'string' ? value.replaceAll(root, tempRoot) : value,
+      );
     for (const _run of ['first', 're-run']) {
       const light = await h.run();
       const other = await plain.run();
