@@ -113,3 +113,25 @@ test('maybeWarnWindowsPath: silent under threshold on windows', () => {
   assert.equal(result, null);
   assert.equal(logs.length, 0);
 });
+
+test('parseWorktreePorcelain: a locked worktree, with and without a reason', () => {
+  const block = (name, ...lines) =>
+    [`worktree /repo/${name}`, 'HEAD abc', 'detached', ...lines].join('\n');
+  const raw = [
+    block('free'),
+    block('bare-lock', 'locked'),
+    block('reasoned', 'locked on a USB drive'),
+    block('quoted', 'locked "f\\303\\274r \\"x\\"\\n\\\\zwei"'),
+    block('raw-utf8', 'locked "für\\tx"'),
+  ].join('\n\n');
+  assert.deepEqual(
+    parseWorktreePorcelain(raw).map((r) => [r.locked, r.lockReason]),
+    [
+      [false, null],
+      [true, null],
+      [true, 'on a USB drive'],
+      [true, 'für "x"\n\\zwei'],
+      [true, 'für\tx'],
+    ],
+  );
+});

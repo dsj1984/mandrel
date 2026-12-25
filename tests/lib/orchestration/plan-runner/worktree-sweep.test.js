@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import * as realGit from '../../../../.agents/scripts/lib/git-utils.js';
 import { sweepStaleStoryWorktrees } from '../../../../.agents/scripts/lib/orchestration/plan-runner/worktree-sweep.js';
 import { makeTempDir } from '../../../../.agents/scripts/lib/test-temp.js';
 import {
@@ -9,6 +10,7 @@ import {
   readManifest,
   recordPendingCleanup,
 } from '../../../../.agents/scripts/lib/worktree/lifecycle/pending-cleanup.js';
+import { makeGitRepo, runGit } from '../../../fixtures/git-fixture.js';
 import { MockProvider } from '../../../fixtures/mock-provider.js';
 
 const REPO = '/repo';
@@ -489,4 +491,91 @@ test('sweepStaleStoryWorktrees: keeps stuck manifest entry and logs persistent-l
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test('sweepStaleStoryWorktrees: keeps a landed Story worktree the operator locked, until it is unlocked', async () => {
+  const repo = fs.realpathSync.native(makeGitRepo({ prefix: 'sweep-lock-' }));
+  const wtRoot = path.join(repo, '.worktrees');
+  const treeOf = (id) => path.join(wtRoot, `story-${id}`);
+  const ids = [610, 611];
+  try {
+    const tickets = {};
+    for (const id of ids) {
+      tickets[id] = { id, labels: ['agent::done'], state: 'closed' };
+      runGit(repo, 'worktree', 'add', '-q', '-b', `story-${id}`, treeOf(id));
+      fs.writeFileSync(path.join(treeOf(id), 'notes.txt'), 'only here');
+      runGit(repo, 'worktree', 'lock', '--reason', `keep ${id}`, treeOf(id));
+    }
+    // 611 also has a row from a removal that failed before it was locked.
+    recordPendingCleanup(wtRoot, {
+      storyId: 611,
+      branch: 'story-611',
+      path: treeOf(611),
+    });
+    const rows = readManifest(wtRoot);
+    const { logger, sink } = quietLogger();
+    const sweep = () =>
+      sweepStaleStoryWorktrees({
+        provider: new MockProvider({ tickets }),
+        repoRoot: repo,
+        worktreeRoot: wtRoot,
+        git: realGit,
+        logger,
+      });
+
+    const kept = await sweep();
+    assert.deepEqual(kept.reaped, []);
+    assert.deepEqual(kept.drainedPending, []);
+    assert.deepEqual(
+      kept.keptPending.map((r) => r.storyId),
+      [611],
+    );
+    for (const id of ids) {
+      const { reason } = kept.skipped.find((s) => s.storyId === id);
+      assert.match(reason, new RegExp(`^locked .*\\(reason: keep ${id}\\)`));
+      assert.match(reason, new RegExp(`git worktree unlock ".*story-${id}"`));
+      assert.ok(sink.warn.some((m) => m.includes(`keep ${id}`)));
+      assert.equal(fs.existsSync(path.join(treeOf(id), 'notes.txt')), true);
+    }
+    assert.deepEqual(readManifest(wtRoot), rows);
+
+    for (const id of ids) runGit(repo, 'worktree', 'unlock', treeOf(id));
+    const gone = await sweep();
+    assert.deepEqual(gone.drainedPending, [611]);
+    assert.deepEqual(
+      gone.reaped.map((r) => r.storyId),
+      [610],
+    );
+    assert.deepEqual(
+      ids.map((id) => fs.existsSync(treeOf(id))),
+      [false, false],
+    );
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test('sweepStaleStoryWorktrees: reports a worktree locked just before its removal as locked, not failed', async () => {
+  const wtPath = '/repo/.worktrees/story-620';
+  const listed = porcelain([wtPath]);
+  let lists = 0;
+  const git = {
+    gitSpawn: (_cwd, ...args) => {
+      if (args[1] !== 'list') return { status: 0, stdout: '', stderr: '' };
+      lists += 1;
+      // The sweep's own listing and its first look still see it unlocked.
+      const stdout = lists > 2 ? `${listed}\nlocked` : listed;
+      return { status: 0, stdout, stderr: '' };
+    },
+  };
+  const result = await sweepStaleStoryWorktrees({
+    provider: new MockProvider({
+      tickets: { 620: { id: 620, labels: ['agent::done'], state: 'closed' } },
+    }),
+    repoRoot: REPO,
+    git,
+    logger: quietLogger().logger,
+  });
+  assert.deepEqual(result.reaped, []);
+  assert.match(result.skipped[0].reason, /^locked with git worktree lock/);
 });

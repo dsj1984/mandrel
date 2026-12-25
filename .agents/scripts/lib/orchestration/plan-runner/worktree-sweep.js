@@ -7,7 +7,8 @@
  * `storyTreeKeepReason` decides whether a Story's tree may go; a landed one
  * goes with its leftovers. The tree the running process was loaded from or is
  * working in (`findRunningCodeInside`) and a host-owned one (`removalRefusal`)
- * always stay, and `reapOnSuccess: false` keeps them all.
+ * always stay, as does one under `git worktree lock`, and
+ * `reapOnSuccess: false` keeps them all.
  *
  * Removal goes through `removeWorktreeWithRecovery`, which discards whatever
  * the tree holds: every check runs here first. Branches are never deleted
@@ -23,6 +24,7 @@ import {
 import * as defaultGit from '../../git-utils.js';
 import { NOOP_LOGGER } from '../../Logger.js';
 import { concurrentMap } from '../../util/concurrent-map.js';
+import { currentGitLockReason } from '../../worktree/lifecycle/git-lock.js';
 import {
   drainPendingCleanup,
   readManifest,
@@ -141,6 +143,17 @@ async function verdict(r, o) {
   return reason;
 }
 
+/** Before the verdict: a locked tree with loose files reports the lock. */
+function gitLockVerdict(r, o) {
+  const reason = currentGitLockReason(o, r.wtPath);
+  if (reason) {
+    o.logger.warn(
+      `worktree-sweep: kept the worktree of Story #${r.storyId} path=${r.wtPath} — ${reason}`,
+    );
+  }
+  return reason;
+}
+
 async function keepReason(r, o) {
   if (r.kind === 'provider-error') {
     o.logger.warn(
@@ -161,7 +174,7 @@ async function keepReason(r, o) {
     managed: o.managed,
     platform: o.platform,
   });
-  return refusal ?? verdict(r, o);
+  return refusal ?? gitLockVerdict(r, o) ?? verdict(r, o);
 }
 
 async function removeOne(r, o) {
@@ -179,6 +192,7 @@ async function removeOne(r, o) {
     storyId: r.storyId,
     ...(o.sleepFn ? { sleepFn: o.sleepFn, retryDelay: 0 } : {}),
   });
+  if (res.kept) return res.reason;
   return res.removed
     ? null
     : `remove-failed: ${res.reason ?? 'worktree-remove-failed'}`;
@@ -207,6 +221,7 @@ function drainPending(o) {
     git: o.git,
     fsRm: o.fsRm,
     logger: o.logger,
+    platform: o.platform,
   });
 }
 
@@ -282,5 +297,6 @@ export async function sweepStaleStoryWorktrees(opts = {}) {
     drainedPending: drainResult.drained,
     persistentPending: drainResult.persistent,
     stillPending: drainResult.stillPending,
+    keptPending: drainResult.kept,
   };
 }

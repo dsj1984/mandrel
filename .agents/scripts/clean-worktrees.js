@@ -8,10 +8,11 @@
  * HELP).
  *
  * Candidate classes: `closed-story`, `merged-branch`, `orphan-dir`,
- * `detached`. Safety: dry-run by default; no host-owned tree, no dirty
- * tree, no tree a live process uses, no commit that only the tree holds, and
- * a `detached` tree only on a per-entry interactive yes (never under
- * `--yes`). `storyTreeKeepReason` decides for a tree that serves a Story.
+ * `detached`. Safety: dry-run by default; no host-owned tree, no tree under
+ * `git worktree lock`, no dirty tree, no tree a live process uses, no commit
+ * that only the tree holds, and a `detached` tree only on a per-entry
+ * interactive yes (never under `--yes`). `storyTreeKeepReason` decides for a
+ * tree that serves a Story.
  */
 
 import fs from 'node:fs';
@@ -34,6 +35,7 @@ import { createProvider } from './lib/provider-factory.js';
 import { makeGhRunner } from './lib/single-story-sweep/protection-ctx.js';
 import { formatBytes } from './lib/temp-retention.js';
 import { canonicalPath } from './lib/worktree/canonical-path.js';
+import { gitLockReason } from './lib/worktree/lifecycle/git-lock.js';
 import {
   findRunningCodeInside,
   removeWorktreeWithRecovery,
@@ -75,9 +77,10 @@ Candidate classes:
                   only on a per-entry interactive yes, never under --yes
 
 Always kept: the main checkout, a host-owned worktree (one the host, not
-Mandrel, created or adopted — e.g. .claude/worktrees/*), a dirty tree, a tree
-the running process or (macOS/Linux) any live process uses, an open Story, an
-unmerged branch, and a HEAD no remote-tracking ref contains. A landed Story's
+Mandrel, created or adopted — e.g. .claude/worktrees/*), a tree under
+git worktree lock (until you unlock it), a dirty tree, a tree the running
+process or (macOS/Linux) any live process uses, an open Story, an unmerged
+branch, and a HEAD no remote-tracking ref contains. A landed Story's
 unpushed HEAD does not keep its tree: the local branch stays.
 
 Options:
@@ -182,6 +185,10 @@ function liveUseReason(wtPath, env) {
     : liveProcessReason(wtPath, env.processCwds, env.platform);
 }
 
+function lockedReason(wtPath, env) {
+  return gitLockReason(env.registered, wtPath, env.platform);
+}
+
 async function classifyStory(rec, storyId, env) {
   let ticket;
   try {
@@ -220,16 +227,16 @@ function classifyBranch(rec, env) {
 
 /**
  * First kept-reason that needs no network, or `null`. A tree in use or dirty
- * stays even when its Story landed, unlike in the boot sweep.
+ * stays even when its Story landed, unlike in the boot sweep. A git lock is
+ * named first, except on a host-owned tree, which unlocking would not free.
  */
 function localKeepReason(rec, env) {
   if (rec.bare) return 'bare';
+  const refusal = removalRefusal(rec, env.ownership);
+  const locked = refusal ? null : lockedReason(rec.path, env);
+  if (locked) return locked;
   if (!fs.existsSync(rec.path)) return 'path-missing';
-  return (
-    liveUseReason(rec.path, env) ??
-    dirtyReason(rec, env.git) ??
-    removalRefusal(rec, env.ownership)
-  );
+  return liveUseReason(rec.path, env) ?? dirtyReason(rec, env.git) ?? refusal;
 }
 
 /**
@@ -258,7 +265,7 @@ export async function classifyWorktrees(env) {
     entries.push(entryOf(rec, await classifyRegistered(rec, env), true, env));
   }
   for (const dir of env.orphans) {
-    const reason = liveUseReason(dir, env);
+    const reason = lockedReason(dir, env) ?? liveUseReason(dir, env);
     const verdict = reason ? { reason } : { class: CLASSES.ORPHAN_DIR };
     entries.push(entryOf({ path: dir }, verdict, true, env));
   }
@@ -314,6 +321,11 @@ export async function executeRemovals(entries, opts) {
       continue;
     }
     const res = await opts.removeFn(entry.path);
+    if (res.kept) {
+      entry.action = 'kept';
+      entry.reason = res.reason;
+      continue;
+    }
     entry.action = res.removed ? 'removed' : 'failed';
     if (!res.removed) {
       entry.reason = `remove-failed: ${res.reason ?? 'unknown'}`;

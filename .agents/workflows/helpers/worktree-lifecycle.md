@@ -81,8 +81,18 @@ outside the repository is allowed; a directory there holding a `.git` entry
 
 Reap refuses a dirty tree, a detached HEAD, a host-owned tree, the tree the
 running process was loaded from, and any forced call. On Windows it retries a
-locked removal, then records the tree in the pending-cleanup list
+removal a file lock stopped, then records the tree in the pending-cleanup list
 (`.pending-cleanup.json` in the managed root) for a later sweep.
+
+### Keeping a worktree
+
+`git worktree lock --reason "<why>" <path>` keeps a worktree, untracked files
+included, from every cleanup: reap, the boot sweep, `/clean-worktrees`,
+`/clean-git` and the retry of the pending-cleanup list. Each reports it as
+locked, with your reason and the `git worktree unlock` command, and does not
+count it as a failed removal. Once unlocked, the next cleanup treats it like any other. A worktree
+is also kept when git cannot say whether it is locked. This is not the file
+lock a Windows process holds, which cleanup keeps retrying.
 
 ### What cleans up by itself
 
@@ -102,8 +112,8 @@ The sweep asks one question of each Mandrel-owned Story worktree, and
 
 They differ only for a landed Story's worktree that is dirty or in use: the
 sweep removes it with its leftovers, `/clean-worktrees` keeps it. Neither
-removes a host-owned worktree or the one it runs from. The sweep reports each
-worktree it keeps, with the reason.
+removes a host-owned worktree, a [locked one](#keeping-a-worktree) or the one
+it runs from. The sweep reports each worktree it keeps, with the reason.
 
 ### What the operator runs
 
@@ -214,6 +224,8 @@ Human reviewers should **keep using the main checkout** — not a worktree:
 
 ## Operator escape hatches
 
+- **Keep a worktree**: `git worktree lock <path>`
+  ([details](#keeping-a-worktree)).
 - **Force-remove a worktree**: `git worktree remove --force <path>`, once you
   know it holds no uncommitted work.
 - **Disable temporarily**: flip `enabled: false` in `.agentrc.json`. The next

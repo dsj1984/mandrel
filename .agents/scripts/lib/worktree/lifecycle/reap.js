@@ -1,7 +1,8 @@
 /**
  * Worktree removal: safety preconditions, `git worktree remove` with Windows
- * lock retries, `fs.rm` fallback, and hand-off to the pending-cleanup
- * manifest when that exhausts.
+ * file-lock retries, `fs.rm` fallback, and hand-off to the pending-cleanup
+ * manifest when that exhausts. A worktree under `git worktree lock` is kept:
+ * git refuses it by itself, so every `fs.rm` asks first.
  */
 
 import fs from 'node:fs';
@@ -11,6 +12,7 @@ import { defaultSleep, sleepSync } from '../../util/sleep.js';
 import { canonicalPath } from '../canonical-path.js';
 import { isInsideWorktree } from '../inspector.js';
 import { removalRefusal } from '../ownership.js';
+import { currentGitLockReason } from './git-lock.js';
 import { recordPendingCleanup } from './pending-cleanup.js';
 import { checkLocalSafety } from './precheck.js';
 import {
@@ -25,12 +27,15 @@ const WINDOWS_CWD_RE =
 
 /** Stage 1 recovery: retry `fs.rm` after `git worktree remove` exhausts. */
 async function fsRmWithRetry(
-  fsRm,
+  ctx,
   wtPath,
   { maxRetries = 5, retryDelay = 200 } = {},
 ) {
+  const fsRm = ctx.fsRm ?? fsPromisesRm;
   let lastErr;
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    const kept = currentGitLockReason(ctx, wtPath);
+    if (kept) return { success: false, kept };
     try {
       await fsRm(wtPath, { recursive: true, force: true });
       return { success: true, attempts: attempt };
@@ -42,6 +47,12 @@ async function fsRmWithRetry(
     }
   }
   return { success: false, attempts: maxRetries, error: lastErr };
+}
+
+/** Neither a failure nor queued as one: the branch and any row stay as is. */
+function keptByGitLock(ctx, wtPath, reason) {
+  ctx.logger.warn(`worktree.reap kept path=${wtPath} — ${reason}`);
+  return { removed: false, kept: true, reason };
 }
 
 function classifyRemoveStderr(stderr) {
@@ -146,7 +157,6 @@ function tryForceRemoveFallback(
 async function tryStage15WindowsFsRm({
   ctx,
   wtPath,
-  fsRm,
   forceRemoveBackoffMs,
   branch,
   lastReason,
@@ -154,6 +164,9 @@ async function tryStage15WindowsFsRm({
   sleepFn = sleepSync,
 }) {
   sleepFn(forceRemoveBackoffMs);
+  const kept = currentGitLockReason(ctx, wtPath);
+  if (kept) return keptByGitLock(ctx, wtPath, kept);
+  const fsRm = ctx.fsRm ?? fsPromisesRm;
   try {
     await fsRm(wtPath, {
       recursive: true,
@@ -205,7 +218,6 @@ async function handleFsRmFailure({
   storyId,
   lastReason,
   forceRemoveBackoffMs,
-  fsRm,
   sleepFn,
 }) {
   // Stage 1.5 (Windows): quiesce, then an extended fs.rm budget.
@@ -213,7 +225,6 @@ async function handleFsRmFailure({
     const stage15 = await tryStage15WindowsFsRm({
       ctx,
       wtPath,
-      fsRm,
       forceRemoveBackoffMs,
       branch,
       lastReason,
@@ -246,7 +257,15 @@ async function handleFsRmFailure({
   };
 }
 
+/**
+ * Remove one worktree whatever it holds, unless git has it locked.
+ *
+ * @returns {Promise<{ removed: boolean, kept?: true, reason?: string }>}
+ *   `kept` marks a worktree left alone on purpose, with the reason to report.
+ */
 export async function removeWorktreeWithRecovery(ctx, wtPath, opts = {}) {
+  const kept = currentGitLockReason(ctx, wtPath);
+  if (kept) return keptByGitLock(ctx, wtPath, kept);
   const { storyId = null, branch = null } = opts;
   const forceRemoveBackoffMs = opts.forceRemoveBackoffMs ?? 3000;
   const retryDelay = opts.retryDelay ?? 200;
@@ -269,12 +288,12 @@ export async function removeWorktreeWithRecovery(ctx, wtPath, opts = {}) {
     if (fallback.handled) return fallback.result;
     lastReason = fallback.lastReason;
   }
-  // Unconditional: callers already cleared the safety gate.
-  const fsRm = ctx.fsRm ?? fsPromisesRm;
-  const rmResult = await fsRmWithRetry(fsRm, wtPath, {
+  // Callers already cleared the safety gate; only a git lock still counts.
+  const rmResult = await fsRmWithRetry(ctx, wtPath, {
     maxRetries: 5,
     retryDelay,
   });
+  if (rmResult.kept) return keptByGitLock(ctx, wtPath, rmResult.kept);
   if (!rmResult.success) {
     return handleFsRmFailure({
       ctx,
@@ -284,7 +303,6 @@ export async function removeWorktreeWithRecovery(ctx, wtPath, opts = {}) {
       storyId,
       lastReason,
       forceRemoveBackoffMs,
-      fsRm,
       sleepFn,
     });
   }
@@ -406,8 +424,17 @@ function reapRefusal(ctx, storyId, wtPath) {
   return (
     firstReapRefusal(ctx, record, wtPath) ??
     hostOwnedRefusal(ctx, record, wtPath) ??
+    gitLockRefusal(ctx, storyId, wtPath) ??
     unsafeTreeRefusal(ctx, storyId, wtPath)
   );
+}
+
+/** Before the safety check: a locked tree with loose files reports the lock. */
+function gitLockRefusal(ctx, storyId, wtPath) {
+  const reason = currentGitLockReason(ctx, wtPath);
+  if (!reason) return null;
+  ctx.logger.warn(`reap-skipped storyId=${storyId} path=${wtPath} — ${reason}`);
+  return { removed: false, reason, path: wtPath };
 }
 
 function unsafeTreeRefusal(ctx, storyId, wtPath) {
@@ -432,14 +459,13 @@ function escapeWorktreeCwd(ctx, wtPath) {
 
 async function postRemoveBeltSweep(ctx, wtPath) {
   if (!fs.existsSync(wtPath)) return;
-  const fsRm = ctx.fsRm ?? fsPromisesRm;
-  const belt = await fsRmWithRetry(fsRm, wtPath, {
+  const belt = await fsRmWithRetry(ctx, wtPath, {
     maxRetries: 5,
     retryDelay: 200,
   });
   if (!belt.success) {
     ctx.logger.warn(
-      `worktree.reap post-remove fs-rm-retry failed path=${wtPath}: ${belt.error?.message ?? belt.error}`,
+      `worktree.reap post-remove fs-rm-retry failed path=${wtPath}: ${belt.kept ?? belt.error?.message ?? belt.error}`,
     );
   }
   invalidateWorktreeCache(ctx);
@@ -480,6 +506,9 @@ export async function reap(ctx, storyId, opts = {}) {
       ? { forceRemoveBackoffMs: opts.forceRemoveBackoffMs }
       : {}),
   });
+  if (removeResult.kept) {
+    return { removed: false, reason: removeResult.reason, path: wtPath };
+  }
   if (!removeResult.removed) {
     return {
       removed: false,
