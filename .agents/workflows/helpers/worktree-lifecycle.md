@@ -87,10 +87,10 @@ removal a file lock stopped, then records the tree in the pending-cleanup list
 ### Keeping a worktree
 
 `git worktree lock --reason "<why>" <path>` keeps a worktree, untracked files
-included, from every cleanup: reap, the boot sweep, `/clean-worktrees` and the
-retry of the pending-cleanup list. Each reports it as locked, with your reason
-and the `git worktree unlock` command, and does not count it as a failed
-removal. Once unlocked, the next cleanup treats it like any other. A worktree
+included, from every cleanup: reap, the boot sweep, `/clean-worktrees`,
+`/clean-git` and the retry of the pending-cleanup list. Each reports it as
+locked, with your reason and the `git worktree unlock` command, and does not
+count it as a failed removal. Once unlocked, the next cleanup treats it like any other. A worktree
 is also kept when git cannot say whether it is locked. This is not the file
 lock a Windows process holds, which cleanup keeps retrying.
 

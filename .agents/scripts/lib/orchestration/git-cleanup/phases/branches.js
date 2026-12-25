@@ -16,7 +16,7 @@ import {
   reapLocalRef,
   reapRemoteRef,
   reapWorktree,
-  skipHostOwned,
+  skipKeptWorktree,
 } from './branches-reap.js';
 import { computeProtectedReason } from './filters.js';
 import {
@@ -317,8 +317,9 @@ export function executeCleanup(ctx) {
   const failures = [];
   const deferred = [];
   for (const cand of candidates) {
-    if (skipHostOwned(cand, ctx, worktrees)) continue;
-    reapWorktree({
+    const keptFn = () => skipKeptWorktree(cand, ctx, worktrees);
+    if (keptFn()) continue;
+    const reaped = reapWorktree({
       cand,
       removeWorktreeFn,
       cwd,
@@ -328,7 +329,9 @@ export function executeCleanup(ctx) {
       deferred,
       recordPendingCleanupFn,
       worktreeRoot: worktreeRootFor(cand),
+      keptFn,
     });
+    if (reaped === 'kept') continue;
     if (!reapLocalRef({ cand, deleteLocalFn, cwd, local, failures })) continue;
     if (!remote) continue;
     if (skipWeakSignal && cand.detectedBy === WEAK_SIGNAL_DETECTOR) {

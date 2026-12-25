@@ -4,15 +4,24 @@
 // non-fatal deferred pending-cleanup handoff instead of a hard failure.
 
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, it } from 'node:test';
 
 import { executeCleanup } from '../../../.agents/scripts/lib/orchestration/git-cleanup/phases/branches.js';
 import { reapWorktree } from '../../../.agents/scripts/lib/orchestration/git-cleanup/phases/branches-reap.js';
+import { removeWorktree } from '../../../.agents/scripts/lib/orchestration/git-cleanup/phases/git-probes.js';
 import {
   renderDeferredLine,
   renderExecutionSummary,
 } from '../../../.agents/scripts/lib/orchestration/git-cleanup/phases/render.js';
+import { sweepMergedBranches } from '../../../.agents/scripts/lib/single-story-sweep.js';
+import {
+  readManifest,
+  recordPendingCleanup,
+} from '../../../.agents/scripts/lib/worktree/lifecycle/pending-cleanup.js';
 import { isWorktreeLockFailure } from '../../../.agents/scripts/lib/worktree/lifecycle/shared.js';
+import { makeGitRepo, runGit } from '../../fixtures/git-fixture.js';
 
 const SILENT_LOGGER = { info() {}, warn() {}, error() {} };
 
@@ -56,6 +65,8 @@ describe('git-cleanup executeCleanup — decoupled ref reap (Story #3598)', () =
     const out = executeCleanup({
       candidates: [mergedCandidate()],
       cwd: '/repo',
+      // No repository behind the fake path: neither host-owned nor git-locked.
+      removalRefusalFn: () => null,
       remote: false,
       removeWorktreeFn: () => ({
         ok: false,
@@ -82,6 +93,8 @@ describe('git-cleanup executeCleanup — decoupled ref reap (Story #3598)', () =
     const out = executeCleanup({
       candidates: [mergedCandidate()],
       cwd: '/repo',
+      // No repository behind the fake path: neither host-owned nor git-locked.
+      removalRefusalFn: () => null,
       remote: true,
       removeWorktreeFn: () => ({
         ok: false,
@@ -109,6 +122,8 @@ describe('git-cleanup executeCleanup — decoupled ref reap (Story #3598)', () =
     const out = executeCleanup({
       candidates: [mergedCandidate()],
       cwd: '/repo',
+      // No repository behind the fake path: neither host-owned nor git-locked.
+      removalRefusalFn: () => null,
       remote: false,
       removeWorktreeFn: () => ({
         ok: false,
@@ -139,6 +154,8 @@ describe('git-cleanup executeCleanup — decoupled ref reap (Story #3598)', () =
     const out = executeCleanup({
       candidates: [mergedCandidate()],
       cwd: '/repo',
+      // No repository behind the fake path: neither host-owned nor git-locked.
+      removalRefusalFn: () => null,
       remote: false,
       removeWorktreeFn: () => ({
         ok: false,
@@ -161,6 +178,8 @@ describe('git-cleanup executeCleanup — decoupled ref reap (Story #3598)', () =
     const out = executeCleanup({
       candidates: [mergedCandidate()],
       cwd: '/repo',
+      // No repository behind the fake path: neither host-owned nor git-locked.
+      removalRefusalFn: () => null,
       remote: false,
       removeWorktreeFn: () => ({
         ok: false,
@@ -186,6 +205,8 @@ describe('git-cleanup executeCleanup — decoupled ref reap (Story #3598)', () =
     const out = executeCleanup({
       candidates: [mergedCandidate()],
       cwd: '/repo',
+      // No repository behind the fake path: neither host-owned nor git-locked.
+      removalRefusalFn: () => null,
       remote: false,
       removeWorktreeFn: () => ({ ok: true, dirty: false }),
       deleteLocalFn: () => ({ deleted: true, reason: 'deleted' }),
@@ -313,5 +334,94 @@ describe('git-cleanup render — deferred surface (Story #3598)', () => {
     });
     assert.match(summary, /Reaped 1 local/);
     assert.match(summary, /1 worktree\(s\) deferred to sweep/);
+  });
+});
+
+describe('git-cleanup branches reap — git worktree lock', () => {
+  // Git repeats the reason in its refusal; this one reads like a file lock.
+  const REASON = 'resource busy, used by another process';
+
+  function lockableTree(storyId) {
+    const repo = fs.realpathSync.native(makeGitRepo({ prefix: 'gc-lock-' }));
+    const wtRoot = path.join(repo, '.worktrees');
+    const branch = `story-${storyId}`;
+    const worktreePath = path.join(wtRoot, branch);
+    runGit(repo, 'worktree', 'add', '-q', '-b', branch, worktreePath);
+    const lock = () =>
+      runGit(repo, 'worktree', 'lock', '--reason', REASON, worktreePath);
+    const candidate = mergedCandidate({ branch, worktreePath });
+    return { repo, wtRoot, branch, worktreePath, lock, candidate };
+  }
+
+  it('the merged-branch sweep keeps the tree and its branch, and queues nothing, until it is unlocked', async () => {
+    const t = lockableTree(71);
+    try {
+      t.lock();
+      recordPendingCleanup(t.wtRoot, {
+        storyId: 71,
+        branch: t.branch,
+        path: t.worktreePath,
+      });
+      const rows = readManifest(t.wtRoot);
+      const executed = [];
+      const info = [];
+      const sweep = () =>
+        sweepMergedBranches({
+          cwd: t.repo,
+          baseBranch: 'main',
+          planCleanupFn: () => ({ candidates: [t.candidate] }),
+          executeCleanupFn: (ctx) => {
+            const out = executeCleanup({
+              ...ctx,
+              remote: false,
+              logger: { ...SILENT_LOGGER, info: (m) => info.push(m) },
+            });
+            executed.push(out);
+            return out;
+          },
+        });
+
+      const kept = await sweep();
+      assert.equal(kept.ok, true);
+      assert.equal(kept.localDeleted, 0);
+      const [row] = executed[0].worktrees;
+      assert.equal(row.skipped, true);
+      assert.match(row.reason, /^locked .*\(reason: resource busy, used by/);
+      assert.match(row.reason, /git worktree unlock "/);
+      assert.ok(info.some((m) => m.includes(REASON)));
+      assert.deepEqual(executed[0].deferred, []);
+      assert.equal(fs.existsSync(t.worktreePath), true);
+      assert.deepEqual(readManifest(t.wtRoot), rows);
+
+      runGit(t.repo, 'worktree', 'unlock', t.worktreePath);
+      assert.equal((await sweep()).localDeleted, 1);
+      assert.equal(fs.existsSync(t.worktreePath), false);
+    } finally {
+      fs.rmSync(t.repo, { recursive: true, force: true });
+    }
+  });
+
+  it('a lock taken just before the removal is not mistaken for a file lock', () => {
+    const t = lockableTree(72);
+    try {
+      const out = executeCleanup({
+        candidates: [t.candidate],
+        cwd: t.repo,
+        remote: false,
+        removeWorktreeFn: (p, cwd) => {
+          t.lock();
+          return removeWorktree(p, cwd);
+        },
+        logger: SILENT_LOGGER,
+      });
+      assert.equal(out.ok, true);
+      assert.equal(out.worktrees.length, 1);
+      assert.match(out.worktrees[0].reason, /^locked with git worktree lock/);
+      assert.deepEqual([out.local, out.deferred], [[], []]);
+      assert.deepEqual(readManifest(t.wtRoot), []);
+      assert.equal(fs.existsSync(t.worktreePath), true);
+    } finally {
+      fs.rmSync(t.repo, { recursive: true, force: true });
+    }
   });
 });
