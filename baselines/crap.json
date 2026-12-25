@@ -9951,6 +9951,7 @@
       "migrateResult": 1,
       "parseOption": 4,
       "previewRange": 2,
+      "refuse": 1,
       "reportApplied": 3,
       "reportUsageError": 1,
       "run": 1,
@@ -9997,6 +9998,7 @@
       "run": 1
     },
     "lib/cli/sync.js": {
+      "<anon isBelowFloor(version)#0>": 2,
       "<anon listRunbooks/map(rel)#0>": 2,
       "<anon listRunbooks/payloadFiles.filter(rel)#0>": 2,
       "<anon migrateAloud/(opts)#0>": 3,
@@ -10004,7 +10006,11 @@
       "<anon run/(s)#0>": 1,
       "<anon runSync/destFiles.filter(f)#0>": 1,
       "<anon runSync/destFiles.filter(f)#1>": 1,
+      "<anon runSync/stop(message,fields)#0>": 1,
+      "<anon waypointInstallCommand/detectPackageManagerWithWorkspace(file)#0>": 1,
       "defaultResolvePackageRoot": 1,
+      "describeBelowFloor": 4,
+      "explainBelowFloor": 2,
       "installFile": 2,
       "isPruneExempt": 3,
       "isSameFile": 3,
@@ -10015,6 +10021,7 @@
       "migrateAloud": 1,
       "migrateProject": 2,
       "readMigratedVersion": 1,
+      "readProjectVersion": 1,
       "readVersionFile": 2,
       "readVersionMarker": 2,
       "resolvePackageVersion": 1,
@@ -10023,6 +10030,7 @@
       "runSync": 5,
       "samePermissions": 2,
       "toManagedZoneRelative": 4.125,
+      "waypointInstallCommand": 2,
       "writeMigratedVersion": 1,
       "writeVersionFile": 2,
       "writeVersionMarker": 2
