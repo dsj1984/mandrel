@@ -23,9 +23,7 @@ export const DUPLICATION_GATE = {
         "Directories whose scorable sources (`.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.tsx`, `.mts`, `.cts`), plus the files of any `additionalFormats`, the duplication (DRY) gate scans for copy-paste clones. Mandrel ships a `src/`-centric default; projects whose executable code lives elsewhere (e.g. this repo's `.agents/scripts/`) override here. The framework default is intentionally not auto-discovered, so an override is the explicit, auditable signal (Story #3664).",
       default: ['src'],
     },
-    // No `formats`: the scorable jscpd formats derive from `jscpdFormatsFor()`,
-    // and the 2.91.0 migration `retire-duplication-formats` moves the old
-    // key's other languages into `additionalFormats` before stripping it.
+    // No `formats`: the scorable jscpd formats derive from `jscpdFormatsFor()`.
     additionalFormats: {
       type: 'array',
       items: { type: 'string', minLength: 1 },

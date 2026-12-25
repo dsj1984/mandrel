@@ -275,7 +275,7 @@ describe('planning.* shape', () => {
   it('rejects planning.memoryPool, folded into INDEX_BYTE_CEILING (Story #5382)', () => {
     // The precompiled validator is what every runtime path calls, so this
     // is the assertion that the removal survived the mirror + `validator:gen`
-    // regeneration; the `strip-removed-agentrc-keys` migration strips it.
+    // regeneration.
     expectErrors(
       { ...REQ, planning: { memoryPool: { indexByteCeiling: 20000 } } },
       /must NOT have additional properties/,
@@ -283,8 +283,7 @@ describe('planning.* shape', () => {
   });
 
   it('rejects the ten planning.* keys Story #5312 retired', () => {
-    // The 2.57.0 migration strips each of these on upgrade; the schema block
-    // is strict, so a config still carrying one fails loudly.
+    // The schema block is strict, so a config still carrying one fails loudly.
     for (const planning of [
       { complexityGate: { enabled: true } },
       { riskHeuristics: ['no destructive ops'] },

@@ -4521,114 +4521,6 @@
       "functions": 100
     },
     {
-      "path": "lib/migrations/steps/2.1.0-retire-mi-drop-knobs.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": "lib/migrations/steps/2.1.0-retire-verify-concurrency-cap.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": "lib/migrations/steps/2.11.0-retire-max-seed-words.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": "lib/migrations/steps/2.2.0-retire-epic-ac-tags.js",
-      "lines": 100,
-      "branches": 92.11,
-      "functions": 100
-    },
-    {
-      "path": "lib/migrations/steps/2.20.0-retire-codebase-snapshot.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": "lib/migrations/steps/2.32.0-retire-lint-baseline-command.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": "lib/migrations/steps/2.57.0-retire-delivery-limit-knobs.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": "lib/migrations/steps/2.57.0-retire-planning-limit-knobs.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": "lib/migrations/steps/2.60.0-retire-audit-results-autofile.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": "lib/migrations/steps/2.63.0-baseline-merge-queue-shape.js",
-      "lines": 97.75,
-      "branches": 77.27,
-      "functions": 100
-    },
-    {
-      "path": "lib/migrations/steps/2.65.0-fold-claude-md-into-agents-md.js",
-      "lines": 100,
-      "branches": 60,
-      "functions": 100
-    },
-    {
-      "path": "lib/migrations/steps/2.70.0-retire-audit-ledger.js",
-      "lines": 100,
-      "branches": 60,
-      "functions": 100
-    },
-    {
-      "path": "lib/migrations/steps/2.79.0-container-safe-projections.js",
-      "lines": 97.59,
-      "branches": 81.25,
-      "functions": 100
-    },
-    {
-      "path": "lib/migrations/steps/2.84.0-hoist-system-prompt-block.js",
-      "lines": 100,
-      "branches": 83.33,
-      "functions": 100
-    },
-    {
-      "path": "lib/migrations/steps/2.91.0-move-shared-crap-capture-script.js",
-      "lines": 100,
-      "branches": 93.1,
-      "functions": 100
-    },
-    {
-      "path": "lib/migrations/steps/2.91.0-retire-duplication-formats.js",
-      "lines": 100,
-      "branches": 94.12,
-      "functions": 100
-    },
-    {
-      "path": "lib/migrations/steps/2.91.0-unset-null-lint-command.js",
-      "lines": 100,
-      "branches": 83.33,
-      "functions": 100
-    },
-    {
-      "path": "lib/migrations/steps/2.97.0-retire-quality-navigability.js",
-      "lines": 100,
-      "branches": 90.91,
-      "functions": 100
-    },
-    {
       "path": "lib/migrations/steps/retire-duplication-baseline.js",
       "lines": 100,
       "branches": 87.5,
@@ -4656,12 +4548,6 @@
       "path": "lib/migrations/steps/retire-review-providers.js",
       "lines": 100,
       "branches": 92.11,
-      "functions": 100
-    },
-    {
-      "path": "lib/migrations/steps/strip-removed-agentrc-keys.js",
-      "lines": 100,
-      "branches": 89.66,
       "functions": 100
     },
     {

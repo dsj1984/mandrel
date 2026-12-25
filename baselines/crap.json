@@ -1959,11 +1959,8 @@
       "findSystemPromptBlock": 2,
       "foldClaudeMdIntoAgentsMd": 3,
       "foldEntryDocs": 4,
-      "hoistSystemPromptBlock": 2,
       "insertSystemPromptBlock": 5,
-      "needsSystemPromptHoist": 3,
       "stageLegacyEntryDocRemoval": 4,
-      "topOffset": 1,
       "unwireEntryDoc": 4,
       "wireEntryDoc": 4,
       "withTrailingNewline": 3
@@ -9954,6 +9951,7 @@
       "migrateResult": 1,
       "parseOption": 4,
       "previewRange": 2,
+      "refuse": 1,
       "reportApplied": 3,
       "reportUsageError": 1,
       "run": 1,
@@ -10000,6 +9998,7 @@
       "run": 1
     },
     "lib/cli/sync.js": {
+      "<anon isBelowFloor(version)#0>": 2,
       "<anon listRunbooks/map(rel)#0>": 2,
       "<anon listRunbooks/payloadFiles.filter(rel)#0>": 2,
       "<anon migrateAloud/(opts)#0>": 3,
@@ -10007,7 +10006,11 @@
       "<anon run/(s)#0>": 1,
       "<anon runSync/destFiles.filter(f)#0>": 1,
       "<anon runSync/destFiles.filter(f)#1>": 1,
+      "<anon runSync/stop(message,fields)#0>": 1,
+      "<anon waypointInstallCommand/detectPackageManagerWithWorkspace(file)#0>": 1,
       "defaultResolvePackageRoot": 1,
+      "describeBelowFloor": 4,
+      "explainBelowFloor": 2,
       "installFile": 2,
       "isPruneExempt": 3,
       "isSameFile": 3,
@@ -10018,6 +10021,7 @@
       "migrateAloud": 1,
       "migrateProject": 2,
       "readMigratedVersion": 1,
+      "readProjectVersion": 1,
       "readVersionFile": 2,
       "readVersionMarker": 2,
       "resolvePackageVersion": 1,
@@ -10026,6 +10030,7 @@
       "runSync": 5,
       "samePermissions": 2,
       "toManagedZoneRelative": 4.125,
+      "waypointInstallCommand": 2,
       "writeMigratedVersion": 1,
       "writeVersionFile": 2,
       "writeVersionMarker": 2
@@ -10211,10 +10216,6 @@
       "satisfiesPinSpec": 8
     },
     "lib/migrations/helpers/retire-agentrc-key.js": {
-      "<anon createRetireAgentrcKeyStep/carriesRetiredKey(config)#0/keys.some(key)#0>": 1,
-      "<anon createRetireAgentrcKeyStep/carriesRetiredKey(config)#0>": 1,
-      "<anon createRetireAgentrcKeyStep/filenames.some(filename)#0>": 1,
-      "createRetireAgentrcKeyStep": 3,
       "hasKey": 2,
       "readAgentrcConfig": 1,
       "resolveAgentrcPath": 1,
@@ -10255,8 +10256,7 @@
     "lib/migrations/pending.js": {
       "<anon listPending/wouldApply.map(step)#0>": 1,
       "applyPending": 2,
-      "listPending": 1,
-      "startVersion": 3
+      "listPending": 1
     },
     "lib/migrations/retired-keys.js": {
       "<anon map(key)#0>": 1,
@@ -10269,50 +10269,6 @@
       "placeValue": 3,
       "retireKey": 5,
       "retireKeys": 1
-    },
-    "lib/migrations/steps/2.2.0-retire-epic-ac-tags.js": {
-      "<anon resolveFeatureFiles/CANONICAL_FEATURE_ROOTS.flatMap(root)#0>": 1,
-      "<anon some(file)#0>": 1,
-      "<anon stripEpicAcTags/filter(tag)#0>": 1,
-      "collectFeatureFiles": 5,
-      "resolveFeatureFiles": 1,
-      "stripEpicAcTags": 6
-    },
-    "lib/migrations/steps/2.57.0-retire-planning-limit-knobs.js": {
-      "<anon TOP_LEVEL_KEYS.map(key)#0>": 1
-    },
-    "lib/migrations/steps/2.63.0-baseline-merge-queue-shape.js": {
-      "<anon retiredKeysPresent/keys.filter(key)#0>": 1.010973936899863,
-      "pendingBaselines": 3,
-      "retiredKeysPresent": 5.274348422496571
-    },
-    "lib/migrations/steps/2.79.0-container-safe-projections.js": {
-      "hasLegacyPrepare": 1,
-      "lacksAgentsIgnore": 2,
-      "readPackageJson": 2.0438957475994513
-    },
-    "lib/migrations/steps/2.84.0-hoist-system-prompt-block.js": {
-      "readEntryDoc": 1
-    },
-    "lib/migrations/steps/2.91.0-move-shared-crap-capture-script.js": {
-      "<anon AGENTRC_FILENAMES.some(name)#0>": 1,
-      "gatesOf": 3,
-      "moveScript": 2,
-      "sharedCrapScript": 5,
-      "slashed": 2
-    },
-    "lib/migrations/steps/2.91.0-retire-duplication-formats.js": {
-      "<anon nonScorableFormats/duplication.formats.filter(name)#0>": 2,
-      "carryNonScorableFormats": 3,
-      "nonScorableFormats": 3
-    },
-    "lib/migrations/steps/2.91.0-unset-null-lint-command.js": {
-      "<anon AGENTRC_FILENAMES.some(name)#0>": 1,
-      "hasNullLint": 4
-    },
-    "lib/migrations/steps/2.97.0-retire-quality-navigability.js": {
-      "<anon map(key)#0>": 1,
-      "reportLines": 6
     },
     "lib/migrations/steps/retire-duplication-baseline.js": {
       "<anon blocks.some(block)#0/REMOVED_KEYS.some(key)#0>": 1,
@@ -10351,21 +10307,6 @@
       "providersOf": 2,
       "reportLines": 2,
       "withoutFlag": 2
-    },
-    "lib/migrations/steps/strip-removed-agentrc-keys.js": {
-      "<anon AGENTRC_FILENAMES.some(filename)#0>": 1,
-      "<anon carriesRemovedKey/REMOVED_AGENTRC_KEYS.some(entry)#0>": 1,
-      "<anon folded(dotted,constant,value)#0>": 1,
-      "<anon map(kind,value)#0>": 1,
-      "<anon removed(dotted,reason,alwaysChanges,false)#0>": 1,
-      "carriesRemovedKey": 1,
-      "changesBehaviour": 5,
-      "containersFor": 6,
-      "deleteAndPrune": 5,
-      "lookup": 3,
-      "readConfig": 1,
-      "reportLine": 3,
-      "stripRemovedKeys": 2
     },
     "scripts/agent-cost-report.js": {
       "<anon runAgentCostReport/map(dir)#0>": 1,

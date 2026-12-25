@@ -29,7 +29,6 @@ import { ensureIssueForms } from '../../.agents/scripts/lib/bootstrap/issue-form
 import { buildMutationManifest } from '../../.agents/scripts/lib/bootstrap/manifest.js';
 import {
   GITIGNORE_BLOCKS,
-  LEGACY_PREPARE_COMMAND,
   PREPARE_COMMAND,
   RETIRED_GITIGNORE_BLOCKS,
   SEEDED_NPM_SCRIPTS,
@@ -49,6 +48,10 @@ import {
   SYSTEM_PROMPT_BLOCK,
   SYSTEM_PROMPT_ENTRY_DOC,
 } from '../helpers/system-prompt-doc.js';
+
+/** The unguarded `prepare` installs before 2.79.0 wrote, as it is on disk. */
+const LEGACY_PREPARE_COMMAND =
+  'node .agents/scripts/sync-claude-commands.js && node .agents/scripts/sync-claude-agents.js';
 
 let tmpRoot;
 
@@ -1214,6 +1217,23 @@ describe('runUninstall — AGENTS.md wiring (Story #5410)', () => {
     assert.match(after, /Notes\./);
     assert.equal(after.includes(SYSTEM_PROMPT_IMPORT), false);
     assert.equal(after.includes(SYSTEM_PROMPT_READ_DIRECTIVE), false);
+  });
+
+  it('removes the whole block an install before 2.84.0 wrote, heading included', () => {
+    fs.mkdirSync(tmpRoot, { recursive: true });
+    fs.writeFileSync(
+      agentsPath(),
+      `# Orientation\n\nNotes.\n\n## System Prompt\n\n${SYSTEM_PROMPT_IMPORT}\n`,
+      'utf8',
+    );
+    writeLedger(tmpRoot, {
+      entries: [{ target: 'AGENTS.md', reversible: true }],
+    });
+    run();
+    assert.equal(
+      fs.readFileSync(agentsPath(), 'utf8'),
+      '# Orientation\n\nNotes.\n',
+    );
   });
 
   it('a legacy CLAUDE.md ledger entry reverts AGENTS.md once the migration folded CLAUDE.md away', () => {

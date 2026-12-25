@@ -192,6 +192,11 @@ npx mandrel migrate [--dry-run]                      # whatever is pending
 npx mandrel migrate --from <version> --to <version>  # the steps of one range
 ```
 
+**Upgrades start from 2.97.0 or later.** A project on an older version is
+refused before any file changes, and the error names that version and the
+commands to run: install `mandrel@2.149.0` with your package manager, then run
+`npx mandrel sync` and `npx mandrel update`.
+
 npm's postinstall only copies `.agents/`: it migrates and generates nothing, so
 run `npx mandrel sync` after a plain `npm install mandrel@<version>`.
 
@@ -323,9 +328,9 @@ three things:
 - **No `AGENTS.md`** → writes a minimal one carrying the `## System Prompt`
   block. A root `CLAUDE.md` is folded into `AGENTS.md` and deleted first.
 - **`AGENTS.md` exists but lacks the import** → inserts the block at the top.
-- **`AGENTS.md` already imports it** → no-op (no duplicate import line). An
-  older install whose block was appended at the end is moved to the top, and
-  gains the read directive, by `mandrel update` (the 2.84.0 migration).
+- **`AGENTS.md` already imports it** → no-op (no duplicate import line). When
+  the block sits too low for Codex or lacks the read directive, `mandrel
+  doctor` says so and prints the block to paste at the top.
 
 If your AI tool is neither Claude Code nor Codex, load
 [`instructions.md`](instructions.md) verbatim through that tool's own

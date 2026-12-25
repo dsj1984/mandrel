@@ -29,8 +29,8 @@ tag is the project's own and is never flagged.
   implementing Story removes it.
 
 Tag at the `Feature:` level when every scenario shares the tag, and do not
-duplicate it onto scenarios. The retired `@epic-<id>-ac-N` tag is inert;
-`mandrel update` strips it.
+duplicate it onto scenarios. The retired `@epic-<id>-ac-N` tag is inert:
+delete it where you find it.
 
 ## Forbidden Patterns
 
