@@ -8,6 +8,8 @@
  * base-sync merge that only moves merge-base blobs or line positions keeps
  * it; any changed `+`, `-` or context line moves it — so close adopts a
  * deposit, and posts a held result, on digest equality, never on SHA equality.
+ * A changed acceptance list voids a deposit too: it records the items it was
+ * given to judge.
  *
  * The file lives beside the terminal envelope; nothing deletes it but the
  * Story temp purge. A mismatched deposit is simply not adopted.
@@ -19,6 +21,10 @@ import nodeFs from 'node:fs';
 import { storyReviewDepositPath } from '../config/temp-paths.js';
 import { writeFileAtomic } from '../util/atomic-write.js';
 import { resolveSharedBaseRef } from './review-base-ref.js';
+import {
+  judgedEveryItem,
+  unmetItem,
+} from './review-providers/acceptance-check.js';
 import {
   diffSections,
   sectionPath,
@@ -136,6 +142,8 @@ export function buildReviewDeposit({
     degradations: Array.isArray(result.degradations) ? result.degradations : [],
     verification: result.verification ?? null,
     acceptance: result.acceptance ?? null,
+    // Absent when the review was handed no list, as before it was recorded.
+    acceptanceItems: result.acceptanceItems,
     blockerReason: result.blockerReason ?? null,
   };
 }
@@ -209,10 +217,14 @@ export function readReviewDeposit(storyId, { config, fsImpl = nodeFs } = {}) {
 
 /**
  * Close's held-review start point: the base ref, the diff digest of
- * `origin/<base>...<sha>`, and the worker deposit when its digest matches.
+ * `origin/<base>...<sha>`, and the worker deposit when its digest matches and
+ * it judged `acceptanceItems`, the Story's current list. No list (an unreadable
+ * body) leaves the digest alone to decide: a new review could not judge it
+ * either.
  *
  * @param {{ cwd: string, storyId: number|string, sha: string,
  *   baseBranch: string, gitSpawnFn: Function, config?: object,
+ *   acceptanceItems?: string[]|null,
  *   readDepositFn?: typeof readReviewDeposit }} args
  * @returns {{ baseRef: string|null, diffDigest: string|null,
  *   deposit: object|null, diffChars: number|null, stale: boolean }}
@@ -225,6 +237,7 @@ export function probeHeldReviewDiff({
   baseBranch,
   gitSpawnFn,
   config,
+  acceptanceItems = null,
   readDepositFn = readReviewDeposit,
 }) {
   const base = resolveSharedBaseRef({ baseBranch, cwd, gitSpawnFn });
@@ -234,7 +247,10 @@ export function probeHeldReviewDiff({
   const deposit = diffDigest
     ? readDepositFn(Number(storyId), { config })
     : null;
-  const held = adoptable(deposit, diffDigest) ? deposit : null;
+  const held =
+    adoptable(deposit, diffDigest) && judgedItems(deposit, acceptanceItems)
+      ? deposit
+      : null;
   return {
     baseRef,
     diffDigest,
@@ -249,4 +265,26 @@ function adoptable(deposit, diffDigest) {
   return (
     deposit?.diffDigest === diffDigest && deposit.haltCause !== 'no-verdict'
   );
+}
+
+/** Order aside, whether `deposit` answers for the Story's current `items`. */
+function judgedItems(deposit, items) {
+  const given = deposit.acceptanceItems;
+  if (given === undefined || !items) return true;
+  const before = new Set(given);
+  const now = new Set(items);
+  const same = before.size === now.size && items.every((i) => before.has(i));
+  return same && !heldOnWithdrawn(deposit, now);
+}
+
+/**
+ * The review left a current item unjudged, so it kept a CRITICAL on an item
+ * the Story no longer has. No code change clears that; judging again does.
+ */
+function heldOnWithdrawn({ acceptance, findings }, now) {
+  if (now.size === 0 || judgedEveryItem(acceptance)) return false;
+  return findings.some((f) => {
+    const item = f?.severity === 'critical' ? unmetItem(f) : null;
+    return item !== null && !now.has(item);
+  });
 }

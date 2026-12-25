@@ -8,13 +8,11 @@
  * counts for that location only with evidence the finding is still there: the
  * reviewer raised it again at an overlapping location and, when a verifier
  * ran, a vote confirmed it; or a recheck voter confirmed a carried one. A
- * same-id finding at a non-overlapping location starts its own count, and a
- * `fixed`/`refuted` outcome restarts every count for its id.
+ * same-id finding at a non-overlapping location starts its own count, and an
+ * outcome that closes the finding restarts every count for its id.
  */
 
-import { atSamePlace } from './review-history.js';
-
-const RESETS = new Set(['fixed', 'refuted']);
+import { atSamePlace, RESOLVED } from './review-history.js';
 
 /** A carried finding first raised elsewhere opens no count of its own. */
 const opens = (f) => !f.carried || f.recheck === 'confirmed';
@@ -56,7 +54,7 @@ function resetSettled(chains, run) {
   const outcomes = Array.isArray(run?.earlierCriticals)
     ? run.earlierCriticals
     : [];
-  for (const o of outcomes) if (RESETS.has(o?.status)) chains.delete(o.id);
+  for (const o of outcomes) if (RESOLVED.has(o?.status)) chains.delete(o.id);
 }
 
 /**

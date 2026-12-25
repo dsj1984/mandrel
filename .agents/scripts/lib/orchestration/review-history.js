@@ -11,13 +11,14 @@
  *   recheck?: string, verified?: 'confirmed'|'unconfirmed',
  *   title?: string, body?: string, file?: string, line?: number,
  *   claim?: object, category?: string }} HistoryFinding
- * @typedef {{ id: string, status: 'still-open'|'fixed'|'refuted',
+ * @typedef {{ id: string, status: 'still-open'|'fixed'|'refuted'|'withdrawn',
  *   reason?: string }} EarlierOutcome
  * @typedef {{ runs: { headSha: string, findings: HistoryFinding[],
  *   earlierCriticals?: EarlierOutcome[], exhaustive?: true }[],
  *   overridden: string[], overrideReason?: string }} ReviewHistory
  * @typedef {{ id: string, finding: HistoryFinding, headSha: string,
- *   status: 'open'|'fixed'|'refuted'|'overridden', reason?: string }} EarlierCritical
+ *   status: 'open'|'fixed'|'refuted'|'withdrawn'|'overridden',
+ *   reason?: string }} EarlierCritical
  */
 
 import nodeFs from 'node:fs';
@@ -148,14 +149,16 @@ const exhaustiveField = (exhaustive) =>
   exhaustive ? { exhaustive: true } : {};
 
 const list = (v) => (Array.isArray(v) ? v : []);
-const RESOLVED = new Set(['fixed', 'refuted']);
+
+/** The outcomes that close an earlier CRITICAL. */
+export const RESOLVED = new Set(['fixed', 'refuted', 'withdrawn']);
 
 const survived = (f) =>
   f?.severity === 'critical' && !f.unverified && !f.ungrounded;
 
 /**
  * Every CRITICAL that survived grounding and verification in some run, in
- * first-raised order, with its current status. A run's `fixed`/`refuted`
+ * first-raised order, with its current status. A run's {@link RESOLVED}
  * outcome closes it; surviving again re-opens it; overridden ids end
  * `overridden`. A carried record keeps the head it was first raised at.
  *

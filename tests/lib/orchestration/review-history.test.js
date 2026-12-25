@@ -430,3 +430,19 @@ test('a history written with the retired checker field still loads, settles and 
   assert.equal(earlierCriticals(history)[0].status, 'fixed');
   assert.equal('checkerRuns' in history.runs[1], false);
 });
+
+test('earlierCriticals: a withdrawn item is closed, and re-opens when its wording is back and unmet', () => {
+  const runs = [
+    { headSha: 'h1', findings: [rec('item')] },
+    {
+      headSha: 'h2',
+      findings: [],
+      earlierCriticals: [{ id: 'item', status: 'withdrawn', reason: 'gone' }],
+    },
+  ];
+  const [closed] = earlierCriticals({ runs, overridden: [] });
+  assert.deepEqual([closed.status, closed.reason], ['withdrawn', 'gone']);
+  const back = [...runs, { headSha: 'h3', findings: [rec('item')] }];
+  const [open] = earlierCriticals({ runs: back, overridden: [] });
+  assert.deepEqual([open.status, open.headSha], ['open', 'h3']);
+});

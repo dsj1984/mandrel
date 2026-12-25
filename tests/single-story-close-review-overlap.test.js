@@ -308,6 +308,32 @@ describe('a review the handoff left', () => {
     assert.equal(edited.postCalls[0].report, `report for ${MOVED_SHA}`);
   });
 
+  it('is adopted while the acceptance items are the ones it judged, else close reviews again', async () => {
+    const closeWith = async (ticket) => {
+      const { provider } = recordingProvider();
+      const h = afterPr({
+        provider: { ...provider, getTicket: ticket },
+        readDepositFn: () => ({
+          ...workerDeposit(),
+          acceptanceItems: ['it holds'],
+        }),
+      });
+      await h.run();
+      return h;
+    };
+    const listing = (item) => async () => ({
+      body: `## Acceptance\n- [ ] AC-1: ${item}\n`,
+    });
+    assert.equal((await closeWith(listing('it holds'))).calls.length, 0);
+    const reworded = await closeWith(listing('it holds twice'));
+    assert.equal(reworded.calls.length, 1);
+    assert.deepEqual(reworded.calls[0].acceptance.criteria, ['it holds twice']);
+    const unreadable = await closeWith(async () => {
+      throw new Error('no answer');
+    });
+    assert.equal(unreadable.calls.length, 0);
+  });
+
   it('still halts on its CRITICAL', async () => {
     const h = afterPr({
       readDepositFn: () =>

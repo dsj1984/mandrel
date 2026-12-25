@@ -171,6 +171,7 @@ test('runCodeReview: output envelope keys are byte-compatible across depths', as
     'degradations',
     'verification',
     'acceptance',
+    'acceptanceItems',
     'blockerReason',
   ].sort();
 

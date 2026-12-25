@@ -1,6 +1,7 @@
 /**
  * The review-cap rule. A CRITICAL round is a recorded run holding a surviving
- * CRITICAL no operator overrode. Three triggers block, from
+ * CRITICAL that no operator overrode and that is not on a withdrawn acceptance
+ * item. Three triggers block, from
  * `cap = getReviewCap(config)`: one CRITICAL surviving `cap` runs, `2 × cap`
  * stalled rounds (an earlier open CRITICAL still evidenced), or `4 × cap`
  * CRITICAL rounds of any kind.
@@ -15,9 +16,18 @@ import { blocked, fixRequired } from './shared.js';
 const surviving = (f) =>
   f?.severity === 'critical' && !f.unverified && !f.ungrounded;
 
-/** A run's surviving CRITICALs that no operator overrode. */
+/** The ids that count towards no limit: overridden, or on a withdrawn item. */
+const clearedIds = (history) =>
+  new Set([
+    ...history.overridden,
+    ...earlierCriticals(history)
+      .filter((e) => e.status === 'withdrawn')
+      .map((e) => e.id),
+  ]);
+
+/** A run's surviving CRITICALs that were not cleared since. */
 const countedIn = (history) => {
-  const cleared = new Set(history.overridden);
+  const cleared = clearedIds(history);
   const counts = (f) => surviving(f) && !cleared.has(f.id);
   return (run) =>
     Array.isArray(run?.findings) ? run.findings.filter(counts) : [];

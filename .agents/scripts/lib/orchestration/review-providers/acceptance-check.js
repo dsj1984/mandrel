@@ -18,10 +18,11 @@
 
 import { PROJECT_ROOT } from '../../project-root.js';
 import { hasVerifier } from './critical-verifier.js';
-import { ACCEPTANCE_CATEGORY } from './finding-identity.js';
+import { ACCEPTANCE_CATEGORY, isAcceptance } from './finding-identity.js';
 import { createHostRunner, resolveReviewHost } from './review-host.js';
 
 const TOOL = 'acceptance-check';
+const UNMET_TITLE = 'Acceptance criterion not met: ';
 const TIMEOUT_MS = 10 * 60 * 1000;
 
 const SCHEMA = Object.freeze({
@@ -97,10 +98,28 @@ const unmetFinding = (criterion, answer) => ({
   severity: 'critical',
   category: ACCEPTANCE_CATEGORY,
   provider: TOOL,
-  title: `Acceptance criterion not met: ${criterion}`,
+  title: `${UNMET_TITLE}${criterion}`,
   body: answer.reason || '(no reason given)',
   ...placeOf(answer),
 });
+
+/**
+ * The item text a finding of this check was raised on; `null` for any other
+ * finding, one another reviewer filed under the acceptance category included.
+ *
+ * @param {{ provider?: string|null, category?: string, title?: string }} finding
+ * @returns {string|null}
+ */
+export function unmetItem(finding) {
+  const own = finding?.provider === TOOL && isAcceptance(finding);
+  return own && finding.title?.startsWith(UNMET_TITLE)
+    ? finding.title.slice(UNMET_TITLE.length)
+    : null;
+}
+
+/** @param {AcceptanceTally|null|undefined} tally */
+export const judgedEveryItem = (tally) =>
+  tally?.total > 0 && tally.unjudged === 0;
 
 /** @returns {AcceptanceTally} */
 const tallyOf = (total, unmet, unjudged) => ({

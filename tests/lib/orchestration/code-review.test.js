@@ -6,6 +6,11 @@ import { storyReviewSelectionPath } from '../../../.agents/scripts/lib/config/te
 import { getAgentrcValidator } from '../../../.agents/scripts/lib/config-settings-schema.js';
 import { runCodeReview } from '../../../.agents/scripts/lib/orchestration/code-review.js';
 import {
+  buildReviewDeposit,
+  computeReviewDiffDigest,
+  probeHeldReviewDiff,
+} from '../../../.agents/scripts/lib/orchestration/review-deposit.js';
+import {
   appendReviewRun,
   readReviewHistory,
   recordOverriddenIds,
@@ -1267,3 +1272,237 @@ test('review host codex with its CLI missing for the verifier: CRITICALs stay bl
   assert.match(first.report, /codex CLI not found on PATH/);
   assert.doesNotMatch(first.report, /claude CLI/);
 });
+
+const OLD_ITEM = 'GET /a answers 400';
+const NEW_ITEM = 'GET /a answers 422';
+const KEPT_ITEM = 'GET /b answers 200';
+const titleOf = (item) => `Acceptance criterion not met: ${item}`;
+
+/**
+ * Rounds over one history. `round(items, verdicts)` hands the acceptance check
+ * `items` and answers one verdict per item (`null` leaves it unjudged); every
+ * verifier call confirms unless `vote` says otherwise, so nothing but a
+ * withdrawal clears a finding.
+ */
+function acceptanceRounds(t) {
+  const opts = historyOpts(t);
+  const round = (
+    criteria,
+    answers,
+    { adapter = fakeAdapter([]), vote = CONFIRMED_AT_HEAD } = {},
+  ) =>
+    review(adapter, {
+      ...opts,
+      acceptance: { criteria, waivers: [] },
+      gitSpawnFn: () => ({ status: 0, stdout: '', stderr: '' }),
+      verifier: {
+        probeFn: () => true,
+        spawnFn: async (_f, _a, { input }) =>
+          input.includes('<criteria>')
+            ? verdictEnvelope({
+                criteria: answers.flatMap((verdict, index) =>
+                  verdict ? [{ index, verdict, reason: 'r' }] : [],
+                ),
+              })
+            : vote,
+        gitSpawnFn: () => ({ status: 0, stdout: 'a\nb\n', stderr: '' }),
+      },
+    });
+  const lastOutcomes = () =>
+    readReviewHistory(42, opts.historyDeps).runs.at(-1).earlierCriticals;
+  return { opts, round, lastOutcomes };
+}
+
+test('a reworded item that is met clears the CRITICAL on its old wording, and the report says it was withdrawn', async (t) => {
+  const { opts, round, lastOutcomes } = acceptanceRounds(t);
+  const first = await round([OLD_ITEM, KEPT_ITEM], ['unmet', 'met']);
+  assert.equal(first.halted, true);
+  assert.deepEqual(first.acceptanceItems, [OLD_ITEM, KEPT_ITEM]);
+
+  const second = await round([NEW_ITEM, KEPT_ITEM], ['met', 'met']);
+  assert.equal(second.halted, false);
+  assert.deepEqual(second.findings, []);
+  assert.equal(lastOutcomes()[0].status, 'withdrawn');
+  assert.deepEqual(readReviewHistory(42, opts.historyDeps).overridden, []);
+  assert.match(second.report, /Earlier CRITICALs \(1\)/);
+  const line = second.report.split('\n').find((l) => l.includes(OLD_ITEM));
+  assert.match(line, /\*\*item withdrawn or reworded\*\*/);
+  assert.doesNotMatch(line, /fixed|refuted/);
+
+  const third = await round([NEW_ITEM, KEPT_ITEM], ['met', 'met']);
+  assert.equal(third.halted, false);
+  assert.match(third.report, /\*\*item withdrawn or reworded\*\*/);
+});
+
+test('a reworded item that is not met halts on the new wording alone, and the old rounds count towards no limit', async (t) => {
+  const { opts, round } = acceptanceRounds(t);
+  await round([OLD_ITEM], ['unmet']);
+  await round([OLD_ITEM], ['unmet']);
+  assert.equal(capOf(opts).result.cause, 'review-cap');
+
+  const reworded = await round([NEW_ITEM], ['unmet']);
+  assert.equal(reworded.halted, true);
+  assert.deepEqual(
+    reworded.findings.map((f) => f.title),
+    [titleOf(NEW_ITEM)],
+  );
+  const { result, round: counted } = capOf(opts);
+  assert.equal(result.cause, 'review-critical');
+  assert.match(result.detail, new RegExp(NEW_ITEM));
+  assert.doesNotMatch(result.detail, new RegExp(OLD_ITEM));
+  assert.deepEqual(
+    [counted.round, counted.persistent, counted.stalled],
+    [1, 1, 0],
+  );
+});
+
+for (const [name, items, answers] of [
+  ['the Story body cannot be read', null, []],
+  ['the Story lists no item', [], []],
+  ['the new wording is left unjudged', [NEW_ITEM, KEPT_ITEM], [null, 'met']],
+  ['another item is left unjudged', [NEW_ITEM, KEPT_ITEM], ['met', null]],
+  ['the check gives no verdict', [NEW_ITEM], []],
+]) {
+  test(`a CRITICAL on an item is carried forward when ${name}`, async (t) => {
+    const { round, lastOutcomes } = acceptanceRounds(t);
+    await round([OLD_ITEM, KEPT_ITEM], ['unmet', 'met']);
+    const later = await round(items, answers);
+    assert.equal(later.halted, true);
+    assert.deepEqual(
+      later.findings.map((f) => [f.title, typeof f.carried]),
+      [[titleOf(OLD_ITEM), 'string']],
+    );
+    assert.equal(lastOutcomes()[0].status, 'still-open');
+  });
+}
+
+test('a CRITICAL is carried, not withdrawn, while its item is still listed', async (t) => {
+  const { round } = acceptanceRounds(t);
+  await round([OLD_ITEM], ['unmet']);
+  const later = await round([KEPT_ITEM, OLD_ITEM], ['met', 'met']);
+  assert.equal(later.halted, true);
+  assert.equal(later.findings[0].title, titleOf(OLD_ITEM));
+});
+
+for (const [name, title, items] of [
+  ['titled in its own words', 'The 400 path is untested', [KEPT_ITEM]],
+  ['titled like an unmet item', titleOf(OLD_ITEM), [KEPT_ITEM]],
+  [
+    'that the acceptance check raised too',
+    titleOf(OLD_ITEM),
+    [KEPT_ITEM, OLD_ITEM],
+  ],
+]) {
+  test(`a CRITICAL another reviewer filed under the acceptance category, ${name}, is never withdrawn`, async (t) => {
+    const { round, lastOutcomes } = acceptanceRounds(t);
+    const bug = {
+      severity: 'critical',
+      category: 'acceptance',
+      provider: 'llm-review',
+      title,
+      body: 'b',
+    };
+    await round(items, ['met', 'unmet'], { adapter: fakeAdapter([bug]) });
+    const later = await round([NEW_ITEM], ['met']);
+    assert.equal(later.halted, true);
+    assert.equal(later.findings[0].title, title);
+    assert.equal(lastOutcomes()[0].status, 'still-open');
+  });
+}
+
+/**
+ * Handoffs over a diff that never changes: each reuses the held review the
+ * probe adopts, else reviews, holds the result and measures the cap.
+ */
+function unchangedHandoffs(t) {
+  const { opts, round } = acceptanceRounds(t);
+  const at = {
+    cwd: '/nowhere',
+    gitSpawnFn: (_cwd, verb) =>
+      verb === 'diff'
+        ? { status: 0, stdout: SWEPT_DIFF }
+        : { status: 0, stdout: 'f'.repeat(40) },
+  };
+  const diffDigest = computeReviewDiffDigest({
+    ...at,
+    baseRef: 'origin/main',
+    headRef: 'HEAD1',
+  });
+  let held = null;
+  return async (items, answers, seams) => {
+    const { deposit } = probeHeldReviewDiff({
+      ...at,
+      storyId: 42,
+      sha: 'HEAD1',
+      baseBranch: 'main',
+      acceptanceItems: items,
+      readDepositFn: () => held,
+    });
+    if (!deposit) {
+      const result = await round(items, answers, seams);
+      held = buildReviewDeposit({ storyId: 42, diffDigest, result });
+    }
+    return {
+      reviewed: !deposit,
+      halted: held.halted,
+      cause: held.halted ? capOf(opts).result.cause : null,
+    };
+  };
+}
+
+test('after a reword whose round left an item unjudged, the next handoff reviews the unchanged diff again and clears it', async (t) => {
+  const handoff = unchangedHandoffs(t);
+  const items = [NEW_ITEM, KEPT_ITEM];
+  await handoff([OLD_ITEM, KEPT_ITEM], ['unmet', 'met']);
+  const partial = await handoff(items, [null, 'met'], {
+    vote: verdictOf('uncertain'),
+  });
+  assert.deepEqual(partial, {
+    reviewed: true,
+    halted: true,
+    cause: 'review-critical',
+  });
+  const clean = { reviewed: true, halted: false, cause: null };
+  assert.deepEqual(await handoff(items, ['met', 'met']), clean);
+  assert.deepEqual(await handoff(items, ['met', 'met']), {
+    ...clean,
+    reviewed: false,
+  });
+});
+
+test('with the items unchanged, a held review is reused: one with an unmet item, and one with an item unjudged', async (t) => {
+  for (const answers of [
+    ['unmet', 'met'],
+    ['unmet', null],
+    ['met', null],
+  ]) {
+    const handoff = unchangedHandoffs(t);
+    const items = [OLD_ITEM, KEPT_ITEM];
+    const first = await handoff(items, answers);
+    assert.equal(first.reviewed, true);
+    assert.deepEqual(await handoff(items, ['met', 'met']), {
+      ...first,
+      reviewed: false,
+    });
+  }
+});
+
+for (const [name, vote, rounds] of [
+  ['the verifier confirms the old finding', CONFIRMED_AT_HEAD, 2],
+  ['the verifier cannot tell', verdictOf('uncertain'), 8],
+]) {
+  test(`rounds that keep leaving a reworded item unjudged end at review-cap when ${name}`, async (t) => {
+    const handoff = unchangedHandoffs(t);
+    await handoff([OLD_ITEM], ['unmet']);
+    const seen = [];
+    while (seen.at(-1) !== 'review-cap' && seen.length < 12) {
+      const next = await handoff([NEW_ITEM], [null], { vote });
+      assert.equal(next.reviewed, true);
+      seen.push(next.cause);
+    }
+    assert.equal(seen.length + 1, rounds);
+    assert.equal(seen.at(-1), 'review-cap');
+    const judged = await handoff([NEW_ITEM], ['met']);
+    assert.equal(judged.halted, false, 'a full verdict still clears it');
+  });
+}
