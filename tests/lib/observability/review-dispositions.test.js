@@ -235,3 +235,30 @@ test('#5974 AC-8: re-check outcomes map to refuted-by-verifier and fixed-on-bran
   assert.equal(by[findingId(carried)], 'open-at-merge');
   assert.doesNotMatch(text, /SECRET|secret-path|src\/|guarded|uncertain/);
 });
+
+test('a CRITICAL on a withdrawn item is recorded as such, and counts neither for nor against the reviewer', async (t) => {
+  const { config } = setup(t);
+  const old = finding('old-wording', { severity: 'critical' });
+  const open = finding('still-there', { severity: 'critical' });
+  appendReviewRun(12, { headSha: 'a', findings: [old, open] }, { config });
+  appendReviewRun(
+    12,
+    {
+      headSha: 'b',
+      findings: [open],
+      earlierCriticals: [{ id: findingId(old), status: 'withdrawn' }],
+    },
+    { config },
+  );
+  await recordStoryDispositions({ storyId: 12, config, now });
+  const records = await readDispositions({ config });
+  const by = Object.fromEntries(
+    records.map((r) => [r.findingId, r.disposition]),
+  );
+  assert.equal(by[findingId(old)], 'withdrawn');
+  const { overall } = summarizeDispositions(records);
+  assert.equal(overall.total, 2);
+  assert.equal(overall.counts.withdrawn, 1);
+  assert.equal(overall.precision, 1);
+  assert.equal(overall.falseBlocker, 0);
+});

@@ -5968,6 +5968,18 @@ describe('story-handoff — the Story body, verify[] and the app check', () => {
     assert.equal(spawnedVerify(h).length, 1);
   });
 
+  test('the held review is probed with the acceptance items the Story lists now', async () => {
+    const h = harness({ contract: { acceptance: ['it holds'], verify: [] } });
+    const probed = [];
+    h.deps.probeReview = ({ acceptanceItems }) => {
+      probed.push(acceptanceItems);
+      return { deposit: null };
+    };
+    await h.run();
+    assert.deepEqual(probed, [['it holds']]);
+    assert.equal(h.reviews.length, 1);
+  });
+
   test('the envelope counts the judged acceptance items, and says null when none were', async () => {
     const plain = await harness().run();
     assert.equal(plain.envelope.acceptance, null);

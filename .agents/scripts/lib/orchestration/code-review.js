@@ -26,7 +26,11 @@ import {
   raisedAgain,
   readReviewHistory,
 } from './review-history.js';
-import { reviewWithAcceptance } from './review-providers/acceptance-check.js';
+import {
+  judgedEveryItem,
+  reviewWithAcceptance,
+  unmetItem,
+} from './review-providers/acceptance-check.js';
 import { sweepClasses } from './review-providers/class-sweep.js';
 import {
   recheckCriticals,
@@ -443,17 +447,44 @@ function goneStatus(entry, reviewInput, opts) {
 }
 
 /**
- * Settle every open earlier CRITICAL: re-raised, refuted in this run, or else
- * re-verified at the current head. Only a verifier refutation resolves an
- * absent one; anything else carries it into this run's findings as blocking.
+ * Every raise of the entry was the acceptance check's: a reviewer's bug under
+ * the same title shares its id.
  */
-async function carryForward({ findings, history, reviewInput, opts }) {
+const onlyFromCheck = ({ id, finding }, history) =>
+  history.runs
+    .flatMap((r) => (Array.isArray(r?.findings) ? r.findings : []))
+    .every((f) => f?.id !== id || f.provider === finding.provider);
+
+/**
+ * An earlier unmet item the Story no longer lists. `items` is the current
+ * list when this run judged all of it, else `null`: then nobody judged what
+ * replaced the item, and its finding stays open.
+ */
+function settleWithdrawn(entry, history, items) {
+  const item = unmetItem(entry.finding);
+  if (item === null || !items || items.includes(item)) return null;
+  if (!onlyFromCheck(entry, history)) return null;
+  return {
+    status: 'withdrawn',
+    reason: 'the Story no longer lists this item; its current ones were judged',
+  };
+}
+
+/**
+ * Settle every open earlier CRITICAL: re-raised, refuted in this run, on a
+ * withdrawn acceptance item, or else re-verified at the current head. Only a
+ * verifier refutation resolves an absent one; anything else carries it into
+ * this run's findings as blocking.
+ */
+async function carryForward({ findings, history, reviewInput, opts, items }) {
   const outcomes = [];
   const absent = [];
   for (const entry of earlierCriticals(history)) {
     if (entry.status !== 'open') continue;
-    const inRun = settleInRun(entry, findings, reviewInput, opts);
-    if (inRun) outcomes.push({ id: entry.id, ...inRun });
+    const settled =
+      settleInRun(entry, findings, reviewInput, opts) ??
+      settleWithdrawn(entry, history, items);
+    if (settled) outcomes.push({ id: entry.id, ...settled });
     else absent.push(entry);
   }
   const stored = absent.map(storedCritical);
@@ -503,7 +534,7 @@ function earlierSection(history, outcomes, findings) {
  * Mark repeats, then carry forward the open earlier CRITICALs. Without a
  * history seam (`history` null) the findings pass through unchanged.
  */
-async function applyHistory({ findings, history, reviewInput, opts }) {
+async function applyHistory({ findings, history, reviewInput, opts, items }) {
   if (!history) {
     return { findings, outcomes: null, earlier: [], degradations: [] };
   }
@@ -512,6 +543,7 @@ async function applyHistory({ findings, history, reviewInput, opts }) {
     history,
     reviewInput,
     opts,
+    items,
   });
   return {
     ...carry,
@@ -658,6 +690,7 @@ async function executeReviewPipeline({ opts, config, envelope }) {
     history,
     reviewInput,
     opts,
+    items: judgedEveryItem(accepted.tally) ? opts.acceptance.criteria : null,
   });
   const { findings } = carry;
   const degradations = [
@@ -717,6 +750,7 @@ async function executeReviewPipeline({ opts, config, envelope }) {
     ...degradationEnvelope(degradations),
     verification,
     acceptance: accepted.tally,
+    acceptanceItems: opts.acceptance?.criteria,
     blockerReason: scored.blockerReason,
   };
 }

@@ -249,3 +249,32 @@ for (const [name, first, second, count] of [
     assert.equal(round.persistent, count);
   });
 }
+
+const withdrawn = (id) => [{ id, status: 'withdrawn', reason: 'reworded' }];
+
+test('rounds whose only surviving CRITICALs were on withdrawn wordings count towards no limit', () => {
+  const now = { ...unmet(), id: 'ac2', title: 'the new wording' };
+  const old = Array.from({ length: 8 }, () => runOf([unmet()]));
+  assert.equal(stop(old).result.cause, 'review-cap');
+  const { result, round } = stop([...old, runOf([now], withdrawn('ac1'))]);
+  assert.equal(result.cause, 'review-critical');
+  assert.deepEqual([round.round, round.persistent, round.stalled], [1, 1, 0]);
+  assert.match(result.detail, /- the new wording$/);
+});
+
+test('a round that also held another CRITICAL still counts, and a returned wording starts a new count', () => {
+  const other = at(10);
+  const mixed = stop([
+    runOf([unmet(), other]),
+    runOf([other], withdrawn('ac1')),
+  ]);
+  assert.equal(mixed.round.round, 2);
+  assert.equal(mixed.round.persistent, 2);
+  const back = stop([
+    runOf([unmet()]),
+    runOf([], withdrawn('ac1')),
+    runOf([unmet()]),
+  ]);
+  assert.equal(back.result.cause, 'review-critical');
+  assert.equal(back.round.persistent, 1);
+});

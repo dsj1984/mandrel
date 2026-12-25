@@ -122,3 +122,93 @@ describe('computeReviewDiffDigest — stub-class content is not identity', () =>
     assert.equal('checkerRuns' in fresh, false);
   });
 });
+
+describe('probeHeldReviewDiff — the acceptance items a deposit judged', () => {
+  const [OLD, NEW, KEPT] = ['old wording', 'new wording', 'kept'];
+  const allMet = { total: 2, met: 2, unmet: 0, unjudged: 0 };
+  const heldFor = (result) =>
+    JSON.parse(
+      JSON.stringify(
+        buildReviewDeposit({
+          storyId: 7,
+          headSha: SHA,
+          baseRef: 'origin/main',
+          diffDigest: digest,
+          result: { severity: { critical: 0 }, acceptance: allMet, ...result },
+        }),
+      ),
+    );
+  const adopts = (result, acceptanceItems) =>
+    probeHeldReviewDiff({
+      cwd: '/nowhere',
+      storyId: 7,
+      sha: SHA,
+      baseBranch: 'main',
+      gitSpawnFn,
+      acceptanceItems,
+      readDepositFn: () => heldFor(result),
+    }).deposit !== null;
+
+  it('adopts it for the same items, in any order', () => {
+    const result = { acceptanceItems: [OLD, KEPT] };
+    assert.equal(adopts(result, [OLD, KEPT]), true);
+    assert.equal(adopts(result, [KEPT, OLD]), true);
+    assert.equal(adopts({ acceptanceItems: [] }, []), true);
+  });
+
+  it('refuses it once an item is reworded, added or removed', () => {
+    const result = { acceptanceItems: [OLD, KEPT] };
+    for (const items of [[NEW, KEPT], [OLD, KEPT, NEW], [KEPT], []]) {
+      assert.equal(adopts(result, items), false, JSON.stringify(items));
+    }
+  });
+
+  it('refuses one that judged an unreadable body once the items are known', () => {
+    assert.equal(adopts({ acceptanceItems: null }, [KEPT]), false);
+  });
+
+  it('adopts one written before the items were recorded, whatever they are now', () => {
+    assert.equal('acceptanceItems' in heldFor({}), false);
+    assert.equal(adopts({}, [NEW]), true);
+  });
+
+  it('adopts on the digest alone when the current items cannot be read', () => {
+    for (const items of [null, undefined]) {
+      assert.equal(adopts({ acceptanceItems: [OLD] }, items), true);
+    }
+  });
+
+  describe('a CRITICAL on an item the Story no longer has', () => {
+    const carried = (over = {}) => ({
+      acceptanceItems: [NEW, KEPT],
+      acceptance: { total: 2, met: 1, unmet: 0, unjudged: 1 },
+      halted: true,
+      haltCause: 'critical',
+      findings: [
+        {
+          severity: 'critical',
+          category: 'acceptance',
+          provider: 'acceptance-check',
+          title: `Acceptance criterion not met: ${OLD}`,
+        },
+      ],
+      ...over,
+    });
+
+    it('is judged again when the held review left a current item unjudged', () => {
+      assert.equal(adopts(carried(), [NEW, KEPT]), false);
+      assert.equal(adopts(carried({ acceptance: null }), [NEW, KEPT]), false);
+    });
+
+    it('is reused when every item was judged, or there is none to judge', () => {
+      assert.equal(adopts(carried({ acceptance: allMet }), [NEW, KEPT]), true);
+      assert.equal(adopts(carried({ acceptanceItems: [] }), []), true);
+    });
+
+    it('leaves a review with only a gap, or a CRITICAL on a current item, reusable', () => {
+      assert.equal(adopts(carried({ findings: [] }), [NEW, KEPT]), true);
+      const both = { acceptanceItems: [OLD, KEPT] };
+      assert.equal(adopts(carried(both), [OLD, KEPT]), true);
+    });
+  });
+});
