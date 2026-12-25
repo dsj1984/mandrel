@@ -38,17 +38,13 @@ them stops you:
   Story is back at `agent::ready`, unassigned) → clear what git names, then
   re-run init.
 
-### Worktree scope is not just the Bash cwd
+### The wrong-tree guard
 
-`cd <workCwd>` steers the **Bash** tool's working directory, but it does
-**not** scope the path-based **Edit/Write/Read** tools — those resolve
-**absolute paths** and ignore the shell cwd, so an agent whose shell sits in
-the worktree can still silently edit the **main checkout**. You MUST prefix
-**every Edit/Write/Read path with the absolute worktree root** (the `workCwd`
-value from Step 0). Never edit files under the bare main-checkout root.
-`single-story-close.js` runs a **wrong-tree guard** that aborts close and posts
-a `friction` comment on uncommitted tracked-path edits in the main checkout —
-a backstop, not a substitute for prefixing paths correctly.
+`single-story-close.js` aborts, and posts a `friction` comment, when the main
+checkout holds uncommitted edits to tracked paths: the mark of a Read/Edit/Write
+path that was not prefixed with `workCwd`. Move the edits into the worktree and
+re-run close. The guard is a backstop for the path rule in
+[`deliver-story.md`](deliver-story.md), not a substitute for it.
 
 ---
 
@@ -57,17 +53,12 @@ a backstop, not a substitute for prefixing paths correctly.
 **Prerequisites before Step 0.** A `type::story` issue, a clean
 `gh auth status`, and `project.baseBranch` present both locally and on
 `origin` — a missing or unauthenticated remote surfaces as a
-`remoteVerified: false` block rather than a useful error. The engine's trait
-table is digest § 2.
+`remoteVerified: false` block rather than a useful error.
 
 **A cheap shape never buys a cheaper landing.** A small Story collapses only
-the planning a one-artifact scope does not earn. The handoff's gates (lint / test /
-format / coverage / CRAP / baselines), the PR to `main`, and the
-`rules/security-baseline.md` MUSTs run exactly as for any other Story. There
-is no gate bypass to opt into, and nothing in the ticket can declare one.
-
-The dispatch rule is digest § 1. The light path is the one caller that reads the authored body's
-shape, through `deriveStoryShape` (`lib/orchestration/complexity-gate.js`).
+the planning a one-artifact scope does not earn. Every gate, the PR to `main`
+and the `rules/security-baseline.md` MUSTs apply exactly as for any other Story.
+There is no gate bypass to opt into, and nothing in the ticket can declare one.
 
 ---
 
@@ -113,50 +104,19 @@ body/issue edit plus a fresh `resolve-stories.js` run.
 
 ## Step 1 — Implementation detail
 
-**Docs context — digest-first.** Read a full doc only when the Story's own
-context points you at one; prefer a caller-provided `docsDigestPath` and pull
-individual files on demand. See [`.agents/instructions.md` § 3](../../instructions.md).
-
-**Full-suite discipline (spine Step 2).** Repo-invariant guards —
-drift-guard and schema tests outside the Story's scoped greps — are the
-failure class that bounces deliveries. `story-handoff.js` runs the one
-credited suite before hand-off; what it runs is stated once, in
-[`deliver-digest.md`](deliver-digest.md) § 5.
-
-**Conflict with `main` mid-implementation** → resolve as you would any branch
-rebase; the rebase base is `main` directly.
+**Conflict with `main` mid-implementation** → `git merge
+origin/<baseBranch>` in the worktree and resolve it there.
 
 ---
 
 ## Step 3 — Merge wait, async mode, and flags
 
-**Step 3 is the orchestrator's, and it is serialized.** A dispatched
-`story-worker` ends its turn at a pushed branch (spine § Step 2); the session
-that dispatched it runs close. Two reasons:
-
-1. **A sub-agent cannot resume itself.** It gets no notification when a
-   backgrounded close finishes, so a worker that backgrounds close and ends its
-   turn strands the envelope in a turn nobody reads. The parent, by contrast,
-   is still live and _does_ observe and retry its own close.
-2. **Closes contend; implementation does not.** Close syncs from
-   `origin/<baseBranch>`, pushes, opens a PR and arms auto-merge — two of those
-   in flight race on the base branch, the merge queue and the shared checkout.
-   So implementation may fan out across the wave, but the tail runs **one Story
-   at a time**: a worker that hands back while another close is running waits in
-   the orchestrator's queue.
-
-A worker therefore returns a hand-off report, not a terminal envelope, and that
-is the expected shape — only close mints an envelope. Never answer a missing
-envelope with a re-dispatch: `single-story-init.js` re-run under a live branch
-is how one Story ends up with two closes. Close the pushed branch, or probe with
-`deliver-recover.js` and run the one command it prints.
-
 **The merge wait is bounded and resumable.** Two budgets, deliberately
 separate (`delivery.mergeWatch.*`):
 
 - **`maxWaitSeconds`** (default 300) bounds **one invocation**, sized to fit
-  inside a single host tool invocation (~10 min ceiling) alongside the gates
-  that precede it. Expiry → `pending`. Pass `--max-wait-seconds <n>` to raise
+  inside a single host tool invocation (~10 min ceiling) alongside the branch
+  check that precedes it. Expiry → `pending`. Pass `--max-wait-seconds <n>` to raise
   it when your host has no such ceiling and you want to land in one block.
 - **`maxBudgetSeconds`** (default 3600) bounds the **cumulative** wait across
   resumes, anchored at the latest of `createdAt`, the latest auto-merge arm,
@@ -164,8 +124,8 @@ separate (`delivery.mergeWatch.*`):
   on the same head keeps the clock, a re-arming re-close, a queue entry or a
   new head starts fresh, so a queued PR within the budget ends each close
   invocation `pending`. The background `--wait` resume, given no
-  `--max-wait-seconds`, runs for the remaining budget in either mode. Exhausting _this_ is the genuine give-up →
-  `blocked`; a PR queued longer than the budget blocks as
+  `--max-wait-seconds`, runs for the remaining budget in either mode.
+  Exhausting _this_ is the genuine give-up → `blocked`; a PR queued longer than the budget blocks as
   `checks-pending-timeout`, naming its time in the queue.
 
 **A used-up GitHub rate limit pauses the wait.** The wait sleeps to the
@@ -189,15 +149,6 @@ rerun per [`rules/ci-remediation.md`](../../rules/ci-remediation.md)
 (`ACTION_REQUIRED` stays a human gate) — and a PR that falls behind its
 base is brought up to date within 3 tries.
 
-**On a multi-Story run, async is the posture — pass `--merge-watch-mode async`
-on every close.** The close tail is serialized, and under `sync` each close
-holds the foreground for its full merge wait before the next may start. Close
-cannot see run topology, so the orchestrator makes the call per invocation
-(`deliver-run.js` renders it into every multi-Story `close[]` command) while
-the config default stays `"sync"` — right for a solo delivery. What async does
-and how to resume its `pending` is
-[`deliver-reference.md`](deliver-reference.md) § Async merge-confirm mode.
-
 **`delivery.ci.autoMerge` policy.** Under the default `"trust-ci"`, GitHub
 native auto-merge is armed and the PR squash-merges once its **required**
 checks pass. Under `"strict"`, the close **does not arm auto-merge** — the
@@ -208,8 +159,8 @@ does per-run.
 `node .agents/scripts/single-story-close.js --help`; below is only the
 judgment that help text cannot carry.
 
-- `--skip-validation` — only when re-running close after a fixed gate
-  failure that's already known to pass.
+- `--skip-validation` — only when you already know this content passes: close
+  then runs no handoff for a branch that has none.
 - `--skip-sync` — only after a hand-resolved sync, or in tests.
 - `--no-auto-merge` — when the PR materially changes behaviour and warrants a
   pre-merge eyeball; the operator then merges via the GitHub UI.
@@ -247,12 +198,16 @@ judgment that help text cannot carry.
 - `--max-wait-seconds <n>` — from a headless caller with no host
   tool-invocation ceiling, to keep single-block semantics
   without editing the consumer's config.
-- `--merge-watch-mode <sync|async>` — the per-invocation override of
-  `delivery.mergeWatch.mode`. **Pass `async` on every close of a multi-Story
-  run** (above); leave it off for a solo delivery. It composes with
-  `--max-wait-seconds` — the explicit bound still wins over the async probe
-  cap. An unrecognized value is refused before any phase runs, reporting a
-  `failed` terminal envelope at `phase: init` and mutating nothing.
+- `--merge-watch-mode <sync|async>` — overrides `delivery.mergeWatch.mode` for
+  this close ([what async does](deliver-reference.md#async)). It composes with
+  `--max-wait-seconds`: the explicit bound still wins over the async probe cap.
+  An unrecognized value is refused before any phase runs, reporting a `failed`
+  terminal envelope at `phase: init` and mutating nothing.
+- `--worker-tokens <n>` / `--worker-model <model>` — what the host reported for
+  a dispatched worker; close records both in its local `telemetry`.
+  `delivery.feedbackLoop.outcomeRecord` also puts each close in the Story's
+  `story-outcome` comment, which
+  `node .agents/scripts/story-outcomes-report.js` rolls up.
 
 ---
 
@@ -269,19 +224,13 @@ completes after the arm, so closing the issue at PR-open would strand a
 CLOSED issue with no merged work if the PR failed CI, fell `BEHIND` or closed
 unmerged. What to do when it stops:
 
-- **`failed` at `close-validation`** → the handoff close ran is not `ready`:
-  `failure.reason` lists every finding. Fix, commit and run `nextCommand`, the
-  handoff (with the app-check flags when it asks for them; close takes none),
-  then close.
 - **`pending` at `close-validation`** → the full-suite lock wait expired and
   nothing ran; run close again.
-- **`blocked` as `handoff-blocked`** → the handoff blocked (digest § 5) and
+- **`blocked` as `handoff-blocked`** → the handoff close ran is `blocked` and
   flipped the label; `nextCommand` is the one it named.
-- **`failed` at `base-sync` on a conflict** (the friction comment lists the
-  files) → resolve in the worktree (`git merge origin/<base>`, fix the
-  conflicts, `git commit --no-edit`) and run `nextCommand`. The same applies
-  when the merge wait's own sync conflicts: resolve in the named worktree,
-  commit, re-run close.
+- **`failed` at `base-sync` on a conflict**, raised by the merge wait's own sync
+  → the same fix as at close: the friction comment lists the files and names the
+  worktree. Resolve there, commit, re-run close.
 - **`failed` at `base-sync` on a fetch failure** → `nextCommand` re-runs
   close.
 - **`blocked` as `base-sync-refused`** → an operator owns it (missing merge
@@ -332,9 +281,9 @@ failing check name, the PR head SHA, run id + run link, and a
 `gh run view --log-failed` tail), which the no-rerun guard judges the next
 green against. Then branch on the envelope's `status`:
 
-- **`landed`** — done (§ Step 7).
+- **`landed`** — done.
 - **`pending`** — slow, not red: still running, or CI has not started. Nothing
-  needs fixing and there is no digest to read. Run `nextCommand` again.
+  needs fixing, and no CI digest was written. Run `nextCommand` again.
 - **`blocked`, `checks-failed`** — diagnose, fix at source, push a new commit
   and run the same command. The Story stays at `agent::closing` throughout, so
   a failed or abandoned PR never strands a CLOSED issue. If the same failure
@@ -368,19 +317,6 @@ the existing ticket when the signature is a repeat, posts the `friction`
 comment, and with `--block` flips the Story. What it files is an **intake**
 issue, not a Story — `/mandrel-plan <issue number>` graduates it on the next
 planning pass, so the delivery never waits on planning.
-
-### The auto-merge wait is an internally-blocking step
-
-A session that owns close must not arm auto-merge and then end its turn with
-**free-form prose** ("I'll wait for the background watch task…"), leaving the
-merge unconfirmed and the Story stranded at `agent::closing`.
-`single-story-confirm-merge.js --wait` is the mechanism by which you wait. Keep
-the loop alive: wait → (fix + push + wait again on red) → and only then return
-the terminal status. **Only** a confirmed-`MERGED` PR
-(→ `status: "landed"`), an `agent::blocked` transition (→ `status: "blocked"`),
-or an unrecoverable failure (→ `status: "failed"`) ends the turn — or a
-genuine `pending` (§ Step 7). The statuses are the shipped
-[terminal schema](../../schemas/story-deliver-terminal.schema.json)'s.
 
 ### A missing Story worktree
 
@@ -503,12 +439,7 @@ once the manual merge lands.
 
 ---
 
-## Idempotence and the standing constraints
-
-**Why a no-envelope hand-off must never be re-dispatched.** Only Step 3 mints a
-terminal envelope, so a sub-agent returning without one is the normal shape. The
-branch already exists, and re-running Step 0 underneath live work is how one
-Story ends up with two closes — resume per the spine's § Recovery instead.
+## Idempotence of the scripts
 
 Every script in the chain no-ops safely on re-run: `single-story-init.js`
 re-prints `workCwd` for an already-initialized Story; `single-story-close.js`
@@ -516,97 +447,35 @@ and `single-story-confirm-merge.js` short-circuit on a closed or `agent::done`
 Story; the PR probe reuses an open PR rather than opening a second one. That is
 what makes the recovery router safe to walk more than once.
 
-The four constraints the spine states without arguing for them:
+---
 
-- **Never push the Story branch directly to `main`.** The PR is the only merge
-  surface — a direct push bypasses required checks and the squash title
-  release-please parses.
-- **Always prefix path-based tools with the absolute `workCwd` root** —
-  § Worktree scope.
-- **Report state, not process.** Mirror the close envelope's fields; step
-  narration reads as progress while telling the caller nothing it can branch on.
-- **Drive every `agent::*` transition through `update-ticket-state.js`** so the
-  label, the Projects Status column and the lifecycle event stay in one motion.
-
-## Step 7 — Return-contract detail
+## Reading the envelope
 
 The field-level contract is the shipped schema
-[`story-deliver-terminal.schema.json`](../../schemas/story-deliver-terminal.schema.json)
-— not this file, and not
-[`agents/story-worker.md`](../../agents/story-worker.md). What follows is the
-_judgement_ around it, which a schema cannot express.
+[`story-deliver-terminal.schema.json`](../../schemas/story-deliver-terminal.schema.json).
+What follows is the _judgement_ around it, which a schema cannot express.
 
-### `pending` is a real status — and it is not a park
-
-`pending` is a real terminal status with its own exit code (3) — the honest
-name for a close-and-land whose CI outlived the host's ~10-minute
-tool-invocation ceiling:
-
-- It is **resumable**: no label was mutated, no friction comment was posted,
-  and `nextCommand` names the one command that continues it. The cumulative
-  budget is anchored at the latest of PR creation, auto-merge arm, queue
-  entry and head commit, none of which a resume on the same head moves, so
-  resuming does not restart the clock.
-- It is **not** a park. Returning `pending` because you would rather not wait
-  is the no-park failure mode wearing a schema. Return it only
-  when the bound genuinely expired, or a human owns the merge.
-
-The no-park rule holds: a turn that ends with prose and an unconfirmed merge
-is a **contract violation** — the parent cannot distinguish "still working"
-from "done but silent". `pending` is the honest, machine-readable alternative.
-
-### The envelope also lands on disk
-
-`emitTerminalEnvelope` — the one writer behind every emit site — also
-persists the validated envelope to
-`<tempRoot>/orchestration/story-deliver-terminal-<storyId>.json`, because
-stdout's one reader is not always still listening:
-
-- **It is the same object**, not a summary. Read it and branch exactly as you
-  would on stdout; the copy is written before the markers are, so a caller
-  that saw them can rely on the file.
-- **It is best-effort.** A failed write returns null and changes nothing about
-  the emitted envelope or the exit code.
-- **It is a fallback, not a licence.** The orchestrator running close still
-  holds its turn until the envelope arrives; see § Step 3 above and
-  [`agents/story-worker.md`](../../agents/story-worker.md).
-
-`deliver-recover.js` reads the same artifact, plus the run record a handoff or
-close keeps in `story-progress-<storyId>.json`. While that run is alive it
-answers `run-in-flight` (wait, then re-probe) and names no command that would
-start another. With no live run and no PR it answers `close-envelope-on-disk`
-(the close already reached a verdict: relay it), or falls back to
-"Implementation never finished".
-
-### Exit-code compatibility note (`--no-wait-merge`)
-
-A `--no-wait-merge` (or `--no-auto-merge` / `autoMerge: "strict"`) run exits
-**3** (`pending`), not 0: the PR is open and a human still owns the merge, and
-`landed` is what exit 0 means. A wrapper testing `exit == 0` for "close
-finished" must treat 3 as the operator-merge success path; `!= 0` does not
-imply failure.
-
-### Per-status judgement
-
-- **`landed`** — the only status that means done. A `false` in `tail.*`
+- **`pending` is resumable, and it is not a park.** No label was changed, no
+  friction comment was posted, and resuming on the same head does not restart
+  the cumulative budget. It is the honest answer when the wait's bound expired
+  or a human owns the merge, never a way to stop waiting: a turn that ends on
+  prose over an unconfirmed merge strands the Story at `agent::closing`, in an
+  interactive session too.
+- **`landed`** is the only status that means done. A `false` in `tail.*`
   degrades the report, never the land: the merge is on the base branch, and
   failing it because a Projects v2 mutation flaked would report a false
   negative about work that demonstrably shipped.
-- **`pending`** — see above.
-- **`blocked`** — a classified hard block. `blocked.blockClass` comes from
-  the shared classifier or a close phase, never an ad hoc string, and
-  `blocked.frictionCommentId` points at the remediation. `blocked.recovery`
-  decides the label: `blocked` with `recovery: agent` leaves the Story at
-  `agent::closing` — fix, push and resume with `nextCommand`; only
-  `recovery: operator` means close transitioned it to `agent::blocked` and
-  a human must act. Close flips `agent::blocked` for nothing else.
-- **`failed`** — the run stopped at `phase` with labels unchanged; a review
-  CRITICAL below the review cap and a base-sync fetch failure land here, and
-  `nextCommand` re-runs close.
+- **`blocked`** — `blocked.blockClass` is a classified name and
+  `blocked.frictionCommentId` points at the remediation. `recovery: agent`
+  leaves the Story at `agent::closing`; only `recovery: operator` means it was
+  moved to `agent::blocked`.
+- **`failed`** — the run stopped at `phase` with labels unchanged.
 
-> **Handoff discipline — report state, not process.** Populate the envelope
-> with essential terminal state only (mirroring the fields
-> `single-story-close.js` already emits); do not narrate the steps you took.
-> When run **interactively** (no parent aggregator), the JSON envelope is
-> optional — relay terminal state in prose — but the **no-park rule still
-> holds**: never end an interactive turn with an unconfirmed merge either.
+**The copy on disk** is the same object, written before the markers are, so
+branch on it exactly as on stdout. Writing it is best-effort. With no live run,
+`deliver-recover.js` answers `close-envelope-on-disk` when it finds one.
+
+**Exit codes for a wrapper (`--no-wait-merge`).** A `--no-wait-merge`,
+`--no-auto-merge` or `autoMerge: "strict"` run exits **3** (`pending`), not 0:
+the PR is open and a human still owns the merge. A wrapper testing `exit == 0`
+for "close finished" must treat 3 as the operator-merge success path.

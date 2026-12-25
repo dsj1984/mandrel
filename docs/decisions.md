@@ -72,7 +72,7 @@ superseded — open it before citing it.
 | [`20260917-5345`](decisions/20260917-5345.md) | The multi-Story run is a script beat plus spawns and closes | `.agents/scripts/deliver-run.js` | Accepted |
 | [`20260917-5344`](decisions/20260917-5344.md) | The light gate reads evidence only; an escalation may continue in-session | `.agents/scripts/lib/orchestration/light-suitability.js` | Accepted |
 | [`20260917-5342`](decisions/20260917-5342.md) | The authoring contract is the outcome; persist derives and warns | `.agents/scripts/lib/orchestration/plan-persist/run-plan-persist.js` | Accepted |
-| [`20260917-5341`](decisions/20260917-5341.md) | One home per delivery rule; its opt-in filer has since been deleted | `.agents/workflows/helpers/deliver-digest.md` | Accepted in part |
+| [`20260917-5341`](decisions/20260917-5341.md) | One home per delivery rule; its opt-in filer has since been deleted | `.agents/workflows/helpers/deliver-reference.md` | Accepted in part |
 | [`20260917-5340`](decisions/20260917-5340.md) | Resident-context measurements are reports; the always-loaded closure is the one gate | `.agents/scripts/check-context-budget.js` | Accepted |
 | [`20260912-5313`](decisions/20260912-5313.md) | The delivery diet: deliver-time knobs bound by risk, not by count | `.agents/scripts/lib/orchestration/review-depth.js` | Accepted in part |
 | [`20260912-5312`](decisions/20260912-5312.md) | The planning diet: no plan-time limit that never fires on real work | `.agents/scripts/lib/orchestration/plan-persist/run-plan-persist.js` | Accepted |

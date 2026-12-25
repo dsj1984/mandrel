@@ -15,6 +15,13 @@ const WORKFLOW_PATH = path.join(
   'workflows',
   'mandrel-deliver.md',
 );
+const REFERENCE_PATH = path.join(
+  REPO_ROOT,
+  '.agents',
+  'workflows',
+  'helpers',
+  'deliver-reference.md',
+);
 const CONFIG_DOC_PATH = path.join(
   REPO_ROOT,
   '.agents',
@@ -23,6 +30,7 @@ const CONFIG_DOC_PATH = path.join(
 );
 
 const source = readFileSync(WORKFLOW_PATH, 'utf8');
+const reference = readFileSync(REFERENCE_PATH, 'utf8');
 const configDoc = readFileSync(CONFIG_DOC_PATH, 'utf8');
 
 describe('/mandrel-deliver routing documentation', () => {
@@ -34,16 +42,16 @@ describe('/mandrel-deliver routing documentation', () => {
     );
   });
 
-  it('documents the two per-Story decisions in /mandrel-deliver', () => {
+  it('documents the two per-Story decisions where the handoff is described', () => {
     assertDocMentions(
-      source,
-      /derived level.*review depth/i,
-      '/mandrel-deliver must say the derived level feeds review depth',
+      reference,
+      /`review-depth\.js`\): the derived level is deep on a sensitive/i,
+      'the reference must say the derived level feeds review depth',
     );
     assertDocMentions(
-      source,
-      /fresh reviewer judges `acceptance\[\]`/i,
-      '/mandrel-deliver must say who judges the acceptance criteria',
+      reference,
+      /The worker does not grade its own work.*one fresh read-only call judges the whole change against every item/i,
+      'the reference must say who judges the acceptance criteria',
     );
   });
 

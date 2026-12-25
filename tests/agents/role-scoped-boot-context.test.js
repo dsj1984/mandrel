@@ -124,22 +124,22 @@ describe('story-worker boot context carries every delivery MUST (default-true ga
     }
   });
 
-  test('AC-1: routes the credited run at the digest instead of restating it (#5341)', () => {
+  test('routes the credited run at its one home instead of restating it (#5341)', () => {
     const { body } = bootContext('story-worker.md');
     assertDocMentions(
       body,
-      /deliver-digest\.md/,
-      'the boot context must name the file that carries the credited-run rule',
+      /\(\.\.\/workflows\/helpers\/deliver-reference\.md#handoff\)/,
+      'the boot context must name the file and section that carry the rule',
     );
     assertDocMentions(
       body,
-      /§ 5/,
+      /§ How the handoff works/,
       'the pointer must name the section, not just the file',
     );
     assertDocOmits(
       body,
       /--gate test --worktree <workCwd> -- npm test/,
-      'the invocation belongs to deliver-digest.md § 5 alone — a second copy is what drifted',
+      'the invocation belongs to deliver-reference.md alone — a second copy is what drifted',
     );
     assertDocOmits(
       body,
@@ -154,7 +154,7 @@ describe('story-worker boot context carries every delivery MUST (default-true ga
     assertDocOmits(
       body,
       /coverage-capture\.js --cwd <workCwd>/,
-      'the capture invocation lives in deliver-digest.md § 5 alone (#5477)',
+      'the capture invocation lives in deliver-reference.md alone (#5477)',
     );
     assertDocOmits(
       body,
@@ -278,12 +278,13 @@ describe('the close-and-land tail belongs to the orchestrator (Story #4876)', ()
   const spine = (rel) => readFileSync(path.join(REPO_ROOT, rel), 'utf8');
   const DELIVER = '.agents/workflows/mandrel-deliver.md';
   const DELIVER_STORY = '.agents/workflows/helpers/deliver-story.md';
+  const DELIVER_RUN = '.agents/workflows/helpers/deliver-run.md';
 
   test(`${DELIVER_STORY} assigns Step 3 to the dispatching orchestrator`, () => {
     const body = spine(DELIVER_STORY);
     assertDocMentions(
       body,
-      /Step 3 belongs to the orchestrator/i,
+      /Step 3 belongs to the session that took the operator's request/i,
       'the engine must name who owns the close step',
     );
     assertDocMentions(
@@ -326,42 +327,48 @@ describe('the close-and-land tail belongs to the orchestrator (Story #4876)', ()
     }
   });
 
-  test(`${DELIVER} serializes the tail across concurrently delivered Stories`, () => {
-    const body = spine(DELIVER);
+  test(`${DELIVER_RUN} serializes the tail across concurrently delivered Stories`, () => {
+    const body = spine(DELIVER_RUN);
     assertDocMentions(
       body,
-      /Serialize the tail/i,
-      '/mandrel-deliver must state that the tail is serialized',
+      /a worker that hands back during a close waits its turn/i,
+      'a several-Story run must state that the tail is serialized',
     );
     assertDocMentions(
       body,
       /one Story at a time/i,
-      '/mandrel-deliver must cap the tail at one close',
+      'a several-Story run must cap the tail at one close',
     );
     assertDocMentions(
       body,
       /[Ii]mplementation runs in parallel/,
-      '/mandrel-deliver must contrast parallel implementation with a serial tail',
+      'the run doc must contrast parallel implementation with a serial tail',
     );
   });
 
-  test('an envelope-less worker return is documented as expected, not a re-dispatch', () => {
+  test('an envelope-less worker return is documented as expected, once, not as a re-dispatch', () => {
+    const body = spine(DELIVER_RUN);
+    const expected = /holds no terminal envelope\. That is expected/i;
+    assertDocMentions(
+      body,
+      expected,
+      `${DELIVER_RUN} must name the envelope-less return as expected`,
+    );
+    assertDocMentions(
+      body,
+      /deliver-recover\.js/,
+      `${DELIVER_RUN} must route recovery through the read-only probe`,
+    );
+    assertDocMentions(
+      body,
+      /[Nn]ever dispatch the Story again on it/,
+      `${DELIVER_RUN} must forbid re-dispatching the Story on a missing envelope`,
+    );
     for (const rel of [DELIVER, DELIVER_STORY]) {
-      const body = spine(rel);
-      assertDocMentions(
-        body,
-        /returning no terminal envelope is (?:the )?expected/i,
-        `${rel} must name the envelope-less return as expected`,
-      );
-      assertDocMentions(
-        body,
-        /deliver-recover\.js/,
-        `${rel} must route recovery through the read-only probe`,
-      );
-      assertDocMentions(
-        body,
-        /(?:[Nn]ever re-dispatch the Story|not a failure to answer with a re-dispatch)/,
-        `${rel} must forbid re-dispatching the Story on a missing envelope`,
+      assertDocOmits(
+        spine(rel),
+        /no terminal envelope/i,
+        `${rel} is read beside ${DELIVER_RUN}, which already says it`,
       );
     }
   });

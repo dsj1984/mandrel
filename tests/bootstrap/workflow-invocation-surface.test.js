@@ -37,7 +37,7 @@ const rel = (p) => path.join(REPO_ROOT, p);
 const DELIVER = rel('.agents/workflows/mandrel-deliver.md');
 const PLAN = rel('.agents/workflows/mandrel-plan.md');
 const LIGHT = rel('.agents/workflows/helpers/deliver-light.md');
-const DELIVER_REF = rel('.agents/workflows/helpers/deliver-reference.md');
+const LIGHT_ADR = rel('docs/decisions/20260917-5344.md');
 const PLAN_REF = rel('.agents/workflows/helpers/plan-reference.md');
 
 describe('one delivery door (Story #4760)', () => {
@@ -159,11 +159,11 @@ describe('derived invocation intent (Story #4760)', () => {
     );
   });
 
-  it('deliver-reference.md maps intent phrases to the flags they fill in', () => {
-    const md = readDoc(DELIVER_REF);
+  it('deliver.md maps intent phrases to the flags they fill in', () => {
+    const md = readDoc(DELIVER);
     assertDocMentions(
       md,
-      /Intent phrases/,
+      /The operator says \| You pass/,
       'the replacement for the flag table must exist',
     );
     assertDocMentions(
@@ -173,7 +173,7 @@ describe('derived invocation intent (Story #4760)', () => {
     );
     assertDocMentions(
       md,
-      /Silence means config, not a literal/,
+      /silence means config, not a literal/,
       'omitting --concurrency is what lets .agentrc.local.json win; filling in the ' +
         'default as a literal silently defeats the override',
     );
@@ -253,6 +253,11 @@ describe('the light → /mandrel-plan escalation (Story #4760; one-way since #53
     );
     assertDocMentions(
       md,
+      /decisions\/20260917-5344\.md/,
+      'the helper must point at the record of the decision',
+    );
+    assertDocMentions(
+      readDoc(LIGHT_ADR),
       /light-arm cell of mandrel-bench/i,
       'the empirical finding must keep a named measurement that can re-decide it',
     );

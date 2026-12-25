@@ -611,7 +611,7 @@ session's sandbox.
 
 **Evidence share.** The Story's scoped `verify[]` entries run inside the
 handoff, and a pass stands for the content it ran over. The worker's **one credited
-run** (`deliver-digest.md` § 5, the rule's one home) is picked by one
+run** (`deliver-reference.md` § Credited run, the rule's one home) is picked by one
 predicate — CRAP gate enabled **and** a
 `test:coverage` script, unless no changed file sits under `crap.targetDirs`
 (the capture would skip, so the `test` depositor runs; Story #5548). On such a
@@ -924,7 +924,7 @@ command named after the file itself (`helpers/deliver-story.md` →
 (`helpers/deliver-reference.md` → `# /mandrel-deliver — reference appendix`) is
 reachable, never an entry point.
 
-**The marker is source-side and per-edge** — `mandatoryReads: [deliver-digest.md]`
+**The marker is source-side and per-edge** — `mandatoryReads: [helpers/deliver-story.md]`
 in the declaring workflow's own frontmatter, paths relative to that file, flow or
 block YAML. Tier is not intrinsic to a helper (the same file is mandatory from
 one workflow and on-demand from another), so it cannot live in the target. The
@@ -934,8 +934,8 @@ error, and every reachable link not named in it is classified on-demand.
 Two authoring errors fail loudly, because a ratchet that silently shrinks its own
 closure is worse than none: a `mandatoryReads` entry that does not resolve to a
 workflow markdown file, and a cycle among `mandatoryReads` edges. The *reachable*
-walk is deliberately cycle-tolerant — a spine pointing at its digest while the
-digest points back is correct authoring — so it terminates via a visited set with
+walk is deliberately cycle-tolerant — a spine pointing at its reference while the
+reference points back is correct authoring — so it terminates via a visited set with
 each file counted once. The walk never leaves `.agents/workflows/**`; rules and
 skills are already tiered as flat sets, and following them would double-count
 them. Nothing caps a single workflow file any more: Story #5340 deleted the

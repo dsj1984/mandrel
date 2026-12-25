@@ -7,8 +7,8 @@ claude-description: Plan work into agent-ready Stories from a prompt, a notes fi
 
 # /mandrel-plan
 
-> **Lean spine.** Happy path + gate list; edge-case detail is on demand in
-> [`helpers/plan-reference.md`](helpers/plan-reference.md).
+> **Lean spine.** Happy path + gate list; each `ref` link opens the one
+> reference section that holds the detail.
 
 ## Inputs
 
@@ -31,7 +31,7 @@ derivation**. Ask **only** for an open Story already at `agent::ready`.
 ## Saying what you want
 
 No flags to remember — state intent; the workflow fills in the CLI
-([ref](helpers/plan-reference.md)). Run scripts with `--help`.
+([ref](helpers/plan-reference.md#input-mode)). Run scripts with `--help`.
 
 `--yes` is **runner-set, never operator-typed** — cron, `/loop`, and headless
 dispatch set it to mean *nobody is at the keyboard*, which auto-proceeds the
@@ -40,7 +40,7 @@ gates below (#1 and #2) and skips #3. Never offer it to an operator.
 ## Default-single split policy
 
 Author **one Story** unless the pieces have **near-zero overlap** or sit across
-an **architectural seam** ([ref](helpers/plan-reference.md)).
+an **architectural seam** ([ref](helpers/plan-reference.md#split-policy)).
 
 ## Procedure
 
@@ -70,7 +70,7 @@ refused. `systemPrompts.story` ends with the project's planning guidance
 (`planning.guidanceFile`, default a root `PLANNING.md`; at most 8,000
 characters, a cut recorded in `planningGuidance`): rules your Spec must state.
 
-**Triage each unknown by resolver** ([ref](helpers/plan-reference.md)): an
+**Triage each unknown by resolver** ([ref](helpers/plan-reference.md#unknown-triage)): an
 **AFK** unknown (research settles it) is resolved before authoring, never
 assumed; a **HITL** unknown goes to Gate #1. Under `--yes` do not ask free-form
 operator questions — AFK unknowns are still researched; only HITL unknowns land
@@ -85,7 +85,7 @@ authoring. The advisory line names what the envelope surfaced — any
 `memoryPoolAdvisory.recommend`, a truthy `complexitySignals.uiSurface`
 naming [`/prototype`](prototype.md) (never invoke it here) — as
 **one advisory line** under the gate; the line itself never reroutes the run
-([ref](helpers/plan-reference.md)).
+([ref](helpers/plan-reference.md#advisory-line)).
 A non-null `duplicateCheckError` in the digest means the open Stories could not
 be read: tell the operator the duplicate check did not run, never that there
 are no duplicates, then continue.
@@ -99,7 +99,7 @@ persist parses either, serializes canonical markdown and syncs top-level
 `acceptance[]` / `verify[]` in — never dual-author them.
 
 Nothing inventories the repo: read each file you cite.
-Fields: [ref](helpers/plan-reference.md).
+Fields: [ref](helpers/plan-reference.md#entry-shape).
 
 **Reference image.** When how something looks matters, name an image in
 `## Spec` by repo path or issue attachment URL. The deliverer compares the
@@ -115,11 +115,11 @@ read `systemPrompts.storySplitRules` too. In **tickets mode** also read
 **Tickets mode:** every Story authors a top-level `supersedes[]`. Persist
 refuses an id claimed twice or one that was not a source; an unclaimed source
 id is assigned to the primary Story with a warning
-([shape](helpers/plan-reference.md)).
+([shape](helpers/plan-reference.md#supersedes)).
 
 The maker-blind **pre-mortem** critic is not a step of this spine: only when
 the operator asks for it, spawn `plan-critic` on the draft files
-([how](helpers/plan-reference.md)).
+([how](helpers/plan-reference.md#pre-mortem)).
 
 ### 3. Persist
 
@@ -131,11 +131,11 @@ Under `--yes`, auto-proceed.
 **One-for-one (tickets mode, one source → one Story)** — ask the operator
 (the host's question idiom, § 1.A): **Rewrite #N in place (Recommended)** or **File a new Story
 and close #N** (`--no-rewrite-source`). Under `--yes`, rewrite
-([ref](helpers/plan-reference.md)).
+([ref](helpers/plan-reference.md#rewrite-in-place)).
 
 **Gate #3 — adopt, else create.** Offer the top `epicCandidates[]` Epic at
 **any N** (`--epic <id>`); else, at **N>2**, a new container (`--epic-title` /
-`--epic-goal`). Never unasked ([ref](helpers/plan-reference.md)).
+`--epic-goal`). Never unasked ([ref](helpers/plan-reference.md#container-epic)).
 
 **One command, one pass.** Persist runs every gate before its first write —
 including the **same-wave collision refusal**, which rejects an N>1 draft whose
@@ -155,7 +155,7 @@ node .agents/scripts/plan-persist.js \
 The run lists its **persist warnings** (a path in the text or in `references[]`
 that is absent at base, an empty `verify[]`, a source id assigned to the primary
 Story by default, an open question in a body), the repairs it applied
-([list](helpers/plan-reference.md)), and one line naming the declared paths that
+(both listed in `plan-persist.js --help`), and one line naming the declared paths that
 are **new at base**, where a mistyped path shows. Read them; they never stop the
 persist. **Exit 3** means a new page has no navigation entry: the refusal says
 what to add to `stories.json`.
@@ -166,7 +166,8 @@ container (adopted or new). `agent::ready` is the **last** label written, once
 every Story and edge exists. stderr and the JSON on stdout name every Story id
 in delivery order, with the deliver command. Tickets mode rewrites a one-for-one
 source in place, else comments on and closes each source id
-([ref](helpers/plan-reference.md)).
+([ref](helpers/plan-reference.md#closing-sources)). A run that failed midway resumes on the same
+command, over an unedited draft ([ref](helpers/plan-reference.md#resume)).
 
 After a clean persist, end on the closing question card: the first title of
 the session (the result's non-null `sessionTitle`) as a rename ask, then the
@@ -187,5 +188,4 @@ result's `nextActions[]` — never a prose "run `/mandrel-deliver`" line
 
 [`/mandrel-deliver`](mandrel-deliver.md), [`/audit-to-stories`](audit-to-stories.md),
 [`/mandrel-leverage`](mandrel-leverage.md) (evidence-cited bets that chain in
-as seeds), [`helpers/plan-reference.md`](helpers/plan-reference.md) (on-demand
-detail).
+as seeds).

@@ -237,9 +237,10 @@ deduplicates findings and hands off via `--emit-plan-seed` →
 Delivery is owned end-to-end by
 [`/mandrel-deliver`](../.agents/workflows/mandrel-deliver.md), which delegates
 every Story to
-[`helpers/deliver-story`](../.agents/workflows/helpers/deliver-story.md). Every
-delivery reads [`helpers/deliver-digest.md`](../.agents/workflows/helpers/deliver-digest.md)
-once; situational detail is in
+[`helpers/deliver-story`](../.agents/workflows/helpers/deliver-story.md). A run
+of one Story reads those two files and no other; a run of several also reads
+[`helpers/deliver-run.md`](../.agents/workflows/helpers/deliver-run.md).
+Situational detail is in
 [`deliver-reference.md`](../.agents/workflows/helpers/deliver-reference.md) and
 [`deliver-story-reference.md`](../.agents/workflows/helpers/deliver-story-reference.md).
 
@@ -538,7 +539,7 @@ the maker's reasoning context:
   `story-review-compute.js` runs standalone), posts nothing, and deposits the
   result keyed on the diff digest. A CRITICAL settles `fix-required` — the
   worker's to fix before hand-off
-  ([`deliver-reference.md` § Held review](../.agents/workflows/helpers/deliver-reference.md)).
+  ([`deliver-reference.md` § Held review](../.agents/workflows/helpers/deliver-reference.md#held-review)).
 - **Close adopts, else computes.** When the deposit's digest matches the
   diff at close, close posts it after PR-open; otherwise it reviews itself.
   Either way it posts one `verification-results` comment and halts on a

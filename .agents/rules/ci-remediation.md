@@ -77,7 +77,7 @@ the two options above. Name the verdict you reached in the `friction` comment.
 | **governance-label** | The red was a governance check awaiting an operator-approved label; adding it started a fresh run on the same head, which passed | Recovery, not a gap — `file-ci-gap.js --verdict governance-label --label <name>` (§ Governance-label recovery); files nothing |
 
 Why the verdict set carries these last two is recorded in
-[`docs/decisions.md` ADR 20260906-5160a](../../docs/decisions.md).
+[ADR 20260906-5160a](https://github.com/dsj1984/mandrel/blob/main/docs/decisions/20260906-5160a.md).
 
 ### The `capacity` verdict
 

@@ -690,7 +690,7 @@ describe('deliver-run — stage-transition session titles', () => {
 });
 
 describe('deliver-run — the dispatch prompt (AC-3)', () => {
-  it('carries the Story id, the digest path and one tail command', async () => {
+  it('carries what differs per Story and none of the worker procedure', async () => {
     const cwd = makeTempDir('deliver-run-');
     const { envelope } = await beat(
       { nodes: [node(101, { files: ['.agents/scripts/lib/Logger.js'] })] },
@@ -699,16 +699,35 @@ describe('deliver-run — the dispatch prompt (AC-3)', () => {
 
     const prompt = readFileSync(envelope.ready[0].promptPath, 'utf8');
     assert.match(prompt, /Deliver Story #101/);
-    assert.match(prompt, /single-story-init\.js --story 101/);
-    assert.match(prompt, /noticed but left alone, or\n"none"/);
+    assert.match(prompt, /gh issue view 101/);
+    assert.ok(prompt.includes(`Main checkout (\`<main-repo>\`): \`${cwd}\``));
+    assert.match(prompt, /Docs digest: none/);
     assert.doesNotMatch(
       prompt,
       /self-eval|acceptance-eval|verdict|ceremony|critic/i,
     );
-    assert.match(prompt, /story-handoff\.js --story 101 --cwd <workCwd>/);
-    assert.match(prompt, /prefix \*\*every\*\* path-based/);
-    assert.match(prompt, /Docs digest: none/);
+    assert.doesNotMatch(
+      prompt,
+      /story-handoff\.js|single-story-init\.js|workCwd/,
+      'the boot context owns the procedure; a copy here is one more to drift',
+    );
     assert.doesNotMatch(prompt, /checklist/i);
+  });
+
+  it('sends an agent booted as another type to the worker contract', () => {
+    const mainRepo = path.resolve('/repo');
+    const prompt = renderDispatchPrompt({
+      storyId: 7,
+      mainRepo,
+      docsDigestPath: null,
+    });
+    const contract = path.join(
+      mainRepo,
+      '.agents',
+      'agents',
+      'story-worker.md',
+    );
+    assert.ok(prompt.includes(`\`${contract}\` first`), prompt);
   });
 
   it("embeds the Story's Context and References sections verbatim (Story #5518)", async () => {
@@ -744,20 +763,13 @@ describe('deliver-run — the dispatch prompt (AC-3)', () => {
     assert.deepEqual(extractBodySections('## Context\n\n## Goal\nx'), []);
   });
 
-  it('lists no workflow doc as a mandatory read (Story #5518)', () => {
+  it('names no workflow doc (Story #5518)', () => {
     const prompt = renderDispatchPrompt({
       storyId: 7,
       mainRepo: '/repo',
       docsDigestPath: null,
     });
-    const reads = prompt.slice(
-      prompt.indexOf('## Reads'),
-      prompt.indexOf('## Worktree'),
-    );
-    assert.doesNotMatch(
-      reads,
-      /\.agents\/workflows\/|deliver-digest|deliver-story/,
-    );
+    assert.doesNotMatch(prompt, /workflows|deliver-story|deliver-run/);
     assert.doesNotMatch(prompt, /Steps 0 through 2\.5/);
   });
 });
