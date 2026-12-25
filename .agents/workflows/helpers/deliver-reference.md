@@ -351,7 +351,8 @@ size. No ticket or dispatch mode moves it.
 
 A deferral to CI reports the gate `deferred`, puts a `Coverage-deferred:
 <reason>` line in the PR body, and `agent::done` waits for the
-`ciRatchetCheck` job
+`ciRatchetCheck` job, which runs
+`node .agents/scripts/coverage-ratchet.js --artifact <path> --head <sha>`
 ([configuration](../../docs/configuration.md#deferring-coverage-to-ci--onoverbudget-suiteofrecord-and-the-ratchet)).
 
 `lockWait` and `suiteTimings` (`lockWaitMs`, `hostWaitMs`, `testRunMs`) say
