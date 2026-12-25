@@ -42,6 +42,9 @@ npx mandrel sync
 npx mandrel doctor
 ```
 
+One failure is different: when the output says to install an older version
+first, follow the steps it prints instead.
+
 `node .agents/scripts/sync-agentrc.js` is an optional report of config keys
 that only repeat a default.
 
