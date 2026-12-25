@@ -1049,21 +1049,26 @@ describe('the workflow states escalation is terminal for the path (AC-3)', () =>
     // Without the measurement this is style; with it, it is a finding. Pin
     // the numbers themselves — a doc that kept the word "empirically" but
     // dropped the 1-vs-4 comparison would have lost exactly what makes the
-    // history legible to the next session reading it.
-    assertDocMentions(doc, /mandrel-bench/i);
+    // history legible to the next session reading it. The record is the ADR;
+    // the workflow carries only the instructions and a pointer to it.
+    const adr = readDoc(
+      path.join(REPO_ROOT, 'docs', 'decisions', '20260917-5344.md'),
+    );
+    assertDocMentions(doc, /decisions\/20260917-5344\.md/);
+    assertDocMentions(adr, /mandrel-bench/i);
     assertDocMentions(
-      doc,
-      /authored \*\*one\*\* Story against the\s+scenario's 3[–-]5 contract/i,
+      adr,
+      /authored \*\*one\*\* Story against that\s+scenario's 3[–-]5 contract/i,
       'the under-decomposition finding must name what in-session planning produced',
     );
     assertDocMentions(
-      doc,
-      /fresh `?\/mandrel-plan`? session on the identical\s+seed authored \*\*four\*\*/i,
+      adr,
+      /fresh session on the identical\s+seed authored \*\*four\*\*/i,
       'the finding is only legible next to the fresh-session comparison',
     );
-    assertDocMentions(doc, /under-decompos/i);
+    assertDocMentions(adr, /under-decompos/i);
     assertDocMentions(
-      doc,
+      adr,
       /light-arm cell of mandrel-bench/i,
       'the doc must name the cell that decides whether the loosening stays',
     );
@@ -1115,7 +1120,7 @@ describe('the workflow gates on risk, not on a declared size (Story #5344)', () 
   test('keeps the sensitivity hard gate stated as absolute', () => {
     assertDocMentions(
       doc,
-      /Sensitivity is the exception and stays absolute/i,
+      /A sensitive path.*however small or mechanical the change/i,
       'dropping the size ceilings must not read as relaxing sensitivity',
     );
   });
@@ -1285,13 +1290,29 @@ describe('the workflow describes one gate, not a size declaration (Story #5344)'
   test('keeps sensitivity and the diff backstop as the hard edges', () => {
     assertDocMentions(
       doc,
-      /Sensitivity is the exception and stays absolute/i,
+      /Two rules refuse, attended or not, and nothing waives them/i,
       'dropping the shape gate must not read as relaxing sensitivity',
     );
     assertDocMentions(
       doc,
-      /LIGHT_DIFF_CEILINGS/,
-      'the backstop is the only remaining size block and must be named',
+      /\(deliver-reference\.md#light-scope\)/,
+      'the workflow must point at the one place the size limits are described',
+    );
+    const { maxImplLines, maxImplChurn, maxImplFiles } = LIGHT_DIFF_CEILINGS;
+    assertDocMentions(
+      readDoc(
+        path.join(
+          REPO_ROOT,
+          '.agents',
+          'workflows',
+          'helpers',
+          'deliver-reference.md',
+        ),
+      ),
+      new RegExp(
+        `\`LIGHT_DIFF_CEILINGS\`: ${maxImplLines} added implementation lines, ${maxImplChurn} lines added and deleted, and ${maxImplFiles} implementation files`,
+      ),
+      'the backstop is the only remaining size block and must be named with its limits',
     );
   });
 });
@@ -1343,10 +1364,10 @@ describe('a blocked backstop recycles the receipt Story (Story #4856)', () => {
       ),
     );
     for (const pattern of [
-      /recycle the receipt/,
-      /tickets mode/,
+      /recycle the receipt/i,
+      /tickets mode/i,
       /no successor/,
-      /implementation half/,
+      /evidence the plan should read/,
     ]) {
       assertDocMentions(
         doc,
@@ -1896,7 +1917,7 @@ describe('the workflow leaves the backstop to the handoff and names the refusing
     'utf8',
   );
 
-  test('no step runs the size check; the handoff step says what a refusal asks for', () => {
+  test('no step runs the size check, and a refusal says what to run', () => {
     assert.doesNotMatch(doc, /--backstop|--reason/);
     const procedure = doc.slice(doc.indexOf('## Procedure'));
     const steps = [...procedure.matchAll(/^\d+\. \*\*([^*]+)\*\*/gm)];
@@ -1904,15 +1925,13 @@ describe('the workflow leaves the backstop to the handoff and names the refusing
       steps.map((m) => m[1]),
       [
         'Predict + gate.',
-        'Init (same engine).',
-        'Implement.',
-        'Handoff.',
-        'Close and land (same engine).',
+        'Deliver the receipt.',
+        'When the handoff ends `blocked` with `cause: "light-scope"`',
       ],
     );
-    const handoff = procedure.slice(steps[3].index, steps[4].index);
-    assert.match(handoff, /`cause: "light-scope"`/);
-    assert.match(handoff, /run the envelope's `nextCommand`/);
+    const refusal = procedure.slice(steps[2].index);
+    assertDocMentions(refusal, /run the envelope's `nextCommand`/);
+    assertDocMentions(refusal, /Do not run the handoff again/);
   });
 
   test('the refusing classes are named, as the exported constant', () => {

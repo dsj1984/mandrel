@@ -1,15 +1,15 @@
 ---
-description:
-  On-demand reference appendix for /mandrel-deliver — the sequencing edge cases,
-  role-scoped dispatch mechanics and lite-route inline execution. Read it when the matching lever is in play; the lean spine in
-  deliver.md links here.
+description: >-
+  On-demand reference for the delivery path: id ranges, multi-Story sequencing
+  edge cases, how the handoff works inside, the merge wait and the container-Epic
+  rollup. Read a section only when a delivery file sends you to it.
 ---
 
 # /mandrel-deliver — reference appendix (on-demand)
 
-Reference-only detail split out of [`mandrel-deliver.md`](../mandrel-deliver.md).
-Nothing here is a new MUST — it is the mechanics an operator consults when the
-matching lever is engaged.
+Nothing here is a new MUST. The steps are in
+[`deliver-story.md`](deliver-story.md) and, for several Stories,
+[`deliver-run.md`](deliver-run.md).
 
 ## Ranges (`4922 - 4926`) {#ranges}
 
@@ -35,7 +35,7 @@ The shared expander (`lib/util/parse-id-list.js`) refuses rather than guesses:
 The cap is per range token, not per run: a 60-Story delivery is still two
 ranges.
 
-## Sequencing edge cases (`deliver-run.js`)
+## Sequencing edge cases (`deliver-run.js`) {#sequencing}
 
 **What "discovered, not declared" means concretely.** `resolve-stories.js` reads
 the graph from live state as the union of the Story bodies' `depends_on` edges
@@ -52,62 +52,32 @@ with verifiable acceptance criteria. Route it through `/mandrel-plan` first,
 which applies `agent::ready` at the end of planning. `--allow-unlabelled` is
 the deliberate escape hatch.
 
-**Explaining an unfilled slot.** Peek at the next beat:
+**Explaining an unfilled slot.** Peek at what comes next:
 
 ```bash
 node .agents/scripts/deliver-run.js --stories <id,id,...> --peek
 ```
 
-It reads the run's ledger, changes nothing, and exits with the code the beat
-would. Its envelope is the beat's scheduling half: `ready`, `inFlight`,
+It reads the run's ledger, changes nothing, and exits with the code the real
+command would. Its envelope is the scheduling half: `ready`, `inFlight`,
 `capPrecedence`, `inFlightReservation`, `footprintGuard`, `foreignHeld`,
-`blocked` and `wedged`. Pass the run's `--run-id` and `--concurrency` when its
-beats carry them. It takes no `--handoff`.
-
-**The non-zero exit codes.** **2** — `cycleError`: the graph is
-self-referential; fix `depends_on`, do not retry. **3** — `wedged`: nothing
-dispatchable and nothing in flight, with the undone Stories and their unmet
-blockers named; land a blocker or add it to `--ids`. **4** — `blocked`: a Story
-carries `agent::blocked` with `blockedReason`, the protocol's HITL pause
-([`instructions.md` § 1.J](../../instructions.md)). Blocked outranks a wedge,
-but not a cycle. Only an operator-owned block lands here: a close that ends
-`blocked.recovery: "agent"` leaves its Story `agent::closing` (in flight), and
-you fix and resume it before the next close.
-
-**Resuming an exit-4 `blocked`.** Read the friction comment with
-`gh issue view <id> --comments`, and resume only once the operator has
-unblocked it:
-`node .agents/scripts/update-ticket-state.js --ticket <id> --state agent::ready`.
-Do not poll the label yourself while waiting — the HITL pause is the operator's
-turn, not a slow beat. A resumed Story runs like any other.
-
-Each beat re-probes live state: it re-resolves the graph, classifies **done**
-(`agent::done` or a closed issue — including foreign blockers that landed in
-another run), and derives **in-flight** from live `agent::executing` /
-`agent::closing` labels. You never compute `done` or `in-flight`.
-
-**The run ledger closes the init window, and you maintain nothing.** How
-`deliver-run.js` records each handed-out id, filters the ledger against live
-state and reports a ledgered id still at `agent::ready` in
-`stalledDispatch[]` is in `node .agents/scripts/deliver-run.js --help`. A
-missing or corrupt ledger costs one extra beat of the init window, never the
-run.
+`blocked` and `wedged`. Pass the run's `--run-id` and `--concurrency` when the
+run carries them. It takes no `--handoff`.
 
 **A spawn that never reached init is the ledger's one sharp edge.** It stays
-withheld as in flight on every later beat — an empty `ready[]` with a
-non-zero `inFlight` that reads like a healthy wait — and `stalledDispatch[]`
-names it with its own `stalledDispatchReason`, not a footprint withhold and
-not a foreign lease. It is a report, not a release: a slow init and a dead spawn look identical, and
-auto-releasing would re-dispatch a live Story onto its own branch. So the
-operator owns the call: confirm no worker is running, remove the id from
-`dispatched` in `<tempRoot>/run-<id>/ledger.json` (deleting the file works too,
-at the cost of reopening the init window for the rest), and beat again with
-`--run-id <id>` so the same run directory is reused.
+withheld as in flight — an empty `ready[]` with a non-zero `inFlight` that reads
+like a healthy wait — and only `stalledDispatch[]` names it. It is a report, not
+a release: a slow init and a dead spawn look identical, and auto-releasing would
+re-dispatch a live Story onto its own branch. So the operator owns the call:
+confirm no worker is running, remove the id from `dispatched` in
+`<tempRoot>/run-<id>/ledger.json` (deleting the file works too, at the cost of
+reopening the init window for the rest), and go on with `--run-id <id>` so the
+same run directory is reused. A missing or corrupt ledger costs one extra pass
+through the init window, never the run.
 
-**Cross-run de-confliction is automatic.** A Story another
-operator is delivering is withheld without any bookkeeping from you: the probe
-reads the Story's assignee lease and, when it belongs to a different operator,
-withholds the Story and reports it in the envelope's
+**Cross-run de-confliction is automatic.** A Story another operator is
+delivering is withheld with no bookkeeping: the probe reads the Story's assignee
+lease and, when it belongs to a different operator, reports the Story in
 `foreignHeld: [{ id, holder }]` (with `foreignHeldReason`). That is not a
 failure or a wedge — this run picks the Story up once their lease clears. Init
 is the backstop: it refuses a Story already labelled `agent::executing`, or one
@@ -116,20 +86,20 @@ Assignee-based withholding needs `github.operatorHandle` set (in
 `.agentrc.local.json`); without it the probe logs a warning and leans on init's
 lease refusal alone.
 
-**Overlapping footprints are reserved across beats, not just within one.** A
-Story sharing a **concrete** path with a still-implementing Story is withheld
-and named in the peek's `inFlightReservation: { available, withheld: [{ id, blockedBy,
-reason, source, paths }], note }`, where `reason` is `in-flight-earlier-beat` or
+**Overlapping footprints are reserved.** A Story sharing a **concrete** path
+with a still-implementing Story is withheld and named in the peek's
+`inFlightReservation: { available, withheld: [{ id, blockedBy, reason, source,
+paths }], note }`, where `reason` is `in-flight-earlier-beat` or
 `foreign-lease`. Like `foreignHeld` this is neither a failure nor a wedge — the
 Story re-admits automatically once its blocker leaves the in-flight set. A
 **glob** footprint (or the UNKNOWN sentinel for an unparseable body) reserves
-nothing across beats; it still serializes its own beat.
+nothing for later; it still serializes the Stories it is considered beside.
 
-**Beat-local skips are reported too**, in the peek's `footprintGuard: { mode, withheld,
-advisory, note }`. Every entry in **either** report carries the colliding
-`paths` and one `source` tag, `declared-overlap`: both Stories' `changes[]`
-named the path, or one declared a glob. A declared footprint is the whole
-footprint — `changes[]` is the only evidence a collision is scored against.
+**Same-moment skips are reported too**, in the peek's `footprintGuard: { mode,
+withheld, advisory, note }`. Every entry in **either** report carries the
+colliding `paths` and one `source` tag, `declared-overlap`: both Stories'
+`changes[]` named the path, or one declared a glob. `changes[]` is the only
+evidence a collision is scored against.
 
 **`delivery.deliverRunner.footprintGuard`** selects what a collision does:
 
@@ -138,83 +108,12 @@ footprint — `changes[]` is the only evidence a collision is scored against.
 | `enforce` (default) | A collision withholds the Story. Keep this unless you have a reason — the guard encodes delivery-time-only knowledge (open implementation windows, foreign leases, ground moved since planning) no `depends_on` edge can carry. |
 | `advisory` | Collisions are still **detected** and listed in `footprintGuard.advisory`, but never withhold; dispatch follows the declared `depends_on` edges alone. A throughput trade for a run whose ordering is fully declared. |
 
-## Dispatch mechanics (role-scoped by default)
+### Resuming a run that stopped on a block {#resume-blocked}
 
-**Read the mode; never infer it from shape.** Before spawning anything, read
-the Story's `dispatchMode` from the resolver envelope (`stories[].dispatchMode`,
-from `resolveStoryDispatchMode` in `lib/orchestration/complexity-gate.js`,
-which decides on the resolved set size alone). The rule is digest § 1: a
-one-Story run is `inline`, every Story of a multi-Story run is `subagent`
-however lite its body. A Story with `dispatchMode: "inline"` executes
-[`deliver-story.md`](deliver-story.md) **inline in this session** — no
-`story-worker` boot — with the same `docsDigestPath` and change-set discipline
-as a spawned worker.
-
-**Issue a beat's spawns in one turn.** A beat hands you a ready set, not a
-queue: those Stories have no dependency edge between them and no shared write
-paths. Dispatch them the way
-[`parallel-tooling.md`](parallel-tooling.md) Rule 3 prescribes — **N `Agent`
-calls issued together in a single assistant turn**, one per ready Story, not
-`Agent` → wait → `Agent`. Serial dispatch costs the run a full Story's
-implementation time per sibling for nothing. Respect
-`delivery.deliverRunner.concurrencyCap`: when the ready set exceeds it, slice
-into batches of `cap` and dispatch each batch in its own turn.
-
-**Dispatch each `ready` Story (role-scoped by default).** When
-`delivery.routing.roleScopedAgents` is enabled (the **default**) and the host
-exposes agent dispatch, spawn each ready Story as its own
-`subagent_type: story-worker` sub-agent — it boots on the role-scoped
-[`story-worker`](../../agents/story-worker.md) context (its own system prompt, no
-entry-doc @-closure) carrying every worker MUST standalone. The sub-agent
-runs init → implement → the one `story-handoff.js` command, and stops at its
-`ready` envelope with the branch pushed; **you**
-own Step 3, serialized — see `/mandrel-deliver` § Closing what the workers hand back.
-
-**The beat writes the prompt; you pass the file.** Each `ready[]` entry carries
-a `promptPath` under `<tempRoot>/run-<id>/`, and that file is the whole spawn
-payload: the Story id, the `workCwd` conventions, the `docsDigestPath` (null
-when `project.docsContextFiles` is unset), the Story's `## Context` and
-`## References` sections verbatim when present, and the tail
-(`story-handoff.js`). It names no workflow doc as a mandatory read.
-
-**Inline fallback (`roleScopedAgents: false` / no-nesting harness).** When the
-kill-switch is off, or the host cannot spawn a sub-agent at this nesting depth,
-do **not** stall: read [`deliver-story.md`](deliver-story.md) **in full** and
-execute it directly, in this turn, following that same dispatch prompt. Under
-`--yes` / injected helper content, execute directly without a re-read turn. The
-engine, gates, and terminal envelope are identical either way — only the
-isolation differs.
-
-## Intent phrases (what replaced the flag table)
-
-`/mandrel-deliver` has no operator-facing flags. The scripts still take every flag they
-always did — the workflow fills them in from what the operator said, the same
-derive-then-announce contract `/git-deliver` uses for its terminal level.
-
-| The operator says | You pass | Effect |
-| --- | --- | --- |
-| "I'll merge it myself", "don't wait", "just open the PR" | `--no-wait-merge` | Rest at `agent::closing` for a human land |
-| "wait for the merge", "land it" | `--wait-merge` | Close-and-land — already the default (`delivery.routing.closeAndLand`) |
-| "deliver it anyway", "ignore the blocker" | `--ignore-blockers` | Forwarded to `resolve-stories.js`: a lone Story goes ahead of a blocker that is not done |
-| "take the lease", "steal it", "it's mine, override" | `--steal` | Forwarded to `single-story-init.js` |
-| "one at a time", "sequentially", "no parallelism" | `--concurrency 1` | Serialize a multi-Story run |
-| "run <n> at once" | `--concurrency <n>` | One-run cap only |
-
-Two rules keep this honest:
-
-1. **Announce before acting.** Name the intent you read and the flag it fills
-   in. A misread phrase is then visible in one line rather than discovered at
-   the terminal envelope.
-2. **Silence means config, not a literal.** With no intent phrase, omit the
-   flag entirely so `delivery.deliverRunner.concurrencyCap` (and any
-   `.agentrc.local.json` override) wins. Filling in the config default as a
-   literal silently defeats that override — the failure this table most easily
-   causes.
-
-`--yes` is deliberately **absent** from the table. It is not an intent an
-operator expresses; it is a runner asserting *nobody is at the keyboard*, and
-it changes fail-closed behavior (it auto-proceeds `/mandrel-plan`'s gates). Cron, `/loop`, and headless dispatch set it. An attended run
-never does, however the operator phrases their impatience.
+Read the friction comment with `gh issue view <id> --comments`, and resume only once the operator
+has unblocked it:
+`node .agents/scripts/update-ticket-state.js --ticket <id> --state agent::ready`.
+A resumed Story runs like any other.
 
 ## Operator-merge implies no-wait
 
@@ -225,15 +124,6 @@ at `agent::closing` for the human merge and is **not** flipped to
 owning the merge is a decision to respect, not a fault to report. A genuine
 *arm failure* is the opposite case: nobody chose it, so close still waits and
 still blocks.
-
-## The end of a run
-
-A run is over when the beat reports `done: true`: every close already ran its
-own land tail, so no command follows the last one.
-
-**Audits after a run are the operator's call.** An operator who wants them
-names the lenses and gives each the run's changed files; dispatch one `auditor`
-sub-agent per lens, all in one turn.
 
 ## Container-Epic rollup (every N)
 
@@ -269,55 +159,232 @@ sub-agent per lens, all in one turn.
 - Every step is best-effort and never throws: a stale container costs
   tidiness, not a landed Story's envelope.
 
-## What runs, by scope {#scopes}
+## How the handoff works {#handoff}
 
-| Scope | What runs | Mechanism |
+The one home of this material: `story-handoff.js --help` says how to call it,
+and every other delivery file points here. `steps[]` in the envelope names each
+step, in this order:
+
+1. **Precheck.** The Story branch is checked out and committed, the Story body
+   is readable, the base is the one init started from, a light receipt is still
+   small ([§ Light scope](#light-scope)) and the app check is answered.
+2. **`base-merge`** merges `origin/<baseBranch>` ahead of every check, so
+   close's own sync finds nothing to do. A conflict only in `baselines/*.json`
+   resolves itself.
+3. **`seat-static`** drops the CRAP rows of methods the change removed, and
+   **`restore-banked`** puts back baseline rows an earlier round banked and this
+   one needs.
+4. **`preflight`**, then **`bank-lower-baselines`** ([§ Preflight](#preflight)).
+5. **`verify`** runs the scoped `verify[]` entries ([§ Verify and
+   acceptance](#verify)).
+6. **`credited-run`**, the one full suite ([§ Credited run](#credited-run)).
+7. **`seat`** writes the missing CRAP and coverage rows of changed files, and
+   **`post-capture`** judges the committed rows, then each
+   `delivery.handoff.postSeatChecks` entry.
+8. **`push`** pushes `story-<id>` and confirms the remote ref equals HEAD.
+9. **`review`** awaits the held review ([§ Held review](#held-review)).
+
+**What a re-run costs.** Each check keeps its last pass under a digest of the
+content it read and a hash of its command. A pass holds as long as both match,
+whatever commit is checked out, so a re-run repeats only what your fix touched.
+A commit of baseline rows alone voids nothing but `post-capture`, which always
+judges the committed rows. An envelope you lost is the `envelope` of
+`temp/orchestration/story-handoff-<id>.json`.
+
+**What close trusts.** Close runs no gate of its own. It trusts a `ready`
+handoff over the same content, base branch and gate settings. It leaves a clean
+base merge on top of one to the base's required CI checks, when it has any. For
+any other branch it runs this same handoff itself.
+
+**Findings in one run.** `story-handoff.js --report-all` lists every preflight,
+`verify[]` and post-capture finding in one `fix-required`. It spawns no suite
+and records, seats, commits and pushes nothing. Post-seat checks wait for a
+real run.
+
+**Telemetry.** Branch on `cause`, never on `detail`. Every run appends one
+`phase: handoff` record to the Story's `signals.ndjson`.
+
+### Light scope {#light-scope}
+
+A Story whose body carries `<!-- light-receipt -->` has its committed diff
+against `origin/<baseBranch>` measured on every run, before anything else is
+paid for. The limits are `LIGHT_DIFF_CEILINGS`: 1000 added implementation
+lines, 5000 lines added and deleted, and 15 implementation files. Tests, docs,
+`**/*.md`, `baselines/**` and lockfiles do not count towards them, because the
+framework itself asks for those. Every changed path, those included, is matched
+against the refusing sensitive classes. Over a limit, on such a path or
+unreadable, the run pushes the branch and ends `blocked` with cause
+`light-scope`.
+
+### Preflight {#preflight}
+
+Preflight runs before the suite because a source fix afterwards would void the
+suite's credit. A fast lane goes first: the test-weakening scan, each
+`delivery.handoff.firstChecks` entry, then the baseline compare. A finding
+there stops the run. After it come `typecheck`, `lint` and `format`, the
+quality preview and each ratchet with a committed baseline; they all run, and
+one `fix-required` lists every finding.
+
+- **A baselines finding** names its regressed rows and the kind's diff-scoped
+  remedy command. Run that, not a whole-tree refresh.
+- **A `test-weakening` finding** names the test file and its kind: `skipped` (a
+  skip, todo, only or commented-out test was added), `deleted` (the file went
+  while its source stayed) or `stripped` (it lost assertions). Restore the
+  test, or add `Test-weakening: <path> — <reason>` to a branch commit when the
+  Spec sanctions it.
+- **A `format` finding** names `project.commands.formatWrite`. Run it on the
+  files you changed and commit: the handoff never reformats.
+- **A `crap-floor` finding** names each method. Lower its complexity, or re-run
+  at the same HEAD to accept the rise, which `post-capture` then judges.
+- **A duplication finding** names each file, its duplicated lines and the files
+  it shares them with. Share the code; or accept the rise with a
+  `Baseline-refresh: duplication` line in a commit body, which covers the rises
+  present at that commit only.
+- **A banked row can come back.** After a clean preflight one
+  `baseline-refresh:` commit banks what the branch lowered (context budget,
+  dead exports, cyclomatic). A later round that needs a row gets it back, up to
+  the base branch's. Never edit those files by hand to get past a round; a row
+  worse than the base is a real finding.
+- **Ratchets your lint or CI already runs** and extra preflight lanes are
+  configuration: `quality.ratchets.coveredByLint`, `coveredByCi` and
+  `execution.preflightConcurrency` in
+  [`configuration.md`](../../docs/configuration.md).
+
+### Verify and acceptance {#verify}
+
+- **`verify[]`.** Every scoped entry runs in the worktree, ten minutes each,
+  with credential-named variables removed; one `fix-required` names every
+  failure. A full-suite entry is covered by the credited run and a `manual:`
+  one is skipped. An entry naming a test path that does not exist fails.
+- **Waiver.** `Verify-waiver: <command> — <reason>` in a branch commit body
+  skips that entry. Without a reason it waives nothing. The envelope lists the
+  waivers and the reviewer reads each as a claim.
+- **`acceptance[]`.** The worker does not grade its own work: beside the bug
+  review, one fresh read-only call judges the whole change against every item,
+  given the criteria, the refs and the waivers, never the worker's account. An
+  unmet item is a CRITICAL naming it. Fix the gap; an item that is itself wrong
+  is the operator's to override. Editing the Story body alone recomputes
+  nothing, because the review is keyed on the diff.
+- **No verdict** (a missing review CLI, a quota) is a recorded degradation
+  under `delivery.codeReview.onNoVerdict`.
+
+### Credited run {#credited-run}
+
+One full suite is the evidence for the whole delivery, and one predicate picks
+what runs it: is the coverage or CRAP gate on **and** a `captureScript` set?
+
+- **Yes** →
+  `node <main-repo>/.agents/scripts/coverage-capture.js --cwd <workCwd>`,
+  behind the full-suite lock. Signal: `Wrote content-digest capture stamp`.
+- **No**, or `incrementalCoverage.skipWhenUnchanged` is on and no changed file
+  sits under `crap.targetDirs` →
+  `node <main-repo>/.agents/scripts/evidence-gate.js --standalone --scope-id
+  <storyId> --gate test --worktree <workCwd> -- npm test` (the
+  `project.commands.testChanged` run when set and nothing scorable changed).
+  Signal: `✓ test passed`.
+
+Credit is read from that **output**, not the exit code: no signal deposits
+nothing, and a `no changed files … — skipping capture` line is not credit.
+Under `coverage.suiteOfRecord: "ci"` neither runs and CI owns the suite
+([configuration](../../docs/configuration.md)).
+
+- **Runner shapes.** A bare `npm test` earns the `test` credit **only** where
+  the project's test script routes through mandrel's own runner, which prints
+  the outcome. On any other runner silence means no credit.
+- **What spends the credit.** The capture's stamp covers every suite input:
+  all tracked and dirty paths but `baselines/` and the coverage directory. Any
+  other later change makes the next handoff capture again. With
+  `coverage.ownFixDeltaMaxFiles` at `N >= 1` and `captureScope: affected`, a
+  fix touching at most `N` suite inputs re-measures only its delta; a shape
+  that does not qualify logs `delta refresh not eligible (own-fix: …)`. Rows
+  outside the delta can go stale, so compare with full captures before raising
+  the cap.
+- **Between handoffs.** Run the scoped projects for the roots you changed, not
+  the whole suite.
+- **A seat refusal** means no capture stamp is fresh for the tree, or the
+  artifact's coordinates predate it: re-run the capture above, then the
+  handoff.
+- **A consumer check that sees a missing row** keys on `MANDREL_HANDOFF_STEP`;
+  the contract is in
+  [`configuration.md`](../../docs/configuration.md#deliveryhandoffpostseatchecks--the-seat-order-and-the-step-env).
+
+### Held review {#held-review}
+
+The Story review starts once the whole preflight is clean, runs beside the
+suite, and is awaited after the push. A Story's first review is always
+**deep**. A later round takes its depth from its own diff (`review-depth.js`):
+the derived level is deep on a sensitive `audit-rules.json` path, else set by
+size. No ticket or dispatch mode moves it.
+
+- **A CRITICAL is the worker's to fix.** It aborts a running suite and settles
+  `fix-required` with every other finding. Fix, commit, re-run: the next review
+  starts beside preflight, and a CRITICAL it reports ends that run at once.
+- **One fix covers the class.** A verified CRITICAL is followed by one sweep
+  for other places with the same defect, listed in its `instances` (at most
+  three classes a run; an unmet acceptance item is never swept).
+- **`blocked` with cause `review-cap`** fires on one of three triggers, `cap`
+  being `delivery.codeReview.maxRounds`: one CRITICAL survived `cap` rounds (a
+  re-raise counts only when a verifier confirmed it, or none ran); `2 × cap`
+  stalled rounds, each with an earlier CRITICAL still open; or `4 × cap`
+  CRITICAL rounds of any kind. The friction comment names the trigger and each
+  open CRITICAL. Once an operator clears the block, a fix that reviews clean
+  hands off.
+- **A review `error` never blocks**; close computes the review itself. Close
+  adopts a matching deposit, CRITICALs included, and `--override-review-block`
+  applies to it unchanged.
+- **By hand**, and what a deposit is keyed on:
+  `node <main-repo>/.agents/scripts/story-review-compute.js --story <storyId>
+  --cwd <workCwd>` (see its `--help`).
+- **Measuring the reviewer.**
+  `node .agents/scripts/review-dispositions-report.js [--since <YYYY-MM-DD>] [--json]`
+  prints its per-provider precision and false-blocker rates.
+
+### Suite exit codes and timings {#gate-output}
+
+| Exit | Meaning | What follows |
 | --- | --- | --- |
-| **Per-Story (always)** | Gates, branch discipline, close-and-land | `deliver-story` / `single-story-close` |
-| **Per-Story (handoff)** | `verify[]` entries · `acceptance[]` judged by a fresh reviewer | `story-handoff.js` + `acceptance-check.js` |
-| **Per-Story (derived level)** | Review depth | `review-depth.js` + `code-review.js` |
-| **Per-Story land tail** | Epic rollup · ref cleanup · base fast-forward | `single-story-close/phases/post-land.js` (in-process, per-step reported) |
+| `75` | The full-suite lock wait expired; nothing ran | Re-run. A close ends `pending` |
+| `76` | The consumer's script declared its slice over this host's budget | `coverage.onOverBudget` decides: `block`, or defer to CI |
+| `77` | The consumer's script lost workers to host memory; no test failed | `blocked`, reason `host-resources`; never read as failing tests |
+| `78` | The declared `delivery.execution.workloads` weight exceeds capacity | Fix the declaration, re-run |
+| `124` | The suite outran `coverage.timeoutMs`, usually host contention | Re-run. A second one at the same HEAD needs a longer limit, an exit-76 declaration or a quieter host |
 
-## Async merge-confirm mode (`delivery.mergeWatch.mode: "async"`)
+A deferral to CI reports the gate `deferred`, puts a `Coverage-deferred:
+<reason>` line in the PR body, and `agent::done` waits for the
+`ciRatchetCheck` job
+([configuration](../../docs/configuration.md#deferring-coverage-to-ci--onoverbudget-suiteofrecord-and-the-ratchet)).
+
+`lockWait` and `suiteTimings` (`lockWaitMs`, `hostWaitMs`, `testRunMs`) say
+where the time went. A `lockWaitMs` large next to `testRunMs` is queueing
+behind sibling suites, not a slow suite: the cue for
+`delivery.execution.workloads`. The `coverage.timeoutMs` clock starts at spawn,
+never in the queue, and a suite that writes `$MANDREL_SUITE_READY_FILE` when
+its tests start gets a fresh bound for them, so the worst case is the lock wait
+plus 2 × `timeoutMs`.
+
+## Async merge-confirm mode (`delivery.mergeWatch.mode: "async"`) {#async}
 
 In async mode the close arms auto-merge and probes the PR **once**. A
-definitive probe settles as in sync mode — merged lands, closed or a red
-required check (the head-anchored predicate) blocks. A probe whose checks have not started or are still running returns
-`pending` with a `nextCommand` at once, no sleep: CI never reddens inside the
-first minute, so a second probe could only hold the serialized slot. Two
-shapes poll on inside the ~60s window: required checks already **green** (the merge is
-imminent — observed at the green cadence, it saves a whole confirm
-invocation) and a red rollup still awaiting its confirming probe. When a close returns that `pending` envelope, launch its
-`nextCommand` (`single-story-confirm-merge.js … --wait`) as a **background**
-invocation with the explicit timeout (`timeout: 7200000` on Claude Code —
-[`parallel-tooling.md`](parallel-tooling.md) Rule 2; its completion
-re-invokes the agent) and
-move on to the next Story; `single-story-confirm-merge.js` is idempotent and
-owns the whole tail, and `deliver-recover.js` recovers an orphaned confirm. Do
-not foreground-poll the merge. The cumulative `maxBudgetSeconds` give-up is
-unchanged.
+definitive probe settles as in sync mode: merged lands, closed or a red
+required check blocks. A probe whose checks have not started or are still
+running returns `pending` with a `nextCommand` at once. Two shapes poll on
+inside the ~60s window: required checks already **green** (the merge is
+imminent) and a red rollup still awaiting its confirming probe. The cumulative
+`maxBudgetSeconds` give-up is unchanged, and `deliver-recover.js` recovers an
+orphaned confirm.
 
-**On a multi-Story run the beat adds `--merge-watch-mode async` for you.** Close
-sees one Story and cannot see run topology — `deliver-run.js` can: every
-`close[]` command it renders carries the flag when the run holds more than one
-Story and omits it for a run of one. Run the command it printed verbatim rather
-than composing your own. Under `sync` each serialized close would hold the
-foreground for its full merge wait before the next may start — the run's
-dominant serialized cost, paid per sibling. Expect a `pending` envelope from
-each async close — that is the designed ending here, not a failure.
+`--merge-watch-mode` overrides `delivery.mergeWatch.mode` for one invocation;
+the config default stays `"sync"`, the cheapest path to `landed` when no
+sibling waits. A slow-CI solo consumer may set `"async"`, because a foreground
+wait longer than the host tool ceiling expires `pending` anyway.
 
-The flag overrides `delivery.mergeWatch.mode` for that invocation only; the
-config default stays `"sync"`. A slow-CI solo consumer may opt into `"async"`
-for the same reason — a foreground wait longer than the host tool ceiling
-expires `pending` anyway. Otherwise a one-Story run keeps `sync`: there is no
-sibling to unblock, and the foreground wait is the cheapest path to `landed`.
-
-**Exception — a time-limited host.** On a host that limits background
-commands (a cloud session, a `-p` run, an Agent SDK application, CI) a
-one-Story close also runs with `--merge-watch-mode async`. Close itself stays
-in the foreground, now bounded to the gates plus the ~60s probe, and the long
-merge wait moves into the background confirm that carries the explicit
-timeout. A local session need not pass the flag.
+**A time-limited host.** On a host that limits background commands (a cloud
+session, a `-p` run, an Agent SDK application, CI) a one-Story close also runs
+async: close stays in the foreground, bounded to the branch check plus the ~60s
+probe, and the long merge wait moves to the **background** with an explicit
+timeout (`timeout: 7200000` on Claude Code,
+[`parallel-tooling.md`](parallel-tooling.md) Rule 2). A local session need not
+pass the flag.
 
 **A merge-queue ejection is settled from one probe.** When a close-armed PR
 reads out of the queue with no auto-merge request (GraphQL only — over REST
@@ -375,207 +442,3 @@ the seams that already own each step. Its checks, repair order and exit
 codes are in `node .agents/scripts/closeout-audit.js --help`. A row still
 drifted after `--execute` names the seam that refused — clear that cause
 (commit the dirty tree's work, push unpushed commits) and re-run.
-
-## Preflight (before close) {#preflight}
-
-Digest § 5 states the rule: `story-handoff.js` runs the `typecheck`,
-`lint` and `format` gates, the quality preview and the shipped standalone
-ratchets in the worktree, after the base merge and **before** the credited
-run, because a source fix afterwards would void that run's credit. Which
-checks run, in what order, how the fast lane, the admitted lanes, ratchet
-coverage and reused results behave, and what a finding carries are printed
-by `node .agents/scripts/story-handoff.js --help`.
-
-- **Why it is first.** A type error found after the suite costs the whole
-  lock-plus-suite phase; seconds of preflight in the worktree are cheaper.
-- **A finding is one `fix-required`.** Fix every finding it lists, commit,
-  and re-run the handoff; the next pass judges the new HEAD. A baselines
-  finding names its regressed rows and the kind's diff-scoped remedy command
-  from the `check-baselines --format text` report — run that, not a
-  whole-tree refresh.
-- **A `test-weakening` finding** names the test file, its kind (skipped,
-  deleted or stripped) and the trailer that clears it. Restore the test, or
-  add `Test-weakening: <path> — <reason>` to a branch commit when the Spec
-  sanctions it; the held review reads that reason as a claim to check.
-- **A `format` finding** names `project.commands.formatWrite`. Run it on the
-  files the change touches and commit: the handoff never reformats.
-- **A banked row can come back.** The commit that drops a dead-export or
-  cyclomatic row, or lowers a context-budget total, is undone for the rows a
-  later fix needs, up to the base branch's. Do not edit those files by hand to
-  get past a round; a row worse than the base is a real finding.
-- **A `crap-floor` finding** names each method. Lower its complexity, or
-  re-run at the same HEAD to accept the rise, which the post-capture gate and
-  a `baseline-refresh:` row rewrite then judge.
-- **Lanes are per host.** Leave `delivery.execution.preflightConcurrency` at
-  `1` unless the host can afford overlap; a host that can sets a higher value
-  in its `.agentrc.local.json`, and a host with no overlay, such as a cloud
-  session, stays serial.
-- **The handoff is authoritative.** Its post-capture `quality-preview-crap`
-  gate scores the fresh capture, and a preflight pass never skips it. Close
-  runs no gate of its own: it trusts a `ready` handoff over the same content,
-  base branch and gate settings, and runs the handoff itself for any other
-  branch. CI stays the backstop.
-
-## Credited run (situational) {#credited-run}
-
-Digest § 5 states the rule and both invocations; which depositor runs, how
-the seat and post-capture steps follow it, and when each result is reused are in
-`story-handoff.js --help`. This is what surrounds them.
-
-- **Why the capture.** On a capture-active project the suite of record is
-  `coverage-capture`, not the plain `test` gate, so an evidence-gate `test`
-  deposit buys nothing there. The capture writes a content-digest stamp in
-  the worktree, and a later one exits on its freshness probe without spawning
-  the coverage gate's `captureScript`. The stamp (beside its artifact) holds two digests — the scorable sources and
-  every suite input (all tracked and dirty paths but `baselines/` and the
-  coverage directory) — so any later commit or base-sync outside baseline
-  JSON spends it. The next handoff then re-captures; a clean base merge close
-  makes goes to the required checks instead.
-- **A skip line is not credit.** A `no changed files … — skipping capture`
-  line is never credit; the handoff picks the `test` depositor for that
-  case.
-- **Runner shapes.** A bare `npm test` earns the `test` credit **only** where
-  the project's test script routes through mandrel's own runner, which prints
-  the outcome. On any other runner it deposits nothing and prints nothing, so
-  silence is never evidence of credit.
-- **Own-fix delta refresh.** A small fix to your own code after the credited
-  capture spends the stamp; by default the next capture re-runs the Story's
-  whole affected scope. With `coverage.ownFixDeltaMaxFiles` at `N >= 1` and
-  `captureScope: affected`, it re-measures only the delta when HEAD's
-  first-parent chain splits into base-sync merges sharing no suite input or
-  config with the Story and own commits touching at most `N` suite-input
-  files, with no config, no deleted or renamed suite input, no test
-  file and none reachable from the base. Any other shape logs
-  `delta refresh not eligible (own-fix: …)` and captures as before. Rows
-  outside the delta are kept and can go stale either way, so validate against
-  full captures before raising the cap
-  ([configuration](../../docs/configuration.md)).
-- **Background dispatch.** If the handoff outruns the host's sync Bash ceiling,
-  dispatch it in the **background** with an explicit timeout
-  (`timeout: 7200000` on Claude Code, the 2-hour maximum) — its completion
-  re-invokes you; never spawn a task to poll or `sleep`-loop against it. On a
-  host stop notice, re-run it once; a second stop is the blocked path
-  ([`parallel-tooling.md`](parallel-tooling.md) Rule 2).
-- **Between handoffs.** Run the scoped projects for the roots you changed,
-  not the whole suite; only the one run needs credit.
-- **A seat refusal** names the fix: re-run the digest § 5 capture, then seat.
-  It refuses when no coverage-capture stamp is fresh for the tree, or when
-  the CRAP seat resolves fewer than every in-scope method — the artifact's
-  coordinates predate the tree.
-- **A consumer check that sees a missing row.** Key it on
-  `MANDREL_HANDOFF_STEP`: during `preflight` it may downgrade a missing
-  baseline row for change-set files, which the seat writes later. Stale and
-  extra rows stay the consumer's to keep fatal, and the downgrade is sound
-  only with a re-asserting check declared in `delivery.handoff.postSeatChecks`
-  (a non-zero exit there is `fix-required` naming the check; nothing is
-  pushed).
-- **A post-capture finding** names the gate and its kinds, with the log as
-  evidence. Fix and re-run.
-- **A duplication finding** comes from the preflight fast lane and names each
-  file, its duplicated lines before and after, and the files it shares them
-  with. Share the code; or, for a rise you mean to keep, commit with a
-  `Baseline-refresh: duplication` line in the body. It accepts the rises
-  present at that commit only.
-
-**Findings in one run.** `story-handoff.js --report-all` lists every
-preflight, `verify[]` and post-capture finding in one `fix-required` without spawning a
-suite, crediting, seating, committing or pushing; post-seat checks wait for a
-real run, because it seats nothing.
-
-## Held review at hand-off {#held-review}
-
-The one home of this rule; the digest and the worker contract point here.
-`story-handoff.js` starts the Story-scope code review once the whole
-preflight is clean, so it runs alongside the suite, and awaits it after the
-push. When it starts, what stops it, how a CRITICAL interacts with the other
-steps, and how the review cap counts rounds are in `story-handoff.js --help`;
-the diff digest a deposit is keyed on, and when close adopts one, are in
-`story-review-compute.js --help`. The same computation stands alone for a
-manual re-run:
-
-```bash
-node <main-repo>/.agents/scripts/story-review-compute.js --story <storyId> --cwd <workCwd>
-```
-
-- **A CRITICAL is the worker's to fix.** The handoff settles `fix-required`
-  naming the deposit, with every other finding in the same envelope. Fix,
-  commit, and re-run the handoff; the new review runs beside preflight, and
-  a CRITICAL it reports stops the check in progress and ends the run. One still
-  blocking after verification gets one class sweep: every other location of
-  the same defect joins its `instances`, so one fix commit covers the class
-  (at most three classes a run). The
-  verifier, the sweep and the re-check of an earlier CRITICAL run on the
-  primary review's CLI, never the other one: a missing CLI leaves the
-  CRITICAL blocking.
-- **An unmet `acceptance[]` item is a CRITICAL** naming the criterion, raised
-  by one separate call for the whole change and exempt from the class sweep.
-  Fix the gap; a criterion that is wrong is the operator's to override. With
-  no review CLI or verdict it is a recorded degradation under
-  `delivery.codeReview.onNoVerdict`.
-- **A review `error` never blocks** — close computes the review itself.
-- **`blocked` with cause `review-cap`** fires on one of three triggers,
-  `cap` being `delivery.codeReview.maxRounds`: one CRITICAL survived
-  `cap` runs (a re-raise counts only when a verifier confirmed it, or no
-  verifier ran); `2 × cap` stalled rounds, each with an earlier open
-  CRITICAL still there; or `4 × cap` CRITICAL rounds of any kind. Rounds
-  that each find something new, the earlier ones fixed, do not block before
-  the last. The friction comment names the trigger and each open CRITICAL. Once an
-  operator clears the block, a fix that reviews clean hands off: the cap is
-  checked only on a CRITICAL.
-- **An adopted review is still a review.** The CRITICAL halt and
-  `--override-review-block` apply to an adopted result unchanged. Anything
-  short of CRITICAL goes in the hand-off as the severity tally.
-- **Measuring the reviewer.** Every disposition lands in a ledger;
-  `node .agents/scripts/review-dispositions-report.js [--since <YYYY-MM-DD>] [--json]`
-  prints its per-provider precision and false-blocker rates.
-
-## Handoff telemetry {#handoff-telemetry}
-
-Per-step durations, the `cause` beside `failedStep`, `attempt`, and the one
-`signals.ndjson` record per run are described in `story-handoff.js --help`.
-Read `cause` to branch, never `detail`; close telemetry counts handoff
-attempts in its `handoff` block, apart from close's own `retries`.
-
-## Gate output {#gate-output}
-
-Where close writes gate output, and its push, PR-trailer, base-merge deferral
-and early merged-PR behaviour, are in `single-story-close.js --help`. What follows
-is what an exit code means and what to do about it. A gate exiting `75` (its
-full-suite lock wait expired) logs a deferred line and the close settles
-`pending`; one exiting `124` (the suite outran its timeout) logs a timeout
-line naming host contention — neither is reported as failing tests. A
-coverage-capture exiting `76` (the consumer's capture script declared its
-slice over this host's budget, so nothing ran) follows
-`delivery.quality.gates.coverage.onOverBudget`, and under
-`coverage.suiteOfRecord: "ci"` the credited suite — the capture or the
-`test` depositor — is deferred before anything spawns (no lock, no
-credit). A deferral reports the gate `deferred`, the
-coverage-reading gates `skipped` (`coverage-deferred-ci`), settles the
-handoff `ready` with a `coverage` field, and puts a `Coverage-deferred:
-<reason>` key line in the PR body. CI's `ciRatchetCheck` job then runs
-`node .agents/scripts/coverage-ratchet.js --artifact <path> --head <sha>`,
-and confirm-merge holds `agent::done` until that check is green. Under the
-default `block`, or `suiteOfRecord: "ci"` with no `ciRatchetCheck`, the
-handoff settles `blocked` and close fails, naming the keys.
-A credited suite exiting `77` (the consumer's `test` or capture script
-confirmed it lost workers to host memory and no test failed) is never read
-as failing tests: the handoff settles `blocked` with `reason:
-host-resources`, records no credit, copies any consumer `hostResources`
-counts line into the envelope and appends a `host-resources` friction
-record; close logs the suite gate as `host-resources` with its own hint.
-`onOverBudget` never governs it. A second `124` at the same HEAD stays
-`fix-required` but points at `coverage.timeoutMs`, an exit-76 declaration
-or a quieter host instead of a plain re-run.
-
-Every full-suite run ends on `⏲ suite timings: lockWaitMs=… hostWaitMs=…
-testRunMs=…`. The handoff envelope carries its credited run's figures as
-top-level `lockWait` / `suiteTimings` (null when the depositor ran no suite).
-The close terminal's `suiteTimings` names its `source`: `close` when close
-spawned the suite, `credited-run` when it honoured the handoff's credit;
-`spawns[]` lists every spawn of that run. A `lockWaitMs` large next to
-`testRunMs` is serialization behind sibling suites, not a slow suite — the
-cue for `delivery.execution.workloads`. The
-`coverage.timeoutMs` clock starts at spawn, never in the lock queue; a suite
-that writes `$MANDREL_SUITE_READY_FILE` when its tests start (after a
-consumer load gate) gets a fresh bound for them, so worst-case wall is lock
-wait + 2 × `timeoutMs`.

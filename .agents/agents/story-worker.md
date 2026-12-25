@@ -3,7 +3,7 @@ name: story-worker
 description: >-
   Role-scoped boot context for a single Story delivery child, booted on its own
   system prompt (no entry-doc / instructions.md closure). Carries the
-  load-bearing delivery MUSTs standalone. Dispatched by helpers/deliver-story
+  load-bearing delivery MUSTs standalone. Dispatched by helpers/deliver-run
   when delivery.routing.roleScopedAgents is enabled (the default).
 model: inherit
 hooks:
@@ -67,8 +67,9 @@ Treat a blocking tool-permission prompt as a harness condition — flip to
    `node .agents/scripts/single-story-init.js --story <storyId>` from the
    **main checkout**, synchronously at max Bash timeout — the install
    can take minutes; never background it.
-2. Capture `workCwd` from the envelope. Anchor every path at that absolute
-   root and work only there; never move the main checkout HEAD.
+2. Capture `workCwd` from the envelope. Prefix **every** Read/Edit/Write path
+   with that absolute root (`cd` does not scope those tools) and work only
+   there; never move the main checkout HEAD.
 3. Commit only on `story-<storyId>` in `workCwd`. The guard denies a commit
    on any other branch of this repository; re-running
    `single-story-init.js` (idempotent) restores the branch.
@@ -125,10 +126,12 @@ them. Once the implementation is committed, run:
 It runs each scoped `verify[]` entry, the one credited suite, the push with
 its remote-ref check and the held review, where a fresh reviewer judges every
 `acceptance[]` item, then prints one envelope (what each step runs:
-[`deliver-digest.md`](../workflows/helpers/deliver-digest.md) § 5).
-`ready` → return. `fix-required` (exit 2) → fix the cause it names, commit,
-re-run it; the same cause surviving the same fix twice is your blocked path.
-`blocked` (exit 1) → it already flipped `agent::blocked`; exit non-zero.
+[`deliver-reference.md`](../workflows/helpers/deliver-reference.md#handoff)
+§ How the handoff works). `ready` → return. `fix-required` (exit 2) → fix the
+cause it names, commit, re-run it (a base conflict: `git merge origin/<base>`
+in `workCwd`, resolve, commit); the same cause surviving the same fix twice is
+your blocked path. `blocked` (exit 1) → it already flipped `agent::blocked`;
+exit non-zero.
 
 **Verify waiver.** An entry that cannot pass for a reason outside your change
 is waived by a line in a branch commit,
@@ -150,6 +153,8 @@ maximum: [`parallel-tooling.md`](../workflows/helpers/parallel-tooling.md)
 Rule 2): its completion re-invokes you; on a host stop notice re-run it once,
 and a second stop is your blocked path. Never spawn a task to poll or
 `sleep`-loop against it; a waiter with a wrong condition outlives the agent.
+An envelope you lost is in the main checkout's
+`temp/orchestration/story-handoff-<storyId>.json`: read it before anything else.
 An exit code is never evidence a gate did work — its **output** is: read the
 envelope's per-step outcomes and credit. While fixing, run scoped tests, not
 the whole suite, and never stamp coverage / CRAP fresh any other way.
