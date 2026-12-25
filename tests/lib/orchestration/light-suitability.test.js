@@ -1295,6 +1295,11 @@ describe('the workflow describes one gate, not a size declaration (Story #5344)'
     );
     assertDocMentions(
       doc,
+      /A migration paired with its consumers/i,
+      'the second refusing rule must be named beside the sensitive classes',
+    );
+    assertDocMentions(
+      doc,
       /\(deliver-reference\.md#light-scope\)/,
       'the workflow must point at the one place the size limits are described',
     );
@@ -1931,7 +1936,8 @@ describe('the workflow leaves the backstop to the handoff and names the refusing
     );
     const refusal = procedure.slice(steps[2].index);
     assertDocMentions(refusal, /run the envelope's `nextCommand`/);
-    assertDocMentions(refusal, /Do not run the handoff again/);
+    assertDocMentions(refusal, /Do not run the handoff again and do not land/);
+    assertDocMentions(refusal, /or could not be read/);
   });
 
   test('the refusing classes are named, as the exported constant', () => {

@@ -5689,6 +5689,7 @@ describe('story-handoff — the built-in test-weakening scan', () => {
       encoding: 'utf8',
     });
     assert.match(stdout, /^ {2}test-weakening /m);
+    assert.match(stdout, /^ {2}verify .*Verify-waiver: <command> — <reason>/m);
     assert.ok(stdout.includes('Test-weakening: <path> — <reason>'));
   });
 });
