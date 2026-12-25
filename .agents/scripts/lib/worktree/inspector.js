@@ -7,13 +7,40 @@
 
 import path from 'node:path';
 
+const C_ESCAPES = {
+  a: 7,
+  b: 8,
+  t: 9,
+  n: 10,
+  v: 11,
+  f: 12,
+  r: 13,
+};
+
+/**
+ * Git C-quotes a lock reason holding a quote, a control character or (under
+ * `core.quotePath`) a non-ASCII byte. The escapes are bytes, so they are
+ * resolved on a latin1 view and read back as UTF-8.
+ */
+function unquoteCStyle(value) {
+  if (!/^".*"$/.test(value)) return value;
+  const bytes = Buffer.from(value.slice(1, -1))
+    .toString('latin1')
+    .replace(/\\([0-7]{3}|.)/g, (_match, esc) => {
+      if (esc.length === 3) return String.fromCharCode(Number.parseInt(esc, 8));
+      return esc in C_ESCAPES ? String.fromCharCode(C_ESCAPES[esc]) : esc;
+    });
+  return Buffer.from(bytes, 'latin1').toString('utf8');
+}
+
 /**
  * Parse `git worktree list --porcelain` output into records.
  *
  * Porcelain format: blank-line-separated blocks where each line is
- * `key value` or a bare key (e.g. `bare`, `detached`).
+ * `key value` or a bare key (e.g. `bare`, `detached`). `locked` comes bare,
+ * or with the reason given to `git worktree lock --reason`.
  *
- * @returns {Array<{ path: string, head: string|null, branch: string|null, bare: boolean, detached: boolean }>}
+ * @returns {Array<{ path: string, head: string|null, branch: string|null, bare: boolean, detached: boolean, locked: boolean, lockReason: string|null }>}
  */
 export function parseWorktreePorcelain(raw) {
   const out = [];
@@ -27,6 +54,8 @@ export function parseWorktreePorcelain(raw) {
       branch: null,
       bare: false,
       detached: false,
+      locked: false,
+      lockReason: null,
     };
     for (const line of lines) {
       const sp = line.indexOf(' ');
@@ -47,6 +76,10 @@ export function parseWorktreePorcelain(raw) {
           break;
         case 'detached':
           rec.detached = true;
+          break;
+        case 'locked':
+          rec.locked = true;
+          rec.lockReason = unquoteCStyle(value) || null;
           break;
       }
     }

@@ -11,7 +11,8 @@
  * (`sweepStaleStoryWorktrees`) under the same lock: it removes the
  * Mandrel-owned tree of an `agent::done` Story, and of a closed one unless
  * the tree holds work that has not landed (`storyTreeKeepReason`). An open Story's tree, a
- * host-owned tree and the tree this process runs from always stay.
+ * host-owned tree, one under `git worktree lock` and the tree this process runs
+ * from always stay.
  *
  * Then it flips closed Stories stranded at `agent::closing` to
  * `agent::done` (`closingReconcile`), and reports — never touches — open
@@ -64,7 +65,8 @@ worktree, still-open parent Story), then fast-forwards the base branch.
 Then removes the Mandrel-owned worktree of every agent::done Story, and of
 every closed one unless it holds uncommitted files, a commit on no remote or
 a live process and no merged PR covers its branch (never one whose detached
-HEAD no ref holds, never an open Story's, never a host-owned checkout, never the tree this process runs from). Each
+HEAD no ref holds, never an open Story's, never a host-owned checkout, never
+one under git worktree lock, never the tree this process runs from). Each
 kept tree is listed with its reason under "worktreeSweep".
 With delivery.worktreeIsolation.reapOnSuccess: false neither sweep removes a
 Story worktree or the branch checked out in one.
