@@ -15,6 +15,26 @@ All notable changes to this project will be documented in this file.
 -->
 <!-- markdownlint-disable-file MD004 MD012 MD037 -->
 
+## [2.150.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.149.0...mandrel-v2.150.0) (2026-12-25)
+
+
+### ⚠ BREAKING CHANGES
+
+* a project on a Mandrel version older than 2.97.0 can no longer upgrade in one step. Install 2.149.0, the release that the error names, run `npx mandrel sync`, then run `npx mandrel update`.
+
+### Added
+
+* delivering one Story takes two short documents, and each delivery rule is written down once ([#6480](https://github.com/dsj1984/mandrel/issues/6480)) ([#6519](https://github.com/dsj1984/mandrel/issues/6519)) ([7224b14](https://github.com/dsj1984/mandrel/commit/7224b14607c6fcea61da0f743da2871545c61a3b))
+* old migration steps are gone, and a very old project is told which release to install first ([#6479](https://github.com/dsj1984/mandrel/issues/6479)) ([#6518](https://github.com/dsj1984/mandrel/issues/6518)) ([d60efff](https://github.com/dsj1984/mandrel/commit/d60efff1a21e7df9cede4456f551cc52bf1aba0c))
+
+
+### Fixed
+
+* a handoff or close compares with one base commit, even when main moves ([#6524](https://github.com/dsj1984/mandrel/issues/6524)) ([#6528](https://github.com/dsj1984/mandrel/issues/6528)) ([d1cd01a](https://github.com/dsj1984/mandrel/commit/d1cd01aafdd178a6598da0fd8cd17b1ee66f5cf0))
+* a refused upgrade shows one way out, not a second, wrong command ([#6521](https://github.com/dsj1984/mandrel/issues/6521)) ([#6525](https://github.com/dsj1984/mandrel/issues/6525)) ([5b7cd78](https://github.com/dsj1984/mandrel/commit/5b7cd787d7d407f4b0176764c20c6dbca20bce0a))
+* cleanup never deletes a worktree you locked with Git ([#6522](https://github.com/dsj1984/mandrel/issues/6522)) ([#6526](https://github.com/dsj1984/mandrel/issues/6526)) ([0f3d647](https://github.com/dsj1984/mandrel/commit/0f3d64714fc415f685c15da716de44e28134a4a8))
+* rewording an acceptance item clears the finding on its old wording ([#6523](https://github.com/dsj1984/mandrel/issues/6523)) ([#6527](https://github.com/dsj1984/mandrel/issues/6527)) ([ca47130](https://github.com/dsj1984/mandrel/commit/ca47130ecd7bd227f9b85943fe3b8b2be3385714))
+
 ## [2.149.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.148.0...mandrel-v2.149.0) (2026-12-24)
 
 
