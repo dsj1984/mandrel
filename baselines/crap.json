@@ -10006,6 +10006,7 @@
       "<anon run/(s)#0>": 1,
       "<anon runSync/destFiles.filter(f)#0>": 1,
       "<anon runSync/destFiles.filter(f)#1>": 1,
+      "<anon runSync/stop(message,code,1,fields)#0>": 1,
       "<anon waypointInstallCommand/detectPackageManagerWithWorkspace(file)#0>": 1,
       "defaultResolvePackageRoot": 1,
       "describeBelowFloor": 4,
