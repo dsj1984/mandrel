@@ -1959,11 +1959,8 @@
       "findSystemPromptBlock": 2,
       "foldClaudeMdIntoAgentsMd": 3,
       "foldEntryDocs": 4,
-      "hoistSystemPromptBlock": 2,
       "insertSystemPromptBlock": 5,
-      "needsSystemPromptHoist": 3,
       "stageLegacyEntryDocRemoval": 4,
-      "topOffset": 1,
       "unwireEntryDoc": 4,
       "wireEntryDoc": 4,
       "withTrailingNewline": 3
@@ -10211,10 +10208,6 @@
       "satisfiesPinSpec": 8
     },
     "lib/migrations/helpers/retire-agentrc-key.js": {
-      "<anon createRetireAgentrcKeyStep/carriesRetiredKey(config)#0/keys.some(key)#0>": 1,
-      "<anon createRetireAgentrcKeyStep/carriesRetiredKey(config)#0>": 1,
-      "<anon createRetireAgentrcKeyStep/filenames.some(filename)#0>": 1,
-      "createRetireAgentrcKeyStep": 3,
       "hasKey": 2,
       "readAgentrcConfig": 1,
       "resolveAgentrcPath": 1,
@@ -10255,8 +10248,7 @@
     "lib/migrations/pending.js": {
       "<anon listPending/wouldApply.map(step)#0>": 1,
       "applyPending": 2,
-      "listPending": 1,
-      "startVersion": 3
+      "listPending": 1
     },
     "lib/migrations/retired-keys.js": {
       "<anon map(key)#0>": 1,
