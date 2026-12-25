@@ -8,9 +8,15 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import * as realGit from '../../.agents/scripts/lib/git-utils.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
+import { readManifest } from '../../.agents/scripts/lib/worktree/lifecycle/pending-cleanup.js';
 import { WorktreeManager } from '../../.agents/scripts/lib/worktree-manager.js';
-import { seedGitIdentity } from '../fixtures/git-fixture.js';
+import {
+  makeGitRepo,
+  runGit,
+  seedGitIdentity,
+} from '../fixtures/git-fixture.js';
 
 // Strip every GIT_* env var so the integration tests' tmpdir cwd wins.
 // When this suite runs inside a git hook (e.g. husky pre-push) the parent
@@ -195,5 +201,101 @@ test('integration: ensure() leaves the resolved hooks dir populated in the workt
     );
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+async function repoWithStoryTree(storyId, opts = {}) {
+  const repo = fs.realpathSync.native(makeGitRepo({ prefix: 'wt-lock-' }));
+  const warnings = [];
+  const wm = new WorktreeManager({
+    repoRoot: repo,
+    logger: { ...SILENT_LOGGER, warn: (m) => warnings.push(m) },
+    ...opts,
+  });
+  const { path: wtPath } = await wm.ensure(storyId, `story-${storyId}`);
+  const pending = () => readManifest(path.join(repo, '.worktrees'));
+  return { repo, wm, wtPath, warnings, pending };
+}
+
+test('integration: reap() keeps a locked worktree with its untracked files, until it is unlocked', async () => {
+  const { repo, wm, wtPath, warnings, pending } = await repoWithStoryTree(51);
+  try {
+    const loose = path.join(wtPath, 'notes.txt');
+    fs.writeFileSync(loose, 'only here');
+    runGit(repo, 'worktree', 'lock', '--reason', 'long experiment', wtPath);
+
+    const kept = await wm.reap(51);
+    assert.equal(kept.removed, false);
+    assert.match(kept.reason, /^locked .*\(reason: long experiment\)/);
+    assert.match(kept.reason, /git worktree unlock ".*story-51"/);
+    assert.ok(warnings.some((m) => m.includes('long experiment')));
+    assert.equal(fs.readFileSync(loose, 'utf8'), 'only here');
+    assert.deepEqual(pending(), []);
+
+    runGit(repo, 'worktree', 'unlock', wtPath);
+    fs.rmSync(loose);
+    const reaped = await wm.reap(51);
+    assert.equal(reaped.removed, true, `reap failed: ${reaped.reason}`);
+    assert.equal(fs.existsSync(wtPath), false);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test('integration: reap() keeps a worktree locked while its removal runs', async () => {
+  const lockOnRemove = (cwd, ...args) => {
+    if (args[1] === 'remove') {
+      const wtPath = args.at(-1);
+      fs.writeFileSync(path.join(wtPath, 'late.txt'), 'late');
+      realGit.gitSpawn(cwd, 'worktree', 'lock', wtPath);
+    }
+    return realGit.gitSpawn(cwd, ...args);
+  };
+  const { repo, wm, wtPath, pending } = await repoWithStoryTree(52, {
+    git: { ...realGit, gitSpawn: lockOnRemove },
+  });
+  try {
+    const kept = await wm.reap(52);
+    assert.equal(kept.removed, false);
+    assert.match(kept.reason, /^locked with git worktree lock — unlock/);
+    assert.equal(fs.existsSync(path.join(wtPath, 'late.txt')), true);
+    assert.match(runGit(repo, 'branch', '--list', 'story-52'), /story-52/);
+    assert.deepEqual(pending(), []);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test('integration: a lock taken before the last Windows removal stage still holds', async () => {
+  let attempts = 0;
+  const { repo, wm, wtPath, pending } = await repoWithStoryTree(53, {
+    platform: 'win32',
+    git: {
+      ...realGit,
+      gitSpawn: (cwd, ...args) =>
+        args[1] === 'remove'
+          ? { status: 1, stdout: '', stderr: 'resource busy' }
+          : realGit.gitSpawn(cwd, ...args),
+    },
+    fsRm: async () => {
+      attempts += 1;
+      if (attempts === 5) runGit(repo, 'worktree', 'lock', wtPath);
+      throw new Error('EBUSY');
+    },
+  });
+  try {
+    const kept = await wm.reap(53, {
+      retryDelaysMs: [0, 0, 0, 0, 0, 0],
+      retryDelay: 0,
+      forceRemoveBackoffMs: 0,
+      sleepFn: () => {},
+    });
+    assert.equal(kept.removed, false);
+    assert.match(kept.reason, /^locked /);
+    assert.equal(attempts, 5, 'the extended removal never ran');
+    assert.equal(fs.existsSync(wtPath), true);
+    assert.deepEqual(pending(), []);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
   }
 });

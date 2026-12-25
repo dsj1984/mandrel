@@ -488,3 +488,76 @@ describe('clean-worktrees — helpers', () => {
     );
   });
 });
+
+describe('clean-worktrees — git worktree lock', () => {
+  const run = (deps) =>
+    runCleanWorktrees({ ...deps, execute: true, yes: true });
+
+  it('keeps a locked tree with its untracked files, until it is unlocked', async () => {
+    const { repo, paths, deps } = buildProject();
+    const loose = path.join(paths.closed, 'notes.txt');
+    fs.writeFileSync(loose, 'only here');
+    git(repo, 'worktree', 'lock', '--reason', 'on loan', paths.closed);
+    git(repo, 'worktree', 'lock', paths.merged);
+
+    const got = byPath(await run(deps));
+    for (const p of [paths.closed, paths.merged]) {
+      assert.equal(got[p].action, 'kept');
+      assert.match(got[p].reason, /^locked with git worktree lock/);
+      assert.match(got[p].reason, /git worktree unlock "/);
+      assert.equal(fs.existsSync(p), true);
+    }
+    assert.match(got[paths.closed].reason, /\(reason: on loan\)/);
+    assert.equal(fs.readFileSync(loose, 'utf8'), 'only here');
+    assert.equal(
+      fs.existsSync(path.join(repo, '.worktrees', '.pending-cleanup.json')),
+      false,
+    );
+
+    fs.rmSync(loose);
+    for (const p of [paths.closed, paths.merged]) {
+      git(repo, 'worktree', 'unlock', p);
+    }
+    const after = byPath(await run(deps));
+    for (const p of [paths.closed, paths.merged]) {
+      assert.equal(after[p].action, 'removed');
+      assert.equal(fs.existsSync(p), false);
+    }
+  });
+
+  it('keeps an unregistered folder that holds a locked worktree', async () => {
+    const { repo, paths, deps } = buildProject();
+    const inner = path.join(paths.orphan, 'inner');
+    git(repo, 'worktree', 'add', '--detach', inner);
+    git(repo, 'worktree', 'lock', inner);
+    const entry = byPath(await run(deps))[paths.orphan];
+    assert.equal(entry.action, 'kept');
+    assert.match(entry.reason, /^holds a worktree locked .*inner"$/);
+    assert.equal(fs.existsSync(inner), true);
+  });
+
+  it('keeps a tree locked after it was listed', async () => {
+    const { repo, paths, deps } = buildProject();
+    const result = await runCleanWorktrees({
+      ...deps,
+      execute: true,
+      confirm: async (entry) => {
+        if (entry.path !== paths.closed) return false;
+        git(repo, 'worktree', 'lock', paths.closed);
+        return true;
+      },
+    });
+    const entry = byPath(result)[paths.closed];
+    assert.equal(entry.action, 'kept');
+    assert.match(entry.reason, /^locked with git worktree lock/);
+    assert.equal(fs.existsSync(paths.closed), true);
+    assert.equal(result.bytesReclaimed, 0);
+  });
+
+  it('still calls a locked host-owned tree host-owned', async () => {
+    const { repo, paths, deps } = buildProject();
+    git(repo, 'worktree', 'lock', paths.host);
+    const entry = byPath(await runCleanWorktrees(deps))[paths.host];
+    assert.equal(entry.reason, 'host-owned');
+  });
+});

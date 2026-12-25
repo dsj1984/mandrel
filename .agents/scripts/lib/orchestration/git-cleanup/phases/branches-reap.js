@@ -5,8 +5,9 @@
 
 import { resolveWorktreeRoot } from '../../../config/worktree-root.js';
 import { resolveConfig } from '../../../config-resolver.js';
-import { parseStoryBranch } from '../../../git-utils.js';
+import { gitSpawn, parseStoryBranch } from '../../../git-utils.js';
 import { Logger } from '../../../Logger.js';
+import { currentGitLockReason } from '../../../worktree/lifecycle/git-lock.js';
 import { removalRefusal } from '../../../worktree/ownership.js';
 
 const TAG = '[git-cleanup]';
@@ -20,9 +21,10 @@ function configOf(cwd) {
 }
 
 /**
- * The removal invariant for `cwd`'s worktrees, resolved on first use.
+ * Why a worktree of `cwd` stays: the host owns it, or git has it locked.
+ * Ownership resolves on first use, the lock on every call.
  *
- * @returns {(record: { path: string, branch: string|null }) => 'host-owned'|null}
+ * @returns {(record: { path: string, branch: string|null }) => string|null}
  */
 function makeRemovalRefusal(cwd) {
   let opts = null;
@@ -31,18 +33,21 @@ function makeRemovalRefusal(cwd) {
       mainRoot: cwd,
       managed: resolveWorktreeRoot({ mainRoot: cwd, config: configOf(cwd) }),
     };
-    return removalRefusal(record, opts);
+    return (
+      removalRefusal(record, opts) ??
+      currentGitLockReason({ git: { gitSpawn }, repoRoot: cwd }, record.path)
+    );
   };
 }
 
 /**
- * A host-owned worktree is left registered with its branch checked out, so
+ * A worktree that stays is left registered with its branch checked out, so
  * the candidate is skipped whole: deleting the ref would only fail.
  *
  * @param {{ cwd: string, removalRefusalFn?: Function, logger?: object }} ctx
  * @returns {boolean} true when the candidate was skipped.
  */
-export function skipHostOwned(cand, ctx, worktrees) {
+export function skipKeptWorktree(cand, ctx, worktrees) {
   if (!cand.hasWorktree || !cand.worktreePath) return false;
   const refuse = ctx.removalRefusalFn ?? makeRemovalRefusal(ctx.cwd);
   const reason = refuse({
@@ -52,7 +57,7 @@ export function skipHostOwned(cand, ctx, worktrees) {
   if (!reason) return false;
   worktrees.push({ path: cand.worktreePath, ok: false, skipped: true, reason });
   (ctx.logger ?? Logger).info?.(
-    `${TAG} ${cand.worktreePath} is ${reason} — left in place with ${cand.branch}`,
+    `${TAG} ${cand.worktreePath} left in place with ${cand.branch}: ${reason}`,
   );
   return true;
 }
@@ -60,8 +65,12 @@ export function skipHostOwned(cand, ctx, worktrees) {
 /**
  * Remove a candidate's worktree. A lock-class failure is deferred to the
  * pending-cleanup manifest (non-fatal); any other failure is a hard failure.
- * The return value never gates the ref reap: a leftover directory must not
- * strand an already-merged ref.
+ * `false` never gates the ref reap: a leftover directory must not strand an
+ * already-merged ref. `'kept'` does: `keptFn` found a git lock taken since the
+ * first look, and git's refusal is then neither a failure nor a file lock,
+ * whatever words the operator's lock reason puts into its message.
+ *
+ * @returns {boolean|'kept'}
  */
 export function reapWorktree({
   cand,
@@ -73,9 +82,11 @@ export function reapWorktree({
   deferred = [],
   recordPendingCleanupFn = null,
   worktreeRoot = null,
+  keptFn = () => false,
 }) {
   if (!cand.hasWorktree || !cand.worktreePath) return true;
   const wtRes = removeWorktreeFn(cand.worktreePath, cwd);
+  if (!wtRes.ok && keptFn()) return 'kept';
   worktrees.push({
     path: cand.worktreePath,
     ok: wtRes.ok,

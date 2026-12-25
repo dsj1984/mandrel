@@ -3885,6 +3885,12 @@
       "functions": 83.33
     },
     {
+      "path": ".agents/scripts/lib/worktree/lifecycle/git-lock.js",
+      "lines": 100,
+      "branches": 85.19,
+      "functions": 100
+    },
+    {
       "path": ".agents/scripts/lib/worktree/lifecycle/pending-cleanup.js",
       "lines": 98.76,
       "branches": 85.37,

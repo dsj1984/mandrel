@@ -371,6 +371,7 @@
       "executeRemovals": 4,
       "liveUseReason": 3,
       "localKeepReason": 4,
+      "lockedReason": 1,
       "makePrLookup": 2,
       "makeRemoveFn": 1,
       "makeTicketReader": 2,
@@ -5165,7 +5166,7 @@
       "reapRemoteRef": 2,
       "reapWorktree": 7,
       "recordDeferredWorktree": 4.021947873799726,
-      "skipHostOwned": 4
+      "skipKeptWorktree": 4
     },
     ".agents/scripts/lib/orchestration/git-cleanup/phases/branches.js": {
       "<anon buildGuardedPrProbe/(branch,c)#0>": 3,
@@ -5173,6 +5174,7 @@
       "<anon executeCleanup/(b,c)#0>": 1,
       "<anon executeCleanup/(c,r)#0>": 1,
       "<anon executeCleanup/boundDeleteRemote(b,c)#0>": 1,
+      "<anon executeCleanup/keptFn()#0>": 1,
       "<anon executeCleanup/remoteResults.some(r)#0>": 1,
       "<anon listRemoteOnly/filter(branch)#0>": 1,
       "<anon planCleanup/()#0>": 1,
@@ -5957,6 +5959,7 @@
       "<anon readStoryTickets/concurrentMap(entry)#0>": 3,
       "<anon sweepStaleStoryWorktrees/filter(entry)#0>": 1,
       "drainPending": 3,
+      "gitLockVerdict": 2,
       "inScope": 2,
       "keepEvery": 1,
       "keepReason": 4,
@@ -8925,11 +8928,13 @@
     },
     ".agents/scripts/lib/worktree/inspector.js": {
       "<anon findStoryRecord/records.find(r)#0>": 1,
+      "<anon unquoteCStyle/replace(_match,esc)#0>": 3,
       "findStoryRecord": 1,
       "isInsideWorktree": 5,
       "maybeWarnWindowsPath": 5,
       "parseWorktreePorcelain": 10,
-      "samePath": 2
+      "samePath": 2,
+      "unquoteCStyle": 2
     },
     ".agents/scripts/lib/worktree/lifecycle/creation.js": {
       "addWorktree": 12.106452269489111,
@@ -8960,6 +8965,14 @@
       "mergeDrainPasses": 2,
       "terminateHolders": 12.173371988865666
     },
+    ".agents/scripts/lib/worktree/lifecycle/git-lock.js": {
+      "<anon gitLockReason/isTarget(r)#0>": 1,
+      "<anon gitLockReason/locked.find(r)#0>": 1,
+      "<anon gitLockReason/records.filter(r)#0>": 1,
+      "currentGitLockReason": 5,
+      "describeGitLock": 3,
+      "gitLockReason": 4
+    },
     ".agents/scripts/lib/worktree/lifecycle/pending-cleanup.js": {
       "<anon commitDrainedManifest/withManifestLock()#0/next.map(entry)#0>": 1,
       "<anon commitDrainedManifest/withManifestLock()#0>": 3,
@@ -8977,6 +8990,7 @@
       "manifestPath": 1,
       "readManifest": 3,
       "recordPendingCleanup": 1,
+      "removeLeftoverFolder": 4,
       "removePendingCleanup": 1,
       "removeStuckWorktreePath": 4,
       "retryStage1ForEntry": 2,
@@ -9000,9 +9014,11 @@
       "findRunningCodeInside": 1,
       "firstReapRefusal": 4,
       "fsRmWithRetry": 4.018661612479954,
+      "gitLockRefusal": 2,
       "handleFsRmFailure": 5,
       "handleRemoveFailure": 5,
       "hostOwnedRefusal": 3,
+      "keptByGitLock": 1,
       "ownerOpts": 1,
       "postRemoveBeltSweep": 3.2099125364431487,
       "reap": 8.442284850448116,
