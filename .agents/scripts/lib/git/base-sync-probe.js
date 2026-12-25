@@ -35,11 +35,29 @@ function mergeTreeVerdict(spawn, cwd, origin) {
   return res.status === 1 ? 'conflict' : 'unsupported';
 }
 
+/**
+ * The base commit the branch contains: its merge-base with `origin/<base>`.
+ * Every worktree shares that name and any fetch moves it, so a run reads the
+ * base by this commit instead.
+ *
+ * @param {{ cwd: string, baseBranch: string, gitSpawn?: typeof defaultGitSpawn }} opts
+ * @returns {string|undefined} `undefined` when git cannot say.
+ */
+export function containedBase({
+  cwd,
+  baseBranch,
+  gitSpawn: spawn = defaultGitSpawn,
+}) {
+  const res = spawn(cwd, 'merge-base', `origin/${baseBranch}`, 'HEAD');
+  if (res?.status !== 0) return undefined;
+  return (res.stdout ?? '').toString().trim() || undefined;
+}
+
 /** Raw, rename-free paths each side changed since the merge-base. */
-function sidePaths(spawn, cwd, origin) {
-  const mb = spawn(cwd, 'merge-base', origin, 'HEAD');
-  const mergeBase = (mb.stdout ?? '').toString().trim();
-  if (mb.status !== 0 || mergeBase.length === 0) return null;
+function sidePaths(spawn, cwd, baseBranch) {
+  const origin = `origin/${baseBranch}`;
+  const mergeBase = containedBase({ cwd, baseBranch, gitSpawn: spawn });
+  if (!mergeBase) return null;
   const diff = (to) =>
     spawn(cwd, 'diff', '--name-only', '--no-renames', mergeBase, to);
   const incoming = diff(origin);
@@ -68,7 +86,7 @@ export async function probeBaseSync({
   if (current.status === 0) return { skip: false, reason: 'already-current' };
   const verdict = mergeTreeVerdict(spawn, cwd, origin);
   if (verdict) return { skip: false, reason: verdict };
-  const sides = sidePaths(spawn, cwd, origin);
+  const sides = sidePaths(spawn, cwd, baseBranch);
   if (!sides) return { skip: false, reason: 'unsupported' };
   const story = new Set(sides.story);
   const shared = sides.incoming.find((p) => story.has(p));
@@ -122,10 +140,11 @@ function configuredMode(resolveConfigImpl, cwd) {
 
 /**
  * Close's sync: `syncBranchFromBase`, preceded under `on-conflict` by the
- * probe. A skip is a `synced` result of kind `skipped` that carries the
- * merge-base as `baselineRef`; every result carries its `decision`.
+ * probe. A skip is a `synced` result of kind `skipped`. Every `synced` result
+ * carries the base commit the branch now contains as `baselineRef`, and every
+ * result its `decision`.
  *
- * @param {{ cwd: string, baseBranch: string, log?: (tag: string, msg: string) => void, resolveConfigImpl?: typeof resolveConfig, probeImpl?: typeof probeBaseSync, syncImpl?: typeof syncBranchFromBase }} opts
+ * @param {{ cwd: string, baseBranch: string, log?: (tag: string, msg: string) => void, resolveConfigImpl?: typeof resolveConfig, probeImpl?: typeof probeBaseSync, syncImpl?: typeof syncBranchFromBase, gitSpawn?: typeof defaultGitSpawn }} opts
  */
 export async function syncFromBaseByMode({
   cwd,
@@ -134,6 +153,7 @@ export async function syncFromBaseByMode({
   resolveConfigImpl = resolveConfig,
   probeImpl = probeBaseSync,
   syncImpl = syncBranchFromBase,
+  gitSpawn = defaultGitSpawn,
 }) {
   const mode = configuredMode(resolveConfigImpl, cwd);
   const probe =
@@ -151,7 +171,10 @@ export async function syncFromBaseByMode({
     };
   }
   const result = await syncImpl({ cwd, baseBranch, log });
-  return { ...result, decision: baseSyncDecision({ mode, probe, ...result }) };
+  const decision = baseSyncDecision({ mode, probe, ...result });
+  if (!result.synced) return { ...result, decision };
+  const baselineRef = containedBase({ cwd, baseBranch, gitSpawn });
+  return { ...result, baselineRef, decision };
 }
 
 /**

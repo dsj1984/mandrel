@@ -37,7 +37,8 @@ import {
  *   progress: (tag: string, msg: string) => void,
  * }} args
  * @returns {Promise<{ changedPaths: string[], creditedCommit: string|null, baselineRef?: string, decision: object|null, kind: string, resolvedBaselineFiles: string[] }>}
- *   The pre-sync head is the credited commit; a skipped sync pins `baselineRef`.
+ *   The pre-sync head is the credited commit; `baselineRef` is
+ *   the base commit the branch now contains.
  */
 export async function runBaseSyncPhase({
   cwd,

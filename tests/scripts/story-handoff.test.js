@@ -19,6 +19,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { runCheckBaselines } from '../../.agents/scripts/check-baselines.js';
 import { runCli as runBudgetCheck } from '../../.agents/scripts/check-context-budget.js';
 import { runCli as runCyclomaticCheck } from '../../.agents/scripts/check-cyclomatic.js';
 import { runCli as runDeadExportsCheck } from '../../.agents/scripts/check-dead-exports.js';
@@ -27,6 +28,8 @@ import {
   runEvidenceGate,
   splitOnDashDash,
 } from '../../.agents/scripts/evidence-gate.js';
+import { __resetForTests as forgetBaseReads } from '../../.agents/scripts/lib/baselines/git-base.js';
+import { currentKernelVersion } from '../../.agents/scripts/lib/baselines/kernel.js';
 import { SeatRefusal } from '../../.agents/scripts/lib/baselines/seat-missing.js';
 import { spawnStreamAsync } from '../../.agents/scripts/lib/child-exec.js';
 import { createLockEventChannel } from '../../.agents/scripts/lib/close-lock-events.js';
@@ -38,6 +41,7 @@ import {
 import { signalsFile } from '../../.agents/scripts/lib/config/temp-paths.js';
 import { AGENTRC_SCHEMA } from '../../.agents/scripts/lib/config-settings-schema.js';
 import { withFullSuiteLockAsync } from '../../.agents/scripts/lib/full-suite-lock.js';
+import { syncBranchFromBase } from '../../.agents/scripts/lib/git/sync-from-base.js';
 import { gitSpawn } from '../../.agents/scripts/lib/git-utils.js';
 import { validateSignal } from '../../.agents/scripts/lib/observability/signal-validator.js';
 import {
@@ -45,6 +49,8 @@ import {
   readReadyHandoff,
 } from '../../.agents/scripts/lib/orchestration/handoff-state.js';
 import { LIGHT_RECEIPT_MARKER } from '../../.agents/scripts/lib/orchestration/light-suitability.js';
+import { runBaseSyncPhase } from '../../.agents/scripts/lib/orchestration/single-story-close/phases/base-sync.js';
+import { runBranchCheckPhase } from '../../.agents/scripts/lib/orchestration/single-story-close/phases/branch-check.js';
 import { pushStoryBranch } from '../../.agents/scripts/lib/orchestration/single-story-close/phases/push.js';
 import { runStoryHandoff } from '../../.agents/scripts/lib/orchestration/story-handoff.js';
 import { STANDALONE_RATCHETS } from '../../.agents/scripts/lib/standalone-ratchets.js';
@@ -6635,6 +6641,39 @@ describe('story-handoff — lowered baselines are banked once, before the suite'
     assert.ok(readyFor(repo, h.config));
   });
 
+  test('a later round gets them back though the base burnt them down while it ran', async () => {
+    const repo = storyRepo();
+    await bankHarness(repo).run();
+    const base = baseFiles();
+    commitFiles(
+      repo,
+      { 'knip.json': base['knip.json'], 'src/b.js': base['src/b.js'] },
+      'fix: the change needs them',
+    );
+    const story = `story-${STORY}`;
+    runGit(repo, 'checkout', '-q', '-b', 'landed', 'main');
+    commitFiles(
+      repo,
+      {
+        [DEAD]: json({ kernelVersion: '6', rows: [] }),
+        [CYCLOMATIC]: json({ ceiling: 12, rows: [] }),
+      },
+      'fix: burnt down',
+    );
+    runGit(repo, 'checkout', '-q', story);
+    const h = bankHarness(repo);
+    const { syncFromBase } = h.deps;
+    h.deps.syncFromBase = async (args) => {
+      const synced = await syncFromBase(args);
+      runGit(repo, 'update-ref', 'refs/remotes/origin/main', 'landed');
+      return synced;
+    };
+    const { envelope } = await h.run();
+    assert.equal(envelope.status, 'ready', JSON.stringify(envelope.steps));
+    assert.deepEqual(read(repo, DEAD).rows, BASE_DEAD);
+    assert.equal(read(repo, CYCLOMATIC).rows.length, 2);
+  });
+
   test('AC-4: a later round that needs nothing back adds no commit but its own', async () => {
     const repo = storyRepo();
     await bankHarness(repo).run();
@@ -6731,5 +6770,199 @@ describe('story-handoff — lowered baselines are banked once, before the suite'
     );
     assert.equal(runGit(repo, 'rev-parse', 'HEAD'), head);
     assert.equal(runGit(repo, 'status', '--porcelain'), '');
+  });
+});
+
+/**
+ * Real git, the real base sync and the real baseline compare; every other
+ * child is a double. Another pull request lands on the shared `origin/main`
+ * while a run is under way.
+ */
+describe('story-handoff — one run compares with one base commit', () => {
+  const ROWS = 'baselines/mutation.json';
+  const BRANCH = `story-${STORY}`;
+  const scores = (a, b) =>
+    JSON.stringify({
+      $schema: 'mutation.schema.json',
+      kernelVersion: currentKernelVersion('mutation'),
+      rows: [
+        { path: 'src/a.js', score: a, killed: 1, survived: 0 },
+        { path: 'src/b.js', score: b, killed: 1, survived: 0 },
+      ],
+    });
+  const settings = (baseSync) => ({
+    project: {
+      baseBranch: 'main',
+      paths: { agentRoot: '.agents', docsRoot: 'docs', tempRoot: 'temp' },
+    },
+    github: { owner: 'x', repo: 'y', operatorHandle: '@ci' },
+    delivery: {
+      close: { baseSync },
+      quality: {
+        gates: {
+          mutation: {
+            floors: { '*': { score: 1 } },
+            tolerance: { kind: 'absolute', value: 0.5 },
+          },
+        },
+      },
+    },
+  });
+
+  function commitAll(repo, files, subject) {
+    writeFiles(repo, files);
+    runGit(repo, 'add', '-A');
+    runGit(repo, 'commit', '-q', '-m', subject);
+  }
+
+  /** A Story branch off `main`, and a run over it. */
+  function delivery(baseSync = 'always') {
+    const repo = makeGitTemplate({
+      prefix: 'one-base-',
+      files: {
+        '.agentrc.json': JSON.stringify(settings(baseSync)),
+        'src/a.js': 'export const a = 1;\n',
+        'src/b.js': 'export const b = 1;\n',
+        [ROWS]: scores(80, 80),
+      },
+    });
+    const origin = makeTempDir('one-base-origin-');
+    runGit(origin, 'init', '-q', '--bare');
+    runGit(repo, 'remote', 'add', 'origin', origin);
+    runGit(repo, 'push', '-q', 'origin', 'main');
+    runGit(repo, 'checkout', '-q', '-b', BRANCH);
+    commitAll(repo, { 'src/a.js': 'export const a = 2;\n' }, 'feat: mine');
+
+    const { delivery: ownSettings } = settings(baseSync);
+    const config = configFor({ delivery: ownSettings });
+    const h = harness({ cwd: repo, config, scripts: { test: 'x' } });
+    const { runCommand } = h.deps;
+    const refs = [];
+    Object.assign(h.deps, {
+      git: gitSpawn,
+      syncFromBase: syncBranchFromBase,
+      pruneStaleCrap: async () => ({ pruned: 0 }),
+      presentBaselines: ['mutation'],
+      runCommand: async (cmd, args, opts) => {
+        const out = await runCommand(cmd, args, opts);
+        if (cmd === 'git') {
+          return { stdout: '', stderr: '', ...gitSpawn(repo, ...args) };
+        }
+        if (commandKey(cmd, args) !== 'check-baselines.js mutation') return out;
+        refs.push(opts.env.BASELINE_REF);
+        // Each real check is a process of its own, with nothing read yet.
+        forgetBaseReads();
+        const { exitCode, output } = await runCheckBaselines({
+          argv: ['--no-friction', ...args.slice(1)],
+          cwd: repo,
+          env: { BASELINE_REF: opts.env.BASELINE_REF },
+        });
+        return { status: exitCode, stdout: output, stderr: '' };
+      },
+    });
+
+    /** Another pull request raises `src/b.js`; the push moves `origin/main`. */
+    const land = (score) => {
+      runGit(repo, 'checkout', '-q', '--detach', 'origin/main');
+      const source = `export const b = ${score};\n`;
+      commitAll(repo, { 'src/b.js': source, [ROWS]: scores(80, score) }, 'fix');
+      runGit(repo, 'push', '-q', 'origin', 'HEAD:main');
+      runGit(repo, 'checkout', '-q', BRANCH);
+      return runGit(repo, 'rev-parse', 'origin/main');
+    };
+    /** Close's own sync, then its branch check, `between` them. */
+    const close = async (between = () => {}) => {
+      const run = {
+        cwd: repo,
+        storyId: STORY,
+        storyBranch: BRANCH,
+        baseBranch: 'main',
+        provider: {},
+        progress: () => {},
+      };
+      const synced = await runBaseSyncPhase({ ...run, worktreePath: repo });
+      between();
+      return runBranchCheckPhase({
+        ...run,
+        config,
+        baseSync: synced,
+        gitSpawn,
+        runHandoff: (input) => runStoryHandoff(input, h.deps),
+        reviewOverridden: false,
+        onRevalidation: () => {},
+      });
+    };
+    const shaOf = (ref) => runGit(repo, 'rev-parse', ref);
+    return { ...h, repo, refs, land, close, shaOf };
+  }
+
+  test('AC-1: a base that moves after the merge changes nothing for the handoff', async () => {
+    const d = delivery();
+    const merged = d.land(90);
+    d.deps.syncFromBase = async (args) => {
+      const synced = await syncBranchFromBase(args);
+      d.land(99);
+      return synced;
+    };
+    const { envelope } = await d.run();
+    assert.equal(envelope.status, 'ready', JSON.stringify(envelope.steps));
+    assert.notEqual(d.shaOf('origin/main'), merged, 'fixture: the ref moved');
+    assert.deepEqual(d.refs, [merged]);
+  });
+
+  test('AC-1: a regression the Story itself made is still found', async () => {
+    const d = delivery();
+    commitAll(d.repo, { [ROWS]: scores(60, 80) }, 'feat: worse');
+    d.deps.syncFromBase = async (args) => {
+      const synced = await syncBranchFromBase(args);
+      d.land(99);
+      return synced;
+    };
+    const { envelope } = await d.run();
+    assert.equal(envelope.status, 'fix-required');
+    const log = readFileSync(envelope.evidencePath, 'utf8');
+    assert.match(log, /src\/a\.js/);
+    assert.doesNotMatch(log, /src\/b\.js/);
+  });
+
+  test('AC-2: a close that runs the handoff compares with the commit it synced to', async () => {
+    const d = delivery();
+    const merged = d.land(90);
+    const checked = await d.close(() => d.land(99));
+    assert.equal(checked.gates['check-baselines-independent'], 'passed');
+    assert.notEqual(d.shaOf('origin/main'), merged, 'fixture: the ref moved');
+    assert.deepEqual(d.refs, [merged]);
+  });
+
+  test('AC-3: a skipped merge still compares with the merge base', async () => {
+    const d = delivery('on-conflict');
+    const base = d.shaOf('main');
+    await d.run();
+    commitAll(d.repo, { 'src/a.js': 'export const a = 3;\n' }, 'fix: more');
+    d.land(90);
+    const { envelope } = await d.run();
+    assert.equal(envelope.status, 'ready', JSON.stringify(envelope.steps));
+    assert.equal(envelope.baseMerge.skipped, 'conflict-free');
+    assert.deepEqual(d.refs, [base, base]);
+  });
+
+  test('AC-4: a close right after a ready handoff starts no check', async () => {
+    const d = delivery();
+    assert.equal((await d.run()).envelope.status, 'ready');
+    d.runCommand.calls.length = 0;
+    const checked = await d.close();
+    assert.equal(checked.gates['check-baselines-independent'], 'passed');
+    assert.deepEqual(spawned(d.runCommand), []);
+  });
+
+  test('AC-5: a handoff that starts after the base moved merges it first', async () => {
+    const d = delivery();
+    await d.run();
+    const landed = d.land(90);
+    const { envelope } = await d.run();
+    assert.equal(envelope.status, 'ready', JSON.stringify(envelope.steps));
+    assert.equal(envelope.steps[0].outcome, 'ran');
+    assert.equal(runGit(d.repo, 'merge-base', landed, 'HEAD'), landed);
+    assert.equal(d.refs.at(-1), landed);
   });
 });
