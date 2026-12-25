@@ -1,200 +1,145 @@
 ---
 description:
-  Execute one Story end-to-end: story-<id> from main, implemented in a worktree
-  and handed off by one command, PR against main.
-mandatoryReads: [deliver-digest.md]
+  Execute one Story end-to-end: init, implement in a worktree, hand off with one
+  command, close, and loop until the pull request merges.
 ---
 
 # /deliver-story #[Story ID]
 
-> **Lean spine.** Happy path + gate list; edge-case, recovery and reference
-> detail lives in [`deliver-story-reference.md`](deliver-story-reference.md)
-> ("reference" below). Invoked by [`/mandrel-deliver`](../mandrel-deliver.md).
-> **Read [`deliver-digest.md`](deliver-digest.md) once, first** — the one
-> bundled read every delivery needs. Steps cite it as "digest § N".
-
-## Overview
-
-The **one** delivery engine in v2:
-
 ```text
-single-story-init.js → implement + commits
-  → story-handoff.js (preflight, verify[], credited run, push, review)
-  ──hand-off──▶ single-story-close.js (gates, PR → main, agent::closing)
-  → CI watch + merge → single-story-confirm-merge.js (agent::done)
+single-story-init.js → implement and commit → story-handoff.js
+  → single-story-close.js → loop on its status until the PR merges
 ```
 
-Engine traits and prerequisites: reference § Engine invariants.
+Steps 0–2 belong to whoever implements. Step 3 belongs to the session that took
+the operator's request, never to a spawned worker. Every script documents its
+own flags — run it with `--help`. When a step fails in a way this file does not
+settle, read [`deliver-story-reference.md`](deliver-story-reference.md).
 
-## Who owns which step
+## Rules for every step
 
-Steps 0–2 belong to whoever implements. **Step 3 belongs to the orchestrator
-that dispatched the work**, never to a spawned worker.
+- **Paths.** Prefix every Edit/Write/Read path with the absolute worktree root,
+  the `workCwd` init returns. `cd` moves the shell only, so an unprefixed path
+  edits the main checkout.
+- **Land or block.** Worktree → `story-<id>` → handoff → PR to `main` is the
+  only sanctioned landing. Never commit to or push to `main`, never bypass a
+  hook, never merge the PR by hand.
+- **Long commands.** Start the handoff and every merge confirm in the
+  **background** with an explicit timeout (`timeout: 7200000`). Their
+  completion re-invokes you: never poll, never `sleep`-loop. On a host stop
+  notice re-run the command once; a second stop is a block.
+- **State.** Move labels only with
+  `node .agents/scripts/update-ticket-state.js --ticket <id> --state <state>`.
+- **Blocked.** When you cannot go on, set `agent::blocked`, comment the decision
+  you need on the Story, and stop. The same failure surviving the same fix
+  three times is one of those cases.
 
-- **Inline dispatch** (a one-Story run — digest § 1): one session is both
-  roles and walks Steps 0→7, no hand-off.
-- **Sub-agent dispatch**: the `story-worker` boots on the `promptPath`
-  `deliver-run.js` wrote for it (its role file carries every worker MUST),
-  stops at Step 2 with `story-handoff.js` `ready` and returns a hand-off; the dispatching `/mandrel-deliver` session runs Step 3
-  **in its own turn** and **serializes the tail — one close at a time across
-  the run**, even though implementation ran in parallel (reference § Step 3).
+## Step 0 — Initialize
 
-**A worker returning no terminal envelope is expected, not a failure** — only
-Step 3 mints one. Never re-dispatch the Story on it; resume per § Recovery
-(reference § Idempotence).
-
-## Step 0 — Initialize (`single-story-init.js`)
-
-From the **main checkout**, **synchronously** with the maximum Bash timeout —
-the per-tree install can take minutes; never `run_in_background`:
+From the **main checkout**, synchronously, at the maximum Bash timeout (the
+install can take minutes):
 
 ```bash
 node .agents/scripts/single-story-init.js --story <storyId>
 ```
 
-Every script below documents its own flags — run it with `--help`.
-It validates `type::story`, takes the Story lease, seeds `story-<id>` from
-`baseBranch`, materializes a worktree and flips `agent::executing` (reference
-§ Step 0). Capture `workCwd` from the envelope; an inline run also applies its
-non-null `sessionTitle`
-([runbook](../../docs/runbooks/session-titles.md#applying-a-title)).
+It takes the lease, seeds the branch and the worktree, and sets
+`agent::executing`. Capture `workCwd`, and apply a non-null `sessionTitle`.
+`remoteVerified: false` → it already set `agent::blocked`: stop.
 
-**Land or block.** `remoteVerified: false` → init already flipped
-`agent::blocked`; stop. Implementing outside the worktree/branch/PR path,
-or committing to local `main`, is forbidden.
+## Step 1 — Implement
 
-**Step 0.5 — `cd "<workCwd>"`**, and prefix every path-based
-Edit/Write/Read with that absolute worktree root — the `cd` alone does not
-scope those tools (reference § Worktree scope).
+1. Read the `type::story` body: its `## Spec`, `acceptance[]` and `verify[]`
+   are the contract. Open other docs only where the Story points at them. After
+   a context summary, re-derive progress from `git log` on `story-<id>` before
+   continuing.
+2. Commit per cohesive step on the Story branch, `(refs #<storyId>)` in each
+   subject. Run typecheck, lint and the scoped tests as you go, not the whole
+   suite.
+3. **App check**, when the project ships `.claude/skills/verify/SKILL.md` and
+   the change touches a screen: read that skill as a document, follow it for
+   the changed screens, try one thing that should fail, compare with any
+   reference image the Spec names, and fix what is wrong. Then add
+   `--app-check checked|not-possible --app-evidence "<text>"` to Step 2, saying
+   what you opened and saw, or why it was not possible.
 
-## Step 1 — Implementation
+## Step 2 — Hand off
 
-One branch, one PR to `main`, commits against the inline `acceptance[]` /
-`verify[]` and `## Spec`:
-
-1. Read the Story body; its acceptance criteria are the contract. Docs are
-   digest-first (reference § Step 1). After a context summary, re-derive
-   progress from `git log` on `story-<id>` before continuing.
-2. Implement and commit per cohesive step on the Story branch, iterating with quick advisory
-   gates (`typecheck`, `lint`, scoped tests) — the full chain and the **one**
-   full-suite run are Step 2's.
-
-## Step 2 — `story-handoff.js`, then hand off
-
-After the last implementation commit, run the one tail command — **digest
-§§ 4–5** are its only home: preflight, base merge, the Story's scoped
-`verify[]` entries, the one credited suite run, `--seat-missing`, the push with
-its remote-ref check, and the held review, where a fresh reviewer judges every
-`acceptance[]` item. It settles `ready`, `fix-required` (fix, commit, re-run
-it) or `blocked` (it flips `agent::blocked`). It is the one place the gates
-run: Step 3 trusts a `ready` one. Do **not** pre-run them.
-
-On `ready` (sub-agent dispatch only) return the hand-off — its envelope
-(Story id, branch, pushed head SHA, review tally), `workCwd`, and the work you
-noticed but left alone, or "none" — and stop. Do not open the PR or compose a
-terminal envelope.
-
-## Step 3 — Close and land (`single-story-close.js`)
-
-**The orchestrator's step** (§ Who owns which step), run in the **foreground**,
-serialized against sibling Stories:
+After the last implementation commit, run one command. It checks, pushes and
+reviews the branch, and a fresh reviewer judges every `acceptance[]` item. It
+is the only place the gates run, so do not run them first.
 
 ```bash
-node <main-repo>/.agents/scripts/single-story-close.js --story <storyId> --cwd <main-repo> \
-  [--worker-tokens <n>] [--worker-model <model>]
+node <main-repo>/.agents/scripts/story-handoff.js --story <storyId> --cwd <workCwd>
 ```
 
-When the host reported a total-token figure for the story-worker's Agent
-dispatch, pass it as `--worker-tokens <n>` — close records it in its
-result's local `telemetry`; omit it when the host reports none. Every close
-command deliver-run renders already carries `--worker-model`. With
-`delivery.feedbackLoop.outcomeRecord` on, each close also updates the Story's
-`story-outcome` comment, which
-`node .agents/scripts/story-outcomes-report.js` rolls up.
+| Outcome | Exit | You do |
+| --- | --- | --- |
+| `ready` | 0 | Go to Step 3. A worker returns the envelope and stops. |
+| `fix-required` | 2 | Fix what `cause` and the findings name, in a new commit, and run the same command again. A base conflict: `git merge origin/<base>` in `workCwd`, resolve, commit. |
+| `blocked` | 1 | It already set `agent::blocked` and commented. Cause `light-scope`: run its `nextCommand`, not the handoff again. Any other: relay it and stop. |
 
-**The whole delivery tail** — base sync, PR, merge wait, `agent::done` flip,
-post-land tail in one process. Never background it, never delegate it to a
-child, and never end your turn while it is still running: "close is running"
-is not a return value. On a host that limits background commands (cloud,
-`-p`, Agent SDK, CI) a one-Story close still runs in the foreground but adds
-`--merge-watch-mode async`, so its merge wait moves into the background
-confirm (reference § Async merge-confirm mode). It starts no gate over a
-`ready` handoff; for any other branch it runs the handoff itself first.
+Two commit-body lines answer a finding you cannot fix; the reviewer checks each
+as a claim. `Verify-waiver: <command> — <reason>` skips a `verify[]` entry that
+fails for a reason outside your change, and
+`Test-weakening: <path> — <reason>` allows a test the Spec removes.
+
+## Step 3 — Close and land
+
+```bash
+node <main-repo>/.agents/scripts/single-story-close.js --story <storyId> --cwd <main-repo>
+```
+
+Run it in the **foreground**. Never background it, never delegate it to a
+child, and never end your turn while it is still running. On a host that limits
+background commands (cloud, `-p`, Agent SDK, CI) add
+`--merge-watch-mode async`, which moves the long merge wait into the background
+confirm.
 
 ### Drive to merge {#drive-to-merge}
 
-**Once the PR is open, the land is yours until it merges.** A red check, a
-conflict or a slow CI run is the next step of the delivery, not where it
-ends. Loop on the envelope's `status` (**digest § 6**) until `landed`:
+**The land is yours until the PR merges.** Close prints one envelope between
+`--- STORY DELIVER TERMINAL ---` markers. Do what its `status` says, and repeat
+until `landed` or an operator owns the next move:
 
-1. **`landed`** → Step 7.
-2. **`pending`** → run `nextCommand`, always in the background with an
-   explicit timeout (`timeout: 7200000`): it waits for the whole remaining
-   merge budget. Resume when it exits; never end the turn on prose over an
-   unconfirmed merge.
-3. **`failed`** → diagnose, fix, re-run close. A `phase: close-validation`
-   one lists every handoff finding, and `nextCommand` is the handoff. A
-   `phase: base-sync` conflict comes back with labels untouched — resolve it
-   in `workCwd`, commit, run `nextCommand`, and take the blocked path only if
-   you cannot.
-4. **`blocked`, `blocked.recovery: "agent"`** (the Story stays
-   `agent::closing`) → apply the friction comment's remedy in this turn:
-   read the CI digest, fix at source per
-   [`rules/ci-remediation.md`](../../rules/ci-remediation.md), commit, push,
-   then run `nextCommand` (reference § Step 4).
-5. **Pause only** on `blocked.recovery: "operator"` (close already set
-   `agent::blocked`), a PR a human closed, a `capacity` /
-   `unreproducible-tier` verdict filed with `--block`, or the third failure
-   with the same fix shape ([`instructions.md` § 1.I](../../instructions.md)) — for the last two, flip
-   `agent::blocked` with `update-ticket-state.js` and say why.
+| `status` | Exit | You do |
+| --- | --- | --- |
+| `landed` | 0 | The PR merged and the Story is `agent::done`. Finish at § Return. |
+| `pending` | 3 | Nothing is broken. Run `nextCommand`: a confirm in the background, a close in the foreground. When the operator owns the merge, relay it and stop. |
+| `blocked` | 1 | `blocked.recovery: "agent"`: fix it now (below), then run `nextCommand`. `"operator"`: relay it and stop. |
+| `failed` | 1 | Fix what `failure` and `phase` name, then run `nextCommand` (below). |
+| `escalated` | 2 | A prompt was refused before any Story existed. `nextCommand` is the `/mandrel-plan` call that takes the work ([light path](deliver-light.md#escalation-is-terminal)). |
 
-Internals, merge-wait budgets, the slow-CI **async** confirm mode, the
-`autoMerge` policy and every close flag: reference § Step 3.
+- **`failed` at `base-sync`, a conflict** → the labels are untouched. Resolve it
+  in the worktree: `git merge origin/<base>` in `workCwd`, fix, commit, and
+  re-run close (`nextCommand`). Block only if you cannot.
+- **`failed` at `close-validation`** → the branch had no `ready` handoff, close
+  ran one, and it found something. Fix, commit, run `nextCommand` (the handoff)
+  until `ready`, then close again.
+- **A red required check** (`checks-failed`) → read
+  `temp/story-<id>-ci-digest.md`, fix at source per
+  [`ci-remediation.md`](../../rules/ci-remediation.md), commit, push
+  `story-<id>`, then run
+  `single-story-confirm-merge.js --story <id> --wait`. It waits, re-arms and
+  lands. Never re-run the failed job: a green on the same commit is refused.
+- **Any other `agent` block** → apply the remedy in the Story's friction
+  comment.
 
-## Step 7 — Return contract {#return-contract}
+### A lost envelope {#recover}
 
-Relay the validated envelope close emits between its
-`--- STORY DELIVER TERMINAL ---` markers — never free-form prose, never a
-hand-composed object. Statuses, exits and fields: **digest § 6** (SSOT: the
-shipped [schema](../../schemas/story-deliver-terminal.schema.json)).
-`pending` is the only sanctioned no-merge ending.
+**Read it from disk before doing anything else.** Close writes each envelope to
+`temp/orchestration/story-deliver-terminal-<storyId>.json`, and the handoff
+keeps its own under `envelope` in `story-handoff-<storyId>.json` beside it;
+branch on it as above. No file: ask
+`node .agents/scripts/deliver-recover.js --story <storyId>`, which changes
+nothing and prints the one next command. When it answers `run-in-flight`, a
+handoff or close is alive: wait, and never start another underneath it.
 
-An inline run also applies each close terminal's non-null `sessionTitle`
-([runbook](../../docs/runbooks/session-titles.md#applying-a-title)); a
-`deliver-run.js` run titles from its beat instead. A non-empty
-`nextActions[]` ends the turn on the closing question card
-([runbook](../../docs/runbooks/session-titles.md#ending-a-workflow)).
+## Return {#return-contract}
 
-## Steps 4–6 — Recovery (**recovery-only**) {#recover}
-
-A `landed` envelope means everything ran — go to Step 7. Enter recovery **only**
-when [§ Drive to merge](#drive-to-merge) routes you there; procedures are
-reference §§ Step 4–6.
-Two rules the spine keeps: a red **disarms auto-merge**,
-so only a green on a NEW head SHA re-arms it — a re-run is refused; fix at source
-and push ([`rules/ci-remediation.md`](../../rules/ci-remediation.md)). And a
-`tail.*: false` degrades the report, never the land.
-
-**After a red, one command** — fix, push, then run
-`single-story-confirm-merge.js --story <id> --wait`. It waits for CI, re-arms
-and lands; a green reached by re-running the failed job ends it `blocked`
-(`ci-rerun-refused`) for an operator.
-
-**Lost envelope first: read it off disk.** Close persists each to
-`temp/orchestration/story-deliver-terminal-<storyId>.json`; branch on it per
-digest § 6. Otherwise do not guess — probe **read-only** with
-`node .agents/scripts/deliver-recover.js --story <storyId>`; it prints the
-**one** next command with its evidence, never a menu. A live handoff or
-close answers `run-in-flight`: wait, never start another underneath it.
-
-## Idempotence & constraints
-
-Every script no-ops safely on re-run (reference § Idempotence). **Never** push
-the Story branch to `main` — the PR is the only merge surface. Report state,
-not process. Drive `agent::*` through
-`update-ticket-state.js --ticket <id> --state <state>`.
-
-## See also
-
-[`deliver-digest.md`](deliver-digest.md), [`/mandrel-deliver`](../mandrel-deliver.md),
-[`deliver-story-reference.md`](deliver-story-reference.md).
+Relay the envelope's facts, never one you wrote yourself. Its fields are the
+[terminal schema](../../schemas/story-deliver-terminal.schema.json)'s. Report
+state, not process: the Story, the PR, a `tail` step that reads `false` (it
+degrades the report, not the land), and the work you noticed but left alone, or
+"none". Apply its non-null `sessionTitle`; a non-empty `nextActions[]` ends the
+turn on the closing card.

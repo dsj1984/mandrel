@@ -39,7 +39,7 @@ const SUITE_FAILURE_CAUSES = Object.freeze({
 });
 
 /**
- * The suite exit codes § 5 distinguishes from a red run.
+ * The suite exit codes that are not a red run.
  */
 function describeSuiteFailure(status) {
   if (status === LOCK_WAIT_EXPIRED_EXIT_CODE) {

@@ -2,225 +2,93 @@
 description:
   The unplanned prompt path /mandrel-deliver takes for a free-text prompt. Judges a
   prompt's predicted footprint for risk, authors a receipt Story, then lands it
-  through the same single-story-init / single-story-close engine — every close
-  gate unchanged.
+  the way every Story lands.
 ---
 
 # Unplanned delivery (the prompt path)
 
 > **A path, not a command.** There is no `/deliver-light` to type. This file is
-> reached one way — `/mandrel-deliver "<prompt>"` (an operator describing small
-> work); Story #5312 retired the `/mandrel-plan` Gate #1 suggestion that used
-> to be the second door. Read
-> [`deliver-digest.md`](deliver-digest.md) once first — the engine invariants,
-> gates, and terminal-envelope contract below are its.
+> reached one way: `/mandrel-deliver "<prompt>"`.
 
-## Role
+For a genuinely trivial change (a one-file fix, a small addition, a small
+amendment) this path skips planning and keeps the rest: one session from the
+prompt to the merged PR, with every gate, the review and the PR to `main`
+unchanged. It never lands over-scope work silently.
 
-For a genuinely trivial change — a one-file fix, a small addition, a small
-amendment — the multi-session plan→deliver path buys nothing the bare model
-lacks except **gates and landing**. This path keeps exactly those: one session
-straight to execution from a prompt, landing through the unchanged close path.
-It never relaxes a close gate, never bypasses the PR to `main`, and never lands
-over-scope work silently.
+## The one gate, and what it refuses {#one-gate}
 
-## One gate, and it reads evidence {#one-gate}
+There is one gate before the work starts, and it asks one question: do the
+paths you expect to touch carry **risk**? Two rules refuse, attended or not,
+and nothing waives them:
 
-There is exactly **one gate** at prediction time, and it asks one question:
-does the predicted footprint trip an absolute **risk** rule? Two do — a path in
-a refusing sensitive class (`security`, `billing`, `data-migration`), and a
-migration paired with its consumers — and
-both are derived from the paths you name, not from anything you assert about
-the size of your own request.
+- **A sensitive path**: any path in the classes `security`, `billing` and `data-migration`
+  (`LIGHT_REFUSING_SENSITIVE_CLASSES`), however small or mechanical the change.
+- **A migration paired with its consumers.**
 
-**A size you declare about your own request is not a measurement.** The path
-used to ask for four more axes (distinct change kinds, a magnitude bucket, an
-uncertainty bucket, a deployable span) and judge them against framework
-ceilings. Story #5313 demoted them to warnings, which meant they decided
-nothing; Story #5344 deleted them. Every one was supplied by the same agent
-asking to proceed, so the axis and the answer had a single author.
+Every other sensitive class (`public-api`, `destructive-mutation`,
+`deploy-runtime`) proceeds light and still buys the deep review.
 
-**Size is enforced where ground truth is available:** the diff backstop
-`story-handoff.js` runs first on every handoff of a receipt, against the actual
-committed change set, measured as the three-dot
-diff `origin/<project.baseBranch>...story-<id>` (the local base branch only
-when the remote-tracking ref is absent). `LIGHT_DIFF_CEILINGS` —
-added implementation lines, a wider churn tripwire, and a file-sprawl
-tripwire — is the only size block on this path, and it reads a diff rather
-than a declaration.
-
-**The backstop counts by the right principle too.** It reads magnitude over
-implementation files — not artifacts — and exempts the test and doc
-companions the framework itself mandates. A ceiling that punishes a repo for
-obeying its own test-first rule is a ceiling that over-fires.
-
-**It bounds added lines, not churn.** `maxImplLines` (1000) counts additions:
-the new code a reviewer has to read. Counting deletions against the same
-ceiling refused the simplifications this path should welcome — Story #6148
-cut a 1443-line file to 351 and was turned away at 1587 changed lines, then
-had to be recycled through `/mandrel-plan`. Deletions are not free, so
-`maxImplChurn` (5000, additions + deletions) still stops a mass removal.
-
-Sensitivity is the exception and stays absolute for exactly three classes —
-`security`, `billing` and `data-migration` (`LIGHT_REFUSING_SENSITIVE_CLASSES`):
-a footprint touching one routes `full` however small or mechanical, at
-prediction time and again at the backstop. Every other sensitive class
-(`public-api`, `destructive-mutation`, `deploy-runtime`) proceeds light: its
-derived level is still `high`, so close still buys the deep review, exactly as
-on the planned path.
-
-## Four invariants (do not skip one)
-
-1. **Risk gate.** The predicted footprint is judged by the shared risk
-   machinery (`deriveStoryShape` / `deriveChangeLevel`), from its paths alone.
-2. **Only risk refuses.** An un-waivable risk rule (a refusing sensitive-path
-   class, a migration span) emits an **`escalated` terminal envelope**
-   (§ Escalation ends this path), attended or not. Nothing else refuses at
-   prediction time.
-3. **Diff-derived backstop.** The receipt's body carries the line
-   `<!-- light-receipt -->`. The handoff of a Story so marked measures the
-   ACTUAL change set before anything else — the diff is the real scope signal —
-   so an over-ceiling diff is blocked before the suite and the review are paid,
-   and nobody has to remember to check.
-4. **Minimal receipt Story.** A `type::story` is authored inline so `refs #`,
-   history, telemetry, and the `agent::executing → agent::done` state machine
-   all survive.
+**A size you declare about your own request is not a measurement**, so the gate
+does not ask for one. Size is enforced where ground truth is available: on the
+committed diff, at the handoff
+([the limits](deliver-reference.md#light-scope)).
 
 ## Procedure
 
-1. **Predict + gate.** Form the predicted footprint (new files, edited files),
-   then run the gate — it documents every flag itself, so run it with `--help`
-   rather than guessing:
+1. **Predict + gate.** Name the files you expect to create and to edit, then
+   run the gate (`--help` documents its flags):
 
    ```bash
    node .agents/scripts/deliver-light.js --prompt "<prompt>" \
      --creates <csv> --refactors <csv> [--amends '#<id>']
    ```
 
-   Branch on `action` in the JSON envelope:
-   - **`proceed-light`** — the receipt Story is authored; read `storyId` and
-     `nextCommands`, apply its non-null `sessionTitle`
-     ([runbook](../../docs/runbooks/session-titles.md#applying-a-title)),
-     then continue to step 2. The handoff's diff backstop is what bounds the
-     actual change.
-   - **escalation** — no `action` to branch on: the gate emits an
-     **`escalated` terminal envelope** instead (exit 2), attended or not.
-     § Escalation ends this path governs.
+   `--amends '#<id>'` marks a small change to a delivered Story; it is judged
+   like any other prompt.
 
-   `--amends '#<id>'` is the canonical light case — judged identically; an
-   amendment touching a sensitive class escalates like any other prompt.
+   - **`action: "proceed-light"`** → the receipt Story exists: a minimal
+     `type::story` that carries the history, the labels and the line
+     `<!-- light-receipt -->`. Read `storyId`, apply a non-null `sessionTitle`,
+     and go to step 2.
+   - **An `escalated` envelope** (exit 2) → § Escalation ends this path.
 
-2. **Init (same engine).** From the main checkout, synchronously, with the
-   maximum Bash timeout:
+2. **Deliver the receipt.** Follow [`deliver-story.md`](deliver-story.md) for
+   `<storyId>` from Step 0 to the merged PR, with nothing skipped.
 
-   ```bash
-   node .agents/scripts/single-story-init.js --story <storyId>
-   ```
-
-   Capture `workCwd`; `remoteVerified: false` → init already blocked it; stop.
-   This is [`/mandrel-deliver`](../mandrel-deliver.md)'s worktree/branch/lease/label engine,
-   invoked, not reimplemented.
-
-3. **Implement.** `cd` into `workCwd`, implement the change and commit on
-   `story-<id>` with `(refs #<storyId>)`.
-
-4. **Handoff.** The one tail command, `story-handoff.js --story <storyId>
-   --cwd <workCwd>`: it runs the diff backstop, then `verify[]`; its credited
-   suite run is what close credits, and its review judges `acceptance[]`
-   ([`deliver-digest.md`](deliver-digest.md) §§ 4–5).
-   `fix-required` → fix, commit, re-run it; nothing committed yet is one of
-   those.
-
-   The backstop is the pass that actually bounds size, which is why the
-   prediction gate above can afford to judge risk only. It measures
-   **magnitude on the change's implementation half** — added lines, a wider
-   churn cap (additions + deletions), and a file sprawl tripwire — never raw
-   artifact count. Tests, `docs/**`, `**/*.md`, `baselines/**`, and lockfiles
-   are exempt from the counts, because the framework mandates those companions
-   and obeying it must not inflate the number that then rejects the change.
-   They are **not** exempt from sensitive-path matching, which runs over the
-   full change set. It runs again on every handoff, so a fix that grows the
-   change is measured too.
-
-   `blocked` with `cause: "light-scope"` means the diff exceeds a light ceiling,
-   touches a refusing sensitive-path class or could not be read. The handoff has
-   already pushed the branch (a failed push is named in the message), flipped the
-   Story to `agent::blocked` and posted a `friction` comment with the reasons. STOP, do not run the handoff again, and
-   **recycle the receipt**: run the envelope's `nextCommand`
-   (`/mandrel-plan <storyId>`) — tickets mode files properly planned work and
-   closes the receipt as superseded. Do not land, and do not leave the receipt
-   open with no successor: it already carries the branch, the worktree, and the
-   implementation, all of which are evidence the plan should read.
-
-5. **Close and land (same engine).** Exactly [`/mandrel-deliver`](../mandrel-deliver.md)'s close:
-
-   ```bash
-   node .agents/scripts/single-story-close.js --story <storyId> --cwd <main-repo>
-   ```
-
-   Branch on the terminal envelope's `status` per
-   [`deliver-digest.md`](deliver-digest.md) § 6 — every close
-   gate runs byte-identical to the full path.
+3. **When the handoff ends `blocked` with `cause: "light-scope"`**, the diff
+   outgrew a limit, touches a refusing class, or could not be read. The branch
+   is pushed, the Story is `agent::blocked`, and a `friction` comment gives the
+   reasons. Do not run the handoff again and do not land. **Recycle the
+   receipt**: run the envelope's `nextCommand` (`/mandrel-plan <storyId>`).
+   Tickets mode files properly planned work and closes the receipt as
+   superseded. Never leave the receipt open with no successor: its branch,
+   worktree and implementation are evidence the plan should read.
 
 ## Escalation ends this path {#escalation-is-terminal}
 
-A refused gate — an un-waivable risk rule, attended or unattended alike — emits a schema-validated `story-deliver-terminal`
-envelope with **`status: "escalated"`**, `storyId: null`, and a `nextCommand`
-naming the `/mandrel-plan` invocation that owns the work.
+A refused prompt gets a schema-validated `story-deliver-terminal` envelope with
+`status: "escalated"`, `storyId: null`, and a `nextCommand` naming the
+`/mandrel-plan` invocation that owns the work.
 
 **That envelope IS this session's terminal output for the light path.** There
 is no remaining light step, no degraded fallback, and no smaller version of the
-work to attempt. Relay the envelope, then end on the closing question card
-with its `nextCommand` as the recommended option
-([runbook](../../docs/runbooks/session-titles.md#ending-a-workflow)).
+work to attempt. An escalated run creates **no receipt Story, no `story-<id>`
+branch, and no worktree**, so there is nothing to clean up. Relay the envelope
+and end on the closing card with its `nextCommand` as the recommended option.
 
-Nothing is left half-started: an escalated run creates **no receipt Story, no
-`story-<id>` branch, and no worktree** — the escalation path returns before
-every creation call site, and `escalation.created` records all three as `false`
-in a shape the schema pins, so a later run finds nothing to trip over.
+### Continuing into `/mandrel-plan` {#continuing-into-plan}
 
-## Continuing into `/mandrel-plan` {#continuing-into-plan}
-
-You may run the `nextCommand` **in this same session**, and when you do, seed
-it deliberately:
+You may run the `nextCommand` **in this same session**. When you do, seed it:
 
 - hand `/mandrel-plan` the **original prompt** and the envelope's
-  `escalation.reasons` verbatim — the reasons name the risk rule that
-  fired, which is planning input, not noise;
-- state plainly that the light path refused it, so the planning pass starts
-  from "this is not small" rather than from the framing that produced the
-  prompt.
+  `escalation.reasons` verbatim — they name the risk rule that fired, which is
+  planning input;
+- say plainly that the light path refused it, so planning starts from "this is
+  not small" and does not split the work too little.
 
 **A fresh session is still the safer default** when the work is clearly larger
 than the prompt admitted, or when the reasons name a sensitive class you had
-not considered: the cost is one boot, and it removes the frame entirely.
+not considered.
 
-### Why in-session planning was barred, and why it is not any more
-
-Story #4746 required the *session* to end here, on one mandrel-bench 2.13.0
-light-arm observation: a run read the escalation, invoked `/mandrel-plan`
-in-session, and the in-session plan authored **one** Story against the
-scenario's 3–5 contract, where a fresh `/mandrel-plan` session on the identical
-seed authored **four**. The reading was that a session already framed as small
-work under-decomposes.
-
-That is one observation on one scenario, and the rule it bought cost every
-escalated prompt a full cold boot — the exact session multiplication this path
-exists to remove. Story #5344 keeps the finding and drops the ban: the
-under-decomposition risk is real, so the seeding instructions above exist to
-counter the frame directly, and the **light-arm cell of mandrel-bench** is the
-measurement that decides whether the loosening stays. If that cell's
-decomposition counts regress against the fresh-session arm, the ban comes back
-and this section is the record of why. See
-[`docs/decisions.md`](../../../docs/decisions.md) ADR `20260917-5344`.
-
-## See also
-
-- [`/mandrel-deliver`](../mandrel-deliver.md) — the delivery entry point; routes here on a
-  free-text prompt.
-- [`/mandrel-plan`](../mandrel-plan.md) — owns the work an escalated prompt
-  goes to next.
-- [`deliver-story.md`](deliver-story.md) — the one Story delivery engine every
-  path shares.
-- [`deliver-digest.md`](deliver-digest.md) — engine invariants, gates, and the
-  terminal-envelope contract.
+Why this is allowed, and the measurement that decides whether it stays, is
+[ADR `20260917-5344`](https://github.com/dsj1984/mandrel/blob/main/docs/decisions/20260917-5344.md).

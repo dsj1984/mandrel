@@ -26,6 +26,14 @@ const DELIVER_STORY_MD = path.join(
   'deliver-story.md',
 );
 
+const DELIVER_RUN_MD = path.join(
+  REPO_ROOT,
+  '.agents',
+  'workflows',
+  'helpers',
+  'deliver-run.md',
+);
+
 describe('unified /mandrel-deliver router', () => {
   it('routes every Story through helpers/deliver-story.md', () => {
     const md = readFileSync(DELIVER_MD, 'utf8');
@@ -111,7 +119,10 @@ describe('unified /mandrel-deliver router', () => {
     // The doc names the resolver and the beat, and no longer names
     // the tick the beat wraps — driving a run from the tick directly reopens
     // the init window the run ledger closes.
-    const md = readFileSync(DELIVER_MD, 'utf8');
+    const router = readFileSync(DELIVER_MD, 'utf8');
+    assert.match(router, /resolve-stories\.js/);
+    assert.match(router, /helpers\/deliver-run\.md/);
+    const md = readFileSync(DELIVER_RUN_MD, 'utf8');
     assert.match(md, /resolve-stories\.js/);
     assert.match(md, /deliver-run\.js/);
     assert.match(md, /`done: true`/);
@@ -135,7 +146,7 @@ describe('unified /mandrel-deliver router', () => {
     // override). The canonical sequencing command must therefore NOT hardcode
     // the flag — an executing agent that fills in `<n>` (typically the
     // documented default 3) would defeat the operator's configured cap.
-    const md = readFileSync(DELIVER_MD, 'utf8');
+    const md = readFileSync(DELIVER_RUN_MD, 'utf8');
     const commandTemplate = md.match(
       /deliver-run\.js \\\n\s*--stories <id,id,\.\.\.>[^\n]*/,
     );
@@ -189,7 +200,7 @@ describe('/mandrel-deliver takes only Story ids (Story #4540)', () => {
   });
 
   it('drives the beat from live state rather than hand-maintained flags (Story #4594)', () => {
-    const md = readFileSync(DELIVER_MD, 'utf8');
+    const md = readFileSync(DELIVER_RUN_MD, 'utf8');
     assert.match(md, /deliver-run\.js \\\n\s*--stories <id,id,\.\.\.>/);
     assertDocOmits(
       md,
@@ -209,7 +220,7 @@ describe('/mandrel-deliver takes only Story ids (Story #4540)', () => {
   });
 
   it('documents the wedged verdict as distinct from waiting and from a cycle', () => {
-    const md = readFileSync(DELIVER_MD, 'utf8');
+    const md = readFileSync(DELIVER_RUN_MD, 'utf8');
     assert.match(md, /wedged/);
     assert.match(md, /cycleError/);
   });
@@ -217,14 +228,15 @@ describe('/mandrel-deliver takes only Story ids (Story #4540)', () => {
 
 describe('multi-Story order and resume after a context summary', () => {
   it('announces a multi-Story order and proceeds, while a bare invocation still asks', () => {
+    const run = readFileSync(DELIVER_RUN_MD, 'utf8');
     const md = readFileSync(DELIVER_MD, 'utf8');
     assertDocMentions(
-      md,
+      run,
       /Present the resolved order and proceed — do not wait for confirmation/,
-      'step 2 must present the order and continue',
+      'the run must present the order and continue',
     );
     assertDocOmits(
-      md,
+      run,
       /Present the order; wait unless `--yes`/,
       'the confirmation wait must be gone',
     );

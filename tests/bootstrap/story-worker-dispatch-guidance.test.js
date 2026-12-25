@@ -42,7 +42,7 @@ const read = (rel) => readFileSync(path.join(REPO_ROOT, rel), 'utf8');
 
 const WORKER = '.agents/agents/story-worker.md';
 const RULE2 = '.agents/workflows/helpers/parallel-tooling.md';
-const DIGEST = '.agents/workflows/helpers/deliver-digest.md';
+const STORY = '.agents/workflows/helpers/deliver-story.md';
 const REFERENCE = '.agents/workflows/helpers/deliver-reference.md';
 
 /**
@@ -251,45 +251,43 @@ describe('Rule 2 records the waiter traps a worker would otherwise re-discover',
   });
 });
 
-describe('the bundled delivery read pins the same dispatch shape', () => {
-  it('names background dispatch in the credited-full-suite section', () => {
-    const src = read(DIGEST);
-    const start = src.indexOf('## 5.');
-    assert.notEqual(start, -1, `${DIGEST} has no "## 5." section`);
-    const rest = src.slice(start + 3);
-    const end = rest.indexOf('\n## ');
-    const section = end === -1 ? rest : rest.slice(0, end);
-    assert.match(
-      section,
-      /background/i,
-      'digest § 5 must name background dispatch — it is the one bundled read every delivery performs, so it covers the path where role-scoped agents are disabled',
+/** One `##`/`###` section of the reference, by its `{#id}`. */
+function referenceSection(id) {
+  const src = read(REFERENCE);
+  const start = src.indexOf(`{#${id}}`);
+  assert.notEqual(start, -1, `${REFERENCE} has no {#${id}} section`);
+  const rest = src.slice(start);
+  const end = rest.search(/\r?\n##/);
+  return end === -1 ? rest : rest.slice(0, end);
+}
+
+describe('an inline run reads the same dispatch shape', () => {
+  it('names background dispatch, its signal and the forbidden loops', () => {
+    const src = read(STORY);
+    assertDocMentions(
+      src,
+      /Start the handoff and every merge confirm in the \*\*background\*\*/,
+      'an inline run has no worker context, so its own file must name it',
     );
+    assertDocMentions(src, /completion re-invokes you/);
+    assertDocMentions(src, /never poll, never `sleep`-loop/);
+    assertDocMentions(src, /stop notice re-run the command once/);
   });
 
-  it('names the legitimate skip in the credited-full-suite section', () => {
-    const src = read(DIGEST);
-    const start = src.indexOf('## 5.');
-    assert.notEqual(start, -1, `${DIGEST} has no "## 5." section`);
-    const rest = src.slice(start + 3);
-    const end = rest.indexOf('\n## ');
-    const section = end === -1 ? rest : rest.slice(0, end);
+  it('names the legitimate skip where the credited run is described', () => {
+    const section = referenceSection('credited-run');
     assertDocMentions(
       section,
-      /deposits nothing|no credit deposited|no close test credit/i,
-      'digest § 5 must name the no-credit outcome — the digest is the only delivery read on the path where role-scoped agents are disabled',
+      /no signal deposits nothing/i,
+      'the credited-run section must name the no-credit outcome',
     );
     assertDocMentions(
       section,
       /output.*not the exit code/i,
-      'digest § 5 must route the verdict through the output rather than the exit code',
+      'the credited-run section must route the verdict through the output rather than the exit code',
     );
     assertDocMentions(
       section,
-      /deliver-reference\.md`\]\(deliver-reference\.md\) § Credited run/,
-      'digest § 5 must point at the relocated between-handoffs and runner-shape prose',
-    );
-    assertDocMentions(
-      read(REFERENCE),
       /Run the scoped projects for the roots you changed,\s+not the whole suite/i,
       'the reference must send a run between handoffs through the scoped projects, not the whole suite',
     );
@@ -308,13 +306,6 @@ describe('the bundled delivery read pins the same dispatch shape', () => {
  * structurally; none of this counts toward {@link MAX_EXACT_SENTENCE_PINS}.
  */
 describe('background dispatch names an explicit timeout on every surface', () => {
-  const digestSection5 = () => {
-    const src = read(DIGEST);
-    const rest = src.slice(src.indexOf('## 5.') + 3);
-    const end = rest.indexOf('\n## ');
-    return end === -1 ? rest : rest.slice(0, end);
-  };
-
   it('Rule 2 requires the explicit timeout, forbids the auto-move and handles the stop notice', () => {
     const src = read(RULE2);
     assert.match(
@@ -345,9 +336,9 @@ describe('background dispatch names an explicit timeout on every surface', () =>
     );
   });
 
-  it('digest § 5 and the worker credited-run section name the timeout and cite Rule 2', () => {
+  it('the inline run and the worker name the timeout', () => {
     for (const [name, section] of [
-      ['digest § 5', digestSection5()],
+      [STORY, read(STORY)],
       [WORKER, creditedRunSection(read(WORKER))],
     ]) {
       assertDocMentions(
@@ -355,29 +346,31 @@ describe('background dispatch names an explicit timeout on every surface', () =>
         /explicit timeout/i,
         `${name} must name an explicit timeout`,
       );
-      assertDocMentions(
+      assert.match(
         section,
-        /parallel-tooling(\.md)?.{0,80}Rule 2/,
-        `${name} must cite Rule 2`,
+        /timeout: 7200000/,
+        `${name} must give the value to pass`,
       );
     }
   });
 
-  it('the reference names the timeout for both background commands and the async exception', () => {
-    const src = read(REFERENCE);
+  it('the worker cites Rule 2, and the reference carries the async exception', () => {
+    assertDocMentions(
+      creditedRunSection(read(WORKER)),
+      /parallel-tooling(\.md)?.{0,80}Rule 2/,
+      `${WORKER} must cite Rule 2`,
+    );
+    const src = referenceSection('async');
     assertDocMentions(
       src,
       /\*\*background\*\* with an explicit timeout/,
-      'the credited-run dispatch must carry the timeout',
+      'the merge wait must carry the timeout',
     );
     assertDocMentions(
       src,
       /time-limited host/i,
       'the async merge-confirm mode must name the time-limited-host exception',
     );
-    assert.ok(
-      (src.match(/timeout: 7200000/g) ?? []).length >= 2,
-      'both background commands must carry the timeout',
-    );
+    assert.match(src, /timeout: 7200000/);
   });
 });

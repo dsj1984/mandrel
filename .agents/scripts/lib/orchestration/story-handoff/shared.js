@@ -23,7 +23,7 @@ export const EXIT_CODES = Object.freeze({
   [HANDOFF_STATUS.FIX_REQUIRED]: 2,
 });
 
-/** The § 5 output signals — a depositor that prints none deposited nothing. */
+/** The output signals — a depositor that prints none deposited nothing. */
 export const SIGNALS = Object.freeze({
   captureRan: /Wrote content-digest capture stamp/,
   // A `no changed files … — skipping capture` line ran no suite: not credit.

@@ -63,7 +63,7 @@ GitHub's `PR_BODY` message. Under `COMMIT_MESSAGES` or blank messages the body
 never reaches the squash commit: put `baseline-refresh:` in the PR title.
 
 Why the marker is a subject token is recorded in
-[`docs/decisions.md` ADR 20260906-5160b](../../../../docs/decisions.md).
+[ADR 20260906-5160b](https://github.com/dsj1984/mandrel/blob/main/docs/decisions/20260906-5160b.md).
 
 ## Red Flags
 

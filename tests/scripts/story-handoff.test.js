@@ -5684,16 +5684,13 @@ describe('story-handoff — the built-in test-weakening scan', () => {
     ]);
   });
 
-  test('AC-6: --help describes the scan, its kinds and the clearing trailer', () => {
-    const res = spawnSync(process.execPath, [CLI, '--help'], {
+  test('AC-6: --help names the cause and the clearing trailer', () => {
+    const { stdout } = spawnSync(process.execPath, [CLI, '--help'], {
       encoding: 'utf8',
     });
-    const help = `${res.stdout}${res.stderr}`;
-    assert.match(help, /built-in test-weakening scan/);
-    for (const kind of ['(skipped)', '(deleted)', '(stripped)']) {
-      assert.ok(help.includes(kind), kind);
-    }
-    assert.ok(help.includes('Test-weakening: <path> — <reason>'));
+    assert.match(stdout, /^ {2}test-weakening /m);
+    assert.match(stdout, /^ {2}verify .*Verify-waiver: <command> — <reason>/m);
+    assert.ok(stdout.includes('Test-weakening: <path> — <reason>'));
   });
 });
 
@@ -5864,18 +5861,15 @@ describe('story-handoff — a result holds for the content it read and the comma
     assert.equal(hookSkips(h.world, NEXT, 'lint'), false);
   });
 
-  test('--help states what a result is kept under', () => {
+  test('--help says a re-run repeats no check that already passed', () => {
     const res = spawnSync(process.execPath, [CLI, '--help'], {
       encoding: 'utf8',
     });
     assert.equal(res.status, 0);
-    for (const phrase of [
-      /digest of the content it read/,
-      /hash of its command/,
-      /only baseline rows/,
-    ]) {
-      assert.match(res.stdout, phrase);
-    }
+    assert.match(
+      res.stdout,
+      /already passed over the same content is not repeated/,
+    );
   });
 });
 
@@ -6278,12 +6272,12 @@ describe('story-handoff — a light receipt is measured before anything runs', (
     assert.deepEqual(h.github.labels, []);
   });
 
-  test('--help says the handoff runs the check and what to run after a refusal', () => {
+  test('--help says what to run after a refusal', () => {
     const { stdout } = spawnSync(process.execPath, [CLI, '--help'], {
       encoding: 'utf8',
     });
-    assert.match(stdout, /<!-- light-receipt -->/);
-    assert.match(stdout, /cause light-scope\) with nextCommand/);
+    assert.match(stdout, /light-scope \(blocked\).*run nextCommand/);
+    assert.match(stdout, /Run nextCommand when .*, not the handoff again/);
   });
 });
 

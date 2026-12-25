@@ -35,7 +35,7 @@ delivery chain (`resolve-stories.js`, `single-story-init.js`,
 ## See Also
 
 - [`/.agents/README.md`](../README.md) — consumer user guide.
-- [`/docs/architecture.md`](../../docs/architecture.md) — system
+- [`docs/architecture.md`](https://github.com/dsj1984/mandrel/blob/main/docs/architecture.md) — system
   architecture; the "Key Scripts" section lists the standard
   orchestration entrypoints.
 - [`docs/quality-gates.md`](https://github.com/dsj1984/mandrel/blob/main/docs/quality-gates.md) — coverage,

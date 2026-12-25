@@ -38,7 +38,7 @@ subject referencing the Story via `(refs #<storyId>)` — see
 ## Push Validation & Reliability (MUSTs)
 
 1. Validate locally **before** `git push`. On a Story branch that is the
-   handoff (`deliver-digest.md` § 5), which runs every gate, so do not
+   handoff (`story-handoff.js`), which runs every gate, so do not
    pre-run them. Elsewhere, run the configured validation commands.
 2. Do NOT assume a push succeeded unless the output confirms the remote
    ref was updated (`[new branch]`, `[up to date]`, `... -> ...`).

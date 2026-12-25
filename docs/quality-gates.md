@@ -292,8 +292,8 @@ steps prove it satisfies *this Story*. `story-handoff.js` runs every scoped
 `Verify-waiver: <command> — <reason>` commit line waives it. Then the held
 review judges every `acceptance[]` item in a fresh, read-only call, and an
 unmet one is a CRITICAL. The steps are owned by
-[`helpers/deliver-digest`](../.agents/workflows/helpers/deliver-digest.md)
-§§ 4–5; the `delivery.codeReview` field reference is in
+[`helpers/deliver-reference`](../.agents/workflows/helpers/deliver-reference.md#verify)
+§ Verify and acceptance; the `delivery.codeReview` field reference is in
 [`configuration.md`](../.agents/docs/configuration.md).
 
 ---

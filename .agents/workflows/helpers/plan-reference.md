@@ -1,12 +1,10 @@
 # /mandrel-plan — on-demand reference appendix
 
-> **Applies when:** you are executing [`/mandrel-plan`](../mandrel-plan.md) and hit one of the
-> situations below — input-mode derivation, the Gate #1 advisory line,
-> tickets-mode supersede authoring, the operator-invoked pre-mortem, a
-> failed persist, or source-id resolution. The spine stays resident; this
-> file is read on demand.
+> **Applies when:** [`/mandrel-plan`](../mandrel-plan.md) links you to one of
+> the sections below. What persist checks, refuses and writes, step by step, is
+> in `node .agents/scripts/plan-persist.js --help` and is not repeated here.
 
-## Deriving the input mode
+## Deriving the input mode {#input-mode}
 
 `/mandrel-plan` has no operator-facing flags; the CLIs below still take every flag they
 always did. Read the invocation, **announce what you derived**, then fill in
@@ -36,7 +34,7 @@ whole surface exists to remove.
 Mixed ids and prose in one invocation is a **hard error**: refuse and ask which
 was meant, rather than guessing a mode and doing the wrong work.
 
-## Default-single split policy — what the seam means
+## Default-single split policy — what the seam means {#split-policy}
 
 The spine's two escape hatches from N=1 are narrow on purpose:
 
@@ -46,20 +44,17 @@ The spine's two escape hatches from N=1 are narrow on purpose:
   consumer: work that cannot share one branch and one PR without one half
   sitting unverifiable behind the other.
 
-Everything else is one Story. When N>1 does apply, the split has to survive the
-**same-wave collision refusal**: persist runs the dispatcher's own
-`detectCollision` pairwise over the draft, ahead of the first `createIssue`,
-and refuses any pair of same-wave siblings that both declare a path (or one of
-which declares a covering glob) — naming the pair, the paths and the two
-remedies (merge them, or order them with `depends_on`). Such a pair cannot be
-co-dispatched, so the split buys no parallelism and costs a delivery session
-per Story. **N=1 can never trip the refusal.**
+Everything else is one Story. When N>1 does apply, the split has to survive
+persist's **same-wave collision refusal**: two siblings that declare a common
+path cannot be dispatched together, so the split buys no parallelism and costs a
+delivery session per Story. Merge them, or order them with `depends_on`.
+**N=1 can never trip the refusal.**
 
 A draft of more than one Story also stops at **Gate #2** for operator
 approval, asked for or not: a split always earns eyes. `--yes`
 auto-proceeds, as at every other gate.
 
-## Unknown triage — AFK vs HITL
+## Unknown triage — AFK vs HITL {#unknown-triage}
 
 Every open question interrogation surfaces is triaged by **who can resolve
 it**, not parked in one bucket:
@@ -98,7 +93,7 @@ The marker keeps the operator's undelegated decisions findable after the
 fact: reviewing a `--yes` plan means scanning its decisions-made-by-default,
 not re-deriving which assumptions were really the agent's to make.
 
-## Gate #1 → the one advisory line
+## Gate #1 → the one advisory line {#advisory-line}
 
 Gate #1 stops only when there is at least one HITL unknown or
 `duplicates[]` is non-empty; otherwise the run announces the sharpened plan
@@ -170,7 +165,7 @@ What each field should say is in `systemPrompts.story`.
 A faithfully-filled skeleton — placeholders replaced, pre-resolved entries
 kept — passes the persist ticket validators with no round-trip.
 
-### Authored entry shape
+### Authored entry shape {#entry-shape}
 
 Each `stories.json` entry: `slug` (`^[a-z0-9][a-z0-9-]*$`), `type: "story"`,
 `title`, `body` (`goal`, optional `spec`, `changes[]` — each a **plain path
@@ -190,14 +185,6 @@ contract is the author's own targeted reads plus persist's path checks
 list. They also warn about a missing path named in the goal, Spec, Context,
 acceptance or verify, unless a Story in the plan declares it. The end of an
 existing path (`lib/gh-exec.js`) counts as present.
-
-### New pages and the navigation registry
-
-With `planning.navigation` configured, a Story that adds a page must name a
-`navRegistry` file, or another Story in the plan must name both that file and
-the page; otherwise persist exits 3 before any write. A page that needs no menu
-entry passes by saying so and naming the file. Editing or removing an existing
-page is never refused.
 
 ### Per-Story audit provenance (`provenance`)
 
@@ -248,20 +235,7 @@ records the seed carries beside its per-group footers — see
 [`audit-to-stories`](../audit-to-stories.md). A `--seed`
 or `--tickets` plan has nothing to attribute and omits the field.
 
-## Cross-Story overlap at persist
-
-The same-wave collision refusal (above) is the only cross-Story overlap check.
-Two unordered Stories in different waves that share a path persist without a
-note: the dispatcher holds the second one back at delivery.
-
-## Tickets mode — the source ticket is evidence
-
-A `--tickets` envelope carries a third author prompt beside
-`systemPrompts.story` and `systemPrompts.storySplitRules`:
-**`systemPrompts.storyTicketsRules`**. Read it whenever the mode is
-`tickets`; the other three modes do not carry the field.
-
-## Tickets mode — authoring `supersedes[]`
+## Tickets mode — authoring `supersedes[]` {#supersedes}
 
 In `--tickets` mode each Story carries a top-level `supersedes` array claiming
 the source issues it replaces. It is bookkeeping, not part of the Story body,
@@ -284,19 +258,11 @@ that issue's supersede comment, so planning that materially corrects a
 source issue records the correction on the ticket rather than emitting
 template-only prose.
 
-### Supersede-map partition
+With N>1 an authored map is the only thing that can say `#11-#14 → #20` while
+`#15 → #21`: a source id no Story claims goes to the primary Story with a
+warning, so author the map whenever that default is not what you mean.
 
-`plan-persist` completes the supersede map **before** it creates any Story,
-splitting it by who can be right. **Refused, fail-closed:** a Story claiming
-an id that was never a source ticket, and two Stories claiming the same id —
-the first would close an issue nobody asked about, the second cannot say which
-Story replaced it. **Assigned with a warning:** a source id no Story claimed
-goes to the primary Story, because this plan is replacing it either way and
-only the bookkeeping was open. With N>1 an authored map is still the only
-thing that can say `#11-#14 → #20` while `#15 → #21`, so author one whenever
-the default is not what you mean.
-
-## The pre-mortem critic — operator-invoked
+## The pre-mortem critic — operator-invoked {#pre-mortem}
 
 The maker-blind **pre-mortem** critic is not a step of the spine. When the
 operator asks for it, run it after Author and before Persist — the last point
@@ -317,16 +283,7 @@ the planner believed its own draft is sound. A critic that reads the maker's
 case grades the case, not the draft. Fold surviving findings into Gate #2 or
 a re-author round.
 
-## Persist warnings and refusals
-
-Persist runs every gate before it writes anything, and creates the Stories in
-the same invocation when none refuses. Which findings refuse the run, which
-only warn, and which repairs it applies on its own are printed by
-`node .agents/scripts/plan-persist.js --help`. Read `warnings[]` and
-`repairs[]` in the result: a persist warning is the plan telling you something
-it could not prove. After a refusal, fix the draft and re-run the same command.
-
-## The container Epic (Gate #3)
+## The container Epic (Gate #3) {#container-epic}
 
 Gate #3 has two branches, in this order: **adopt** an Epic that already exists,
 else **create** a new one.
@@ -346,32 +303,19 @@ leave the common follow-up plan with nowhere to file itself. The three-Story
 threshold governs **creation** only, where it still holds: at two Stories a
 pair of ids is as easy to carry as one container id.
 
-On a yes, pass `--epic <id>`. Persist resolves it **before the first create**:
-it must be **open** and carry `type::epic`, or the run hard-errors having
-written nothing — then appends a `- [ ] #N` checklist row and a native
-sub-issue edge per new Story.
-
-The refusal posture is the **opposite** of creation's, deliberately. Creation
-degrades (an unensurable label just skips the container) because the operator
-never named one; adoption names a specific id, so silently not adopting it
-would misfile the Stories. Hence a hard error, raised while nothing has been
-written. Once the Stories are live the posture flips back — a failed checklist
-write or sub-issue edge only warns.
+On a yes, pass `--epic <id>`. An id that is not an open `type::epic` is a hard
+error with nothing written: the operator named that Epic, so filing the Stories
+without it would misfile them.
 
 **Only open Epics are adoptable.** A closed Epic is a finished body of work;
 joining one would reopen a container the last land deliberately closed and
 re-scope a completed plan. Open a new container, or reopen the old one by hand.
 
-`--epic` and `--epic-title`/`--epic-goal` are **mutually exclusive** — a run
-either joins a container or opens one — and supplying both is a usage error
-raised before any I/O.
-
 ### Creating a new container (N>2)
 
 Above two Stories, `/mandrel-plan` offers to group them under one `type::epic`
-container. Confirmed, persist opens it **after** the Stories and links every
-created Story both ways: a `- [ ] #N` body checklist and a native GitHub
-sub-issue edge, which the delivery-side reader unions.
+container, opened with `--epic-title` and `--epic-goal` once the Stories exist.
+If it cannot be created or linked, the Stories are untouched and deliver by id.
 
 What the Epic must never carry: an `agent::*` label (that absence keeps it out
 of the bare `/mandrel-deliver` ready list and outside the `type::story`-scoped
@@ -381,11 +325,6 @@ here is content no delivering agent reads.
 
 Linkage runs parent→child only, which is why each Story stays independently
 deliverable (ADR `20260905-5139`).
-
-Degradation is deliberate: an unensurable `type::epic` label skips the Epic
-entirely, while a failed sub-issue edge only warns. Either way the Stories are
-untouched and deliver by id. A resumed persist adopts an existing Epic whose
-fingerprint matches the title **and the exact child set**.
 
 ## Cross-plan `depends_on` (`#<id>`)
 
@@ -419,86 +358,39 @@ sibling edge produces. `/mandrel-deliver` therefore gates on it with no engine
 change: `resolve-stories.js` has always resolved foreign blockers from live
 state.
 
-## Ready means fully persisted
+## Resuming a failed persist {#resume}
 
-`agent::ready` is the **terminal** step, not part of the creating POST; the
-write order is in `plan-persist.js --help`. This is what lets `/mandrel-deliver` trust the
-label: when a Story carries `agent::ready`, every Story and dependency edge of
-its plan is on GitHub, so nothing can pick it up mid-write and act on a
-half-persisted plan.
+Re-run the same command over the same, unedited draft. Persist adopts the
+Stories an interrupted run already opened, creates only the missing ones, then
+flips them all to `agent::ready`; until then none of them is visible to
+`/mandrel-deliver`. Do not delete the stranded issues first.
 
-Persist leaves no summary on the tickets. Its stderr and its JSON result name
-every Story id in delivery order, with the deliver command: keep that output
-when a plan has no container Epic, because it is how the plan is found again.
+**Do not edit the draft before resuming.** Persist recognises a Story by a hash
+of its slug, its title and its whole body, so editing a draft Story in any way
+stops a resumed persist from adopting it: persist files a new Story, and the
+earlier one stays open. If you must edit, close that one by hand.
 
-## Resuming a failed persist
+## Rewriting a one-for-one source in place {#rewrite-in-place}
 
-Persist is **idempotent over the same authored artifacts**. Each created body
-carries an invisible plan fingerprint (derived from the Story's slug +
-title), and persist indexes the open `type::story` backlog by it before
-creating anything.
+One source ticket and one drafted Story: persist rewrites that ticket, so its
+number, its comments and its other labels survive. The operator can choose
+either way:
 
-So if a transient GitHub failure strands the run at Story `k` of `N`:
-
-| | Behaviour |
+| Choice | What you pass |
 | --- | --- |
-| The `1..k-1` Stories | Live, but **not** `agent::ready` — invisible to `/mandrel-deliver`, not half-delivered. |
-| Re-running persist | Adopts them by fingerprint, creates only the missing ones, then flips them all ready. |
-| Editing `stories.json` first | Changing a slug or title changes the fingerprint — the old issue is orphaned rather than adopted. Close it by hand. |
-
-Just re-run the same command. Do not hand-delete the stranded issues first.
-
-## Temp hygiene
-
-Persist cleans up after itself — what it deletes and when is in its `--help`
-— so never park anything you want to keep under `--plan-dir` or
-`temp/plan-*`.
-
-## How the source ids reach persist
-
-In `--tickets` mode persist reads the fetched ids from the plan-context
-envelope; `--source-tickets <ids>` overrides it for a hand-driven run (no
-captured envelope, or deliberately narrowing the set). Precedence, the
-`supersede.sourceTicketOrigin` report and which gaps are fatal are in
-`plan-persist.js --help`. Whichever channel supplies them, the supersede-map
-partition above still fail-closes: a `--tickets` run whose Stories forgot
-`supersedes[]` is **caught** (`source ticket #N is not claimed by any Story`).
-
-## Rewriting a one-for-one source in place
-
-When a tickets-mode plan is **one-for-one** — exactly one source ticket and
-exactly one drafted Story — persist rewrites that ticket instead of filing a
-new Story and closing the source as its duplicate. The issue number, its
-comment history and its non-`agent::*` labels survive. This is the default.
-Gate #2 still asks, so the operator can choose either way:
-
-| Choice | What persist does |
-| --- | --- |
-| **Rewrite #N in place** (Recommended) | No flag — the default. |
+| **Rewrite #N in place** (Recommended) | Nothing, the default |
 | **File a new Story and close #N** | `--no-rewrite-source` |
 
 Under `--yes` the question is skipped and the default applies.
 
-Its write order — the preserved `plan-rewrite` original, the one PATCH,
-then the terminal `agent::ready` flip — and when it falls back to
-create-and-close (silently, or with a warning naming the reason) are in
-`plan-persist.js --help`. The order keeps "`agent::ready` means fully
-persisted" true even for a source that was already `agent::ready`, and a
-consumer's trailing machine-readable HTML-comment marker survives the
-rewrite.
+## Closing superseded source tickets {#closing-sources}
 
-## Closing superseded source tickets
+Every source not rewritten in place gets a comment naming the Story that claims
+it, with that Story's `note`, and is closed as **`duplicate`**.
 
-**Default on** for every source not rewritten in place (above): persist
-comments on each source naming the Story that claims it (plus that Story's
-per-supersede `note`) and closes it as **`duplicate`** — the claiming Story
-carries the work, and nothing has shipped at persist time, so `completed`
-would be a lie. The comment's `superseded-by` structured-comment marker is a
-**stable consumer contract** that will not change shape without a CHANGELOG
-`BREAKING CHANGE`. The rest — the retry, the label clear, idempotence and the
-report — is in `plan-persist.js --help`.
-
-Pass **`--no-close-superseded`** for a genuinely partial supersede — when the
-plan folded in only *part* of an issue and the remainder must stay open. The
-phase never fails the run: when its `supersede` report names a ticket that
-was not closed, finish it by hand.
+- **`--no-close-superseded`** keeps the sources open. Pass it when the plan
+  covers only *part* of a ticket and the rest must stay open.
+- **The comment's `superseded-by` marker is a stable consumer contract**: it
+  does not change shape without a `BREAKING CHANGE` in the changelog.
+- When the result's `supersede` report names a ticket that was not closed,
+  close it by hand.

@@ -83,7 +83,7 @@ the command exits.
     background instead. Close stays foreground; on a time-limited host it
     runs with `--merge-watch-mode async` so its merge wait moves into the
     background `single-story-confirm-merge.js … --wait`
-    ([`deliver-reference.md`](deliver-reference.md) § Async merge-confirm
+    ([`deliver-reference.md`](deliver-reference.md#async) § Async merge-confirm
     mode).
   - **Worst-case sizing.** A credited capture can reach the full-suite lock
     wait plus 2 × `coverage.timeoutMs`. A consumer whose worst case exceeds
