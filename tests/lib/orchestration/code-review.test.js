@@ -6,6 +6,11 @@ import { storyReviewSelectionPath } from '../../../.agents/scripts/lib/config/te
 import { getAgentrcValidator } from '../../../.agents/scripts/lib/config-settings-schema.js';
 import { runCodeReview } from '../../../.agents/scripts/lib/orchestration/code-review.js';
 import {
+  buildReviewDeposit,
+  computeReviewDiffDigest,
+  probeHeldReviewDiff,
+} from '../../../.agents/scripts/lib/orchestration/review-deposit.js';
+import {
   appendReviewRun,
   readReviewHistory,
   recordOverriddenIds,
@@ -1276,11 +1281,16 @@ const titleOf = (item) => `Acceptance criterion not met: ${item}`;
 /**
  * Rounds over one history. `round(items, verdicts)` hands the acceptance check
  * `items` and answers one verdict per item (`null` leaves it unjudged); every
- * verifier call confirms, so nothing but a withdrawal clears a finding.
+ * verifier call confirms unless `vote` says otherwise, so nothing but a
+ * withdrawal clears a finding.
  */
 function acceptanceRounds(t) {
   const opts = historyOpts(t);
-  const round = (criteria, answers, { adapter = fakeAdapter([]) } = {}) =>
+  const round = (
+    criteria,
+    answers,
+    { adapter = fakeAdapter([]), vote = CONFIRMED_AT_HEAD } = {},
+  ) =>
     review(adapter, {
       ...opts,
       acceptance: { criteria, waivers: [] },
@@ -1294,7 +1304,7 @@ function acceptanceRounds(t) {
                   verdict ? [{ index, verdict, reason: 'r' }] : [],
                 ),
               })
-            : CONFIRMED_AT_HEAD,
+            : vote,
         gitSpawnFn: () => ({ status: 0, stdout: 'a\nb\n', stderr: '' }),
       },
     });
@@ -1397,5 +1407,102 @@ for (const [name, title, items] of [
     assert.equal(later.halted, true);
     assert.equal(later.findings[0].title, title);
     assert.equal(lastOutcomes()[0].status, 'still-open');
+  });
+}
+
+/**
+ * Handoffs over a diff that never changes: each reuses the held review the
+ * probe adopts, else reviews, holds the result and measures the cap.
+ */
+function unchangedHandoffs(t) {
+  const { opts, round } = acceptanceRounds(t);
+  const at = {
+    cwd: '/nowhere',
+    gitSpawnFn: (_cwd, verb) =>
+      verb === 'diff'
+        ? { status: 0, stdout: SWEPT_DIFF }
+        : { status: 0, stdout: 'f'.repeat(40) },
+  };
+  const diffDigest = computeReviewDiffDigest({
+    ...at,
+    baseRef: 'origin/main',
+    headRef: 'HEAD1',
+  });
+  let held = null;
+  return async (items, answers, seams) => {
+    const { deposit } = probeHeldReviewDiff({
+      ...at,
+      storyId: 42,
+      sha: 'HEAD1',
+      baseBranch: 'main',
+      acceptanceItems: items,
+      readDepositFn: () => held,
+    });
+    if (!deposit) {
+      const result = await round(items, answers, seams);
+      held = buildReviewDeposit({ storyId: 42, diffDigest, result });
+    }
+    return {
+      reviewed: !deposit,
+      halted: held.halted,
+      cause: held.halted ? capOf(opts).result.cause : null,
+    };
+  };
+}
+
+test('after a reword whose round left an item unjudged, the next handoff reviews the unchanged diff again and clears it', async (t) => {
+  const handoff = unchangedHandoffs(t);
+  const items = [NEW_ITEM, KEPT_ITEM];
+  await handoff([OLD_ITEM, KEPT_ITEM], ['unmet', 'met']);
+  const partial = await handoff(items, [null, 'met'], {
+    vote: verdictOf('uncertain'),
+  });
+  assert.deepEqual(partial, {
+    reviewed: true,
+    halted: true,
+    cause: 'review-critical',
+  });
+  const clean = { reviewed: true, halted: false, cause: null };
+  assert.deepEqual(await handoff(items, ['met', 'met']), clean);
+  assert.deepEqual(await handoff(items, ['met', 'met']), {
+    ...clean,
+    reviewed: false,
+  });
+});
+
+test('with the items unchanged, a held review is reused: one with an unmet item, and one with an item unjudged', async (t) => {
+  for (const answers of [
+    ['unmet', 'met'],
+    ['unmet', null],
+    ['met', null],
+  ]) {
+    const handoff = unchangedHandoffs(t);
+    const items = [OLD_ITEM, KEPT_ITEM];
+    const first = await handoff(items, answers);
+    assert.equal(first.reviewed, true);
+    assert.deepEqual(await handoff(items, ['met', 'met']), {
+      ...first,
+      reviewed: false,
+    });
+  }
+});
+
+for (const [name, vote, rounds] of [
+  ['the verifier confirms the old finding', CONFIRMED_AT_HEAD, 2],
+  ['the verifier cannot tell', verdictOf('uncertain'), 8],
+]) {
+  test(`rounds that keep leaving a reworded item unjudged end at review-cap when ${name}`, async (t) => {
+    const handoff = unchangedHandoffs(t);
+    await handoff([OLD_ITEM], ['unmet']);
+    const seen = [];
+    while (seen.at(-1) !== 'review-cap' && seen.length < 12) {
+      const next = await handoff([NEW_ITEM], [null], { vote });
+      assert.equal(next.reviewed, true);
+      seen.push(next.cause);
+    }
+    assert.equal(seen.length + 1, rounds);
+    assert.equal(seen.at(-1), 'review-cap');
+    const judged = await handoff([NEW_ITEM], ['met']);
+    assert.equal(judged.halted, false, 'a full verdict still clears it');
   });
 }
