@@ -3,7 +3,9 @@ import fs from 'node:fs';
 import { rm as fsPromisesRm } from 'node:fs/promises';
 import path from 'node:path';
 import test from 'node:test';
+import * as realGit from '../../../.agents/scripts/lib/git-utils.js';
 import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
+import { forceDrainPendingCleanup } from '../../../.agents/scripts/lib/worktree/lifecycle/force-drain.js';
 import {
   drainPendingCleanup,
   MAX_SWEEP_ATTEMPTS,
@@ -12,6 +14,7 @@ import {
   recordPendingCleanup,
   removePendingCleanup,
 } from '../../../.agents/scripts/lib/worktree/lifecycle/pending-cleanup.js';
+import { makeGitRepo, runGit } from '../../fixtures/git-fixture.js';
 
 function quietLogger() {
   const sink = { info: [], warn: [], error: [] };
@@ -119,6 +122,7 @@ test('drainPendingCleanup: empty manifest returns empty result without calling g
       persistentDetails: [],
       stillPending: [],
       stillPendingDetails: [],
+      kept: [],
     });
     assert.equal(calls.length, 0);
   } finally {
@@ -258,7 +262,10 @@ test('drainPendingCleanup: a row without a branch or a tree drains without a bra
     });
     assert.deepEqual(res.drained, [46]);
     assert.equal(res.drainedDetails[0].localBranchDeleted, null);
-    assert.deepEqual(calls, [['worktree', 'prune']]);
+    assert.deepEqual(calls, [
+      ['worktree', 'list', '--porcelain'],
+      ['worktree', 'prune'],
+    ]);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -513,5 +520,141 @@ test('drainPendingCleanup: increments attempts and keeps entry when below max', 
     assert.equal(post[0].attempts, 1);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+/** A real repository whose earlier removal of `story-60` failed once. */
+function repoWithPendingRow() {
+  const repo = fs.realpathSync.native(makeGitRepo({ prefix: 'pc-lock-' }));
+  const wtRoot = path.join(repo, '.worktrees');
+  const wtPath = path.join(wtRoot, 'story-60');
+  runGit(repo, 'worktree', 'add', '-q', '-b', 'story-60', wtPath);
+  const loose = path.join(wtPath, 'notes.txt');
+  fs.writeFileSync(loose, 'only here');
+  recordPendingCleanup(wtRoot, {
+    storyId: 60,
+    branch: 'story-60',
+    path: wtPath,
+  });
+  const { logger, sink } = quietLogger();
+  const args = { repoRoot: repo, worktreeRoot: wtRoot, logger };
+  return { repo, wtRoot, wtPath, loose, sink, args };
+}
+
+test('drainPendingCleanup: keeps a worktree locked since its row was written, until it is unlocked', async () => {
+  const { repo, wtRoot, wtPath, loose, sink, args } = repoWithPendingRow();
+  try {
+    runGit(repo, 'worktree', 'lock', '--reason', 'für Dana', wtPath);
+    const before = readManifest(wtRoot);
+    // More passes than it takes to ask the operator to act.
+    for (let i = 0; i <= MAX_SWEEP_ATTEMPTS; i++) {
+      const res = await drainPendingCleanup({ ...args, git: realGit });
+      assert.deepEqual(res.drained, []);
+      assert.deepEqual(res.stillPending, []);
+      assert.deepEqual(res.persistent, []);
+      assert.equal(res.kept.length, 1);
+      assert.equal(res.kept[0].storyId, 60);
+      assert.match(res.kept[0].reason, /^locked .*\(reason: für Dana\)/);
+      assert.match(res.kept[0].reason, /git worktree unlock ".*story-60"/);
+    }
+    assert.equal(fs.readFileSync(loose, 'utf8'), 'only here');
+    assert.deepEqual(readManifest(wtRoot), before);
+    assert.ok(sink.warn.some((m) => m.includes('für Dana')));
+    assert.deepEqual(sink.error, []);
+
+    runGit(repo, 'worktree', 'unlock', wtPath);
+    const res = await drainPendingCleanup({ ...args, git: realGit });
+    assert.deepEqual(res.drained, [60]);
+    assert.equal(fs.existsSync(wtPath), false);
+    assert.deepEqual(readManifest(wtRoot), []);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test('drainPendingCleanup: a lock taken while the removal runs still keeps the folder', async () => {
+  const { repo, wtRoot, wtPath, loose, args } = repoWithPendingRow();
+  try {
+    const git = {
+      gitSpawn: (cwd, ...cmd) => {
+        if (cmd[1] === 'remove' && !cmd.includes('--force')) {
+          runGit(repo, 'worktree', 'lock', wtPath);
+        }
+        return realGit.gitSpawn(cwd, ...cmd);
+      },
+    };
+    const res = await drainPendingCleanup({ ...args, git });
+    assert.equal(res.kept.length, 1);
+    assert.equal(fs.existsSync(loose), true);
+    assert.equal(readManifest(wtRoot)[0].attempts, 0);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test('drainPendingCleanup: keeps the worktree when git cannot list its worktrees', async () => {
+  const { repo, wtRoot, loose, args } = repoWithPendingRow();
+  try {
+    const git = {
+      gitSpawn: (cwd, ...cmd) =>
+        cmd[1] === 'list'
+          ? { status: 128, stdout: '', stderr: 'fatal: broken' }
+          : realGit.gitSpawn(cwd, ...cmd),
+    };
+    const res = await drainPendingCleanup({ ...args, git });
+    assert.match(res.kept[0].reason, /could not say .* fatal: broken/);
+    assert.equal(fs.existsSync(loose), true);
+    assert.equal(readManifest(wtRoot)[0].attempts, 0);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test('forceDrainPendingCleanup: ends no process for a locked worktree', async () => {
+  const { repo, wtRoot, wtPath, loose, args } = repoWithPendingRow();
+  try {
+    runGit(repo, 'worktree', 'lock', wtPath);
+    const unused = () => assert.fail('a locked worktree is not stuck');
+    const res = await forceDrainPendingCleanup({
+      ...args,
+      git: realGit,
+      findHolders: unused,
+      killHolders: unused,
+    });
+    assert.equal(res.kept[0].storyId, 60);
+    assert.deepEqual(res.escalated, []);
+    assert.equal(fs.existsSync(loose), true);
+    assert.equal(readManifest(wtRoot)[0].attempts, 0);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test('forceDrainPendingCleanup: reports a worktree locked between its passes', async () => {
+  const { repo, wtPath, loose, args } = repoWithPendingRow();
+  try {
+    const res = await forceDrainPendingCleanup({
+      ...args,
+      git: {
+        gitSpawn: (cwd, ...cmd) =>
+          cmd[1] === 'remove'
+            ? { status: 1, stdout: '', stderr: 'resource busy' }
+            : realGit.gitSpawn(cwd, ...cmd),
+      },
+      fsRm: async () => {
+        throw new Error('EBUSY');
+      },
+      findHolders: () => [{ pid: 4242, name: 'node.exe' }],
+      killHolders: () => {
+        runGit(repo, 'worktree', 'lock', wtPath);
+        return [4242];
+      },
+      sleep: async () => {},
+    });
+    assert.equal(res.kept[0].storyId, 60);
+    assert.deepEqual(res.stillPending, []);
+    assert.equal(fs.existsSync(loose), true);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
   }
 });

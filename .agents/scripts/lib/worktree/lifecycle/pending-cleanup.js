@@ -6,6 +6,9 @@
  * Concurrent sessions read-modify-write this manifest, so every write is
  * atomic (temp + rename), runs under a lock, and the drain merges by
  * `storyId` against the current file before writing.
+ *
+ * A row can name a worktree the operator put under `git worktree lock` since:
+ * the drain keeps that tree and leaves its row exactly as it was.
  */
 
 import fs from 'node:fs';
@@ -14,6 +17,7 @@ import path from 'node:path';
 import { NOOP_LOGGER } from '../../Logger.js';
 import { acquireSweepLock } from '../../single-story-sweep/sweep-lock.js';
 import { writeFileAtomic } from '../../util/atomic-write.js';
+import { currentGitLockReason } from './git-lock.js';
 
 const MANIFEST_FILENAME = '.pending-cleanup.json';
 const MANIFEST_LOCK_FILENAME = '.pending-cleanup.lock';
@@ -143,12 +147,23 @@ export function removePendingCleanup(worktreeRoot, storyId) {
   });
 }
 
-async function removeStuckWorktreePath(wtPath, { git, repoRoot, fsRm }) {
+async function removeStuckWorktreePath(wtPath, ctx) {
+  if (!wtPath) return { ok: true };
+  // Before the existence check: a locked worktree may sit on an absent drive.
+  const locked = currentGitLockReason(ctx, wtPath);
+  if (locked) return { ok: false, kept: locked };
   if (!fs.existsSync(wtPath)) return { ok: true };
-  gitWorktreeRemove(wtPath, { git, repoRoot });
+  gitWorktreeRemove(wtPath, ctx);
+  return removeLeftoverFolder(wtPath, ctx);
+}
+
+/** Git refuses a worktree locked meanwhile; `fs.rm` would not, so ask again. */
+async function removeLeftoverFolder(wtPath, ctx) {
   if (fs.existsSync(wtPath)) {
+    const locked = currentGitLockReason(ctx, wtPath);
+    if (locked) return { ok: false, kept: locked };
     try {
-      await fsRm(wtPath, { recursive: true, force: true });
+      await ctx.fsRm(wtPath, { recursive: true, force: true });
     } catch (err) {
       return { ok: false, error: err };
     }
@@ -178,7 +193,7 @@ function sweepBranchLocal(branch, { git, repoRoot, logger }) {
 async function retryStage1ForEntry(entry, ctx) {
   const removal = await removeStuckWorktreePath(entry.path, ctx);
   if (!removal.ok) {
-    return { success: false, error: removal.error };
+    return { success: false, error: removal.error, kept: removal.kept };
   }
   ctx.git.gitSpawn(ctx.repoRoot, 'worktree', 'prune');
   const localBranchDeleted = entry.branch
@@ -210,7 +225,8 @@ function commitDrainedManifest(worktreeRoot, next, drainedIds) {
 /**
  * Retry each entry; persistent entries log OPERATOR ACTION REQUIRED but stay
  * in the manifest so the signal persists. A remote branch is never touched,
- * whatever an older row's `push` says.
+ * whatever an older row's `push` says. `kept` lists the rows whose worktree
+ * git has locked, with the reason; they count as no attempt.
  *
  * @param {number|null} [args.onlyStoryId] Retry this Story's row only.
  */
@@ -221,6 +237,7 @@ export async function drainPendingCleanup({
   git,
   fsRm = fsPromisesRm,
   logger = NOOP_LOGGER,
+  platform = process.platform,
 }) {
   const entries = readManifest(worktreeRoot).filter(
     (e) => onlyStoryId === null || e.storyId === onlyStoryId,
@@ -233,6 +250,7 @@ export async function drainPendingCleanup({
       persistentDetails: [],
       stillPending: [],
       stillPendingDetails: [],
+      kept: [],
     };
   }
 
@@ -242,6 +260,7 @@ export async function drainPendingCleanup({
   const persistentDetails = [];
   const stillPending = [];
   const stillPendingDetails = [];
+  const kept = [];
   const next = [];
 
   for (const entry of entries) {
@@ -250,7 +269,20 @@ export async function drainPendingCleanup({
       repoRoot,
       fsRm,
       logger,
+      platform,
     });
+    if (result.kept) {
+      kept.push({
+        storyId: entry.storyId,
+        path: entry.path,
+        branch: entry.branch,
+        reason: result.kept,
+      });
+      logger.warn(
+        `worktree-sweep: kept storyId=${entry.storyId} path=${entry.path} — ${result.kept}`,
+      );
+      continue;
+    }
     if (result.success) {
       drained.push(entry.storyId);
       drainedDetails.push({
@@ -293,5 +325,6 @@ export async function drainPendingCleanup({
     persistentDetails,
     stillPending,
     stillPendingDetails,
+    kept,
   };
 }

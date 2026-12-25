@@ -33,6 +33,7 @@ function mergeDrainPasses(prev, next) {
     persistentDetails: next.persistentDetails,
     stillPending: next.stillPending,
     stillPendingDetails: next.stillPendingDetails,
+    kept: next.kept,
   };
 }
 
@@ -216,7 +217,8 @@ export function terminateHolders(holders, opts = {}) {
 /**
  * Drain, then for still-stuck entries kill their holders and re-drain. Adds
  * `escalated`, `killedPids` and `noHolders` (no user-mode holder found) to the
- * drain result; `escalate: false` is a plain drain.
+ * drain result; `escalate: false` is a plain drain. A row in `kept` (its
+ * worktree is under `git worktree lock`) is not stuck: no process is ended.
  */
 export async function forceDrainPendingCleanup({
   repoRoot,
@@ -312,6 +314,7 @@ export async function forceDrainPendingCleanup({
     persistentDetails: followUp.persistentDetails,
     stillPending: followUp.stillPending,
     stillPendingDetails: followUp.stillPendingDetails,
+    kept: followUp.kept,
     escalated,
     killedPids,
     noHolders,
