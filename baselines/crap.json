@@ -5163,8 +5163,7 @@
       "reapLocalRef": 3,
       "reapRemoteRef": 2,
       "reapWorktree": 7,
-      "recordDeferredWorktree": 4.021947873799726,
-      "skipHostOwned": 4
+      "recordDeferredWorktree": 4.021947873799726
     },
     ".agents/scripts/lib/orchestration/git-cleanup/phases/branches.js": {
       "<anon buildGuardedPrProbe/(branch,c)#0>": 3,
