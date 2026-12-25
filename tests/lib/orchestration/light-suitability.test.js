@@ -1935,9 +1935,9 @@ describe('the workflow leaves the backstop to the handoff and names the refusing
       ],
     );
     const refusal = procedure.slice(steps[2].index);
-    assertDocMentions(refusal, /run the envelope's `nextCommand`/);
+    assert.match(refusal, /run the envelope's `nextCommand`/);
     assertDocMentions(refusal, /Do not run the handoff again and do not land/);
-    assertDocMentions(refusal, /or could not be read/);
+    assert.match(refusal, /or could not be read/);
   });
 
   test('the refusing classes are named, as the exported constant', () => {
