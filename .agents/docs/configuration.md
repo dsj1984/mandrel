@@ -636,10 +636,14 @@ no path changed on both sides, git never runs a merge driver, so a skip cannot
 depend on the `mandrel-baseline` driver.
 
 After a skip, close pushes the tree it has: no merge commit and unchanged
-content, so a `ready` handoff still speaks for it and no gate runs. `check-baselines` compares against the **merge-base** instead of
-`origin/<baseBranch>`, so a row the base improved since is not a phantom
-regression. Close logs one `SYNC` line naming the decision, and the terminal
-envelope carries `baseSync: { mode, outcome, reason, incoming }` (`null`
+content, so a `ready` handoff still speaks for it and no gate runs.
+
+Merged or skipped, a run compares with **one base commit** until it ends: the
+one the branch contains after the sync, which is the merge-base after a skip.
+A fetch that moves `origin/<baseBranch>` during the run changes nothing, and a
+row the base improved since is not a phantom regression.
+
+Close logs one `SYNC` line naming the decision, and the terminal envelope carries `baseSync: { mode, outcome, reason, incoming }` (`null`
 when no sync ran). A handoff applies the same probe on a **re-run** only;
 its first invocation always merges, and a skip records `baseMerge: {
 skipped: "conflict-free", incoming }` in its envelope. The merge-wait

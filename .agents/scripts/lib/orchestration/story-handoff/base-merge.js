@@ -1,6 +1,6 @@
 /** The base-merge stage: merge `origin/<base>` so every check scores the pushed tree. */
 
-import { handoffRerunSkip } from '../../git/base-sync-probe.js';
+import { containedBase, handoffRerunSkip } from '../../git/base-sync-probe.js';
 import { moveHead } from './results.js';
 import { blocked, fixRequired, ran, skipped } from './shared.js';
 
@@ -27,6 +27,11 @@ export async function stepBaseMerge(ctx) {
   if (sync.synced) {
     ctx.state.baseMergeSettled = true;
     moveHead(ctx);
+    ctx.baselineRef = containedBase({
+      cwd: ctx.cwd,
+      baseBranch: ctx.baseBranch,
+      gitSpawn: ctx.git,
+    });
     return sync.kind === 'noop-already-current'
       ? skipped(name, `origin/${ctx.baseBranch} already merged`)
       : ran(name, mergedDetail(sync, ctx.baseBranch));

@@ -4054,6 +4054,7 @@
       "<anon sidePaths/diff(to)#0>": 1,
       "baseSyncDecision": 4,
       "configuredMode": 1,
+      "containedBase": 3,
       "describeProbe": 3,
       "handoffRerunSkip": 4,
       "mergeTreeVerdict": 3,

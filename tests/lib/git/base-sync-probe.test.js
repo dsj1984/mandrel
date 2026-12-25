@@ -2,9 +2,11 @@ import assert from 'node:assert/strict';
 import { before, describe, it } from 'node:test';
 
 import {
+  containedBase,
   probeBaseSync,
   syncFromBaseByMode,
 } from '../../../.agents/scripts/lib/git/base-sync-probe.js';
+import { syncBranchFromBase } from '../../../.agents/scripts/lib/git/sync-from-base.js';
 import { gitSpawn } from '../../../.agents/scripts/lib/git-utils.js';
 import {
   copyGitRepo,
@@ -58,6 +60,9 @@ before(() => {
     writeFiles(template, files);
     commit();
   }
+  git('checkout', '-q', '-b', 'landed-later', 'sync/disjoint');
+  writeFiles(template, { 'src/b.js': 'export const b = 3;\n' });
+  commit();
   git('checkout', '-q', '-b', 'story', 'main');
   writeFiles(template, {
     'src/a.js': body({ 0: 'export const v0 = "story";' }),
@@ -165,5 +170,62 @@ describe('syncFromBaseByMode (Story #5954)', () => {
       reason: 'always',
       incoming: 0,
     });
+  });
+
+  /** Close's sync over `origin/main` at `name`, moved once it has merged. */
+  async function syncThenMove(name, baseSync) {
+    const dir = copyGitRepo(template);
+    const moveTo = (ref) =>
+      runGit(dir, 'update-ref', 'refs/remotes/origin/main', ref);
+    const gitFetchWithRetry = async () => ({ status: 0 });
+    moveTo(name);
+    const out = await syncFromBaseByMode({
+      cwd: dir,
+      baseBranch: 'main',
+      resolveConfigImpl: () => ({ delivery: { close: { baseSync } } }),
+      probeImpl: (args) => probeBaseSync({ ...args, gitFetchWithRetry }),
+      syncImpl: async (args) => {
+        const result = await syncBranchFromBase({ ...args, gitFetchWithRetry });
+        moveTo('landed-later');
+        return result;
+      },
+    });
+    return { out, shaOf: (ref) => runGit(dir, 'rev-parse', ref) };
+  }
+
+  it('names the commit it merged, though origin/main has moved on', async () => {
+    const { out, shaOf } = await syncThenMove('sync/disjoint', 'always');
+    assert.equal(out.kind, 'merge-commit');
+    assert.equal(out.baselineRef, shaOf('sync/disjoint'));
+    assert.notEqual(out.baselineRef, shaOf('origin/main'));
+  });
+
+  it('names the base commit of a branch that was already current', async () => {
+    const { out, shaOf } = await syncThenMove('main', 'always');
+    assert.equal(out.kind, 'noop-already-current');
+    assert.equal(out.baselineRef, shaOf('main'));
+  });
+
+  it('names the merge-base when it skipped the merge', async () => {
+    const { out, shaOf } = await syncThenMove('sync/disjoint', 'on-conflict');
+    assert.equal(out.kind, 'skipped');
+    assert.equal(out.baselineRef, shaOf('main'));
+  });
+
+  it('names no base for a sync that failed', async () => {
+    const { out } = await syncThenMove('sync/conflict', 'always');
+    assert.equal(out.synced, false);
+    assert.equal('baselineRef' in out, false);
+  });
+});
+
+describe('containedBase', () => {
+  const at = (res) =>
+    containedBase({ cwd: '/w', baseBranch: 'main', gitSpawn: () => res });
+
+  it('is undefined when git cannot say', () => {
+    assert.equal(at({ status: 128, stdout: '' }), undefined);
+    assert.equal(at({ status: 0, stdout: '\n' }), undefined);
+    assert.equal(at(undefined), undefined);
   });
 });

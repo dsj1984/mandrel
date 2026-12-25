@@ -716,7 +716,8 @@ lowered file in one
   `baselines/dead-exports.json`, `baselines/dead-exports-production.json` and
   `baselines/cyclomatic.json`; improved cyclomatic rows and the tier totals of
   `baselines/context-budget.json` move down. It adds nothing, raises nothing
-  and never writes a value above the one on `origin/<base>`.
+  and never writes a value above the one on the base commit the branch
+  contains.
 - **Nothing is scanned twice.** Preflight runs the ratchets with `--json` and
   the step reads those reports. A ratchet that lint or CI covers
   (`delivery.quality.ratchets`) is run once by the step.

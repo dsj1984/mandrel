@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 
 import {
   baselineComparePreflight,
+  creditedPreflight,
   deferCoverage,
   gateOutcomes,
   isCredited,
@@ -62,6 +63,38 @@ describe('handoff gates', () => {
       postCaptureGates(ctx()).map((g) => g.name),
       ['quality-preview-crap', 'check-baselines-coverage'],
     );
+  });
+
+  it('hands the pinned base to the compares alone, never to what a pass is stored under', () => {
+    const at = (baselineRef) => {
+      const c = ctx({
+        baselineRef,
+        scopeGate: ({ gate }) => ({ cmd: gate.cmd, args: gate.args }),
+      });
+      const post = postCaptureGates(c);
+      return {
+        refs: [...baselineComparePreflight(c), ...post].map(
+          (g) => g.env?.BASELINE_REF,
+        ),
+        identities: [
+          ...[...baselineComparePreflight(c), ...creditedPreflight(c)].map(
+            ({ key, args, command }) => ({ key, args, command }),
+          ),
+          ...post.map(({ name, args }) => ({ key: name, args })),
+        ],
+      };
+    };
+    const [one, two] = ['1', '2'].map((n) => n.repeat(40));
+    assert.deepEqual(at(one).refs, [one, undefined, one]);
+    assert.deepEqual(at(two).refs, [two, undefined, two]);
+    assert.deepEqual(at(one).identities, at(two).identities);
+    const preview = at(one).identities.find(
+      ({ key }) => key === 'quality-preview-crap',
+    );
+    assert.deepEqual(preview.args.slice(-2), [
+      '--changed-since',
+      'origin/main',
+    ]);
   });
 
   it('scores duplication with the other artifact-free kinds, in one check', () => {

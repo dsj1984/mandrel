@@ -8,6 +8,7 @@ import {
   orchestrationLogDir,
   storyReviewDepositPath,
 } from '../../config/temp-paths.js';
+import { containedBase } from '../../git/base-sync-probe.js';
 import { getStoryBranch, gitSpawn } from '../../git-utils.js';
 import { readPackageScripts } from '../../npm-scripts.js';
 import { PROJECT_ROOT } from '../../project-root.js';
@@ -185,9 +186,12 @@ export function createContext(input, io, deps) {
     branch: getStoryBranch(storyId),
     baseBranch,
     baseConflict: input.baseConflict,
-    /** Set when close already synced the base, with the ref to score against. */
+    /** Set when close already synced the base, with the commit it synced to. */
     baseSync: input.baseSync,
-    baselineRef: input.baseSync?.baselineRef,
+    /** The base commit this run compares with; the base merge settles it again. */
+    baselineRef:
+      input.baseSync?.baselineRef ??
+      containedBase({ cwd, baseBranch, gitSpawn: io.git }),
     git: io.git,
     runCommand: io.runCommand,
     progress: io.progress,

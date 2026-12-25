@@ -34,11 +34,11 @@ import {
  */
 
 /**
- * Pin the `check-baselines` compare base to `origin/<baseBranch>` via
- * `BASELINE_REF`, so drift outside the Story's diff is not a phantom
- * regression; matches the attribution base. A skipped base sync passes the
- * merge-base as `baselineRef`: the branch lacks main's later baseline moves.
- * `null` keeps the gate's default ref.
+ * Pin the `check-baselines` compare base via `BASELINE_REF`, so drift outside
+ * the Story's diff is not a phantom regression. The handoff passes the base
+ * commit the branch contains as `baselineRef`: `origin/<baseBranch>`, the
+ * fallback, can move to baseline rows the branch lacks. It stays out of the
+ * argv, which a stored pass is keyed on. `null` keeps the gate's default ref.
  *
  * @returns {{ BASELINE_REF: string } | null}
  */

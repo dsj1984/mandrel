@@ -46,9 +46,10 @@ const RESTORE = 'restore-banked';
 const IDLE = new Set(['no-baseline', 'no-shrink', 'nothing-back']);
 
 function readBaseBaseline(ctx, relPath) {
-  const ref = `origin/${ctx.baseBranch}:${relPath}`;
+  const base = ctx.baselineRef ?? `origin/${ctx.baseBranch}`;
   try {
-    return JSON.parse(gitLine(ctx.git, ctx.cwd, ['show', ref]));
+    const shown = gitLine(ctx.git, ctx.cwd, ['show', `${base}:${relPath}`]);
+    return JSON.parse(shown);
   } catch {
     return null;
   }

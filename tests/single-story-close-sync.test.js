@@ -1163,10 +1163,13 @@ describe('runSingleStoryClose — pre-push phase order (Story #5172)', () => {
             throw new Error('the probe must not run under always');
           },
           syncImpl: h.injectedSync,
+          gitSpawn: () => ({ status: 0, stdout: `${'d'.repeat(40)}\n` }),
         }),
     });
     assert.deepEqual(h.order, ['base-sync', 'handoff', 'push']);
-    assert.deepEqual(h.observed.input.baseSync, { baselineRef: undefined });
+    assert.deepEqual(h.observed.input.baseSync, {
+      baselineRef: 'd'.repeat(40),
+    });
     assert.deepEqual(out.terminal.baseSync, {
       mode: 'always',
       outcome: 'merged',
