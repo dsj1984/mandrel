@@ -371,8 +371,8 @@ block outright. Spec authoring is grounded by the author's own targeted repo
 retrieval plus persist's path checks, which compare every path a plan names
 with the base branch — a pre-computed inventory added a second, staler answer
 to the same question.
-A config still carrying the retired key is a hard validation failure; the
-2.20.0 retirement migration strips it on upgrade.
+A config still carrying the retired key is a hard validation failure: delete
+the key.
 
 - **`complexityGate`.** **Retired** (Story #5312). The planner's authored
   lite claim (`plan-persist.js --route-downgrade-reason`), the persist-time
@@ -380,7 +380,7 @@ A config still carrying the retired key is a hard validation failure; the
   `route::lite` hint label and this whole knob block are gone. Persist no
   longer routes: every Story lands through the same engine and the same close
   gates, and a config still setting `planning.complexityGate` is a hard
-  validation failure the `2.57.0` retirement migration strips on upgrade.
+  validation failure: delete the block.
   What survives is delivery-side and reads evidence rather than a declaration
   — `/mandrel-plan`'s advisory `complexitySignals` (no routing authority), the
   `/deliver-light` suitability gate's two absolute risk rules, and that path's
@@ -1058,7 +1058,8 @@ GitHub call.
 
 The sibling keys `codeReviewAutoFile`, `auditResultsAutoFile` and
 `retroProposals` are retired, and a config carrying one fails validation.
-`mandrel update` strips the last two for you. Nothing files friction issues any
+`mandrel sync` strips `retroProposals` for you; delete the other two by hand.
+Nothing files friction issues any
 more: run `/mandrel-leverage` to review the friction records when you want to.
 
 ---

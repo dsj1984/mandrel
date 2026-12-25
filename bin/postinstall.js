@@ -79,23 +79,26 @@ export function runPostinstall({
   }
 
   let syncFailed = false;
+  let refused = false;
   try {
-    sync({
+    const result = sync({
       cwd: () => initCwd || process.cwd(),
       exit: (code) => {
         if (code !== 0) syncFailed = true;
       },
     });
+    refused = result?.refused === true;
   } catch {
     syncFailed = true;
   }
 
-  if (syncFailed) {
-    writeErr(HINT);
-  }
+  // A refusal already named its own commands, and `mandrel sync` is not one
+  // that would work next.
+  const hinted = syncFailed && !refused;
+  if (hinted) writeErr(HINT);
 
   exit(0);
-  return { exitCode: 0, hinted: syncFailed, skipped: false };
+  return { exitCode: 0, hinted, skipped: false };
 }
 
 // Only when run as the hook, not when imported by a test.

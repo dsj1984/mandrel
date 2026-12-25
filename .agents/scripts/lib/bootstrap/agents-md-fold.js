@@ -1,6 +1,6 @@
 /**
- * CLAUDE.md → AGENTS.md fold for bootstrap and the update migration: a
- * surviving CLAUDE.md would shadow AGENTS.md, since the host prefers it.
+ * CLAUDE.md → AGENTS.md fold for bootstrap: a surviving CLAUDE.md would shadow
+ * AGENTS.md, since the host prefers it.
  */
 
 import fs from 'node:fs';
@@ -24,7 +24,7 @@ ${SYSTEM_PROMPT_IMPORT}
 ${SYSTEM_PROMPT_READ_DIRECTIVE}
 `;
 
-/** The pre-2.84.0 block, which carried the import alone. */
+/** The pre-2.84.0 block, import alone, which uninstall still removes. */
 const LEGACY_SYSTEM_PROMPT_BLOCK = `## System Prompt
 
 ${SYSTEM_PROMPT_IMPORT}
@@ -42,7 +42,7 @@ const SYSTEM_PROMPT_ENTRY_DOC = `${ENTRY_DOC_TITLE}
 ${SYSTEM_PROMPT_BLOCK}`;
 
 const ENTRY_DOC = 'AGENTS.md';
-export const LEGACY_ENTRY_DOC = 'CLAUDE.md';
+const LEGACY_ENTRY_DOC = 'CLAUDE.md';
 
 const SELF_IMPORT = '@AGENTS.md';
 
@@ -100,25 +100,14 @@ function insertSystemPromptBlock(text) {
 }
 
 /**
- * Byte offset just past a leading H1 and its blank lines — where the block
- * belongs.
- */
-function topOffset(text) {
-  return /^(?:\s*\n)*(?:# [^\n]*\n(?:[ \t]*\n)*)?/.exec(text)[0].length;
-}
-
-/**
  * Locate a recognizable Mandrel block (current or legacy shape).
  *
- * @returns {{ start: number, end: number, current: boolean } | null}
+ * @returns {{ start: number, end: number } | null}
  */
 function findSystemPromptBlock(text) {
-  for (const [block, current] of [
-    [SYSTEM_PROMPT_BLOCK, true],
-    [LEGACY_SYSTEM_PROMPT_BLOCK, false],
-  ]) {
+  for (const block of [SYSTEM_PROMPT_BLOCK, LEGACY_SYSTEM_PROMPT_BLOCK]) {
     const start = text.indexOf(block);
-    if (start !== -1) return { start, end: start + block.length, current };
+    if (start !== -1) return { start, end: start + block.length };
   }
   return null;
 }
@@ -161,37 +150,13 @@ export function unwireEntryDoc(text) {
 }
 
 /**
- * True when an entry doc carries a recognizable Mandrel block that is not
- * the current block at the top — the migration's `detect`.
- */
-export function needsSystemPromptHoist(text) {
-  const found = findSystemPromptBlock(text);
-  if (!found) return false;
-  return !(found.current && found.start === topOffset(text));
-}
-
-/**
- * Move a recognizable block to the top, upgrading a legacy one. Text with no
- * recognizable block (a hand-edited import) is returned unchanged.
- */
-export function hoistSystemPromptBlock(text) {
-  if (!needsSystemPromptHoist(text)) return text;
-  const { start, end } = findSystemPromptBlock(text);
-  const without = `${text.slice(0, start)}${text.slice(end)}`.replace(
-    /\n{3,}/g,
-    '\n\n',
-  );
-  return insertSystemPromptBlock(without.replace(/\n+$/, '\n'));
-}
-
-/**
  * Fold a root CLAUDE.md into AGENTS.md on disk and delete CLAUDE.md. No-op
  * when CLAUDE.md is absent, so a second pass mutates nothing.
  *
  * @param {typeof fs} [fsImpl]
  * @returns {{ action: 'folded'|'none', path: string }}
  */
-export function foldClaudeMdIntoAgentsMd(projectRoot, fsImpl = fs) {
+function foldClaudeMdIntoAgentsMd(projectRoot, fsImpl = fs) {
   const claudePath = path.join(projectRoot, LEGACY_ENTRY_DOC);
   const agentsPath = path.join(projectRoot, ENTRY_DOC);
   if (!fsImpl.existsSync(claudePath)) {

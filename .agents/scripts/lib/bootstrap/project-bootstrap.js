@@ -32,8 +32,8 @@ export const SEEDED_NPM_SCRIPTS = Object.freeze({
   bootstrap: BOOTSTRAP_COMMAND,
 });
 
-/** The pre-guard `prepare` form; bootstrap and the 2.79.0 migration upgrade it. */
-export const LEGACY_PREPARE_COMMAND = `${SYNC_COMMAND} && ${SYNC_AGENTS_COMMAND}`;
+/** The pre-guard `prepare` form: bootstrap upgrades it, uninstall removes it. */
+const LEGACY_PREPARE_COMMAND = `${SYNC_COMMAND} && ${SYNC_AGENTS_COMMAND}`;
 
 /**
  * Exits 1 when `.agents/scripts/` exists so `||` runs the projections, and 0
@@ -151,7 +151,7 @@ const PACKAGE_JSON_MUTATIONS = new Set([true, 'added', 'appended', 'upgraded']);
  * @param {Record<string, string>} scripts - Mutated in place.
  * @returns {'added'|'upgraded'|'appended'|'already-present'}
  */
-export function ensurePrepareScript(scripts) {
+function ensurePrepareScript(scripts) {
   const prepare = scripts.prepare;
   if (!prepare) {
     scripts.prepare = PREPARE_COMMAND;
@@ -309,9 +309,8 @@ async function validateAgentrc(ctx) {
  * Append each missing {@link GITIGNORE_BLOCKS} entry, keyed off its presence pattern.
  *
  * @param {typeof fs} [ctx.fsImpl]
- * @param {readonly string[]} [keys] - Restrict to these block keys (default: all).
  */
-export function ensureGitignore(ctx, keys = Object.keys(GITIGNORE_BLOCKS)) {
+function ensureGitignore(ctx) {
   const { fsImpl = fs } = ctx;
   const target = path.join(ctx.projectRoot, '.gitignore');
   const existing = fsImpl.existsSync(target)
@@ -319,8 +318,7 @@ export function ensureGitignore(ctx, keys = Object.keys(GITIGNORE_BLOCKS)) {
     : '';
   let body = existing;
   const outcomes = {};
-  for (const key of keys) {
-    const def = GITIGNORE_BLOCKS[key];
+  for (const [key, def] of Object.entries(GITIGNORE_BLOCKS)) {
     if (def.pattern.test(body)) {
       outcomes[key] = 'already-present';
       continue;

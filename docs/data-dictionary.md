@@ -88,8 +88,8 @@ outside this set MUST be proposed in a PR that updates the rule before use.
 | `@flaky`          | Operational quarantine | Scenario excluded from the gating suite; runs in a non-blocking job until stabilized. Debt marker.   |
 | `@skip`           | Scaffold gating        | Scenario scaffolded ahead of its implementation; excluded from the gating suite until the implementing Story removes the tag (the "de-skip" edit). Unlike `@flaky`, it marks planned not-yet-implemented behavior, never instability. |
 
-Retired: `@epic-<id>-ac-N` is inert — never apply it to new scenarios;
-`mandrel update` strips surviving instances from consumer files.
+Retired: `@epic-<id>-ac-N` is inert — never apply it to new scenarios, and
+delete it where it survives.
 
 ---
 

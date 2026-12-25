@@ -26,7 +26,10 @@ import {
   SEEDED_NPM_SCRIPTS,
 } from '../../.agents/scripts/lib/bootstrap/project-bootstrap.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
-import { SYSTEM_PROMPT_BLOCK } from '../helpers/system-prompt-doc.js';
+import {
+  SYSTEM_PROMPT_BLOCK,
+  SYSTEM_PROMPT_ENTRY_DOC,
+} from '../helpers/system-prompt-doc.js';
 
 let tmpRoot;
 
@@ -138,6 +141,38 @@ describe('systemPromptWiring phase', () => {
     await ensureSystemPromptWiring({ projectRoot: tmpRoot });
     assert.equal(fs.existsSync(claude()), false);
     assert.equal(countOccurrences(readAgents(), SYSTEM_PROMPT_IMPORT), 1);
+  });
+
+  it('keeps a single import when both files already carry it', async () => {
+    writeFile(agents(), `${SYSTEM_PROMPT_IMPORT}\n`);
+    writeFile(claude(), `# x\n${SYSTEM_PROMPT_IMPORT}\n`);
+    await ensureSystemPromptWiring({ projectRoot: tmpRoot });
+    assert.equal(fs.existsSync(claude()), false);
+    assert.equal(countOccurrences(readAgents(), SYSTEM_PROMPT_IMPORT), 1);
+  });
+
+  it('writes the install template for a CLAUDE.md that only imports AGENTS.md', async () => {
+    writeFile(claude(), '@AGENTS.md\n');
+    await ensureSystemPromptWiring({ projectRoot: tmpRoot });
+    assert.equal(fs.existsSync(claude()), false);
+    assert.equal(readAgents(), SYSTEM_PROMPT_ENTRY_DOC);
+  });
+
+  it('keeps the content of an already wired CLAUDE.md verbatim', async () => {
+    const body = `# A\n  indented line  \n${SYSTEM_PROMPT_IMPORT}\n`;
+    writeFile(claude(), body);
+    await ensureSystemPromptWiring({ projectRoot: tmpRoot });
+    assert.equal(fs.existsSync(claude()), false);
+    assert.equal(readAgents(), body);
+  });
+
+  it('has nothing left to fold on a second run', async () => {
+    writeFile(claude(), '# only\n');
+    await ensureSystemPromptWiring({ projectRoot: tmpRoot });
+    const after = readAgents();
+    const outcome = await ensureSystemPromptWiring({ projectRoot: tmpRoot });
+    assert.equal(outcome.action, 'already-present');
+    assert.equal(readAgents(), after);
   });
 });
 

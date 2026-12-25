@@ -48,16 +48,14 @@ A file in `steps/`, added to the `migrations` array (sorted by `version`):
 
 `ctx` carries `projectRoot`, `fs` and `log`.
 
-Two rules keep reruns safe, because every `mandrel sync` probes the steps newer
-than 2.97.0 again:
+Two rules keep reruns safe, because every `mandrel sync` probes every step
+again:
 
 - **`detect` returns `false` once `apply` has run on the same project.** A step
   that keeps matching fires on every sync, and `mandrel update` reports it as
   drift forever.
 - **Match only state the current version rejects or no longer uses, never a
-  value that is still valid.** The 2.91.0 step that drops
-  `project.commands.lint: null` breaks this rule: `null` is now how a project
-  turns the lint gate off. That is why the older steps are never rerun.
+  value that is still valid.** Otherwise a sync undoes a project's own setting.
 
 ## When migrations run
 
@@ -67,11 +65,23 @@ version and has no migration phase of its own. `mandrel migrate` does the same
 on demand. npm's postinstall only copies files: it never migrates.
 
 The last version whose migrations all succeeded is kept in
-`.agents/.mandrel-migrated-version`. A run starts at that version or at 2.97.0,
-whichever is older, and at 2.97.0 when nothing is known. It has no upper bound,
-since a package only ships steps for its own releases. A step that throws
-leaves the file alone, so the next run tries again.
+`.agents/.mandrel-migrated-version`, which the support floor below is checked
+against. A run probes every step and every retired key, whatever that version
+is. A step that throws leaves the file alone, so the next run tries again.
 
 `mandrel migrate --from <version> --to <version>` instead selects the
-registered steps with `from < version <= to`. A project whose old version was
-never recorded needs it for keys retired in 2.97.0 or earlier.
+registered steps with `from < version <= to`. Updaters released before `sync`
+migrated by itself still call it.
+
+## The support floor
+
+An upgrade may start from 2.97.0 or later, and no step for 2.97.0 or earlier
+ships any more. `mandrel sync`, npm's postinstall and `mandrel migrate` refuse
+an older project before they write anything. They judge the recorded migrated
+version, else `.agents/.mandrel-version`, and refuse nothing when neither
+exists. The message sends the project through one release first, the waypoint.
+
+Both versions are constants in [`../cli/sync.js`](../cli/sync.js). To raise the
+floor, delete the steps at or below it and check that the waypoint still
+carries them: it must be a published release that has every step being deleted
+and whose own floor admits the projects being turned away.

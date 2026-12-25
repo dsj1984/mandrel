@@ -16,9 +16,7 @@ import { LEDGER_RELATIVE_PATH } from '../../.agents/scripts/lib/bootstrap/instal
 import {
   applyProjectBootstrap,
   checkNodeVersion,
-  ensureGitignore,
   GITIGNORE_BLOCKS,
-  LEGACY_PREPARE_COMMAND,
   PREPARE_COMMAND,
   REQUIRED_NODE_CEILING_MAJOR,
   REQUIRED_NODE_FLOOR,
@@ -26,6 +24,10 @@ import {
   satisfiesNodeEngine,
 } from '../../.agents/scripts/lib/bootstrap/project-bootstrap.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
+
+/** The unguarded `prepare` installs before 2.79.0 wrote, as it is on disk. */
+const LEGACY_PREPARE_COMMAND =
+  'node .agents/scripts/sync-claude-commands.js && node .agents/scripts/sync-claude-agents.js';
 
 // Asserted as a literal: it is the `sync:agents` contract a consumer's
 // manifest must carry.
@@ -41,6 +43,7 @@ async function runPhase(name, ctx) {
 
 const ensurePackageJson = (ctx) => runPhase('pkg', ctx);
 const ensureAgentrc = (ctx) => runPhase('agentrc', ctx);
+const ensureGitignore = (ctx) => runPhase('gitignore', ctx);
 
 function writeFile(p, content) {
   fs.mkdirSync(path.dirname(p), { recursive: true });
@@ -273,8 +276,8 @@ describe('guarded prepare — runtime behaviour (Story #5581)', () => {
 });
 
 describe('ensureGitignore', () => {
-  it('creates a fresh .gitignore with every secret-bearing block', () => {
-    const outcome = ensureGitignore({ projectRoot: tmpRoot });
+  it('creates a fresh .gitignore with every secret-bearing block', async () => {
+    const outcome = await ensureGitignore({ projectRoot: tmpRoot });
     assert.equal(outcome.commands, 'added');
     assert.equal(outcome.agents, 'added');
     assert.equal(outcome.mcp, 'added');
@@ -287,22 +290,22 @@ describe('ensureGitignore', () => {
     assert.ok(body.includes(LEDGER_RELATIVE_PATH));
   });
 
-  it('skips already-present entries (idempotent re-run adds nothing)', () => {
+  it('skips already-present entries (idempotent re-run adds nothing)', async () => {
     writeFile(
       path.join(tmpRoot, '.gitignore'),
       `node_modules/\n.claude/commands/\n.mcp.json\n.env\n${LEDGER_RELATIVE_PATH}\n`,
     );
-    const outcome = ensureGitignore({ projectRoot: tmpRoot });
+    const outcome = await ensureGitignore({ projectRoot: tmpRoot });
     assert.equal(outcome.commands, 'already-present');
     assert.equal(outcome.mcp, 'already-present');
     assert.equal(outcome.env, 'already-present');
     assert.equal(outcome.installLedger, 'already-present');
   });
 
-  it('is idempotent across two writes — no duplicate blocks (marker-keyed)', () => {
-    ensureGitignore({ projectRoot: tmpRoot });
+  it('is idempotent across two writes — no duplicate blocks (marker-keyed)', async () => {
+    await ensureGitignore({ projectRoot: tmpRoot });
     const first = fs.readFileSync(path.join(tmpRoot, '.gitignore'), 'utf8');
-    const second = ensureGitignore({ projectRoot: tmpRoot });
+    const second = await ensureGitignore({ projectRoot: tmpRoot });
     const after = fs.readFileSync(path.join(tmpRoot, '.gitignore'), 'utf8');
     assert.equal(after, first);
     for (const key of Object.keys(GITIGNORE_BLOCKS)) {
@@ -312,8 +315,8 @@ describe('ensureGitignore', () => {
     assert.equal((after.match(/^\.mcp\.json$/gm) ?? []).length, 1);
   });
 
-  it('ignores the generated .claude/agents/ projection so git never lists it', () => {
-    ensureGitignore({ projectRoot: tmpRoot });
+  it('ignores the generated .claude/agents/ projection so git never lists it', async () => {
+    await ensureGitignore({ projectRoot: tmpRoot });
     execSync('git init -q', { cwd: tmpRoot });
     writeFile(
       path.join(tmpRoot, '.claude', 'agents', 'story-worker.md'),
@@ -326,8 +329,8 @@ describe('ensureGitignore', () => {
     assert.equal(status.includes('.claude/agents/'), false, status);
   });
 
-  it('ignores both Codex projections but not a consumer-authored Codex agent (Story #5655)', () => {
-    const outcome = ensureGitignore({ projectRoot: tmpRoot });
+  it('ignores both Codex projections but not a consumer-authored Codex agent (Story #5655)', async () => {
+    const outcome = await ensureGitignore({ projectRoot: tmpRoot });
     assert.equal(outcome.codexSkills, 'added');
     assert.equal(outcome.codexAgents, 'added');
     execSync('git init -q', { cwd: tmpRoot });
@@ -363,26 +366,19 @@ describe('ensureGitignore', () => {
     );
   });
 
-  it('restricts the write to the named block keys', () => {
-    const outcome = ensureGitignore({ projectRoot: tmpRoot }, ['agents']);
-    assert.deepEqual(Object.keys(outcome).sort(), ['agents', 'path']);
-    const body = fs.readFileSync(path.join(tmpRoot, '.gitignore'), 'utf8');
-    assert.equal(body, GITIGNORE_BLOCKS.agents.block);
-  });
-
-  it('starts the first block on its own line when .gitignore lacks a trailing newline', () => {
+  it('starts the first block on its own line when .gitignore lacks a trailing newline', async () => {
     writeFile(path.join(tmpRoot, '.gitignore'), 'node_modules/');
-    ensureGitignore({ projectRoot: tmpRoot });
+    await ensureGitignore({ projectRoot: tmpRoot });
     const body = fs.readFileSync(path.join(tmpRoot, '.gitignore'), 'utf8');
     assert.ok(body.startsWith('node_modules/\n\n# '));
     assert.ok(/^\.agents\/skills\/workflows\/$/m.test(body));
   });
 
-  it('does not treat a pre-existing .env.example as the .env block', () => {
+  it('does not treat a pre-existing .env.example as the .env block', async () => {
     // .env.example is the committed placeholder — it must NOT satisfy the
     // .env presence pattern, so the bare .env block is still added.
     writeFile(path.join(tmpRoot, '.gitignore'), '.env.example\n');
-    const outcome = ensureGitignore({ projectRoot: tmpRoot });
+    const outcome = await ensureGitignore({ projectRoot: tmpRoot });
     assert.equal(outcome.env, 'added');
     const body = fs.readFileSync(path.join(tmpRoot, '.gitignore'), 'utf8');
     assert.ok(/^\.env$/m.test(body));
