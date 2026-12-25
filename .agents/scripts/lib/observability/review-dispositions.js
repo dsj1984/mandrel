@@ -23,6 +23,7 @@ export const DISPOSITIONS = [
   'overridden',
   'refuted-by-verifier',
   'downgraded-ungrounded',
+  'withdrawn',
 ];
 
 const LEDGER_BASENAME = 'review-dispositions.ndjson';
@@ -31,7 +32,11 @@ function ledgerPath(config) {
   return path.join(anchorTempRoot(tempRootFrom(config)), LEDGER_BASENAME);
 }
 
-const RESOLVED = { fixed: 'fixed-on-branch', refuted: 'refuted-by-verifier' };
+const RESOLVED = {
+  fixed: 'fixed-on-branch',
+  refuted: 'refuted-by-verifier',
+  withdrawn: 'withdrawn',
+};
 
 /**
  * Precedence: overridden, the final run's flags, how an earlier CRITICAL was
@@ -153,7 +158,9 @@ function tally(records) {
   }
   const total = records.length;
   const rate = (n, of) => (of === 0 ? null : n / of);
-  const criticals = records.filter((r) => r.severity === 'critical');
+  // A withdrawn acceptance item says nothing about the reviewer.
+  const judged = records.filter((r) => r.disposition !== 'withdrawn');
+  const criticals = judged.filter((r) => r.severity === 'critical');
   const falseBlockers = criticals.filter((r) =>
     ['overridden', 'refuted-by-verifier', 'downgraded-ungrounded'].includes(
       r.disposition,
@@ -165,7 +172,10 @@ function tally(records) {
     rates: Object.fromEntries(
       DISPOSITIONS.map((d) => [d, rate(counts[d], total)]),
     ),
-    precision: rate(counts['fixed-on-branch'] + counts['open-at-merge'], total),
+    precision: rate(
+      counts['fixed-on-branch'] + counts['open-at-merge'],
+      judged.length,
+    ),
     falseBlocker: rate(falseBlockers, criticals.length),
   };
 }

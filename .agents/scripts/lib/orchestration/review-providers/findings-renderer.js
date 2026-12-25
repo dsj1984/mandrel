@@ -120,6 +120,7 @@ const EARLIER_STATUS = Object.freeze({
   'still-open': 'still open',
   fixed: 'fixed',
   refuted: 'refuted',
+  withdrawn: 'item withdrawn or reworded',
   overridden: 'overridden',
 });
 

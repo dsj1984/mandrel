@@ -47,6 +47,7 @@ function probe(ctx) {
     baseBranch: ctx.baseBranch,
     gitSpawnFn: ctx.git,
     config: ctx.config,
+    acceptanceItems: ctx.contract?.acceptance,
   });
 }
 

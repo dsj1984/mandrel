@@ -1,7 +1,8 @@
 /**
  * The Story-scope review as close posts it, once the pull request exists: the
  * review the handoff held when its diff digest is the pushed diff's — a
- * base-sync merge that moves only offsets keeps the digest — else one computed
+ * base-sync merge that moves only offsets keeps the digest — and it judged the
+ * Story's current acceptance items, else one computed
  * here over the pushed SHA. Every non-degraded review close computes is
  * deposited before it posts, so a retry on the same diff adopts it.
  */
@@ -14,6 +15,7 @@ import {
   resolveRefSha,
   writeReviewDeposit,
 } from '../review-deposit.js';
+import { readStoryContract } from '../story-contract.js';
 import { upsertStructuredComment } from '../ticketing.js';
 import {
   computeStoryScopeReview,
@@ -52,9 +54,11 @@ function depositReview(args, held, result) {
  * @returns {Promise<object>}
  */
 async function reviewOf(args, sha) {
+  const contract = await readStoryContract(args);
   const { baseRef, diffDigest, deposit } = probeHeldReviewDiff({
     ...args,
     sha,
+    acceptanceItems: contract?.acceptance,
   });
   if (deposit) {
     args.progress('REVIEW', '♻️ Adopting the deposited review; none computed.');
@@ -62,6 +66,7 @@ async function reviewOf(args, sha) {
   }
   const computed = await computeStoryScopeReview({
     ...args,
+    contract,
     headRef: sha,
     deferPost: true,
   });

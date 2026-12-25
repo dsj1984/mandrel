@@ -263,8 +263,10 @@ one `fix-required` lists every finding.
   review, one fresh read-only call judges the whole change against every item,
   given the criteria, the refs and the waivers, never the worker's account. An
   unmet item is a CRITICAL naming it. Fix the gap; an item that is itself wrong
-  is the operator's to override. Editing the Story body alone recomputes
-  nothing, because the review is keyed on the diff.
+  is the operator's to reword or override. After a reword, run the handoff
+  again: it reviews even an unchanged diff, and once every current item is
+  judged, the CRITICAL on the old wording settles as withdrawn and counts
+  towards no round limit.
 - **No verdict** (a missing review CLI, a quota) is a recorded degradation
   under `delivery.codeReview.onNoVerdict`.
 

@@ -21,7 +21,7 @@ const USAGE = {
   invocation:
     'node .agents/scripts/review-dispositions-report.js [--since <YYYY-MM-DD>] [--json]',
   summary:
-    'Summarize the review-dispositions ledger (<tempRoot>/review-dispositions.ndjson): count and rate of each disposition per provider and per severity, with precision ((fixed-on-branch + open-at-merge) / all) and false-blocker ((overridden + refuted-by-verifier + downgraded-ungrounded) / criticals) proxies.',
+    'Summarize the review-dispositions ledger (<tempRoot>/review-dispositions.ndjson): count and rate of each disposition per provider and per severity, with precision ((fixed-on-branch + open-at-merge) / all but withdrawn) and false-blocker ((overridden + refuted-by-verifier + downgraded-ungrounded) / criticals but withdrawn ones) proxies.',
   flags: [
     ['--since <YYYY-MM-DD>', 'Only records written on or after this date.'],
     ['--json', 'Emit the summary as JSON instead of a table.'],
