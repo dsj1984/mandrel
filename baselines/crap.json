@@ -7637,11 +7637,9 @@
       "<anon sharedDeps/(args)#0/warn(m)#0>": 1,
       "<anon sharedDeps/(args)#0>": 1,
       "createContext": 1,
-      "defaultBlock": 1.0021482998220939,
       "evidenceWriters": 1,
       "readPrior": 1,
       "resolveSeededBase": 1,
-      "resumeText": 2,
       "sharedDeps": 1
     },
     ".agents/scripts/lib/orchestration/story-handoff/seat-commit.js": {
