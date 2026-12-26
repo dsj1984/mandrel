@@ -8,7 +8,11 @@ import { addIssueToBoard } from './board-add.js';
 import { createInlineTicketCache } from './cache.js';
 import { withTransientRetry } from './errors.js';
 import { issueToTicket } from './mappers.js';
-import { defaultRetryWarn, parseApiJson } from './request-helpers.js';
+import {
+  defaultRetryWarn,
+  paginateRest,
+  parseApiJson,
+} from './request-helpers.js';
 
 /**
  * The ticket a write's response carries, or `null` when it is not that whole
@@ -92,6 +96,19 @@ export class TicketGateway {
       { label: `getTicket #${ticketId}`, onRetry: defaultRetryWarn },
     );
     return issueToTicket(parseApiJson(result));
+  }
+
+  /**
+   * The issue's events, oldest first, never cached.
+   *
+   * @field-manifest /repos/{owner}/{repo}/issues/{n}/events:
+   *                 id, event, label.name
+   */
+  async getTicketEvents(ticketId) {
+    return paginateRest(
+      this._gh,
+      `/repos/${this.owner}/${this.repo}/issues/${ticketId}/events`,
+    );
   }
 
   /**

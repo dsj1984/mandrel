@@ -21,6 +21,7 @@ function buildProvider() {
   // the parity assertion in the second test can pick up the exact return.
   provider.tickets = {
     getTicket: async () => 'tickets.getTicket',
+    getTicketEvents: async () => 'tickets.getTicketEvents',
     createIssue: async () => 'tickets.createIssue',
     updateTicket: async () => 'tickets.updateTicket',
     _applyLabelMutations: async () => 'tickets._applyLabelMutations',
@@ -70,6 +71,7 @@ describe('providers/github.js — surface parity (Story #2462 / Task #2481)', ()
     // stubbed gateway.
     const cases = [
       ['getTicket', [1], 'tickets.getTicket'],
+      ['getTicketEvents', [1], 'tickets.getTicketEvents'],
       ['createIssue', [{}], 'tickets.createIssue'],
       ['updateTicket', [1, {}], 'tickets.updateTicket'],
       ['_applyLabelMutations', [1, {}, false], 'tickets._applyLabelMutations'],

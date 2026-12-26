@@ -11,8 +11,9 @@
  * Exit 0 `ready` (hand off) · 2 `fix-required` (fix, commit, re-run; labels
  * untouched) · 1 `blocked` (flips agent::blocked + posts friction) or a usage
  * error. Idempotent: a re-run over unchanged content spawns no check, seats
- * nothing, pushes nothing and recomputes no review. Never runs close, opens a
- * PR, or writes any other label.
+ * nothing, pushes nothing and recomputes no review. A run on a new commit takes
+ * off the agent::blocked an earlier run set for `review-cap`. Never runs close,
+ * opens a PR, or writes any other label.
  *
  * @see .agents/scripts/lib/orchestration/story-handoff.js
  */
@@ -50,7 +51,7 @@ const USAGE = {
     `Exit codes, and what to do:
   0  ready         The branch is pushed and reviewed. Hand off, or close the Story.
   2  fix-required  Labels are untouched. Fix what cause, detail and findings[] name, commit, and run the same command again. evidencePath is the log.
-  1  blocked       agent::blocked is set and a friction comment names the reason. Run nextCommand when the envelope carries one, not the handoff again; else an operator clears it and re-runs. A usage error also exits 1.
+  1  blocked       agent::blocked is set and a friction comment names the reason. Run nextCommand when the envelope carries one, not the handoff again; else an operator clears it and re-runs, except for review-cap below. A usage error also exits 1.
  79  The GitHub rate limit stopped the run. Run it again after the reset it names.`,
     `Causes with a remedy of their own:
   base-merge-conflict   git merge origin/<base> in the worktree, resolve, commit.
@@ -61,6 +62,7 @@ const USAGE = {
   crap-floor            Lower the complexity, or run again at the same HEAD to accept the rise.
   review-critical       Fix each open CRITICAL; an unmet acceptance[] item is one.
   lock-wait-expired     Another full suite holds the host: run it again.
+  review-cap (blocked)  The finding is right: commit a fix and run again, which moves the Story back to agent::executing first. The finding is wrong: an operator overrides it with single-story-close.js --override-review-block "<reason>". A block anyone else set stays.
   light-scope (blocked) The change outgrew the light path: run nextCommand, /mandrel-plan <id>.`,
     'It can take longer than a foreground command may: run it in the background with an explicit timeout and wait for its completion. A lost envelope is the envelope field of temp/orchestration/story-handoff-<id>.json.',
     'How each step works: .agents/workflows/helpers/deliver-reference.md, section "How the handoff works".',

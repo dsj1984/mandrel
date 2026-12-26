@@ -75,6 +75,7 @@ const DELEGATIONS = [
   ['getEpic', 'issues.getEpic'],
   ['branchExists', 'issues.branchExists'],
   ['getTicket', 'tickets.getTicket'],
+  ['getTicketEvents', 'tickets.getTicketEvents'],
   ['createIssue', 'tickets.createIssue'],
   ['updateTicket', 'tickets.updateTicket'],
   ['_applyLabelMutations', 'tickets._applyLabelMutations'],

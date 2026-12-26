@@ -257,7 +257,10 @@ An `operator` class (`branch-protection-human-required`, `arm-failure`,
 `predicate-refused`, `ci-rerun-refused`, `merge-queue-rest-unsupported`, `review-cap`,
 `review-no-verdict`, `base-sync-refused`, `handoff-blocked`, `graphql-auth`,
 `ci-ratchet-red`)
-carries `agent::blocked` and waits for a human. When a required check is
+carries `agent::blocked` and waits for a human, who for a `review-cap` the
+handoff set decides between a fix and an override: re-running the handoff on a
+new commit clears that block by itself
+([held review](deliver-reference.md#held-review)). When a required check is
 red, the agent owns the green-CI outcome, not just the push: CI runs on a
 different OS and concurrency, and coverage rounding, platform-conditional
 branches, and timing-sensitive tests routinely drift from the dev host.
