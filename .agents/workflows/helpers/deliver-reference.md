@@ -329,8 +329,11 @@ size. No ticket or dispatch mode moves it.
   re-raise counts only when a verifier confirmed it, or none ran); `2 × cap`
   stalled rounds, each with an earlier CRITICAL still open; or `4 × cap`
   CRITICAL rounds of any kind. The friction comment names the trigger and each
-  open CRITICAL. Once an operator clears the block, a fix that reviews clean
-  hands off.
+  open CRITICAL. When the finding is right, commit a fix and re-run the
+  handoff: a new commit moves the Story back to `agent::executing`, and the
+  counts stand, so a finding still open blocks again. When it is wrong, an
+  operator overrides it at close. The handoff clears only the `review-cap`
+  block it can prove it set; any other block waits for an operator.
 - **A review `error` never blocks**; close computes the review itself. Close
   adopts a matching deposit, CRITICALs included, and `--override-review-block`
   applies to it unchanged.

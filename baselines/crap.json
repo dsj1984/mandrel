@@ -7481,6 +7481,23 @@
       "durations": 1,
       "withLockProgress": 1
     },
+    ".agents/scripts/lib/orchestration/story-handoff/own-block.js": {
+      "<anon blockStory/attempt:create_provider()#0>": 1,
+      "<anon blockStory/attempt:flip_agent::blocked()#0>": 1,
+      "<anon blockStory/attempt:post_friction_comment()#0>": 1,
+      "<anon blockStory/attempt:read_the_block_s_label_event()#0>": 1,
+      "<anon blockStory/attempt:read_whose_block_the_Story_carri()#0>": 2,
+      "<anon blockStory/attempt(what,fn)#0>": 1,
+      "<anon hasCommitSince(ctx,head)#0>": 1,
+      "<anon messageOf(err)#0>": 1,
+      "<anon newestBlockEvent/events.findLast(e)#0>": 2,
+      "blockStory": 7,
+      "clearOwnBlock": 6,
+      "isClaimed": 3,
+      "newestBlockEvent": 1,
+      "readBlocked": 1,
+      "resumeText": 3
+    },
     ".agents/scripts/lib/orchestration/story-handoff/post-capture.js": {
       "<anon postCaptureFixRequired/failed.map(f)#0>": 1,
       "<anon postCaptureFixRequired/findings.map(f)#0>": 1,
@@ -7637,11 +7654,9 @@
       "<anon sharedDeps/(args)#0/warn(m)#0>": 1,
       "<anon sharedDeps/(args)#0>": 1,
       "createContext": 1,
-      "defaultBlock": 1.0021482998220939,
       "evidenceWriters": 1,
       "readPrior": 1,
       "resolveSeededBase": 1,
-      "resumeText": 2,
       "sharedDeps": 1
     },
     ".agents/scripts/lib/orchestration/story-handoff/seat-commit.js": {

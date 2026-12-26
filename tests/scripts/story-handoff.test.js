@@ -4946,6 +4946,231 @@ describe('story-handoff — duplication is scored by the baseline compare alone'
   }
 });
 
+describe('story-handoff — a new commit clears the handoff’s own review-cap block', () => {
+  const FIX = 'c'.repeat(40);
+  const critical = { id: 'c1', severity: 'critical', title: 'gap' };
+  const CAPPED = {
+    deposit: {
+      halted: true,
+      haltCause: 'critical',
+      severity: { critical: 1 },
+    },
+    history: {
+      runs: [1, 2].map(() => ({ headSha: HEAD, findings: [critical] })),
+      overridden: [],
+    },
+  };
+
+  /** One Story on GitHub: labels, the events they leave, and comments. */
+  function storyOnGitHub() {
+    const story = {
+      labels: ['type::story', 'agent::executing'],
+      events: [],
+      comments: [],
+      nextId: 1,
+      failing: new Set(),
+      calls: [],
+    };
+    const call = (name) => {
+      story.calls.push(name);
+      if (story.failing.has(name)) throw new Error(`${name} refused`);
+    };
+    story.set = (label) => {
+      if (story.labels.includes(label)) return;
+      story.labels = ['type::story', label];
+      story.events.push({
+        id: story.nextId++,
+        event: 'labeled',
+        label: { name: label },
+      });
+    };
+    story.comment = (body) => {
+      const id = story.nextId++;
+      story.comments.push({ id, body });
+      return { commentId: id };
+    };
+    story.provider = {
+      getTicket: async () => {
+        call('getTicket');
+        return { id: STORY, labels: [...story.labels] };
+      },
+      getTicketEvents: async () => {
+        call('getTicketEvents');
+        return [...story.events];
+      },
+      getTicketComments: async () => [...story.comments],
+      postComment: async (_id, { body }) => story.comment(body),
+      updateTicket: async (_id, { labels }) => {
+        call('updateTicket');
+        story.set(labels.add[0]);
+      },
+    };
+    story.state = () => story.labels.at(-1);
+    return story;
+  }
+
+  /** A handoff over `story` at `head`; `newer` is what the branch gained. */
+  function handoffOn(story, { head = HEAD, newer = head !== HEAD, ...rest }) {
+    const world = gitWorld({ head, ...rest.world });
+    const { git } = world;
+    world.git = (cwd, ...args) =>
+      args[0] === 'rev-list' && args.at(-1).endsWith('..HEAD')
+        ? { status: 0, stdout: newer ? `${head}\n` : '' }
+        : git(cwd, ...args);
+    const h = harness({ ...rest, world });
+    delete h.deps.block;
+    h.deps.createProviderFn = () => story.provider;
+    h.log = [];
+    h.deps.progress = (tag, msg) => h.log.push(`${tag} ${msg}`);
+    return h;
+  }
+
+  async function cappedStory(prepare = () => {}) {
+    const story = storyOnGitHub();
+    prepare(story);
+    const { envelope } = await handoffOn(story, CAPPED).run();
+    assert.equal(envelope.cause, 'review-cap');
+    assert.equal(story.state(), 'agent::blocked');
+    return story;
+  }
+
+  test('the Story is executing again before its body is read, and the log says so', async () => {
+    const story = await cappedStory();
+    const h = handoffOn(story, { head: FIX });
+    let seen;
+    h.deps.readContract = async () => {
+      seen = story.state();
+      return { acceptance: ['AC-1 holds'], verify: [] };
+    };
+    const { envelope } = await h.run();
+    assert.equal(seen, 'agent::executing');
+    assert.equal(envelope.status, 'ready');
+    assert.match(h.log.join('\n'), /BLOCK .*agent::blocked → agent::executing/);
+  });
+
+  test('a fix-required run on the blocked HEAD in between does not lose the claim', async () => {
+    const story = await cappedStory();
+    const dirty = handoffOn(story, {});
+    dirty.world.dirty = ['src/a.js'];
+    assert.equal((await dirty.run()).exitCode, 2);
+    assert.equal(story.state(), 'agent::blocked');
+    await handoffOn(story, { head: FIX }).run();
+    assert.equal(story.state(), 'agent::executing');
+  });
+
+  test('the blocked HEAD, an older commit and --report-all keep the block', async () => {
+    const story = await cappedStory();
+    await handoffOn(story, {}).run();
+    assert.equal(story.state(), 'agent::blocked');
+    await handoffOn(story, { head: FIX, newer: false }).run();
+    assert.equal(story.state(), 'agent::blocked');
+    const { deps } = handoffOn(story, { head: FIX });
+    await runStoryHandoff(
+      { storyId: STORY, cwd: '/work', config: configFor(), reportAll: true },
+      deps,
+    );
+    assert.equal(story.state(), 'agent::blocked');
+  });
+
+  test('a finding still open blocks again, and the next commit clears that block too', async () => {
+    const story = await cappedStory();
+    const again = await handoffOn(story, { ...CAPPED, head: FIX }).run();
+    assert.equal(again.envelope.cause, 'review-cap');
+    assert.equal(again.envelope.reviewRound.persistent, 2);
+    assert.equal(story.state(), 'agent::blocked');
+    assert.equal(
+      story.events.filter((e) => e.label.name === 'agent::blocked').length,
+      2,
+    );
+    await handoffOn(story, { head: 'd'.repeat(40), newer: true }).run();
+    assert.equal(story.state(), 'agent::executing');
+  });
+
+  test('a block set before the cap was reached is never claimed', async () => {
+    const story = await cappedStory((s) => s.set('agent::blocked'));
+    await handoffOn(story, { head: FIX }).run();
+    assert.equal(story.state(), 'agent::blocked');
+  });
+
+  test('a block a person set after clearing the handoff’s one stays', async () => {
+    const story = await cappedStory();
+    story.set('agent::executing');
+    story.set('agent::blocked');
+    const h = handoffOn(story, { head: FIX });
+    await h.run();
+    assert.equal(story.state(), 'agent::blocked');
+    assert.match(h.log.join('\n'), /agent::blocked stays/);
+  });
+
+  test('another phase that blocked the still-blocked Story keeps the block', async () => {
+    const story = await cappedStory();
+    story.comment(
+      '<!-- ap:structured-comment type="friction" -->\n\nbase-sync refused',
+    );
+    // A second cap on a later commit must not absorb that phase's block.
+    await handoffOn(story, { ...CAPPED, head: FIX }).run();
+    await handoffOn(story, { head: 'd'.repeat(40), newer: true }).run();
+    assert.equal(story.state(), 'agent::blocked');
+  });
+
+  test('a later block of the handoff’s own for another reason drops the claim', async () => {
+    const story = await cappedStory();
+    const refused = await handoffOn(story, {
+      world: { lsRemoteFails: true },
+    }).run();
+    assert.equal(refused.envelope.reason, 'remote-unreachable');
+    await handoffOn(story, { head: FIX }).run();
+    assert.equal(story.state(), 'agent::blocked');
+  });
+
+  test('an origin that cannot be read when the block is set is never claimed', async () => {
+    const story = await cappedStory((s) => s.failing.add('getTicketEvents'));
+    story.failing.clear();
+    await handoffOn(story, { head: FIX }).run();
+    assert.equal(story.state(), 'agent::blocked');
+  });
+
+  test('a read or write refused while clearing is logged, changes no verdict, and is tried again', async () => {
+    const story = await cappedStory();
+    for (const name of ['getTicket', 'getTicketEvents', 'updateTicket']) {
+      story.failing.add(name);
+      const h = handoffOn(story, { head: FIX });
+      const { envelope, exitCode } = await h.run();
+      assert.equal(envelope.status, 'ready', name);
+      assert.equal(exitCode, 0, name);
+      assert.equal(story.state(), 'agent::blocked', name);
+      assert.match(h.log.join('\n'), new RegExp(`clear.*${name} refused`));
+      story.failing.clear();
+    }
+    await handoffOn(story, { head: FIX }).run();
+    assert.equal(story.state(), 'agent::executing');
+  });
+
+  test('a Story nobody blocked costs no GitHub read', async () => {
+    const story = storyOnGitHub();
+    await handoffOn(story, { head: FIX }).run();
+    assert.deepEqual(story.calls, []);
+  });
+
+  test('only the review-cap comment names a fix and the override', async () => {
+    const [capped] = (await cappedStory()).comments;
+    assert.match(capped.body, /commit a fix .*re-run/);
+    assert.match(
+      capped.body,
+      new RegExp(
+        `single-story-close\\.js --story ${STORY} --override-review-block`,
+      ),
+    );
+    assert.doesNotMatch(capped.body, /cannot fix this/);
+    const other = storyOnGitHub();
+    await handoffOn(other, { world: { lsRemoteFails: true } }).run();
+    assert.match(
+      other.comments[0].body,
+      /The worker cannot fix this by editing the branch; an operator must clear it, then re-run `story-handoff\.js`\.$/,
+    );
+  });
+});
+
 describe('story-handoff — the held-review round cap (Story #6099)', () => {
   const HALTED = {
     halted: true,

@@ -159,6 +159,23 @@ describe('providers/github/tickets.js — TicketGateway', () => {
     assert.equal(gh.__exec.calls.length, 2);
   });
 
+  it('getTicketEvents: reads every page of the issue events, afresh each time', async () => {
+    const page = Array.from({ length: 100 }, (_, i) => ({
+      id: i + 1,
+      event: 'labeled',
+      label: { name: 'agent::blocked' },
+    }));
+    const gh = makeFakeGh({
+      'GET /issues/7/events?page=1&': { status: 200, json: page },
+      'GET /issues/7/events?page=2&': { status: 200, json: [{ id: 101 }] },
+    });
+    const gw = new TicketGateway({ gh, owner: 'o', repo: 'r' });
+    const events = await gw.getTicketEvents(7);
+    assert.deepEqual([events.length, events.at(-1).id], [101, 101]);
+    await gw.getTicketEvents(7);
+    assert.equal(gh.__exec.calls.length, 4);
+  });
+
   it('createIssue: POSTs a bare body (no parent footer), surfaces nodeId, and adds the issue to the board when a project number resolves (Story #3822)', async () => {
     const projectCalls = [];
     const gh = makeFakeGh({

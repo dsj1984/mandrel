@@ -23,8 +23,9 @@
  *
  * Idempotent: a re-run skips every check that already passed over the content
  * now committed (`story-handoff/results.js`), judged by the step's output
- * signal, never its exit code alone. Never runs close, opens a PR or writes any
- * label but `agent::blocked`.
+ * signal, never its exit code alone. A run on a new commit first takes off the
+ * `review-cap` block an earlier run set (`story-handoff/own-block.js`); the
+ * handoff writes no other label, never runs close and never opens a PR.
  */
 
 import { pruneStaleCrapRows } from '../baselines/crap-prune.js';
@@ -59,6 +60,7 @@ import { stepBaseMerge } from './story-handoff/base-merge.js';
 import { stepCreditedRun } from './story-handoff/credited-run.js';
 import { hostResourcesEnvelope } from './story-handoff/host-resources.js';
 import { lightScopeStop } from './story-handoff/light-scope.js';
+import { clearOwnBlock } from './story-handoff/own-block.js';
 import { stepPostCapture } from './story-handoff/post-capture.js';
 import { stepPreflight } from './story-handoff/preflight.js';
 import { stepPush } from './story-handoff/push.js';
@@ -239,11 +241,12 @@ function branchPrecheck(ctx) {
 /**
  * The branch, then the Story body, a light receipt's size and the app check:
  * the refusals that must cost nothing. `--report-all` never hands off, so it
- * asks for neither of the last two.
+ * asks for neither of the last two, and it leaves an earlier run's block alone.
  */
 async function precheck(ctx, { io, emitFriction, appCheck, resolveAppCheck }) {
   const refused = branchPrecheck(ctx);
   if (refused) return refused;
+  if (!ctx.reportAll) await clearOwnBlock(ctx, io.createProviderFn);
   ctx.contract = await io.readContract({
     storyId: ctx.storyId,
     provider: () => io.createProviderFn(ctx.config),
@@ -336,14 +339,19 @@ async function runHandoff(ctx, seams, inputs) {
   return { steps, stop: settleWithReview(steps, stop, review) };
 }
 
+/** Any new block replaces the claim on the last one. */
 async function blockOnStop(ctx, stop, block) {
+  const claim = ctx.state.reviewCapBlock;
+  ctx.state.reviewCapBlock = undefined;
   try {
-    await block({
+    ctx.state.reviewCapBlock = await block({
       storyId: ctx.storyId,
       config: ctx.config,
       reason: stop.reason,
       detail: stop.detail,
       nextCommand: stop.nextCommand,
+      head: ctx.head,
+      claim,
     });
   } catch (err) {
     ctx.progress('BLOCK', `block failed: ${err?.message ?? err}`);
@@ -432,7 +440,7 @@ async function recordRun(ctx, envelope, io) {
  *   readPinFn?: typeof import('./story-init-envelope.js').readRunScopedPin,
  *   readPackageScriptsFn?: typeof readPackageScripts,
  *   getChangedFilesFn?: typeof import('../changed-files.js').getChangedFiles,
- *   block?: (args: { storyId: number, config: object, reason: string, detail: string, nextCommand?: string }) => Promise<void>,
+ *   block?: (args: { storyId: number, config: object, reason: string, detail: string, nextCommand?: string, head: string, claim?: import('./story-handoff/own-block.js').BlockClaim }) => Promise<import('./story-handoff/own-block.js').BlockClaim|undefined>,
  *   createProviderFn?: Function,
  *   readContract?: typeof import('./story-contract.js').readStoryContract,
  *   resolveAppCheck?: typeof import('./story-handoff/app-check.js').resolveAppCheck,
