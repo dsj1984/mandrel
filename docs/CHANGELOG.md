@@ -15,6 +15,13 @@ All notable changes to this project will be documented in this file.
 -->
 <!-- markdownlint-disable-file MD004 MD012 MD037 -->
 
+## [2.151.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.150.0...mandrel-v2.151.0) (2026-12-26)
+
+
+### Added
+
+* the handoff takes off its own review-cap block when a new commit answers the finding ([#6529](https://github.com/dsj1984/mandrel/issues/6529)) ([#6530](https://github.com/dsj1984/mandrel/issues/6530)) ([421e51d](https://github.com/dsj1984/mandrel/commit/421e51dfe323d4cba0f9409aeed38bd038095b07))
+
 ## [2.150.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.149.0...mandrel-v2.150.0) (2026-12-25)
 
 
