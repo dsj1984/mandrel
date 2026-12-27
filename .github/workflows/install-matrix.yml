@@ -531,10 +531,10 @@ jobs:
         working-directory: ${{ env.CONSUMER_DIR }}
         # The previous step runs the *packaged* doctor bin; this step executes
         # a file genuinely materialized under $CONSUMER_DIR/.agents/scripts/
-        # with cwd=$CONSUMER_DIR. validate-skills.js imports third-party deps
+        # with cwd=$CONSUMER_DIR. audit-report.js imports third-party deps
         # (ajv) at module top, so even its read-only `--help` run
         # (exits 0) proves materialized scripts resolve runtime deps.
-        run: node ./.agents/scripts/validate-skills.js --help
+        run: node ./.agents/scripts/audit-report.js --help
 
       # ── Leg: update-reexec-pnpm ──────────────────────────────────────────────
       # Drives `mandrel update`'s post-install re-exec boundary

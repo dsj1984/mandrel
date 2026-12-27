@@ -1,24 +1,15 @@
-// SKILL.md traversal over the payload root and the consumer-writable local
-// zone, in deterministic order. The roots stay separately enumerable: the
-// shipped skills.index.json is compared byte-for-byte against the package, so
-// folding local skills into it would read as payload drift. They are unified
-// only at lookup time, by resolveSkillFile.
+// Where skills live: the shipped root and the consumer-writable local zone.
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { toPosix, walkFiles } from '../util/paths.js';
+import { walkFiles } from '../util/paths.js';
 
 const TIERS = Object.freeze(['core', 'stack']);
 
-export const PAYLOAD_SKILLS_SEGMENTS = Object.freeze(['.agents', 'skills']);
-
-/**
- * Inside `.agents/local/`, which sync never touches and drift checks never walk.
- */
-export const LOCAL_SKILLS_SEGMENTS = Object.freeze([
-  '.agents',
-  'local',
-  'skills',
+/** In search order. Sync never touches `.agents/local/`. */
+const SKILL_ROOTS = Object.freeze([
+  ['.agents', 'skills'],
+  ['.agents', 'local', 'skills'],
 ]);
 
 /**
@@ -29,41 +20,19 @@ export const LOCAL_SKILLS_SEGMENTS = Object.freeze([
  */
 export const SKILL_ID_RE = /^[a-z0-9][a-z0-9._-]*(?:\/[a-z0-9][a-z0-9._-]*)+$/;
 
-function walkSkillFiles(rootDir) {
-  return walkFiles(rootDir, {
-    filter: (_abs, dirent) => dirent.isFile() && dirent.name === 'SKILL.md',
-    onError: () => {},
-  });
-}
-
-function sortByRepoRelative(files, repoRoot) {
-  return [...files].sort((a, b) => {
-    const ra = toPosix(path.relative(repoRoot, a));
-    const rb = toPosix(path.relative(repoRoot, b));
-    return ra < rb ? -1 : ra > rb ? 1 : 0;
-  });
-}
-
 /**
- * @param {readonly string[]} rootSegments One of the exported segment lists.
- */
-function collectUnderRoot(repoRoot, rootSegments) {
-  const skillsRoot = path.join(repoRoot, ...rootSegments);
-  const files = TIERS.flatMap((tier) =>
-    walkSkillFiles(path.join(skillsRoot, tier)),
-  );
-  return sortByRepoRelative(files, repoRoot);
-}
-
-/**
- * The set the shipped index is generated from — never local-zone skills.
+ * Every hand-written SKILL.md, shipped then local. An unreadable tier holds
+ * no skills.
  */
 export function collectSkillFiles(repoRoot) {
-  return collectUnderRoot(repoRoot, PAYLOAD_SKILLS_SEGMENTS);
-}
-
-export function collectLocalSkillFiles(repoRoot) {
-  return collectUnderRoot(repoRoot, LOCAL_SKILLS_SEGMENTS);
+  return SKILL_ROOTS.flatMap((segments) =>
+    TIERS.flatMap((tier) =>
+      walkFiles(path.join(repoRoot, ...segments, tier), {
+        filter: (_abs, dirent) => dirent.isFile() && dirent.name === 'SKILL.md',
+        onError: () => {},
+      }),
+    ),
+  );
 }
 
 /**
@@ -78,7 +47,7 @@ export function resolveSkillFile(repoRoot, skillId) {
   if (typeof skillId !== 'string' || !SKILL_ID_RE.test(skillId)) {
     return { reason: 'invalid-id' };
   }
-  for (const segments of [PAYLOAD_SKILLS_SEGMENTS, LOCAL_SKILLS_SEGMENTS]) {
+  for (const segments of SKILL_ROOTS) {
     const candidate = path.join(repoRoot, ...segments, skillId, 'SKILL.md');
     try {
       if (fs.statSync(candidate).isFile()) {
@@ -92,7 +61,6 @@ export function resolveSkillFile(repoRoot, skillId) {
 }
 
 /** POSIX repo-relative roots in search order, for error messages. */
-export const SKILL_SEARCH_ROOTS = Object.freeze([
-  PAYLOAD_SKILLS_SEGMENTS.join('/'),
-  LOCAL_SKILLS_SEGMENTS.join('/'),
-]);
+export const SKILL_SEARCH_ROOTS = Object.freeze(
+  SKILL_ROOTS.map((segments) => segments.join('/')),
+);

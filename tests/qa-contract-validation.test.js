@@ -659,6 +659,17 @@ describe('resolveQaEnvironment — signInSeam resolution (Story #5135)', () => {
     assert.match(env.signInSeam.skillPath, /\.agents[/\\]skills[/\\]/);
   });
 
+  it('prefers the payload skill when both roots hold the id', () => {
+    const id = 'stack/qa/twice';
+    const repoRoot = stageSkill(['.agents', 'skills'], id);
+    fs.cpSync(
+      path.join(repoRoot, '.agents', 'skills'),
+      path.join(repoRoot, '.agents', 'local', 'skills'),
+      { recursive: true },
+    );
+    assert.equal(resolveSkillFile(repoRoot, id).root, '.agents/skills');
+  });
+
   it('throws at resolution time for an unresolvable { skill } seam, naming both roots', () => {
     const repoRoot = makeTempDir('qa-seam-empty-');
     assert.throws(

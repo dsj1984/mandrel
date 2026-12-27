@@ -145,8 +145,8 @@ The instruction layer defines **what agents are** and **how they must behave**.
 
 #### Skill Architecture
 
-Skills use a **two-tier layout**; `.agents/skills/skills.index.json` is the
-generated catalogue (`npm run skills:index`, gated by `skills:check`):
+Skills use a **two-tier layout**. `.agents/instructions.md` § 1.B says when to
+read each one, and the workflows and rules link them where they apply:
 
 - **`core/`** — Universal process skills: `documentation-and-adrs` and
   `gates-and-baselines`.

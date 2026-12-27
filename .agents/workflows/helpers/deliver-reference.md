@@ -226,7 +226,8 @@ quality preview and each ratchet with a committed baseline; they all run, and
 one `fix-required` lists every finding.
 
 - **A baselines finding** names its regressed rows and the kind's diff-scoped
-  remedy command. Run that, not a whole-tree refresh.
+  remedy command. Run that, not a whole-tree refresh, and follow
+  [`gates-and-baselines`](../../skills/core/gates-and-baselines/SKILL.md).
 - **A `test-weakening` finding** names the test file and its kind: `skipped` (a
   skip, todo, only or commented-out test was added), `deleted` (the file went
   while its source stayed) or `stripped` (it lost assertions). Restore the

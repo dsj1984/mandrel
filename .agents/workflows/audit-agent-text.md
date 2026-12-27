@@ -78,8 +78,7 @@ the path), open count, and claim counts per class. Sort by bytes within tier,
 always-loaded first. Load tiers:
 
 - `always` — imported or inlined by a root entry doc.
-- `on-demand` — linked from an always-loaded file, a skill index or a workflow
-  step.
+- `on-demand` — linked from an always-loaded file or a workflow step.
 - `invoked` — the body of a slash command or a role prompt.
 - `orphan` — no inbound link.
 

@@ -100,7 +100,6 @@ const ALLOWLIST = new Set([
   '.agents/scripts/lib/bootstrap/preflight.js',
   '.agents/scripts/lib/bootstrap/project-bootstrap.js',
   '.agents/scripts/lib/bootstrap/prompt.js',
-  '.agents/scripts/lib/format-generated-json.js',
   '.agents/scripts/lib/gh-exec.js',
   '.agents/scripts/lib/git-utils.js',
   '.agents/scripts/lib/install-cmd-parser.js',
@@ -110,7 +109,6 @@ const ALLOWLIST = new Set([
   // Streams a full suite as a supervised process group (inherit
   // stdio, group kill, suite-ready handshake) that the wrapper cannot serve.
   '.agents/scripts/lib/supervised-suite.js',
-  '.agents/scripts/lib/test-runner-contract.js',
   '.agents/scripts/lib/worktree/git-hooks.js',
   '.agents/scripts/lib/worktree/lifecycle/force-drain.js',
   'lib/cli/doctor-checks/spawn.js',
@@ -154,10 +152,6 @@ const RAW_CAPTURE_SITES = {
     reason: GIT_PROBE_REASON,
     sites: { spawnSync: 1 },
   },
-  '.agents/scripts/lib/format-generated-json.js': {
-    reason: `${SEAM_REASON} (biome --stdin formats one generated file)`,
-    sites: { 'spawnSync (seam)': 1 },
-  },
   '.agents/scripts/lib/gh-exec.js': {
     reason:
       "exec()'s streaming spawn() seam, which collects its own output with no buffer to overflow (runGh routes through child-exec since #5756)",
@@ -184,10 +178,6 @@ const RAW_CAPTURE_SITES = {
     reason:
       'supervised process group: inherit stdio, group kill, suite-ready handshake (Story #5485)',
     sites: { 'spawn (seam)': 1 },
-  },
-  '.agents/scripts/lib/test-runner-contract.js': {
-    reason: `${SEAM_REASON} (contract probe runs)`,
-    sites: { 'spawnSync (seam)': 1 },
   },
   '.agents/scripts/lib/worktree/git-hooks.js': {
     reason: `${SEAM_REASON} (git config core.hooksPath)`,

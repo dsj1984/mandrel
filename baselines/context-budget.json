@@ -1,14 +1,14 @@
 {
   "$schema": "https://mandrel.dev/baselines/context-budget.schema.json",
-  "generatedAt": "2026-12-27T17:51:22.505Z",
+  "generatedAt": "2026-12-27T18:03:32.612Z",
   "toleranceBytes": 2048,
   "tiers": {
     "alwaysLoaded": {
-      "totalBytes": 16615,
+      "totalBytes": 16612,
       "files": [
         {
           "path": ".agents/instructions.md",
-          "bytes": 8050
+          "bytes": 8047
         },
         {
           "path": ".agents/rules/git-conventions.md",
@@ -46,7 +46,7 @@
       ]
     },
     "workflow": {
-      "totalBytes": 376853,
+      "totalBytes": 376836,
       "files": [
         {
           "path": ".agents/workflows/audit-accessibility.md",
@@ -58,7 +58,7 @@
         },
         {
           "path": ".agents/workflows/audit-agent-text.md",
-          "bytes": 9057
+          "bytes": 9040
         },
         {
           "path": ".agents/workflows/audit-architecture.md",

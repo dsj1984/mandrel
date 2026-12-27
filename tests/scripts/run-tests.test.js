@@ -486,13 +486,13 @@ test('runNodeTests restores the parent env and cwd after the run', async () => {
 // invocation now; these are the assertions that hold it to that.
 // ---------------------------------------------------------------------------
 
-test('runTestSuite runs the preflight for the tier before running the suite', async () => {
+test('runTestSuite runs the preflight before running the suite', async () => {
   const order = [];
   const status = await runTestSuite(
     suiteDeps({
       argv: ['--tier', 'quick'],
       preflight: (opts) => {
-        order.push(`preflight:${opts.tier}:${opts.repoRoot}`);
+        order.push(`preflight:${opts.repoRoot}`);
         return 0;
       },
       runTests: async () => {
@@ -502,23 +502,19 @@ test('runTestSuite runs the preflight for the tier before running the suite', as
     }),
   );
   assert.equal(status, 0);
-  assert.deepEqual(order, ['preflight:quick:/repo', 'run']);
+  assert.deepEqual(order, ['preflight:/repo', 'run']);
 });
 
-test('runTestSuite passes each tier through to the preflight', async () => {
-  for (const tier of ['full', 'quick', 'integration']) {
-    const seen = [];
-    await runTestSuite(
+test('runTestSuite runs the preflight for every tier', async () => {
+  for (const tier of ['full', 'quick', 'integration', 'e2e']) {
+    const status = await runTestSuite(
       suiteDeps({
         argv: ['--tier', tier],
         listTargets: () => [],
-        preflight: (opts) => {
-          seen.push(opts.tier);
-          return 0;
-        },
+        preflight: () => 2,
       }),
     );
-    assert.deepEqual(seen, [tier], `tier ${tier} must reach the preflight`);
+    assert.equal(status, 2, `tier ${tier} must stop on a refused preflight`);
   }
 });
 

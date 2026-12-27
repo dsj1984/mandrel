@@ -66,10 +66,9 @@ mandrel/
    Tech-stack context lives in [`architecture.md`](architecture.md) under the
    **Tech Stack** section, not in the JSON config.
 
-3. **Activate skills and on-demand rules as needed:** Read the relevant
-   `SKILL.md` from `.agents/skills/core/[name]/` (universal process skills) or
-   `.agents/skills/stack/[category]/[name]/` (tech-stack-specific) before
-   writing domain-specific code. Each `SKILL.md` leads with its Policy Capsule
+3. **Activate skills and on-demand rules as needed:** Read the `SKILL.md` that
+   [`instructions.md`](../.agents/instructions.md) § 1.B names for the work
+   before you start it. Each `SKILL.md` leads with its Policy Capsule
    and points at a `reference.md` sibling for the long-form material — read the
    sibling only when the task needs that depth. The `.agents/rules/` set is
    likewise split into an always-on core (`security-baseline.md`,
@@ -121,7 +120,6 @@ npm run lint              # biome ci + markdownlint + the lifecycle/workflow-cli
                           #   generated-doc drift gate (docs:check); if it fails
                           #   on drift, run docs:gen to regenerate
 npm run docs:gen          # Regenerate the config and workflow docs
-npm run skills:index      # Regenerate the skills index
 npm run format            # biome format --write . — JavaScript/JSON only, NOT markdown
 npm run format:check      # biome ci . — verify without modifying files
 npm run test:quick        # TDD loop — excludes slow integration-style suites

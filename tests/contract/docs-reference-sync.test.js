@@ -224,6 +224,7 @@ const UNRESOLVED_BY_DESIGN = Object.freeze({
     'Epic-keyed docs-freshness gate with zero invokers, deleted (Story #5010)',
   '.agentrc.local.json': 'gitignored local config override',
   '.mcp.json': 'gitignored local MCP config',
+  'signals.ndjson': 'runtime artifact written under temp/',
   'traces.ndjson': 'runtime artifact written under temp/',
   'temp/test-profile.tap': 'runtime artifact written under temp/ (gitignored)',
   'CLAUDE.md':

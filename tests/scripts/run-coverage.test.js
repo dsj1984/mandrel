@@ -204,15 +204,15 @@ test('neither runner restates a flag literal of its own', () => {
   }
 });
 
-test('the coverage pipeline runs the full-tier preflight before anything else', async () => {
+test('the coverage pipeline runs the preflight before anything else', async () => {
   const repoRoot = makeTempDir('coverage-pipeline-');
   const order = [];
   const status = await runCoveragePipeline({
     repoRoot,
     judge: GREEN,
     writeErr: () => {},
-    preflight: (opts) => {
-      order.push(`preflight:${opts.tier}`);
+    preflight: () => {
+      order.push('preflight');
       return 0;
     },
     spawn: (_cmd, args) => {
@@ -223,7 +223,7 @@ test('the coverage pipeline runs the full-tier preflight before anything else', 
   });
 
   assert.equal(status, 0);
-  assert.equal(order[0], 'preflight:full', 'the preflight must run first');
+  assert.equal(order[0], 'preflight', 'the preflight must run first');
   assert.ok(order.includes('cleanup'));
   assert.ok(fs.existsSync(path.join(repoRoot, 'coverage', 'tmp')));
   fs.rmSync(repoRoot, { recursive: true, force: true });

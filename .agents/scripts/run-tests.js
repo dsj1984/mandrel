@@ -202,7 +202,7 @@ export async function runTestSuite({
   const { tier, rest } = parseTierArgv(unsharded);
 
   // Nothing has been created yet, so a refusal needs no cleanup.
-  const preflightStatus = preflight({ tier, repoRoot: cwd });
+  const preflightStatus = preflight({ repoRoot: cwd });
   if (preflightStatus !== 0) return preflightStatus;
 
   const { files: extraFiles, ...options } = toRunOptions(rest);

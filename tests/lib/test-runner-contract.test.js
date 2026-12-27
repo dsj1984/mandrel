@@ -15,7 +15,6 @@
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { beforeEach, describe, test } from 'node:test';
 
 import { gitSync } from '../../.agents/scripts/lib/git-utils.js';
@@ -28,18 +27,6 @@ import {
   TEST_RUNNER_FLAGS,
 } from '../../.agents/scripts/lib/test-runner-contract.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
-
-function recordingSpawn(statuses = []) {
-  const calls = [];
-  let i = 0;
-  const spawn = (cmd, args, opts) => {
-    calls.push({ cmd, args, opts });
-    const status = statuses[i] ?? 0;
-    i += 1;
-    return typeof status === 'object' ? status : { status };
-  };
-  return { spawn, calls };
-}
 
 describe('TEST_RUNNER_FLAGS — the one flag declaration', () => {
   test('carries the module-mock flag every runner needs', () => {
@@ -71,8 +58,6 @@ describe('TEST_RUNNER_FLAGS — the one flag declaration', () => {
   });
 });
 
-const TIERS = ['full', 'quick', 'integration', 'e2e'];
-
 /** A git runner answering every call with one result, and its recorded calls. */
 function gitAnswering(result) {
   const calls = [];
@@ -83,8 +68,6 @@ function gitAnswering(result) {
   return { git, calls };
 }
 
-const { git: notBare } = gitAnswering({ stdout: 'false' });
-
 describe('runTierPreflight — core.bare', () => {
   let printed;
   beforeEach((t) => {
@@ -92,43 +75,32 @@ describe('runTierPreflight — core.bare', () => {
     t.mock.method(Logger, 'error', (msg) => printed.push(msg));
   });
 
-  for (const tier of TIERS) {
-    test(`the ${tier} tier refuses with exit 2 and prints the fix`, () => {
-      const { git, calls } = gitAnswering({ stdout: 'true' });
-      const { spawn, calls: spawned } = recordingSpawn();
-      assert.equal(
-        runTierPreflight({ tier, repoRoot: '/repo', spawn, git }),
-        2,
-      );
-      assert.deepEqual(calls, [
-        { cwd: '/repo', args: ['config', '--get', 'core.bare'] },
-      ]);
-      assert.deepEqual(spawned, [], 'nothing may start after a refusal');
-      assert.match(printed.join('\n'), /git config --unset core\.bare/);
-    });
+  test('a bare checkout is refused with exit 2 and the printed fix', () => {
+    const { git, calls } = gitAnswering({ stdout: 'true' });
+    assert.equal(runTierPreflight({ repoRoot: '/repo', git }), 2);
+    assert.deepEqual(calls, [
+      { cwd: '/repo', args: ['config', '--get', 'core.bare'] },
+    ]);
+    assert.match(printed.join('\n'), /git config --unset core\.bare/);
+  });
 
-    for (const [name, answer] of [
-      ['unset', { status: 1 }],
-      ['false', { stdout: 'false' }],
-      ['unreadable', { status: 128, stderr: 'fatal: bad config line 1' }],
-      // Output beside a failed read is not an answer.
-      ['a failed read that printed true', { status: 128, stdout: 'true' }],
-    ]) {
-      test(`the ${tier} tier starts when core.bare is ${name}`, () => {
-        const { git } = gitAnswering(answer);
-        const { spawn } = recordingSpawn();
-        assert.equal(
-          runTierPreflight({ tier, repoRoot: '/repo', spawn, git }),
-          0,
-        );
-        assert.deepEqual(printed, []);
-      });
-    }
+  for (const [name, answer] of [
+    ['unset', { status: 1 }],
+    ['false', { stdout: 'false' }],
+    ['unreadable', { status: 128, stderr: 'fatal: bad config line 1' }],
+    // Output beside a failed read is not an answer.
+    ['a failed read that printed true', { status: 128, stdout: 'true' }],
+  ]) {
+    test(`the tier starts when core.bare is ${name}`, () => {
+      const { git } = gitAnswering(answer);
+      assert.equal(runTierPreflight({ repoRoot: '/repo', git }), 0);
+      assert.deepEqual(printed, []);
+    });
   }
 
   test('reads a real repository, and the printed command clears the refusal', () => {
     const repoRoot = makeTempDir('tier-preflight-');
-    const preflight = () => runTierPreflight({ tier: 'quick', repoRoot });
+    const preflight = () => runTierPreflight({ repoRoot });
     assert.equal(preflight(), 0, 'no repository is an unreadable answer');
     gitSync(repoRoot, 'init', '-q');
     assert.equal(preflight(), 0);
@@ -137,46 +109,6 @@ describe('runTierPreflight — core.bare', () => {
     const [, command] = /\$ git (.+)/.exec(printed.join('\n'));
     gitSync(repoRoot, ...command.trim().split(' '));
     assert.equal(preflight(), 0);
-  });
-});
-
-describe('runTierPreflight — the skills validator', () => {
-  const run = (opts) =>
-    runTierPreflight({ repoRoot: '/repo', git: notBare, ...opts });
-
-  test('the full tier runs it with the node binary it was given', () => {
-    const { spawn, calls } = recordingSpawn();
-    assert.equal(run({ tier: 'full', spawn, execPath: '/usr/bin/node' }), 0);
-    assert.deepEqual(calls, [
-      {
-        cmd: '/usr/bin/node',
-        args: [path.join('/repo', '.agents/scripts/validate-skills.js')],
-        opts: { cwd: '/repo', stdio: 'inherit' },
-      },
-    ]);
-  });
-
-  test('no other tier runs it', () => {
-    for (const tier of TIERS.filter((t) => t !== 'full')) {
-      const { spawn, calls } = recordingSpawn();
-      assert.equal(run({ tier, spawn }), 0);
-      assert.deepEqual(calls, []);
-    }
-  });
-
-  test('its failure stops the full tier with its exit code', () => {
-    const { spawn } = recordingSpawn([3]);
-    assert.equal(run({ tier: 'full', spawn }), 3);
-  });
-
-  test('a null status is treated as failure, never as success', () => {
-    const { spawn } = recordingSpawn([{ status: null }]);
-    assert.equal(run({ tier: 'full', spawn }), 1);
-  });
-
-  test('a spawn error propagates rather than reading as a passing preflight', () => {
-    const { spawn } = recordingSpawn([{ error: new Error('ENOENT') }]);
-    assert.throws(() => run({ tier: 'full', spawn }), /ENOENT/);
   });
 });
 

@@ -9,7 +9,7 @@
  * Node script keeps the env injection portable.
  *
  * Pipeline:
- *   0. Run the full tier's preflight (`runTierPreflight`). `.npmrc`'s
+ *   0. Run the tier preflight (`runTierPreflight`). `.npmrc`'s
  *      `ignore-scripts=true` (CWE-1357 defence, which stays) suppresses
  *      every `pre*` hook. The runner invokes it now, so it executes
  *      however the coverage run is started.
@@ -179,7 +179,7 @@ const SUITE_NOT_RUN =
   'No test failed: --report-only runs none. Only the coverage verdict above is red.';
 
 /**
- * Execute the coverage pipeline: run the full tier's preflight, run the
+ * Execute the coverage pipeline: run the tier preflight, run the
  * suite under `NODE_V8_COVERAGE`, post-process the dumps with `c8 report`,
  * then judge the coverage it measured. Returns the first non-zero exit code
  * across the stages; a refused preflight short-circuits before anything is
@@ -188,7 +188,7 @@ const SUITE_NOT_RUN =
  * @param {object} [opts]
  * @param {string[]} [opts.argv] CLI flags; see `parseCoverageArgv`.
  * @param {typeof spawnSync} [opts.spawn]
- * @param {(opts: { tier: string, repoRoot: string }) => number} [opts.preflight]
+ * @param {(opts: { repoRoot: string }) => number} [opts.preflight]
  * @param {(opts: { repoRoot: string }) => unknown} [opts.cleanup]
  * @param {typeof judgeMeasuredCoverage} [opts.judge]
  * @param {(line: string) => unknown} [opts.writeErr]
@@ -210,7 +210,7 @@ export async function runCoveragePipeline({
   const tail = { spawn, repoRoot, v8Tmp, judge, writeErr };
   if (mode.reportOnly) return runReportOnly(tail);
 
-  const preflightStatus = preflight({ tier: 'full', repoRoot });
+  const preflightStatus = preflight({ repoRoot });
   if (preflightStatus !== 0) return preflightStatus;
 
   const testStatus = runSuite({

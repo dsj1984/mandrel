@@ -587,26 +587,6 @@
       "renderType": 4,
       "spliceRegion": 12.579122839969946
     },
-    ".agents/scripts/generate-skills-index.js": {
-      "<anon buildManifestBody/skillFiles.map(absPath)#0>": 1,
-      "<anon parseArgs/argv.some(t)#0>": 2.011661807580175,
-      "buildLocalPlan": 2,
-      "buildManifest": 1,
-      "buildManifestBody": 1,
-      "checkBothManifests": 3.017578125,
-      "checkLocalManifest": 4.342935528120713,
-      "defaultRepoRoot": 1,
-      "describeCounts": 2,
-      "main": 2.0932944606413995,
-      "parseArgs": 2.011661807580175,
-      "projectEntry": 3,
-      "resolveLocalOutPath": 1,
-      "resolveOutPath": 2,
-      "run": 4.25,
-      "serializeManifest": 1,
-      "writeLocalManifest": 3,
-      "writeManifest": 1
-    },
     ".agents/scripts/generate-workflows-doc.js": {
       "buildExpected": 2,
       "cellEscape": 2,
@@ -3695,10 +3675,6 @@
       "rankOf": 1,
       "sortBySeverity": 1,
       "tallyBySeverity": 2
-    },
-    ".agents/scripts/lib/format-generated-json.js": {
-      "fallback": 1,
-      "formatGeneratedJson": 7.017857142857143
     },
     ".agents/scripts/lib/full-suite-lock.js": {
       "<anon acquireOnceFn(opts)#0>": 1,
@@ -8256,35 +8232,14 @@
       "flipLabelAndNotify": 2,
       "needsClosingPing": 2
     },
-    ".agents/scripts/lib/skills/parse-skill.js": {
-      "extractFrontmatterBlock": 5.626074074074074,
-      "findPolicyCapsule": 11,
-      "parseSkill": 12.154882154882156,
-      "resolveRepoRoot": 3.009,
-      "splitLines": 1
-    },
-    ".agents/scripts/lib/skills/skills-index.js": {
-      "<anon diffManifests/count(m)#0>": 6,
-      "<anon readIndexPaths/filter(p)#0>": 1.1079796998164344,
-      "<anon readIndexPaths/manifest.skills.map(s)#0>": 1.1079796998164344,
-      "auditIndex": 6.052025971891181,
-      "diffManifests": 4.335436596784042,
-      "indexPathFor": 1,
-      "readIndexPaths": 5.727675197062952,
-      "readManifest": 2.2109375,
-      "validateManifestSchema": 4.460555972952667
-    },
     ".agents/scripts/lib/skills/walk-skill-files.js": {
-      "<anon collectUnderRoot/TIERS.flatMap(tier)#0>": 1,
-      "<anon sortByRepoRelative/sort(a,b)#0>": 3,
-      "<anon walkSkillFiles/filter(_abs,dirent)#0>": 2,
-      "<anon walkSkillFiles/onError()#0>": 1,
-      "collectLocalSkillFiles": 1,
+      "<anon collectSkillFiles/SKILL_ROOTS.flatMap(segments)#0/TIERS.flatMap(tier)#0/filter(_abs,dirent)#0>": 2,
+      "<anon collectSkillFiles/SKILL_ROOTS.flatMap(segments)#0/TIERS.flatMap(tier)#0/onError()#0>": 1,
+      "<anon collectSkillFiles/SKILL_ROOTS.flatMap(segments)#0/TIERS.flatMap(tier)#0>": 1,
+      "<anon collectSkillFiles/SKILL_ROOTS.flatMap(segments)#0>": 1,
+      "<anon SKILL_ROOTS.map(segments)#0>": 1,
       "collectSkillFiles": 1,
-      "collectUnderRoot": 1,
-      "resolveSkillFile": 4,
-      "sortByRepoRelative": 1,
-      "walkSkillFiles": 1
+      "resolveSkillFile": 4
     },
     ".agents/scripts/lib/source-extensions.js": {
       "<anon SCORABLE_SOURCE_EXTENSIONS.map(ext)#0>": 1,
@@ -9749,22 +9704,6 @@
       "parseTicketStateArgs": 4,
       "runUpdateTicketState": 4,
       "transitionOpts": 3
-    },
-    ".agents/scripts/validate-skills.js": {
-      "<anon parseArgs/argv.some(t)#0>": 2.0240420736288502,
-      "<anon run/findings.map(f)#0>": 1.0007513148009015,
-      "buildManifestValidator": 1,
-      "buildValidator": 1,
-      "createSkillsAjv": 1,
-      "defaultRepoRoot": 2,
-      "loadManifestSchema": 2.0054869684499312,
-      "loadSkillSchema": 2.0054869684499312,
-      "main": 2.0932944606413995,
-      "parseArgs": 2.0240420736288502,
-      "readIndex": 1,
-      "rel": 1,
-      "run": 9.060856498873028,
-      "validateOne": 13.495623855078364
     },
     "bin/mandrel.js": {
       "<anon levenshtein/Array.from(_,i)#0>": 1,

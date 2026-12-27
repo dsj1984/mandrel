@@ -351,6 +351,9 @@ exited non-zero is named at the bottom of the log (e.g.
 
 ### Fixing without another handoff
 
+Before you change a baseline, read
+[`gates-and-baselines`](../../skills/core/gates-and-baselines/SKILL.md).
+
 For coverage / CRAP regressions detected only on CI, update
 the relevant `baselines/*.json` to CI's actual numbers by hand when they are
 within the tolerance you would otherwise accept — a local `npm run … :update`
