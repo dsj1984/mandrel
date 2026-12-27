@@ -43,6 +43,7 @@ const LENS_PATH = '.agents/workflows/audit-adrs.md';
 const SKILL_PATH = '.agents/skills/core/documentation-and-adrs/SKILL.md';
 const REFERENCE_PATH =
   '.agents/skills/core/documentation-and-adrs/reference.md';
+const TEMPLATE_PATH = '.agents/templates/docs/decisions/_template.md';
 const COLLAPSE_ANCHOR = 'reference.md#collapsing-a-retired-entry';
 
 const CONSOLIDATION_CHECKS = [
@@ -74,6 +75,7 @@ const CANONICAL_SECTIONS = [
  * `Superseded by` is common to the two.
  */
 const STATUS_VOCABULARY = [
+  'Proposed',
   'Accepted',
   'Superseded by',
   'Deprecated',
@@ -142,6 +144,27 @@ describe('audit-adrs is pinned to the documentation-and-adrs contract', () => {
         `${LENS_PATH} does not name the ADR status "${status}", so its ` +
           'Status-vocabulary sweep would grade a conforming entry as a ' +
           'free-invented status and manufacture a finding from it.',
+      );
+    }
+  });
+
+  it('the ADR template offers every status the skill defines', () => {
+    const choices = /<!-- One of:([\s\S]*?)-->/.exec(read(TEMPLATE_PATH))?.[1];
+    assert.ok(choices, `${TEMPLATE_PATH} must list the status choices`);
+    for (const status of STATUS_VOCABULARY) {
+      assert.ok(
+        choices.includes(status),
+        `${TEMPLATE_PATH} does not offer the ADR status "${status}"`,
+      );
+    }
+  });
+
+  it('skill and lens both say a proposed decision binds nothing', () => {
+    for (const rel of [SKILL_PATH, LENS_PATH]) {
+      assert.match(
+        read(rel),
+        /proposed decision is still under discussion and binds nothing/,
+        `${rel} must keep an auditor from holding the code to a proposal`,
       );
     }
   });

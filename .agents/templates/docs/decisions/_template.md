@@ -9,7 +9,8 @@
 
 Accepted
 
-<!-- One of: Proposed | Accepted | Superseded by ADR-NNNN | Deprecated -->
+<!-- One of: Proposed | Accepted | Superseded by ADR-NNNN | Deprecated |
+Reverted (<date>) -->
 
 ## Date
 
