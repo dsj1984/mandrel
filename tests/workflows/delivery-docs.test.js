@@ -255,12 +255,7 @@ describe('each delivery rule has one home', () => {
   });
 
   it('no delivery surface mentions the retired self-eval step', () => {
-    for (const rel of [
-      ...DELIVERY_DOCS,
-      WORKER,
-      '.agents/agents/auditor.md',
-      '.agents/agents/plan-critic.md',
-    ]) {
+    for (const rel of [...DELIVERY_DOCS, WORKER, '.agents/agents/auditor.md']) {
       assertDocOmits(
         read(rel),
         /self-eval|acceptance-eval|verdict (?:owner|skeleton)|verdict file\b|verdictOwner|ceremony|acceptance-critic/i,

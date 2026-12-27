@@ -118,8 +118,8 @@ id is assigned to the primary Story with a warning
 ([shape](helpers/plan-reference.md#supersedes)).
 
 The maker-blind **pre-mortem** critic is not a step of this spine: only when
-the operator asks for it, spawn `plan-critic` on the draft files
-([how](helpers/plan-reference.md#pre-mortem)).
+the operator asks for it, spawn one fresh `general-purpose` sub-agent on the
+draft files with the [charter](helpers/plan-reference.md#pre-mortem).
 
 ### 3. Persist
 

@@ -1,17 +1,7 @@
 {
-  "generatedAt": "2026-12-24T19:47:43.473Z",
+  "generatedAt": "2026-12-27T17:29:13.720Z",
   "generator": "generate-skills-index.js@1",
   "skills": [
-    {
-      "name": "code-review-and-quality",
-      "tier": "core",
-      "category": "core",
-      "path": ".agents/skills/core/code-review-and-quality/SKILL.md",
-      "description": "Runs the disciplined post-green refactor pass — the behaviour-preserving CRAP and duplication reduction the opt-in `delivery.refactorStage` checkpoint invokes after the suite is green. The held code review's rubric is the reviewer prompt, not this skill.",
-      "policyCapsuleBullets": 7,
-      "allowedTools": null,
-      "vendor": null
-    },
     {
       "name": "documentation-and-adrs",
       "tier": "core",
@@ -31,36 +21,6 @@
       "policyCapsuleBullets": 11,
       "allowedTools": ["Read", "Write", "Bash"],
       "vendor": null
-    },
-    {
-      "name": "idea-refinement",
-      "tier": "core",
-      "category": "core",
-      "path": ".agents/skills/core/idea-refinement/SKILL.md",
-      "description": "Refines ideas iteratively. Refine ideas through structured divergent and convergent thinking. Use \"idea-refine\" or \"ideate\" to trigger.",
-      "policyCapsuleBullets": 10,
-      "allowedTools": null,
-      "vendor": null
-    },
-    {
-      "name": "gherkin-authoring",
-      "tier": "stack",
-      "category": "qa",
-      "path": ".agents/skills/stack/qa/gherkin-authoring/SKILL.md",
-      "description": "Authors `.feature` files that stay business-readable, translate cleanly from PRD acceptance criteria, and reuse a shared step-definition library. Use when writing or editing scenarios — the SSOT enforcement rules live in `.agents/rules/gherkin-standards.md`; this skill shows authors how to apply them.",
-      "policyCapsuleBullets": 6,
-      "allowedTools": null,
-      "vendor": null
-    },
-    {
-      "name": "playwright-bdd",
-      "tier": "stack",
-      "category": "qa",
-      "path": ".agents/skills/stack/qa/playwright-bdd/SKILL.md",
-      "description": "Wires Gherkin `.feature` files to Playwright via the `playwright-bdd` library. Use when running BDD scenarios on a Playwright runtime — pairs with the `gherkin-authoring` skill (scenario prose) and the `playwright` skill (browser conventions). Drives execution by tag expression with trace-first debugging and Playwright-native sharding.",
-      "policyCapsuleBullets": 9,
-      "allowedTools": null,
-      "vendor": "playwright"
     },
     {
       "name": "playwright",

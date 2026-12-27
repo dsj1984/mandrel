@@ -224,9 +224,6 @@
       "maxRounds": 2,
       "onNoVerdict": "report"
     },
-    "refactorStage": {
-      "enabled": false
-    },
     "feedbackLoop": {
       "outcomeRecord": false
     },

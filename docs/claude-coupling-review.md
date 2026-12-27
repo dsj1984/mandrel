@@ -82,9 +82,9 @@ Everything outside them is prose or a centralized constant.
    cluster no longer couples anything.
 6. **`~/.claude/projects/<repo>/memory/` reads** — the planning
    memory-pool advisory reads the host's memory directory.
-7. **Host tool-name assumptions in skills and schemas** — `AskUserQuestion` is
-   named directly in a skill and a lifecycle schema, and the
-   `mcp__chrome-devtools__*` surface is assumed by `qa-run`,
+7. **Host tool-name assumptions** — `AskUserQuestion` is named in
+   `.agents/instructions.md` § 1.A, which maps it to each host's question
+   idiom, and the `mcp__chrome-devtools__*` surface is assumed by `qa-run`,
    `audit-accessibility`, and the qa-harness skill.
    **Already mitigated** for the last one: it is documented as a host-provided
    dependency that degrades with a clear error.
@@ -131,16 +131,15 @@ Ordered by leverage per unit of risk. The stance has changed once:
 [ADR `20261013-5655`](decisions/20261013-5655.md) acted on the projection-layer step for Codex. The rest
 remains a sketch, not a plan of record.
 
-Two former steps are closed: the projection layer was abstracted for Codex
+Three former steps are closed: the projection layer was abstracted for Codex
 without a host-adapter interface (`lib/claude/` and `lib/codex/` share one
-projector shape; a third host would be the point to extract it), and the
-model-attribution module is moot (Story #5367 deleted it).
+projector shape; a third host would be the point to extract it), the
+model-attribution module is moot (Story #5367 deleted it), and no shipped
+skill names `AskUserQuestion` any more.
 
 1. **Generalize env detection** behind a single `host-runtime` resolver
    wrapping the `CLAUDE_CODE_*` / `CC_*` vars in neutral names.
-2. **Neutralize host tool names in skills** (`AskUserQuestion` → "the host's
-   structured-question tool"), reusing the § 1.C live-docs phrasing.
-3. **Leave the review providers alone** — already correctly isolated and
+2. **Leave the review providers alone** — already correctly isolated and
    optional.
-4. **Prose sweep last** — cosmetic, and it should follow the ADR rather than
+3. **Prose sweep last** — cosmetic, and it should follow the ADR rather than
    lead it.

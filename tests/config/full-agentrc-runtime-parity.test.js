@@ -67,7 +67,6 @@ const AGENT_READ_ONLY_PREFIXES = Object.freeze([
   'delivery.quality.gates.duplication',
   'delivery.quality.requireBaselines',
   'delivery.codeReview.providers',
-  'delivery.refactorStage',
   'qa.',
 ]);
 

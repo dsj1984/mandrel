@@ -116,6 +116,8 @@ filled with rows that differed only by key.
 - Removed `delivery.close.revalidateAfterBaseSync`, `revalidateCiChecks` and
   `revalidateAlwaysPaths` (Story #6476, 158): what close does after a base merge
   is one rule, and GitHub names the required checks.
+- Removed `delivery.refactorStage.enabled` (Story #6532, 157): it had no
+  reader, so it switched nothing.
 
 ### Consequences
 

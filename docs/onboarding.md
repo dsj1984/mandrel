@@ -253,8 +253,7 @@ equivalent post-change window on the same host.
 Two before/after protocols:
 
 1. **Session/role model mix** — changing which model the main session or a
-   role-scoped agent (`story-worker`, `auditor`,
-   `plan-critic`) defaults to. Filter: `--agent-type main`, then each role in
+   role-scoped agent (`story-worker`, `auditor`) defaults to. Filter: `--agent-type main`, then each role in
    turn. Metrics: the summary's group `count` per model (did the mix move?),
    and `totalTokens` and `wallMs` median/p90 per agentType × model.
 2. **Auditor low-effort fan-out** — running audit lenses at low effort.
