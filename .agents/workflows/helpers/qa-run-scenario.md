@@ -39,6 +39,7 @@ re-resolve any of it:
 | Field                   | Shape                                                                 | Use                                                                                          |
 | ----------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | `environment`           | `{ name, baseUrl, allowWrites }`                                       | The resolved target (from `start`). `baseUrl` is the navigation root; `allowWrites` gates any mutating `When` step. |
+| `writesApproved`        | boolean, `false` when absent                                           | `true` when the operator approved **this** scenario's writes on this read-only environment, in this session ([write approval](../qa-run.md#step-1--resolve-the-environment-then-the-scope)). The helper never sets or infers it. |
 | `persona`               | persona name **plus** a confirmed authenticated-session precondition   | The caller MUST have signed this persona in and confirmed the authenticated state (Step 2 of the sweep) **before** calling the helper. This helper does not sign in from cold; it re-verifies the session on entry and drives as that persona. |
 | `scenario`              | scenario ref — the `.feature` file path and `(file, line)` locator     | The single scenario to drive. Its `Given/When/Then` steps are the source of truth. |
 | `sessionId`             | the id `start` printed                                                 | Names the ledger the findings are recorded on.                                               |
@@ -107,10 +108,11 @@ Map the Gherkin steps to browser actions:
 - **`When`** — perform the user action: `click`, `fill_form`,
   `evaluate_script` (only for app-provided hooks, never to fabricate the
   outcome), then `wait_for` the resulting transition. **Write guard:** when
-  `environment.allowWrites` is `false`, a `When` step that mutates persisted
-  state MUST NOT be executed — the orchestrator excludes mutating scenarios
-  from the selection under a read-only environment, so a mutating scenario
-  reaching this helper under `allowWrites: false` is returned `blocked`.
+  `environment.allowWrites` is `false` and `writesApproved` is not `true`, a
+  `When` step that mutates persisted state MUST NOT be executed. The
+  orchestrator excludes those scenarios from the selection, so one that reaches
+  this helper is returned `blocked`. An approval covers the scenario's own
+  steps and nothing else.
 - **`Then`** — assert the outcome semantically (below).
 
 ### Semantic Then assertion against the accessibility snapshot
@@ -178,6 +180,6 @@ that mode as live behavior from the spec alone.
 - **Always** record evidence through `qa-ledger.js add`, which redacts it, and
   return the item it prints, never the raw capture.
 - **Never** execute a mutating `When` step under `environment.allowWrites:
-  false` — return `blocked` instead.
+  false` without `writesApproved: true` — return `blocked` instead.
 - **Never** file tickets or render the sweep report — return one structured
   per-scenario result and let the orchestrator aggregate.

@@ -1562,7 +1562,8 @@ scopes the sweep to a concrete, deterministic scenario set:
    persisted, and captured evidence is redacted before it is recorded. When the
    resolved environment sets `allowWrites: false` (the default for every
    environment except `local`), mutating scenarios are excluded unless the
-   operator overrides in-session.
+   operator approves them by name in-session; the approval reaches the
+   per-scenario helper as `writesApproved`.
 4. **Drive** each scenario **navigation-first**: start at a root and reach
    the surface under test only via UI affordances (never URL-jump to a deep
    link), and assert every `Then` **semantically** against the accessibility
