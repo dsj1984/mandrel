@@ -24,9 +24,9 @@ directory, where your assistant reads it.
 | ---- | ---------- |
 | `instructions.md` | The always-loaded system prompt — the assistant's core operating protocol. |
 | `rules/` | Non-negotiable standards. A small core (security baseline, git conventions) is always on; the rest (testing, API, CI remediation, Gherkin) load when the work calls for them. |
-| `skills/` | Focused guidance loaded on demand: `core/` for universal practice (code review, security, documentation, quality gates), `stack/` for specific tools (Playwright, Gherkin, the QA harness). |
+| `skills/` | Focused guidance loaded on demand: `core/` for universal practice (documentation, quality gates and baselines), `stack/` for specific tools (Playwright, the QA harness). |
 | `workflows/` | The slash commands — `/mandrel-plan`, `/mandrel-deliver`, the `/audit-*` lenses, QA, and housekeeping. Projected into `.claude/commands/`. |
-| `agents/` | Role-scoped sub-agent contexts (story worker, auditor, critics). Projected into `.claude/agents/`. |
+| `agents/` | Role-scoped sub-agent contexts (story worker, auditor, comment classifier). Projected into `.claude/agents/`. |
 | `scripts/` | Deterministic Node.js CLIs that do the mechanical work — GitHub state changes, worktrees, quality gates — so the model judges and the scripts execute. |
 | `schemas/`, `templates/` | JSON Schema contracts and the prompt/planning templates the workflows fill in. |
 | `docs/` | Consumer reference: [configuration](.agents/docs/configuration.md) (every `.agentrc.json` key), the [workflow index](.agents/docs/workflows.md), and operator runbooks. |
