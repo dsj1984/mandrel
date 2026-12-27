@@ -50,9 +50,7 @@ tell which of the two they are approving.
 
 Describe the layout you intend — surfaces, hierarchy, states, and which
 discovered tokens and components it reuses — and **STOP**. Nothing is written to
-disk until the operator confirms; never write silently. This is the disk-write
-policy [`core/idea-refinement`](../skills/core/idea-refinement/SKILL.md) already
-applies to its one-pager.
+disk until the operator confirms; never write silently.
 
 ### Step 2 — Write exactly one self-contained HTML file
 

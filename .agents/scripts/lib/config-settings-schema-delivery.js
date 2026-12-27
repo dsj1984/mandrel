@@ -285,7 +285,7 @@ const ROUTING_SCHEMA = {
     agentModels: {
       type: 'object',
       description:
-        'Per-role model override for the role-scoped agents, keyed by role name (`story-worker`, `plan-critic`, `auditor`, `comment-classifier`; any other key is a validation error). A value is a Claude Code agent model: an alias (`sonnet`, `opus`, `haiku`), a full model id, or `inherit` (the operator\'s session model). It replaces the role file\'s `model:` frontmatter default when `sync-claude-agents` projects `.claude/agents/<role>.md`. Defaults: story-worker and plan-critic `inherit` (a checker runs at least as strong as the maker); auditor `sonnet` (a read-heavy lens sweep); comment-classifier `sonnet` (a high-volume judging pass). Nothing here selects or changes the operator\'s session model, and a one-Story run stays inline in that session. A multi-Story close records the dispatched story-worker\'s resolved model as `telemetry.workerModel` beside `workerTokens` (null for an inline close), so opting workers down, e.g. `{ "story-worker": "sonnet" }`, is decided from measured outcomes.',
+        'Per-role model override for the role-scoped agents, keyed by role name (`story-worker`, `auditor`, `comment-classifier`; any other key is a validation error). A value is a Claude Code agent model: an alias (`sonnet`, `opus`, `haiku`), a full model id, or `inherit` (the operator\'s session model). It replaces the role file\'s `model:` frontmatter default when `sync-claude-agents` projects `.claude/agents/<role>.md`. Defaults: story-worker `inherit`; auditor `sonnet` (a read-heavy lens sweep); comment-classifier `sonnet` (a high-volume judging pass). Nothing here selects or changes the operator\'s session model, and a one-Story run stays inline in that session. A multi-Story close records the dispatched story-worker\'s resolved model as `telemetry.workerModel` beside `workerTokens` (null for an inline close), so opting workers down, e.g. `{ "story-worker": "sonnet" }`, is decided from measured outcomes.',
       propertyNames: { enum: [...ROLE_AGENT_NAMES] },
       additionalProperties: { type: 'string', pattern: AGENT_MODEL_PATTERN },
       default: {},
@@ -399,21 +399,6 @@ const ORCHESTRATE_SCHEMA = {
   additionalProperties: false,
 };
 
-const REFACTOR_STAGE_SCHEMA = {
-  type: 'object',
-  description:
-    'Opt-in, config-gated post-green refactor checkpoint wired into story-deliver (Story #3430, Epic #3418). Strictly additive and default-OFF: when disabled, story-deliver behaves exactly as before. Advisory only — never changes existing close-validation gate semantics.',
-  properties: {
-    enabled: {
-      type: 'boolean',
-      description:
-        'When true, story-deliver runs an advisory post-green refactor stage (core/code-review-and-quality skill, Post-Green Refactor Pass) after the suite is green. Default false — when unset the stage is skipped and close-validation gate semantics are unchanged.',
-      default: false,
-    },
-  },
-  additionalProperties: false,
-};
-
 const FEEDBACK_LOOP_SCHEMA = {
   type: 'object',
   description:
@@ -513,7 +498,6 @@ export const DELIVERY_SCHEMA = {
     mergeWatch: MERGE_WATCH_SCHEMA,
     close: CLOSE_SCHEMA,
     codeReview: CODE_REVIEW_SCHEMA,
-    refactorStage: REFACTOR_STAGE_SCHEMA,
     feedbackLoop: FEEDBACK_LOOP_SCHEMA,
     ci: CI_DELIVERY_SCHEMA,
     pullRequest: PULL_REQUEST_DELIVERY_SCHEMA,

@@ -271,9 +271,8 @@ rule content and rewrite any violations.
 ### Example
 
 `.agents/rules/gherkin-standards.md` owns the tag taxonomy and forbidden
-patterns. `gherkin-authoring` teaches PRD AC → Scenario translation and the
-step-reuse protocol by *pointing at* the rule. `playwright-bdd` configures the
-runtime but *references* the rule's tag set instead of picking its own.
+patterns. `/qa-run` selects scenarios by tag and the `qa-harness` skill drives
+them, and both *point at* the rule instead of listing tags of their own.
 
 ---
 

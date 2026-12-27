@@ -377,7 +377,6 @@ describe('the close-and-land tail belongs to the orchestrator (Story #4876)', ()
 describe('every projected role file carries its model default (#5519)', () => {
   const DEFAULTS = {
     'story-worker.md': 'inherit',
-    'plan-critic.md': 'inherit',
     'auditor.md': 'sonnet',
     'comment-classifier.md': 'sonnet',
   };
@@ -399,12 +398,6 @@ describe('reviewer roles declare their tool scope in frontmatter (#5978)', () =>
     assert.ok(body, `${file} was not materialized`);
     return body.match(/^---\n([\s\S]*?)\n---\n/)[1];
   };
-
-  test('plan-critic is limited to Read, Grep and Glob, with no hook', () => {
-    const fm = frontmatterOf('plan-critic.md');
-    assert.deepEqual(fm.match(/^tools:.*$/gm), ['tools: Read, Grep, Glob']);
-    assert.doesNotMatch(fm, /^(disallowedTools|hooks):/m);
-  });
 
   for (const role of ['auditor', 'comment-classifier']) {
     test(`${role} denies NotebookEdit and runs the guard on writes and Bash`, () => {

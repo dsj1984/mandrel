@@ -39,7 +39,7 @@ skill shows **how** to apply the driving and instrumentation conventions both
 depend on. Assertion-tier rules live in
 [`testing-standards.md`](../../../../rules/testing-standards.md)
 (§ Assertion Placement); scenario prose conventions live in
-[`gherkin-authoring`](../gherkin-authoring/SKILL.md); browser-locator
+[`gherkin-standards.md`](../../../../rules/gherkin-standards.md); browser-locator
 discipline is shared with [`playwright`](../playwright/SKILL.md).
 Read this skill before instrumenting a live surface; read the workflow for the
 run order.
@@ -223,6 +223,6 @@ HITL write gate. That gate is the safety boundary against spurious filing.
 - Shared QA core (start/record/triage/HITL): [`qa-core.md`](../../../../workflows/helpers/qa-core.md).
 - The command: `node .agents/scripts/qa-ledger.js --help`.
 - Assertion-tier rules: [`testing-standards.md`](../../../../rules/testing-standards.md).
-- Scenario prose: [`gherkin-authoring`](../gherkin-authoring/SKILL.md).
+- Scenario prose: [`gherkin-standards.md`](../../../../rules/gherkin-standards.md).
 - Browser-locator discipline: [`playwright`](../playwright/SKILL.md).
 - Evidence scrubbing / read-only boundary: [`security-baseline.md`](../../../../rules/security-baseline.md).

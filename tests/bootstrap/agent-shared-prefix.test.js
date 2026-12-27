@@ -135,9 +135,8 @@ describe('role-scoped agent boots share a byte-identical common-core prefix (Sto
   });
 });
 
-/** evaluators run at a pinned effort; delivery inherits the session's. */
+/** The auditor runs at a pinned effort; delivery inherits the session's. */
 const PINNED_EFFORT = Object.freeze({
-  'plan-critic.md': 'medium',
   'auditor.md': 'medium',
   'story-worker.md': null,
 });

@@ -68,7 +68,7 @@ describe('/mandrel-plan critic workflow — the pre-mortem is operator-invoked, 
     assert.doesNotMatch(planSource, /### 2\.5/);
     assertDocMentions(
       planSource,
-      /pre-mortem.*only when the operator asks for it, spawn `plan-critic` on the draft files/i,
+      /pre-mortem.*only when the operator asks for it, spawn one fresh `general-purpose` sub-agent on the draft files/i,
       'the request spawns the critic directly',
     );
   });
@@ -80,17 +80,38 @@ describe('/mandrel-plan critic workflow — the pre-mortem is operator-invoked, 
       /spawn it, whatever the plan contains/i,
       'nothing in the plan can decline the request',
     );
-    assert.match(premortem, /`subagent_type: plan-critic`/);
-    assert.match(premortem, /`stories\.json`/);
-    assertDocMentions(
-      premortem,
-      /`roleScopedAgents: false`.*fall back to a generic sub-agent/i,
-      'role agents off falls back to a generic sub-agent',
-    );
+    assert.match(premortem, /`subagent_type: general-purpose`/);
     assert.doesNotMatch(premortem, /\.agents\/scripts\//);
     for (const source of [planSource, referenceSource]) {
       assert.doesNotMatch(source, /plan-critics|dispatch: (?:true|false)/);
     }
+  });
+
+  it('gives the critic its whole charter: inputs, blindness, read-only limit, fields', () => {
+    const premortem = section('## The pre-mortem critic', referenceSource);
+    assertDocMentions(
+      premortem,
+      /Leave out the authoring transcript/i,
+      'the maker keeps its case to itself',
+    );
+    const charter = premortem.match(/(?:^>.*\n)+/m)?.[0].replace(/^> ?/gm, '');
+    assert.ok(charter, 'the charter is one block to paste');
+    assert.match(charter, /`stories\.json`/);
+    assert.match(charter, /`techspec\.md`/);
+    assertDocMentions(
+      charter,
+      /Do not look for the planner's reasoning/i,
+      'the critic does not go looking for the case either',
+    );
+    assertDocMentions(
+      charter,
+      /Only read and report: edit, create or persist nothing/i,
+      'no harness scope enforces read-only, so the charter must',
+    );
+    assert.deepEqual(
+      [...charter.matchAll(/^- `(\w+)` — /gm)].map(([, field]) => field),
+      ['severity', 'target', 'finding', 'remedy'],
+    );
   });
 
   it('Gate #1 stops only for a HITL unknown or a duplicate, with the offers on one advisory line (Story #5427)', () => {

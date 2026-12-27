@@ -137,15 +137,27 @@ describe('codex agent projection — the agent entry point writes both hosts', (
   });
 
   it('turns the shell off only for a Bash-free tools allowlist, never sets sandbox_mode', () => {
+    const local = path.join(root, '.agents', 'local', 'agents');
+    fs.mkdirSync(local, { recursive: true });
+    for (const [role, tools] of [
+      ['reader', 'Read, Grep'],
+      ['runner', 'Read, Bash'],
+    ]) {
+      fs.writeFileSync(
+        path.join(local, `${role}.md`),
+        `---\nname: ${role}\ntools: ${tools}\n---\n\n# ${role}\n`,
+      );
+    }
     run();
+    assert.deepEqual(
+      { ...parseToml(readAgent('reader')).features },
+      { shell_tool: false },
+    );
+    assert.equal('features' in parseToml(readAgent('runner')), false);
     for (const role of ROLES) {
       const text = readAgent(role);
       assert.equal(text.includes('sandbox_mode'), false, role);
       const parsed = parseToml(text);
-      if (role === 'plan-critic') {
-        assert.deepEqual({ ...parsed.features }, { shell_tool: false });
-        continue;
-      }
       const keys = ['name', 'description', 'developer_instructions'];
       if (effortOf(role)) keys.push('model_reasoning_effort');
       assert.deepEqual(Object.keys(parsed).sort(), keys.sort(), role);

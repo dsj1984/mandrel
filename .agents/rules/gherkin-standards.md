@@ -1,16 +1,27 @@
 # Gherkin Authoring Standards
 
-This rule applies when authoring or reviewing a `.feature` file. Scenarios
-stay business-readable, reusable across projects, and free of implementation
-leakage. The companion stack skill is
-[`stack/qa/gherkin-authoring`](../skills/stack/qa/gherkin-authoring/SKILL.md);
-test-layer responsibilities live in
-[`testing-standards.md`](./testing-standards.md).
+This rule applies when authoring or reviewing a `.feature` file, or wiring one
+to `playwright-bdd`. Scenarios stay business-readable, reusable across
+projects, and free of implementation leakage. Test-layer responsibilities live
+in [`testing-standards.md`](./testing-standards.md).
 
 **Checked, not restated.** When `qa.gherkinLint` is configured,
 `node .agents/scripts/check-gherkin-corpus.js` reports each rule below marked
 _(checked: `<kind>`)_ as a warning, and as an error under `--strict`. An
 exemption tag (default `@skip`) silences a scenario.
+
+## Scenario Style
+
+- **One scenario per acceptance criterion.**
+- **`Given`** is a stative precondition ("a customer with a zero balance"),
+  not an action.
+- **`When`** is a single business action, and each scenario has exactly one
+  _(checked: `when-steps`)_; two actions are two scenarios.
+- **`Then`** is an outcome the user can see.
+- **Actors** are third person, present tense and named by role ("the
+  billing-admin issues an invoice"), never "I".
+- **`Background`** holds only preconditions that every scenario in the file
+  shares without variation.
 
 ## Tag Taxonomy
 
@@ -44,9 +55,6 @@ tests own the implementation. Step text MUST NOT carry:
 - HTTP status codes phrased as a status _(checked: `step-status-code`)_;
 - JSON payloads, framework or tooling names, or explicit waits — use
   business-level readiness ("until the invoice is issued").
-
-Each scenario has exactly one `When` _(checked: `when-steps`)_; two actions are
-two scenarios.
 
 ## Scenario Outline Conventions
 
@@ -102,9 +110,6 @@ implementation detail.
 
 ## Step Reuse — Grep Before You Write
 
-This is the **one prose home** for the step-reuse rule; the authoring skills
-and the runtime wiring skill link here rather than restating it.
-
 New steps fragment the vocabulary and multiply maintenance, so the search
 comes before the writing. The mandatory sequence, before any scenario text is
 authored:
@@ -124,8 +129,43 @@ authored:
    excludes step-definition code) records the missing step as a named gap
    instead of writing it.
 
-When a step is superseded, mark it deprecated and migrate every call site in
-the same PR; do not leave two near-identical steps live.
+When a step is superseded, migrate every call site and delete it in the same
+PR; do not leave two near-identical steps live.
 
 The same check enforces the outcome as errors: every `.feature` must compile,
 and every active step must bind within its own scope.
+
+## Step Library Layout
+
+```text
+tests/steps/
+  _common/              # actor, auth, navigation: shared by every domain
+    auth.steps.ts
+  billing/              # one directory per @domain-* tag
+    invoices.steps.ts   # named by the noun the steps act on
+```
+
+Do not nest deeper than `steps/<domain>/<noun>.steps.ts`. Step text matches the
+scenario text word for word; parameterize only values that vary.
+
+## Running on `playwright-bdd`
+
+Browser conventions are the
+[`playwright`](../skills/stack/qa/playwright/SKILL.md) skill's.
+
+- **Generated bindings.** `bddgen` writes specs into one directory (e.g.
+  `.features-gen/`). Gitignore it, never commit it, and use it as `testDir`
+  (the value `defineBddConfig` returns).
+- **Select by tag expression, not by file name**, in one npm script that
+  generates and then runs:
+  `npx bddgen --tags "@smoke and not @flaky" && npx playwright test`. A run
+  that matches zero scenarios fails; never pass `--pass-with-no-tests`.
+- **Fixtures** reach steps through `createBdd(test)`, not module-level
+  singletons, and fixture teardown resets state, not `After` hooks.
+- **Shard** with Playwright's `--shard=i/N`, never by giving each CI job its
+  own tag expression.
+- **`@flaky`** gets its own non-gating job; the gating run excludes the tag, as
+  above, and never retries a flake silently.
+- **Cucumber JSON report.** Register `cucumberReporter('json', …)` beside the
+  Playwright HTML reporter and publish it with the traces: it is the headless
+  counterpart of the [`/qa-run`](../workflows/qa-run.md) evidence.

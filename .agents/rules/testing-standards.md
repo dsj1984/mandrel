@@ -81,8 +81,8 @@ never read a skipped test as coverage for its tier.
   up in a list, a PDF downloads. Never assert on DB rows, HTTP status
   codes, or JSON shapes here — push those down to the contract tier.
 - **Location.** `tests/features/**/*.feature` with step definitions in
-  `tests/steps/**` (or equivalent); companion skill
-  [`stack/qa/playwright-bdd`](../skills/stack/qa/playwright-bdd/SKILL.md).
+  `tests/steps/**` (or equivalent), laid out and wired as
+  [`gherkin-standards.md`](./gherkin-standards.md#step-library-layout) says.
 - **Run tier.** This tier MUST NOT ride inside the default suite — it is slow
   by construction, and the default suite is what a pre-push hook and every
   local iteration pay for. Give it its own runner tier and CI job: here that is

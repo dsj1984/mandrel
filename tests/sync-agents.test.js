@@ -126,12 +126,12 @@ describe('agents-projection — injectable module', () => {
     const src = path.join(root, '.agents', 'agents');
     fs.mkdirSync(src, { recursive: true });
     fs.writeFileSync(path.join(src, 'auditor.md'), ROLE('sonnet'));
-    fs.writeFileSync(path.join(src, 'plan-critic.md'), ROLE('inherit'));
+    fs.writeFileSync(path.join(src, 'story-worker.md'), ROLE('inherit'));
     const models = (m) =>
       JSON.stringify({ delivery: { routing: { agentModels: m } } });
     fs.writeFileSync(
       path.join(root, '.agentrc.json'),
-      models({ auditor: 'haiku', 'plan-critic': 'opus' }),
+      models({ auditor: 'haiku', 'story-worker': 'opus' }),
     );
     fs.writeFileSync(
       path.join(root, '.agentrc.local.json'),
@@ -139,21 +139,22 @@ describe('agents-projection — injectable module', () => {
     );
     const expected = expectedClaudeAgents({ projectRoot: root });
     assert.match(expected.get('auditor.md'), /^model: sonnet$/m);
-    assert.match(expected.get('plan-critic.md'), /^model: opus$/m);
+    assert.match(expected.get('story-worker.md'), /^model: opus$/m);
   });
 });
 
 describe('agents-projection — tool scope frontmatter survives projection (#5978)', () => {
   const frontmatter = (body) => body.match(/^---\n([\s\S]*?)\n---\n/)[1];
-  for (const agentModels of [{}, { 'plan-critic': 'opus', auditor: 'haiku' }]) {
-    it(`keeps tools / disallowedTools / hooks with agentModels ${JSON.stringify(agentModels)}`, () => {
+  for (const agentModels of [
+    {},
+    { 'story-worker': 'opus', auditor: 'haiku' },
+  ]) {
+    it(`keeps disallowedTools / hooks with agentModels ${JSON.stringify(agentModels)}`, () => {
       const expected = expectedClaudeAgents({
         projectRoot: REPO_ROOT,
         localSrc: path.join(makeTempDir('no-local-'), 'absent'),
         agentModels,
       });
-      const plan = frontmatter(expected.get('plan-critic.md'));
-      assert.match(plan, /^tools: Read, Grep, Glob$/m);
       const auditor = frontmatter(expected.get('auditor.md'));
       assert.match(auditor, /^disallowedTools: NotebookEdit$/m);
       assert.match(auditor, /role-scope-guard\.js" --role auditor'$/m);

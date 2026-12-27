@@ -141,7 +141,7 @@ the Claude Code files and the Codex ones side by side, all gitignored:
   text and wait for the reply (`instructions.md` § 1.A).
 - **Role agents.** A workflow's `subagent_type: <role>` dispatch spawns the
   project custom agent `<role>` (`story-worker`,
-  `plan-critic`, `auditor`) on Codex, per `instructions.md` § 1.A. The
+  `auditor`) on Codex, per `instructions.md` § 1.A. The
   generated TOML inlines the security baseline and sets no `model`, so the
   Codex session's model applies. Your own `.codex/agents/*.toml` files are
   left alone — only `mandrel-*.toml` files carrying the generated header are
@@ -455,7 +455,7 @@ what keeps that footer refused. The execution-model contract is owned by
 | [`agentrc-reference.json`](docs/agentrc-reference.json) | Exhaustive editor reference enumerating every schema key with its framework default. |
 | [`agents/`](agents/) | Optional role-scoped spawn boot contexts (`delivery.routing.roleScopedAgents`). |
 | [`rules/`](rules/) | Domain-agnostic coding, security, testing, git, and workflow rules. |
-| [`skills/core/`](skills/core/) | Universal process skills such as security, documentation, and code review. |
+| [`skills/core/`](skills/core/) | Universal process skills: documentation, and quality gates and baselines. |
 | [`skills/stack/`](skills/stack/) | Stack-specific guardrails for frameworks, services, and testing tools. |
 | [`workflows/`](workflows/) | Workflow definitions. Top-level files are projected into the flat `.claude/commands/` tree and invoked as `/<name>`. |
 | [`workflows/helpers/`](workflows/helpers/) | Workflow fragments read by parent workflows; not exposed as commands. |

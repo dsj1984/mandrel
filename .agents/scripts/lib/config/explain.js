@@ -121,8 +121,6 @@ const KEY_MEANINGS = Object.freeze({
     'When true, each close attempt updates one story-outcome comment on the Story for story-outcomes-report.js.',
   'delivery.quality.requireBaselines':
     'When true, absent baseline artifacts fail the handoff instead of skipping cleanly.',
-  'delivery.refactorStage.enabled':
-    'Whether a dedicated refactor stage runs during delivery.',
 
   'qa.featureRoot': 'Root directory holding the QA harness .feature files.',
   'qa.fixturesManifest': 'Path to the QA fixtures manifest.',

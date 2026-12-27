@@ -104,10 +104,8 @@ Goal: refute what does not hold. This is the load-bearing invariant.
 together. Each skeptic is handed **only the bet block and the evidence
 paths** — never the drafting reasoning, never the other skeptic's verdict,
 never a prior verdict. A skeptic that reads the maker's case grades the case,
-not the bet; the same reasoning as
-[`plan-critic.md` § Maker-blind](../agents/plan-critic.md). The `plan-critic`
-role is a pre-mortem over an authored plan draft, a different charter — do not
-dispatch it here.
+not the bet: it checks whether the argument sounds right instead of whether
+the evidence holds.
 
 **Skeptic charter** (paste it into each dispatch):
 

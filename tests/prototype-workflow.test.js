@@ -148,17 +148,12 @@ describe('/prototype writes one file, and only after a confirm', () => {
     assertDocMentions(
       md,
       /Nothing is written to disk until the operator confirms/i,
-      'the confirm gate is the disk-write policy core/idea-refinement already sets',
+      'the operator approves the layout before any file exists',
     );
     assertDocMentions(
       md,
       /never write silently/i,
-      'silent writes are the specific failure the policy names',
-    );
-    assertDocMentions(
-      md,
-      /idea-refinement/,
-      'the confirm gate must cite the policy it inherits rather than re-deriving it',
+      'silent writes are the specific failure the gate names',
     );
   });
 

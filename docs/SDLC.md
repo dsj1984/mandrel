@@ -205,8 +205,9 @@ This section states the contract the rest of the SDLC depends on.
     Story, or the operator asked to review.
   - **Gate #3** offers to adopt an open `type::epic` (any N) or create a new
     container (N>2). Never unasked.
-  - The maker-blind **pre-mortem critic** (the `plan-critic` agent) is not a
-    gate; it runs when, and only when, the operator asks for it.
+  - The maker-blind **pre-mortem critic** (one fresh `general-purpose`
+    sub-agent) is not a gate; it runs when, and only when, the operator asks
+    for it.
 - **Persist is one command.** `plan-persist.js` checks the plan once, with every
   deterministic gate ahead of the first write — body parse and plan shape,
   seed-provenance carriage, the ticket validator, reachability, cross-plan links

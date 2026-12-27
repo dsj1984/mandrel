@@ -95,7 +95,7 @@ describe('role-agent shared prefix', () => {
   );
 
   it('carries the self-contained premise clause in every role file', () => {
-    assert.ok(roles.length >= 4);
+    assert.ok(roles.length >= 3);
     for (const role of roles) {
       const prefix = read(`${dir}/${role}`).split('<!-- role-delta:')[0];
       assert.match(
