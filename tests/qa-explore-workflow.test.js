@@ -221,13 +221,18 @@ describe('qa-explore workflow contract', () => {
     );
     assertDocMentions(
       skill,
-      /`\/qa-explore` has no exception, whatever `allowWrites` says/i,
+      /`\/qa-explore` and `\/qa-assist` have no exception, whatever `allowWrites` says/i,
       'allowWrites must never license a mutation while exploring',
     );
     assertDocMentions(
       coreSource,
       /read-only in `\/qa-explore` and `\/qa-assist`: never change product data/i,
       'the shared core must keep both exploratory modes read-only',
+    );
+    assertDocMentions(
+      coreSource,
+      /Never edit source, config or tests in a QA session, in any mode/i,
+      'qa-assist loads only the core, so the core must ban source edits',
     );
   });
 

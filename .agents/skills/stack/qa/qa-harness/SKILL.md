@@ -27,7 +27,7 @@ only what those files and the two helpers above do not.
 ## The read-only capture invariant
 
 Inviolable per [`security-baseline.md`](../../../../rules/security-baseline.md),
-in both modes.
+in every QA mode.
 
 - **No source edits.** Do not change application code, config or tests while
   driving. Driving observes; it never repairs.
@@ -38,8 +38,8 @@ in both modes.
 - **One exception, in `/qa-run` only.** A resolved scenario's own mutating
   `When` step is what the sweep tests, so perform it where the environment sets
   `allowWrites: true`
-  ([the guardrail](../../../../workflows/qa-run.md#step-1--resolve-the-environment-then-the-scope)). `/qa-explore`
-  has no exception, whatever `allowWrites` says.
+  ([the guardrail](../../../../workflows/qa-run.md#step-1--resolve-the-environment-then-the-scope)).
+  `/qa-explore` and `/qa-assist` have no exception, whatever `allowWrites` says.
 - **The only file you write is the ledger.** `add` redacts before anything
   reaches disk; never write captured output to a file yourself.
 
