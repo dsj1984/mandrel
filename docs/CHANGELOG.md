@@ -15,6 +15,31 @@ All notable changes to this project will be documented in this file.
 -->
 <!-- markdownlint-disable-file MD004 MD012 MD037 -->
 
+## [2.151.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.150.0...mandrel-v2.151.0) (2026-12-27)
+
+
+### ⚠ BREAKING CHANGES
+
+* `skills.index.json`, its schema, `skill.schema.json`, `generate-skills-index.js` and `validate-skills.js` are removed. A consumer script or CI step that calls either command must drop it.
+* the `plan-critic` agent, the `core/idea-refinement`, `core/code-review-and-quality`, `stack/qa/gherkin-authoring` and `stack/qa/playwright-bdd` skills, and the `delivery.refactorStage` and `delivery.routing.agentModels.plan-critic` config keys are removed. `mandrel update` strips the keys.
+
+### Added
+
+* agents reach the four remaining skills by direct link, with no index to generate or validate ([#6534](https://github.com/dsj1984/mandrel/issues/6534)) ([#6538](https://github.com/dsj1984/mandrel/issues/6538)) ([f775285](https://github.com/dsj1984/mandrel/commit/f775285f940a813a6307672fa261d5d71169ad85))
+* skills and an agent role nobody uses are gone, with the refactor switch nothing read ([#6532](https://github.com/dsj1984/mandrel/issues/6532)) ([#6536](https://github.com/dsj1984/mandrel/issues/6536)) ([0f148e8](https://github.com/dsj1984/mandrel/commit/0f148e859a3e4d977f51918415884b05a5ea4b0a))
+* the handoff takes off its own review-cap block when a new commit answers the finding ([#6529](https://github.com/dsj1984/mandrel/issues/6529)) ([#6530](https://github.com/dsj1984/mandrel/issues/6530)) ([421e51d](https://github.com/dsj1984/mandrel/commit/421e51dfe323d4cba0f9409aeed38bd038095b07))
+
+
+### Fixed
+
+* honor an operator's approval to run writes on a read-only QA environment (refs [#6541](https://github.com/dsj1984/mandrel/issues/6541)) ([#6542](https://github.com/dsj1984/mandrel/issues/6542)) ([a3f9ad6](https://github.com/dsj1984/mandrel/commit/a3f9ad65aa57f3f9161aa741425e664f89c25cd4))
+* let QA writes follow allowWrites, and accept Proposed as a decision status ([#6539](https://github.com/dsj1984/mandrel/issues/6539)) ([#6540](https://github.com/dsj1984/mandrel/issues/6540)) ([e15fcb3](https://github.com/dsj1984/mandrel/commit/e15fcb372d9c915b5ede48d01f5c39bf384533ef))
+
+
+### Changed
+
+* rules and skills keep the Mandrel contracts and drop what a current model already knows ([#6533](https://github.com/dsj1984/mandrel/issues/6533)) ([#6537](https://github.com/dsj1984/mandrel/issues/6537)) ([7930a36](https://github.com/dsj1984/mandrel/commit/7930a36039d2a858c2b946f6a51a371ba46fe9bf))
+
 ## [2.150.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.149.0...mandrel-v2.150.0) (2026-12-25)
 
 
