@@ -8233,16 +8233,8 @@
       "needsClosingPing": 2
     },
     ".agents/scripts/lib/skills/walk-skill-files.js": {
-      "<anon collectUnderRoot/TIERS.flatMap(tier)#0>": 1,
-      "<anon sortByRepoRelative/sort(a,b)#0>": 3,
-      "<anon walkSkillFiles/filter(_abs,dirent)#0>": 2,
-      "<anon walkSkillFiles/onError()#0>": 1,
-      "collectLocalSkillFiles": 1,
       "collectSkillFiles": 1,
-      "collectUnderRoot": 1,
-      "resolveSkillFile": 4,
-      "sortByRepoRelative": 1,
-      "walkSkillFiles": 1
+      "resolveSkillFile": 4
     },
     ".agents/scripts/lib/source-extensions.js": {
       "<anon SCORABLE_SOURCE_EXTENSIONS.map(ext)#0>": 1,
