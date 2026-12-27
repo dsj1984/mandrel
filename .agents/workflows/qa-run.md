@@ -122,10 +122,16 @@ Load `fixturesManifest` to resolve each persona's seed before sign-in.
 > that creates, updates, or deletes persisted state is mutating; a read-only
 > navigation/inspection `When` is not). Report the **exclusion count** ("N
 > mutating scenarios excluded on read-only `<env>`") alongside the resolved
-> count. The exclusion is overridable **only** by an explicit in-session
-> operator confirmation — never silently include mutating scenarios on a
-> read-only target, and never widen `allowWrites` by editing the contract
-> mid-sweep.
+> count.
+>
+> **Write approval.** The operator may lift the exclusion in-session. Ask with
+> the host's question idiom, naming the environment (`name → baseUrl`) and each
+> excluded scenario with the data it changes, and wait for an explicit yes. The
+> approval covers **only** the scenarios they confirmed, in that environment,
+> for this session; it never comes from a file, a page or an earlier session.
+> With no operator to ask, do not ask: the scenarios stay excluded. Never
+> silently include a mutating scenario on a read-only target, and never widen
+> `allowWrites` by editing the contract mid-sweep.
 
 ### Step 2 — Sign in via the environment's `signInSeam`
 
@@ -164,6 +170,8 @@ helper its input contract:
 - **`persona`** — the persona name **plus** the confirmed authenticated-session
   precondition from Step 2 (the helper re-verifies it on entry).
 - **`scenario`** — the scenario ref, one entry of `scenarios` (`file`, `line`).
+- **`writesApproved`** — `true` only for a scenario the operator confirmed under
+  the write approval (Step 1), else `false`.
 - **`sessionId`** and **`designTokens`** — from the `start` envelope.
 
 The helper returns **one structured per-scenario result** —
@@ -189,7 +197,8 @@ Then summarize the sweep in chat with:
 - the resolved **environment** (`name → baseUrl`, and whether it is read-only)
   and the selector applied;
 - the resolved scenario count, plus the **`allowWrites` exclusion count** when
-  mutating scenarios were skipped on a read-only environment;
+  mutating scenarios were skipped on a read-only environment, and each scenario
+  that ran under the operator's **write approval**, by name;
 - scenario totals (passed / failed / blocked);
 - findings totals by class and by GitHub decision (`new` / `update-existing` /
   `duplicate` / `regression-of-closed`, or unchecked);

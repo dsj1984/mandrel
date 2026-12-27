@@ -12,7 +12,7 @@ description:
 
 ## Policy Capsule
 
-- Hold [the read-only capture invariant](#the-read-only-capture-invariant): never edit source, and never change product data, except a `/qa-run` scenario's own `When` step where the environment sets `allowWrites: true`. The only file you write is the `temp/qa/<sessionId>` ledger, through `qa-ledger.js add`.
+- Hold [the read-only capture invariant](#the-read-only-capture-invariant): never edit source, and never change product data, except a `/qa-run` scenario's own `When` step where the environment sets `allowWrites: true` or the operator approved that scenario in-session. The only file you write is the `temp/qa/<sessionId>` ledger, through `qa-ledger.js add`.
 - Sign in only through the resolved `signInSeam`. **Never** type real credentials and never fabricate a session.
 - Drive by the rules in [`qa-run-scenario.md`](../../../../workflows/helpers/qa-run-scenario.md): navigation-first, semantic `Then`, sequential only, console and network captured per surface.
 - Broken navigation (a missing affordance, a nav 404, a guard redirect loop) is a **finding, not a workaround**.
@@ -37,9 +37,10 @@ in every QA mode.
   that boundary as the finding and stop.
 - **One exception, in `/qa-run` only.** A resolved scenario's own mutating
   `When` step is what the sweep tests, so perform it where the environment sets
-  `allowWrites: true`
+  `allowWrites: true`, or where the operator approved that scenario in-session
   ([the guardrail](../../../../workflows/qa-run.md#step-1--resolve-the-environment-then-the-scope)).
-  `/qa-explore` and `/qa-assist` have no exception, whatever `allowWrites` says.
+  `/qa-explore` and `/qa-assist` have no exception, whatever `allowWrites` says,
+  and no approval gives them one.
 - **The only file you write is the ledger.** `add` redacts before anything
   reaches disk; never write captured output to a file yourself.
 
