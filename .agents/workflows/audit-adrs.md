@@ -85,8 +85,10 @@ finding:
    (Alternatives Considered), Consequences. A missing `Status`, `Context`,
    `Decision` or `Consequences` is a finding, a missing `Status` the most
    severe; `Alternatives Considered` is optional.
-2. **Status vocabulary.** `Accepted`, `Superseded by <ref>`, `Deprecated` or
-   `Reverted (<date>)`; any other word is a finding.
+2. **Status vocabulary.** `Proposed`, `Accepted`, `Superseded by <ref>`,
+   `Deprecated` or `Reverted (<date>)`; any other word is a finding.
+   A proposed decision is still under discussion and binds nothing, so the code
+   not following it is no finding.
    A reverted decision was **undone** rather than replaced, so it correctly has
    no successor ref.
 3. **Unique, stable ids.** No shared id/anchor; MADR files use zero-padded
@@ -211,4 +213,4 @@ decision still matches the tree, never whether it was a good one.
 
 | ADR | Status | Checked |
 | --- | --- | --- |
-| [id, title] | [Accepted · Superseded · Deprecated · Reverted] | [Claims + chain · Chain only] |
+| [id, title] | [Proposed · Accepted · Superseded · Deprecated · Reverted] | [Claims + chain · Chain only] |

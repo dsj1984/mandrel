@@ -12,7 +12,7 @@ description:
 
 ## Policy Capsule
 
-- Hold the read-only capture invariant absolutely: no source edits, no product mutations; the only write is the `temp/qa/<sessionId>` ledger, through `qa-ledger.js add`.
+- Hold [the read-only capture invariant](#the-read-only-capture-invariant): never edit source, and never change product data, except a `/qa-run` scenario's own `When` step where the environment sets `allowWrites: true`. The only file you write is the `temp/qa/<sessionId>` ledger, through `qa-ledger.js add`.
 - Sign in only through the resolved `signInSeam`. **Never** type real credentials and never fabricate a session.
 - Drive by the rules in [`qa-run-scenario.md`](../../../../workflows/helpers/qa-run-scenario.md): navigation-first, semantic `Then`, sequential only, console and network captured per surface.
 - Broken navigation (a missing affordance, a nav 404, a guard redirect loop) is a **finding, not a workaround**.
@@ -27,16 +27,21 @@ only what those files and the two helpers above do not.
 ## The read-only capture invariant
 
 Inviolable per [`security-baseline.md`](../../../../rules/security-baseline.md),
-in both modes.
+in every QA mode.
 
 - **No source edits.** Do not change application code, config or tests while
   driving. Driving observes; it never repairs.
-- **No product mutations.** Do not create, update or delete product data, submit
-  a destructive form, or take an irreversible action "to see what happens". When
-  a surface's only path forward is a mutating action, record that boundary as
-  the finding and stop.
-- **The only write is the ledger.** `add` redacts before anything reaches disk;
-  never write captured output to a file yourself.
+- **No product mutations of your own.** Do not create, update or delete product
+  data, submit a destructive form, or take an irreversible action "to see what
+  happens". When a surface's only path forward is a mutating action, record
+  that boundary as the finding and stop.
+- **One exception, in `/qa-run` only.** A resolved scenario's own mutating
+  `When` step is what the sweep tests, so perform it where the environment sets
+  `allowWrites: true`
+  ([the guardrail](../../../../workflows/qa-run.md#step-1--resolve-the-environment-then-the-scope)).
+  `/qa-explore` and `/qa-assist` have no exception, whatever `allowWrites` says.
+- **The only file you write is the ledger.** `add` redacts before anything
+  reaches disk; never write captured output to a file yourself.
 
 ## Sign-in seams
 

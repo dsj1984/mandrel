@@ -159,8 +159,11 @@ linked. A dismissed item does not come back.
 
 ## The HITL write gate
 
-Capture is read-only so that every state change lands in triage, confirmed. A
-recorded decision, a `/mandrel-plan` run and a label change are each a
-**write**: present what will happen, ask, and wait. Never file, promote or label
+Never edit source, config or tests in a QA session, in any mode. Capture is
+read-only in `/qa-explore` and `/qa-assist`: never change product data.
+`/qa-run` may perform a scenario's own mutating `When` step, only where the
+environment sets `allowWrites: true`. Every other state change lands in
+triage, confirmed. A recorded decision, a `/mandrel-plan` run and a label change
+are each a **write**: present what will happen, ask, and wait. Never file, promote or label
 on your own. The plan→deliver hard stop is preserved: `/mandrel-plan` pauses at
 its own gates and never delivers by itself.

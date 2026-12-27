@@ -43,6 +43,15 @@ const QA_CORE_PATH = path.join(
   'qa-core.md',
 );
 
+const QA_HARNESS_PATH = path.join(
+  REPO_ROOT,
+  '.agents',
+  'skills',
+  'stack',
+  'qa',
+  'qa-harness',
+  'SKILL.md',
+);
 const source = readFileSync(WORKFLOW_PATH, 'utf8');
 const coreSource = readFileSync(QA_CORE_PATH, 'utf8');
 const combinedSource = `${source}\n${coreSource}`;
@@ -200,6 +209,30 @@ describe('qa-explore workflow contract', () => {
       source,
       /finding, not a workaround/i,
       'broken navigation must be recorded as a finding, not routed around',
+    );
+  });
+
+  it('lets only /qa-run change product data, and only under allowWrites', () => {
+    const skill = readFileSync(QA_HARNESS_PATH, 'utf8');
+    assertDocMentions(
+      skill,
+      /One exception, in `\/qa-run` only.*own mutating `When` step.*`allowWrites: true`/i,
+      'the skill must name the one mutation a sweep may perform',
+    );
+    assertDocMentions(
+      skill,
+      /`\/qa-explore` and `\/qa-assist` have no exception, whatever `allowWrites` says/i,
+      'allowWrites must never license a mutation while exploring',
+    );
+    assertDocMentions(
+      coreSource,
+      /read-only in `\/qa-explore` and `\/qa-assist`: never change product data/i,
+      'the shared core must keep both exploratory modes read-only',
+    );
+    assertDocMentions(
+      coreSource,
+      /Never edit source, config or tests in a QA session, in any mode/i,
+      'qa-assist loads only the core, so the core must ban source edits',
     );
   });
 
