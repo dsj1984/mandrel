@@ -210,6 +210,11 @@ describe('codex skill projection — the command entry point writes both hosts',
     );
   });
 
+  it('treats an unreadable skill tier as holding no skills', () => {
+    write('.agents/local/skills/core', 'not a directory');
+    assert.ok(expectedCodexSkills({ projectRoot: root }).has('alpha'));
+  });
+
   it('the standalone entry point writes the same projection', () => {
     run(CODEX_SYNC);
     assert.deepEqual(fs.readdirSync(skillsDir()).sort(), [
