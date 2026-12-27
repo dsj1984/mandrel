@@ -8233,6 +8233,11 @@
       "needsClosingPing": 2
     },
     ".agents/scripts/lib/skills/walk-skill-files.js": {
+      "<anon collectSkillFiles/SKILL_ROOTS.flatMap(segments)#0/TIERS.flatMap(tier)#0/filter(_abs,dirent)#0>": 2,
+      "<anon collectSkillFiles/SKILL_ROOTS.flatMap(segments)#0/TIERS.flatMap(tier)#0/onError()#0>": 1,
+      "<anon collectSkillFiles/SKILL_ROOTS.flatMap(segments)#0/TIERS.flatMap(tier)#0>": 1,
+      "<anon collectSkillFiles/SKILL_ROOTS.flatMap(segments)#0>": 1,
+      "<anon SKILL_ROOTS.map(segments)#0>": 1,
       "collectSkillFiles": 1,
       "resolveSkillFile": 4
     },
