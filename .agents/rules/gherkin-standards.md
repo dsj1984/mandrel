@@ -98,9 +98,9 @@ implementation detail.
 
 - Scenario text names the user-visible concept: "the submit button", "the
   invoices table", "the error banner".
-- Step definitions resolve concepts to selectors. Prefer `data-testid`
-  attributes (e.g. `data-testid="submit-invoice"`); fall back to role-based
-  queries (`getByRole`) only when `data-testid` is unavailable.
+- Step definitions resolve concepts to locators by the one rule in the
+  [`playwright`](../skills/stack/qa/playwright/SKILL.md#choosing-a-locator)
+  skill.
 - To distinguish two similar elements, encode the distinction in business
   language ("the primary submit button") and let the step definition map it
   to the `data-testid` (see § Forbidden Patterns).

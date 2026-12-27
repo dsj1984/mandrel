@@ -35,7 +35,7 @@ mandrel/
 ├── .agentrc.json             # Root config for this repo (dogfooding)
 ├── baselines/                # Committed quality/ratchet baselines
 ├── docs/                     # Human reference (SDLC.md, quality-gates.md), plans and changelog
-│   └── contributing/         # Contributor-only rules (known-tooling-behavior, orchestration-error-handling, comment-policy)
+│   └── contributing/         # Contributor-only rules (known-tooling-behavior, orchestration-error-handling, comment-policy, contract-cutovers)
 ├── scripts/                  # Contributor-only CLIs (lint/verify aggregates, CI ratchets) — not distributed
 ├── tests/                    # Framework tests
 ├── package.json              # Tooling: biome, markdownlint, husky
@@ -76,8 +76,8 @@ mandrel/
    `git-conventions.md`) and an on-demand set (`testing-standards.md`,
    `api-conventions.md`, and the domain rules) read only when the task
    engages them. The rules that only govern mandrel's own tooling —
-   `known-tooling-behavior.md`,
-   `orchestration-error-handling.md` and
+   `known-tooling-behavior.md`, `orchestration-error-handling.md`,
+   [`contract-cutovers.md`](contributing/contract-cutovers.md) and
    [`comment-policy.md`](contributing/comment-policy.md) — live under
    [`docs/contributing/`](contributing/) instead and do not ship. See
    [`.agents/README.md` § What to always-load vs read on-demand](../.agents/README.md)
@@ -348,3 +348,4 @@ consulted at release time, not on every task.
 | [`CHANGELOG.md`](CHANGELOG.md)                              | Release history                     |
 | [`claude-coupling-review.md`](claude-coupling-review.md)    | Where the Claude Code coupling lives |
 | [`contributing/comment-policy.md`](contributing/comment-policy.md) | What a source comment may say, and the ratchets that hold it |
+| [`contributing/contract-cutovers.md`](contributing/contract-cutovers.md) | How a change to one of Mandrel's own contracts ships |

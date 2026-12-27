@@ -9,8 +9,8 @@
  *
  * So these assert three things the prose must keep saying:
  *
- *  1. Every level of the canonical scale appears in every place a lens is told
- *     what to grade on, and no place offers a truncated list (AC-1).
+ *  1. Every level of the canonical scale appears in the one place a lens is
+ *     told what to grade on (AC-1).
  *  2. The architecture and quality lenses carry the dead-wiring mandate, naming
  *     both of its concrete shapes (AC-7).
  *  3. `ci-remediation.md` defines the capacity verdict and still forbids
@@ -43,35 +43,29 @@ const REPO_ROOT = path.resolve(
 
 const read = (rel) => readFileSync(path.join(REPO_ROOT, rel), 'utf8');
 
-const SEVERITY_VOCABULARY_SURFACES = [
-  '.agents/workflows/helpers/audit-lens-core.md',
-  '.agents/agents/auditor.md',
-];
+const AUDITOR = '.agents/agents/auditor.md';
 
 describe('the severity vocabulary is one vocabulary (Story #4877, AC-1)', () => {
-  for (const surface of SEVERITY_VOCABULARY_SURFACES) {
-    it(`${surface} documents every canonical level`, () => {
-      const text = read(surface).toLowerCase();
-      for (const level of SEVERITIES) {
-        assert.ok(
-          text.includes(`**${level}**`),
-          `${surface} does not define the "${level}" level. A lens cannot grade ` +
-            'on a level its instructions never mention, and the report check ' +
-            'refuses anything outside SEVERITIES.',
-        );
-      }
-    });
+  it('the auditor context documents every canonical level', () => {
+    const text = read(AUDITOR).toLowerCase();
+    for (const level of SEVERITIES) {
+      assert.ok(
+        text.includes(`**${level}**`),
+        `${AUDITOR} does not define the "${level}" level. A lens cannot grade ` +
+          'on a level its instructions never mention, and the report check ' +
+          'refuses anything outside SEVERITIES.',
+      );
+    }
+  });
 
-    it(`${surface} offers the levels as a report spells them`, () => {
-      assert.ok(read(surface).includes(`\`${SEVERITIES.join(' | ')}\``));
-    });
-  }
+  it('the auditor context offers the levels as a report spells them', () => {
+    assert.ok(read(AUDITOR).includes(`\`${SEVERITIES.join(' | ')}\``));
+  });
 
-  it('the shared core points at the code that owns the vocabulary', () => {
-    const core = read('.agents/workflows/helpers/audit-lens-core.md');
+  it('the auditor context points at the code that owns the vocabulary', () => {
     assert.ok(
-      core.includes('lib/findings/severity.js'),
-      'the core must name the module that owns the scale, so the prose is ' +
+      read(AUDITOR).includes('lib/findings/severity.js'),
+      'the scale must name the module that owns the scale, so the prose is ' +
         'derivative of the code rather than a second source of truth',
     );
   });
@@ -124,16 +118,15 @@ describe('the dead-wiring mandate (Story #4877, AC-7)', () => {
     });
   }
 
-  it('the shared core reconciles the mandate with its exclusion list', () => {
-    // The core tells every lens to drop findings resting on entry points and
+  it('the exclusion list states how it bounds the mandate', () => {
+    // The list tells every lens to drop findings resting on entry points and
     // test seams. Without an explicit boundary the mandate and the exclusions
     // read as contradictory, and an auditor resolves the contradiction by
     // dropping the finding.
-    const core = read('.agents/workflows/helpers/audit-lens-core.md');
     assert.match(
-      core,
-      /Boundary with the dead-wiring mandate/,
-      'the core must state how its exclusion list bounds the dead-wiring mandate',
+      read(AUDITOR),
+      /### Exclusion list[\s\S]*Boundary with the dead-wiring mandate/,
+      'the auditor context must state how the exclusion list bounds the dead-wiring mandate',
     );
   });
 });

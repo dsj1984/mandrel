@@ -1,10 +1,10 @@
 {
   "$schema": "https://mandrel.dev/baselines/context-budget.schema.json",
-  "generatedAt": "2026-12-27T17:29:54.070Z",
+  "generatedAt": "2026-12-27T17:51:22.505Z",
   "toleranceBytes": 2048,
   "tiers": {
     "alwaysLoaded": {
-      "totalBytes": 16654,
+      "totalBytes": 16615,
       "files": [
         {
           "path": ".agents/instructions.md",
@@ -12,7 +12,7 @@
         },
         {
           "path": ".agents/rules/git-conventions.md",
-          "bytes": 3287
+          "bytes": 3248
         },
         {
           "path": ".agents/rules/security-baseline.md",
@@ -25,11 +25,11 @@
       ]
     },
     "mandatoryRead": {
-      "totalBytes": 209120,
+      "totalBytes": 209117,
       "files": [
         {
           "path": "docs/architecture.md",
-          "bytes": 96753
+          "bytes": 96782
         },
         {
           "path": "docs/data-dictionary.md",
@@ -41,12 +41,12 @@
         },
         {
           "path": "docs/patterns.md",
-          "bytes": 51882
+          "bytes": 51850
         }
       ]
     },
     "workflow": {
-      "totalBytes": 376869,
+      "totalBytes": 376853,
       "files": [
         {
           "path": ".agents/workflows/audit-accessibility.md",
@@ -210,7 +210,7 @@
         },
         {
           "path": ".agents/workflows/qa-explore.md",
-          "bytes": 10473
+          "bytes": 10457
         },
         {
           "path": ".agents/workflows/qa-run.md",

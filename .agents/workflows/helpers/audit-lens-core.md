@@ -1,16 +1,14 @@
 # Audit lens core (shared contract)
 
-> **Single source of truth for every audit lens's shared machinery.**
-> Each `audit-<lens>.md` workflow references this file instead
-> of re-stating the blocks below. A lens carries only its own frontmatter, a
-> short preamble, its `{{changedFiles}}` fence, and its genuinely lens-specific
-> dimensions / detection batteries / applicability gates / boundary
-> demarcations. Everything a lens shares with every other lens — the read-only
-> constraint, scope interpretation, the report format, the severity scale, the self-cross-check, and the execution
-> strategy — lives here.
+> **What every audit lens shares.** Each `audit-<lens>.md` workflow references
+> this file and carries only its own frontmatter, a short preamble, its
+> `{{changedFiles}}` fence, and its lens-specific dimensions, detection
+> batteries, applicability gates and boundaries.
 >
-> This file absorbs the three retired helpers `audit-severity-scale.md`,
-> `audit-self-check.md`, and `audit-dual-path.md`.
+> The report format, the severity scale and the evidence bar are written once,
+> in [`auditor.md`](../../agents/auditor.md). A `subagent_type: auditor`
+> dispatch has already loaded it. **Any other executor reads that file before
+> it starts the lens** ([Execution strategy](#execution-strategy)).
 
 ## Read-only constraint {#read-only}
 
@@ -71,8 +69,8 @@ The project has a rendered frontend when any of these holds:
 
 Write a valid report with no findings, whose `summary` starts with
 `**Not applicable** —` and says what the lens needs and what you checked for
-it. Run the check command on it, then stop. An empty report that does not say
-so reads as a clean audit.
+it. Run `node .agents/scripts/audit-report.js` on it, then stop. An empty report
+that does not say so reads as a clean audit.
 
 ## Ecosystem detection & the absent-vs-inapplicable rule {#ecosystem-detection}
 
@@ -128,139 +126,20 @@ folder holds lens reports only: any other artifact a lens writes (an
 introspected schema, `perf-baseline.json`, profiler output) goes under
 `{{auditOutputDir}}`, read on a manual run as `<project.paths.tempRoot>/audits`.
 
-[`audit-report.schema.json`](../../schemas/audit-report.schema.json) defines
-the format:
-
-```json
-{
-  "lens": "security",
-  "summary": "The lens's headline read, in markdown.",
-  "findings": [
-    {
-      "title": "Login query concatenates user input",
-      "severity": "high",
-      "dimension": "Injection",
-      "files": ["src/auth/login.js", "src/db/query.js"],
-      "location": "src/auth/login.js:42",
-      "currentState": "What is there, and why it is a problem.",
-      "recommendation": "How to remediate it, and why it matters.",
-      "acceptance": "A test sends a quote in the email and gets a 401.",
-      "extra": { "CWE ID": "CWE-89" }
-    }
-  ],
-  "dropped": [{ "title": "Weak hash in a fixture", "reason": "test seam" }],
-  "sections": [{ "heading": "Hardening", "body": "- Add a CSP header." }]
-}
-```
-
-- **`title`** is the issue alone, on one line. The primary file is put in front
-  of it for you, and together they are the finding's identity across runs.
-- **`severity`** is one of `critical | high | medium | low | info`.
-- **`files`** lists every file the finding is about, the primary one first, as
-  plain paths from the repository root. Line numbers go in `location`. Leave it
-  empty only when no file is involved.
-- **`acceptance`** is the command or observable that proves the finding
-  remediated: a grep that now returns empty, an added regression test, or a
-  re-run of the lens.
-- **`extra`** holds the fields the lens adds, by label. **`sections`** holds the
-  tables and lists it adds, in markdown. The lens's **Report additions** names
-  both, and its `dimension` values.
-
-**The file must be valid JSON.** A long field often quotes code, so escape every
-quote, backslash and line break in it; markdown inside a field is fine. Before
-you return, run:
-
-```bash
-node .agents/scripts/audit-report.js <report path>
-```
-
-It checks the report and names each problem by its place in the file: fix the
-file and run it again until it exits 0. It then writes the readable view,
-`audit-<lens>-results.md`, beside the report: findings worst first, with the
-counts worked out for you. Never write or edit that view yourself.
-`/audit-to-stories` reads only the JSON, and refuses to file from a report that
-is not valid.
+The format, its fields, a complete example and the check command are in
+[`auditor.md` § The report](../../agents/auditor.md#the-report-must-be-valid).
 
 ## Severity scale {#severity-scale}
 
-Every finding grades its `severity` on the ordered scale below. **The code owns this vocabulary**: it is defined in
-[`lib/findings/severity.js`](../../scripts/lib/findings/severity.js)
-(`SEVERITIES`), and every level here comes from that module. A surviving **Critical** finding halts the delivery gate
-(`lib/audit-suite/findings.js#hasSurvivingCritical`).
-
-Grade on **exactly** these five levels, in lower case. Any other word makes the
-report invalid.
-
-- **Critical** — an active, exploitable, or data-losing defect that must be
-  fixed before the change can ship (e.g. a leaked secret, an auth bypass, a
-  guaranteed production outage or data-loss path).
-- **High** — a serious correctness, security, or maintainability risk that
-  should be fixed promptly, but does not by itself block the release.
-- **Medium** — a real problem worth scheduling; contained blast radius, or a
-  reasonable workaround exists.
-- **Low** — minor or cosmetic; fix opportunistically.
-- **Info** — the canonical floor: a real, grounded observation worth recording
-  that asks for no scheduled work (a documented deviation worth noting, a
-  measurement that is fine today and worth watching). A finding that cannot clear the evidence bar below is **dropped**, not filed as `Info`.
+Defined in
+[`auditor.md` § Severity scale](../../agents/auditor.md#severity-scale).
 
 ## Self-cross-check (the false-positive bar) {#self-cross-check}
 
-A finding goes in the report only when it clears the bar and the exclusion
-list below. The bar filters and tightens findings; it never invents new ones.
-It is the one false-positive filter every execution path applies — no separate
-adversarial reviewer runs after it.
-
-### Per-finding evidence bar (keep or drop)
-
-Keep a finding only when **all** of the following hold. Drop it otherwise.
-
-- **Grounded location** — it names a concrete `path:line` (or a concrete
-  symbol / config key) that you have actually read, not a hypothetical or a
-  "somewhere in the codebase" claim.
-- **Reproducible evidence** — the problem is backed by an observable: a tool
-  reading (a baseline row, a complexity or duplication number, a failing
-  command), a quoted code snippet, or a specific standard it violates. A
-  finding whose entire basis is "this looks wrong" does not clear the bar.
-- **In-scope** — when a change-set scope filter was supplied (the fence
-  resolved to a file list), the finding lives in that scope or a direct
-  dependency the lens explicitly reasons across. A finding outside the scope
-  filter is dropped, not reported.
-- **Actionable** — the recommendation is specific enough to execute. Drop
-  vague exhortations ("improve error handling generally") that carry no
-  concrete change.
-
-### Exclusion list (never a finding)
-
-Treat the following as **out of scope by construction** and drop any finding
-that rests on one of them:
-
-- **Sanctioned test seams** — exports consumed only by tests, and other
-  deliberate test-only patterns. Never a production defect.
-- **Entry points & public API surface** — CLI mains, `bin/` scripts, declared
-  `exports` / `bin` / `main`, and barrel contracts consumed out-of-tree. A
-  zero in-repo consumer count is not death.
-- **Dynamic / framework reachability** — symbols reached via `import()`,
-  string-keyed dispatch, decorators, lifecycle listeners, or convention-loaded
-  plugin directories. Invisible to static analysis, not dead.
-- **Intentional, documented deviations** — a pattern an in-tree comment, ADR,
-  or config explicitly sanctions. Cite it and drop the finding.
-- **Style-only nits already enforced by a formatter/linter** — do not
-  re-litigate what the committed tooling already governs.
-
-> **Boundary with the dead-wiring mandate.** The architecture and quality lenses
-> are required to report shipped seams with no live production caller (their own
-> bodies carry the mandate). The exclusions above **bound** that mandate rather
-> than cancelling it: a test seam, a CLI entry point, a declared `exports`
-> surface, or a dynamically-reached symbol is still never a finding. What the
-> mandate targets is the case none of those cover — an **internal** seam that a
-> delivery shipped and nothing in production ever calls. When a candidate is
-> genuinely one of the exclusions, cite the exclusion and drop it.
-
-### Recording the outcome
-
-List every finding you dropped in `dropped[]`, with its title and the bar or
-exclusion it failed, so the filtering is auditable and never silent. Write `[]`
-when you kept them all.
+The evidence bar, the exclusion list with its dead-wiring boundary, and how to
+record what you dropped are in
+[`auditor.md` § Self-cross-check bar](../../agents/auditor.md#self-cross-check-bar).
+Every execution path applies them.
 
 ## Runtime pass scaffold {#runtime-pass}
 
@@ -328,28 +207,32 @@ available; every path writes the **identical** report (above), so downstream con
 which path produced it.
 
 1. **One auditor per lens (the default).** Dispatch the lens as exactly one
-   `subagent_type: auditor` call — the standalone boot context in
-   [`../../agents/auditor.md`](../../agents/auditor.md) carries the read-only
-   MUSTs, the report rules, the severity scale, and the self-cross-check bar, so the child needs only the lens's own dimensions to
-   run. The subagent returns the **report path plus the `summary` and the
-   counts**; the parent never needs the full
-   findings inline. One auditor reads the repo once; per-dimension agents each
-   re-read it, so the single dispatch is the cheap path, not a compromise.
+   `subagent_type: auditor` call. Its boot context,
+   [`auditor.md`](../../agents/auditor.md), carries the read-only MUSTs, the
+   report rules, the severity scale and the self-cross-check bar, so the child
+   needs only the lens's own dimensions. It returns the **report path plus the
+   `summary` and the counts**; the parent never needs the full findings inline.
+   One auditor reads the repo once; per-dimension agents each re-read it.
 
+   - **Generic sub-agent.** With `delivery.routing.roleScopedAgents: false`,
+     dispatch one `general-purpose` sub-agent instead. It has not loaded the
+     auditor context, so its prompt MUST tell it to read
+     `.agents/agents/auditor.md` first and follow it.
    - **Per-dimension fan-out (operator request only).** Fan a lens out only
      when the operator's invocation explicitly asks for it. Then dispatch one
      `subagent_type: auditor` call **per dimension** in a single turn via
      [`parallel-tooling.md`](parallel-tooling.md) Rule 3, and **merge** the
-     per-dimension findings under this file's self-cross-check (the merge is
+     per-dimension findings under the self-cross-check bar (the merge is
      where cross-dimension duplicates and false positives are dropped). Never
      fan out on your own judgment of a lens's size.
    - **No nested fan-out.** An auditor never dispatches sub-agents of its own.
      The fan-out, when requested, happens once, at the caller.
 
 2. **Sequential inline execution (documented fallback).** When subagent
-   dispatch is unavailable, run the lens's steps turn-by-turn in the current
-   context exactly as written, ending with the self-cross-check. This changes
-   nothing about the report contract.
+   dispatch is unavailable, first read
+   [`.agents/agents/auditor.md`](../../agents/auditor.md), then run the lens's
+   steps turn-by-turn in the current context exactly as written, ending with its
+   self-cross-check bar. This changes nothing about the report contract.
 
 ## Parallel tooling {#parallel-tooling}
 

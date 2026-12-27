@@ -420,7 +420,8 @@ interface.
 
 See the adapter-removal ADR in [`decisions.md`](decisions.md)
 (Epic #2646) for the rationale; the deletion landed as a hard cutover
-with no shim layer, per the policy codified there.
+with no shim layer, per
+[Contract Cutovers](contributing/contract-cutovers.md).
 
 ---
 

@@ -63,6 +63,41 @@ describe('api-conventions caller obligations', () => {
   });
 });
 
+describe('api-conventions defaults', () => {
+  const body = read('.agents/rules/api-conventions.md');
+
+  it('yields to the project and accepts cursor pagination', () => {
+    assert.match(body, /\*\*The project's own convention wins\.\*\*/);
+    const pagination = section(body, /^## Pagination/m, /^## /m);
+    assert.match(pagination, /cursor pagination are both acceptable/);
+  });
+
+  it('still forbids unbounded lists, leaked detail and skipped authorization', () => {
+    assert.match(
+      body,
+      /\*\*Three things are forbidden under any convention:\*\*/,
+    );
+    assert.match(body, /\*\*Every list endpoint is bounded\.\*\*/);
+    assert.match(body, /\*\*Never leak internal detail\.\*\*/);
+    assert.match(body, /\*\*Authorization is never skipped/);
+  });
+});
+
+describe('the locator preference has one home', () => {
+  it('the playwright skill prefers data-testid and gherkin-standards links it', () => {
+    const rule = section(
+      read('.agents/skills/stack/qa/playwright/SKILL.md'),
+      /^## Choosing a locator/m,
+      /^## /m,
+    );
+    assert.match(rule, /\*\*Locate by `data-testid`\*\*/);
+    assert.match(rule, /\*\*Never CSS or XPath\.\*\*/);
+    const gherkin = read('.agents/rules/gherkin-standards.md');
+    assert.ok(gherkin.includes('playwright/SKILL.md#choosing-a-locator'));
+    assert.doesNotMatch(gherkin, /getBy[A-Z]/);
+  });
+});
+
 describe('audit-quality vacuous property tests', () => {
   it('flags vacuous property tests under dimension 8', () => {
     const dim8 = section(

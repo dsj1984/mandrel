@@ -2,14 +2,14 @@
  * The suite-wide findings contract conformance gate.
  *
  * Every non-retired audit lens report must be machine-visible to the
- * `audit-to-stories` pipeline. The report format, severity scale,
- * self-cross-check, and execution strategy are single-sourced into
- * `helpers/audit-lens-core.md`, and each lens carries only its own
- * frontmatter, preamble, `{{changedFiles}}` fence, and lens-specific
+ * `audit-to-stories` pipeline. The report format, severity scale and
+ * self-cross-check are single-sourced in the auditor role, the rest of the
+ * shared machinery in `helpers/audit-lens-core.md`, and each lens carries only
+ * its own frontmatter, preamble, `{{changedFiles}}` fence, and lens-specific
  * dimensions. This gate therefore asserts a **composition** contract rather
  * than per-lens byte-identity:
  *
- *   - the shared core's example is a valid report;
+ *   - the auditor role's example is a valid report, and the core points there;
  *   - the three absorbed helpers (severity-scale / self-check / dual-path) are
  *     gone and no lens references them;
  *   - each lens references the core, keeps its own `{{changedFiles}}` fence,
@@ -44,6 +44,7 @@ const WORKFLOWS_DIR = path.resolve(
 );
 const HELPERS_DIR = path.join(WORKFLOWS_DIR, 'helpers');
 const CORE_HELPER = path.join(HELPERS_DIR, 'audit-lens-core.md');
+const AUDITOR_ROLE = path.join(WORKFLOWS_DIR, '..', 'agents', 'auditor.md');
 
 /** Helpers absorbed into `audit-lens-core.md` and deleted. */
 const ABSORBED_HELPERS = Object.freeze([
@@ -62,6 +63,7 @@ const CHECK_COMMAND = 'node .agents/scripts/audit-report.js';
 
 describe('audit-lens-core shared contract (Story #4665)', () => {
   const coreMd = fs.readFileSync(CORE_HELPER, 'utf8');
+  const auditorMd = fs.readFileSync(AUDITOR_ROLE, 'utf8');
 
   it('single-sources the core helper and deletes the three absorbed helpers', () => {
     assert.ok(
@@ -77,7 +79,7 @@ describe('audit-lens-core shared contract (Story #4665)', () => {
   });
 
   it('shows a complete example that is a valid report', () => {
-    const example = /^```json\n([\s\S]*?)^```$/m.exec(coreMd)[1];
+    const example = /^```json\n([\s\S]*?)^```$/m.exec(auditorMd)[1];
     const { lens } = JSON.parse(example);
     const file = path.join(
       makeTempDir('audit-core-example-'),
@@ -91,17 +93,44 @@ describe('audit-lens-core shared contract (Story #4665)', () => {
     }
   });
 
-  it('documents the severity scale, the self-cross-check and that the file must be valid JSON', () => {
-    assert.match(coreMd, /The file must be valid JSON/);
-    assert.ok(coreMd.includes(CHECK_COMMAND));
-    assert.ok(
-      /##\s+Severity scale/.test(coreMd),
-      'audit-lens-core.md has no Severity scale section',
+  it('the auditor role documents the severity scale, the evidence bar and that the file must be valid JSON', () => {
+    assert.match(auditorMd, /The file must be valid JSON/);
+    assert.ok(auditorMd.includes(CHECK_COMMAND));
+    assert.match(auditorMd, /^## Severity scale$/m);
+    assert.match(auditorMd, /^## Self-cross-check bar$/m);
+    assert.match(auditorMd, /^### Exclusion list/m);
+  });
+
+  it('the core keeps the three anchors lenses link, each pointing at the auditor role', () => {
+    for (const [anchor, target] of [
+      ['report-envelope', 'the-report-must-be-valid'],
+      ['severity-scale', 'severity-scale'],
+      ['self-cross-check', 'self-cross-check-bar'],
+    ]) {
+      const section = coreMd.split(`{#${anchor}}`)[1]?.split('\n## ')[0];
+      assert.ok(section, `audit-lens-core.md lost its {#${anchor}} heading`);
+      assert.ok(
+        section.includes(`](../../agents/auditor.md#${target})`),
+        `the core's {#${anchor}} section does not point at auditor.md#${target}`,
+      );
+    }
+    assert.doesNotMatch(coreMd, /```json|\*\*Critical\*\*|Actionable/);
+  });
+
+  it('tells the paths that boot without the auditor context to read it', () => {
+    const strategy = coreMd.split('{#execution-strategy}')[1];
+    const generic = strategy.slice(strategy.indexOf('**Generic sub-agent.**'));
+    assert.match(
+      generic,
+      /roleScopedAgents: false[\s\S]{0,250}read\s+`\.agents\/agents\/auditor\.md` first/,
     );
-    assert.ok(
-      /self-cross-check/i.test(coreMd),
-      'audit-lens-core.md has no self-cross-check section',
+    const inline = strategy.slice(
+      strategy.indexOf('**Sequential inline execution'),
     );
+    assert.match(inline, /first read\s+\[`\.agents\/agents\/auditor\.md`\]/);
+  });
+
+  it('names the subagent dispatch', () => {
     assert.ok(
       /subagent_type: auditor/.test(coreMd),
       'audit-lens-core.md does not name the subagent_type: auditor dispatch',
@@ -112,7 +141,7 @@ describe('audit-lens-core shared contract (Story #4665)', () => {
 describe('no instruction describes a markdown report', () => {
   const surfaces = [
     CORE_HELPER,
-    path.join(WORKFLOWS_DIR, '..', 'agents', 'auditor.md'),
+    AUDITOR_ROLE,
     ...AUDIT_LENSES.map((lens) => path.join(WORKFLOWS_DIR, `audit-${lens}.md`)),
   ];
   for (const surface of surfaces) {
