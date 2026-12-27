@@ -1,12 +1,13 @@
 ---
 name: playwright
 description:
-  Robust E2E browser testing with Playwright. Use when writing browser-driven
-  tests — leverage auto-waiting (no `waitForTimeout`), prefer user-visible
-  locators (`getByRole`, `getByText`, `getByLabel`) over CSS/XPath, reuse
-  `storageState` for auth, and enable trace-on-first-retry for CI debugging.
-  Also carries the `data-testid` contract a UI change states in its acceptance
-  criteria.
+  Browser tests with Playwright. Use when writing or reviewing browser-driven
+  tests, or when a change touches rendered UI — locate by `data-testid`, with a
+  role, label or text locator only when the accessible name or visible text is
+  what the test checks, or when no test id exists and the change does not own
+  the component; never CSS or XPath. Also carries the `data-testid` contract a
+  UI change states in its acceptance criteria, and how to attach a suite to a
+  running dev server.
 vendor: playwright
 ---
 
@@ -14,21 +15,28 @@ vendor: playwright
 
 ## Policy Capsule
 
-- Rely on Playwright's auto-waiting; never use `waitForTimeout` or hardcoded sleeps to paper over flakes.
-- Prefer user-visible locators (`getByRole`, `getByText`, `getByLabel`) over CSS selectors or XPath.
-- Reuse `storageState` to seed authenticated scenarios; do not repeat login flows in every test.
-- Use `toHaveScreenshot()` for critical visual surfaces; treat snapshot diffs as intentional reviews, not auto-refreshes.
-- Write tests independent of one another so they run in parallel; clean up shared state in fixtures, not afterwards.
-- Enable `trace: 'on-first-retry'` (or `'retain-on-failure'`) so CI failures are debuggable in the Trace Viewer.
-- Use a unique data set per test run, or tear down state explicitly, to prevent cross-test contamination.
+- Locate by `data-testid`; the exceptions are in [Choosing a locator](#choosing-a-locator). Never use CSS or XPath.
+- A change that touches UI states its side of [the testid contract](#the-testid-contract) in its acceptance criteria.
+- Never rename a testid without editing the spec that queries it.
 - Never let Playwright own the lifetime of a dev server it did not start: boot the server out-of-band, point the suite at the running origin, and set `reuseExistingServer` so `webServer` only probes readiness.
+- Never use `waitForTimeout` or a fixed sleep to paper over a flake; fix its cause.
+- Review a `toHaveScreenshot()` diff as a change; never refresh snapshots to reach green.
+
+## Choosing a locator
+
+A project's own documented convention wins. Otherwise:
+
+- **Locate by `data-testid`** (`getByTestId`).
+- **Use a role, label or text locator** (`getByRole`, `getByLabel`,
+  `getByText`) when the accessible name or visible text is itself what the test
+  checks, or when no test id exists and the change does not own the component.
+- **Never CSS or XPath.**
 
 ## The testid contract
 
 A `data-testid` is a selector two artifacts share: the component that renders
-it and the spec that queries it. Renaming one without the other is a silent
-break — the suite still compiles, and the failure arrives as a missing element
-at run time, in CI, attributed to whichever change happened to land next.
+it and the spec that queries it. Renaming one without the other still compiles
+and fails later, in CI, as a missing element.
 
 So a change touching UI (`*.tsx`, `*.astro`, `*.svelte`, `*.vue`, a components
 folder) states which side of that contract it is on, in its own acceptance
@@ -42,54 +50,40 @@ criteria, as one of:
   spec file that queries it is edited in the same change (or in one ordered
   ahead of it, when the work is split).
 
-Renaming a testid without the matching spec edit is forbidden either way. When
-a change deliberately renames nothing, say so in its negative-scope prose too:
-a preserved set stated only once reads as an omission the next author is free
-to revise.
+When a change deliberately renames nothing, say so in its negative-scope prose
+too, so the next author does not read the preserved set as an omission.
 
 ## Running a `webServer`-backed suite outside CI
 
-Playwright's `webServer` block **watches the process it spawned**. That
-assumption holds for a dev server that stays in the foreground, and breaks for
-any manager that daemonizes one — the foreground process exits `0` while the
-server keeps serving, Playwright reads the exit as a crash, and the run aborts
-before a single test executes:
+Playwright's `webServer` block **watches the process it spawned**. A manager
+that daemonizes the dev server, as agent sandboxes and IDE harnesses commonly do
+(`Dev server already running at … (pid N)`), exits that process with `0` while
+the server keeps serving. Playwright reads the exit as a crash and aborts before
+any test runs:
 
 ```text
 Process from config.webServer exited early
 ```
 
-Read that line as a **lifetime-ownership mismatch, not a flake**. It reproduces
-on every invocation, clean tree or not, and no amount of retrying, tree-cleaning
-or timeout-raising changes it. Agent sandboxes and IDE harnesses commonly manage
-dev servers this way (`Dev server already running at … (pid N)`), so an agent
-meets this far more often than a developer does.
+That line is a **lifetime-ownership mismatch, not a flake**: retrying, cleaning
+the tree or raising a timeout never changes it.
 
 ### Attach, don't boot
 
-Invert the ownership instead of fighting it — the manager owns the process,
-Playwright owns only the probe:
+The manager owns the process; Playwright owns only the probe:
 
 1. **Boot the server out-of-band** through whatever manages it, and confirm it
-   is serving. Its lifetime is now the manager's concern, not the runner's.
-2. **Point the suite at the already-running origin** — set the config's
-   `baseURL` (or the `webServer.url` the block probes) to that origin, via the
+   is serving.
+2. **Point the suite at the already-running origin**: set the config's
+   `baseURL` (or the `webServer.url` the block probes) to it, through the
    project's own environment seam rather than an edit to committed config.
 3. **Set `reuseExistingServer: true`** so Playwright probes the URL, finds it
    live, and never spawns or supervises a process of its own.
 
-This is the same convention the QA harness already encodes as
-`qa.environments[].baseUrl`: attach to a running origin, never boot one. A suite
-run this way exercises identical browser behavior — only the process supervision
-differs.
-
 ### When no attachable origin exists
 
-Some apps genuinely cannot be reached this way — the server is unreachable from
-the sandbox, or the suite depends on a build step the sandbox cannot run. Do
-**not** burn a timebox rediscovering that. Record the observed signature, state
-which of the three steps above failed, and escalate on the first encounter:
-that evidence is exactly what the `unreproducible-tier` verdict in
-[`ci-remediation.md`](../../../../rules/ci-remediation.md) requires, and it is
-the only verdict that lets an unrunnable tier route somewhere other than a dead
-end.
+The server may be unreachable from the sandbox, or the suite may need a build
+step the sandbox cannot run. Do not spend a timebox rediscovering that. Record
+the observed signature and which of the three steps failed, then escalate on the
+first encounter: that evidence is what the `unreproducible-tier` verdict in
+[`ci-remediation.md`](../../../../rules/ci-remediation.md) requires.

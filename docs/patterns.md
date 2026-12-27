@@ -22,7 +22,7 @@ code. Each is a rule, not a history note.
   orchestration code — the surviving style is **explicit named arguments**:
   each module declares the collaborators it needs (`provider`, `logger`,
   `config`, …) as plain destructured parameters, and tests pass stubs directly.
-  See [`rules/git-conventions.md` § Contract Cutovers](../.agents/rules/git-conventions.md)
+  See [Contract Cutovers](contributing/contract-cutovers.md)
   for why the old stratum was removed wholesale rather than shimmed.
 - **No phase timing is recorded.** Story #5008 deleted the
   `lib/util/phase-timer.js` recorder, which never had a production importer, and

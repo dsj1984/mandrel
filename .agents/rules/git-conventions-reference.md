@@ -2,76 +2,28 @@
 
 **This rule applies when** you are reasoning about a git-history mechanic that
 the always-on core [`git-conventions.md`](git-conventions.md) deliberately
-summarizes: authoring a **contract change** (config/schema/lifecycle/label/API
-shape), triaging a **push-hook false-negative**, resolving **shared-checkout
-merge contention**, satisfying the **documentation-freshness gate**, or routing
-a retrospective signal via a **`meta::*` label**. The core carries the
-per-commit MUSTs; this file carries the detail behind them. Nothing here
-relaxes a core MUST — read it when the matching work is in play.
+summarizes: **declaring a breaking change**, triaging a **push-hook
+false-negative**, resolving **shared-checkout merge contention**, or routing a
+retrospective signal via a **`meta::*` label**. The core carries the per-commit
+MUSTs; this file carries the detail behind them. Nothing here relaxes a core
+MUST — read it when the matching work is in play.
 
-## Contract Cutovers — No Shim Layer
+## Declaring a breaking change
 
-Mandrel ships as the `mandrel` npm package, whose consumers pin an
-exact lockfile version; they opt into breaks at upgrade time. Operator policy
-for any contract change (config shape, baseline shape, schema, lifecycle
-payload, ticket label, dispatch artifact, public API of a script) is
-therefore as follows. It governs Mandrel's own framework contracts; a
-consumer's product API keeps the expand–contract rule in
-[`api-conventions.md`](api-conventions.md).
+Release-please recognizes exactly two signals of a break: a `!` before the colon
+in the subject and a `BREAKING CHANGE:` footer. Prose in a commit body never
+reaches the release notes. So a change that breaks a consumer MUST declare
+itself in one of two places:
 
-1. **Hard cutovers only.** Contract changes ship as a single in-tree
-   migration of every producer and consumer. There is no parallel
-   old-shape support code, no read-side tolerance branch, and no
-   feature flag that toggles between the two shapes.
-2. **The PR diff IS the migration.** A consumer upgrading to a release
-   with the change adopts the new shape by upgrading the
-   `mandrel` package (`mandrel update`). The PR that lands on
-   `main` already moved every internal call site; consumers move on the
-   same beat by upgrading.
-3. **No deprecation ledger, no version-windowed sunsets.** The framework
-   does not track "to be removed in vX.Y" entries or run two shapes side
-   by side for a release window. If a shape changes, the old shape is
-   deleted in the same PR.
+1. **A commit footer.** A `BREAKING CHANGE:` (or `BREAKING-CHANGE:`) line in the
+   body of the commit that does the breaking. This is the default. The keyword
+   is uppercase and starts its own line.
+2. **A Story-body line.** The same footer on its own line in the Story issue,
+   naturally at the end of `## Spec`. Use it when the break is known at plan
+   time, or spans several commits and no single one owns it.
 
-Practical guidance when authoring a contract change:
-
-- If you are tempted to add a "legacy shape" branch in a parser or
-  resolver, **don't** — update every call site instead, and delete the
-  old shape in the same PR.
-- If you cannot land every call site in a single PR (e.g. a
-  cross-repository change), the contract change is too large for one
-  hard cutover. Split the contract itself, not the rollout.
-- Schema versions remain useful as **identifiers** (so a future consumer
-  can detect "I cannot read this artifact"); they are **not** an
-  invitation to keep multiple readers alive in the same release.
-
-### Declaring the break so consumers see it
-
-A hard cutover is only honest if the consumer can find out about it. Prose in
-a commit body does not qualify: release-please recognizes exactly two signals,
-a `!` before the colon in the subject and a `BREAKING CHANGE:` footer, and
-sees nothing else. Story #5004 removed `project.commands.lintBaseline` from a
-schema block that is `additionalProperties: false` — a config that used to be
-silently ignored now fails validation — described it in three body paragraphs,
-and shipped with neither signal. It reached `main` as `docs:` and would have
-been absent from the release notes entirely.
-
-So a contract change MUST declare itself in one of two places, and close
-(`normalize-pr-title.js`) propagates either to the squash subject and PR body:
-
-1. **A commit footer** — a `BREAKING CHANGE:` (or `BREAKING-CHANGE:`) line in
-   the body of whichever commit does the breaking. This is the default; write
-   it as you write the commit. The keyword is uppercase and starts its own
-   line, per Conventional Commits.
-2. **A Story-body declaration** — the same footer as its own line in the Story
-   issue, naturally at the end of `## Spec`. Use this when the break is known
-   at plan time, or when it spans several commits and no single one owns it.
-
-Close reads both, marks the PR title `<type>!: …`, and appends the collected
-note to the PR body as a footer. Consumers whose on-disk state needs changing
-also need a migration: a retired config key is one entry in
-`lib/migrations/retired-keys.js`, and anything else is a step, described in
-`lib/migrations/README.md`.
+Close reads both, marks the PR title `<type>!: …`, and appends the note to the
+PR body as a footer, so either reaches the squash commit.
 
 ## Push Validation — the known false-negative signature
 

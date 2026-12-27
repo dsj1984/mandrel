@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-27T17:29:13.720Z",
+  "generatedAt": "2026-12-27T17:49:29.742Z",
   "generator": "generate-skills-index.js@1",
   "skills": [
     {
@@ -7,8 +7,8 @@
       "tier": "core",
       "category": "core",
       "path": ".agents/skills/core/documentation-and-adrs/SKILL.md",
-      "description": "Records decisions and documentation. Use when making architectural decisions, changing public APIs, shipping features, or when you need to record context that future engineers and agents will need to understand the codebase.",
-      "policyCapsuleBullets": 6,
+      "description": "The decisions-log and living-doc contracts. Use when recording, superseding or collapsing an architecture decision (ADR), choosing a decisions-log layout, or pruning history out of a living doc.",
+      "policyCapsuleBullets": 7,
       "allowedTools": null,
       "vendor": null
     },
@@ -27,8 +27,8 @@
       "tier": "stack",
       "category": "qa",
       "path": ".agents/skills/stack/qa/playwright/SKILL.md",
-      "description": "Robust E2E browser testing with Playwright. Use when writing browser-driven tests — leverage auto-waiting (no `waitForTimeout`), prefer user-visible locators (`getByRole`, `getByText`, `getByLabel`) over CSS/XPath, reuse `storageState` for auth, and enable trace-on-first-retry for CI debugging. Also carries the `data-testid` contract a UI change states in its acceptance criteria.",
-      "policyCapsuleBullets": 8,
+      "description": "Browser tests with Playwright. Use when writing or reviewing browser-driven tests, or when a change touches rendered UI — locate by `data-testid`, with a role, label or text locator only when the accessible name or visible text is what the test checks, or when no test id exists and the change does not own the component; never CSS or XPath. Also carries the `data-testid` contract a UI change states in its acceptance criteria, and how to attach a suite to a running dev server.",
+      "policyCapsuleBullets": 6,
       "allowedTools": null,
       "vendor": "playwright"
     },
@@ -37,8 +37,8 @@
       "tier": "stack",
       "category": "qa",
       "path": ".agents/skills/stack/qa/qa-harness/SKILL.md",
-      "description": "Conventions for agent-driven QA driving — the one driving-conventions reference behind both `/qa-run` (the known-scenario sweep through a real browser) and `/qa-explore` (agent-led exploratory driving). Use when instrumenting a live surface — covers navigation-first execution, per-surface console and network capture, design-token visual checks, recording findings on the session ledger, per-environment resolution, and static driving as the documented interim. The run procedures live in `.agents/workflows/qa-run.md` and `.agents/workflows/qa-explore.md`; this skill is the conventions reference they lean on.",
-      "policyCapsuleBullets": 11,
+      "description": "Conventions for agent-driven QA in a real browser, shared by `/qa-run` (the known-scenario sweep) and `/qa-explore` (agent-led exploration). Use when instrumenting a live surface — covers the read-only capture invariant, sign-in through the environment's seam, the design-token check, and when static driving is allowed and how it is recorded.",
+      "policyCapsuleBullets": 7,
       "allowedTools": null,
       "vendor": null
     }

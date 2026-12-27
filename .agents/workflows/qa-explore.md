@@ -39,11 +39,10 @@ skill — the **one** conventions reference for the *how* of agent-driven drivin
 shared with the known-scenario sweep (navigation-first driving as the default;
 static driving as the documented interim chosen at Plan time only where no seam
 resolves; authenticated driving through the resolved environment's
-`signInSeam`; broken navigation is a finding, not a workaround). Its § 5 carries
-the exploratory-mode deltas. The driving method (drive vs. static) is a
-**Plan-phase decision recorded on every ledger item**; do not switch methods
-mid-surface without a new Plan note. Do not restate these conventions inline —
-the skill owns them.
+`signInSeam`; broken navigation is a finding, not a workaround). The driving
+method (drive vs. static) is a **Plan-phase decision recorded on every ledger
+item**; do not switch methods mid-surface without a new Plan note. Do not
+restate these conventions inline — the skill owns them.
 
 ## Slash Command
 
@@ -140,8 +139,8 @@ observations. **This phase is strictly read-only.**
 
 > **Read-only invariant.** The agent observes; it never mutates. Per
 > [`stack/qa/qa-harness`](../skills/stack/qa/qa-harness/SKILL.md)
-> § 2 (inviolable per [`security-baseline.md`](../rules/security-baseline.md)),
-> do **not** edit source, run write commands, file or label GitHub issues,
+> § The read-only capture invariant (inviolable per
+> [`security-baseline.md`](../rules/security-baseline.md)), do **not** edit source, run write commands, file or label GitHub issues,
 > change tickets, submit destructive forms, or alter the product under test. The
 > only write Capture performs is **appending ledger lines to
 > `temp/qa/<sessionId>.ndjson`**. When a surface's only path forward is a
