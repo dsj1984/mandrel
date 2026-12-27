@@ -13,15 +13,12 @@ import path from 'node:path';
 
 import { isCommandExcluded } from '../command-header.js';
 import { extractDescription } from '../mandrel-catalog.js';
-import {
-  collectLocalSkillFiles,
-  collectSkillFiles,
-} from '../skills/walk-skill-files.js';
+import { collectSkillFiles } from '../skills/walk-skill-files.js';
 import { dirExists, toPosix } from '../util/paths.js';
 
 /**
  * Project-relative POSIX home of the projection. Outside the `core`/`stack`
- * tiers, so the skills index never walks it; not dot-prefixed, because Codex
+ * tiers, so `collectSkillFiles` never walks it; not dot-prefixed, because Codex
  * skips hidden directories when it scans `.agents/skills/`.
  */
 export const CODEX_SKILLS_DIR = '.agents/skills/workflows';
@@ -163,10 +160,7 @@ function skillNameOf(file) {
  */
 function assertProjectableNames(projectRoot, names) {
   const taken = new Map();
-  for (const file of [
-    ...collectSkillFiles(projectRoot),
-    ...collectLocalSkillFiles(projectRoot),
-  ]) {
+  for (const file of collectSkillFiles(projectRoot)) {
     const skillName = skillNameOf(file);
     if (skillName)
       taken.set(skillName, toPosix(path.relative(projectRoot, file)));

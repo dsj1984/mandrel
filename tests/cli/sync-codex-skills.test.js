@@ -20,7 +20,6 @@ import {
   CODEX_SKILLS_DIR,
   expectedCodexSkills,
 } from '../../.agents/scripts/lib/codex/skills-projection.js';
-import { collectSkillFiles } from '../../.agents/scripts/lib/skills/walk-skill-files.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -200,16 +199,15 @@ describe('codex skill projection — the command entry point writes both hosts',
     assert.match(result.stderr, /collides with the skill of the same name/);
   });
 
-  it('stays outside the skills index walk', () => {
-    run();
+  it('fails loudly when a projected name equals a local skill name', () => {
     write(
-      '.agents/skills/core/process/real/SKILL.md',
-      '---\nname: real\n---\n',
+      '.agents/local/skills/stack/qa/alpha/SKILL.md',
+      '---\nname: alpha\n---\n',
     );
-    const indexed = collectSkillFiles(root).map((f) =>
-      path.relative(root, f).split(path.sep).join('/'),
+    assert.throws(
+      () => expectedCodexSkills({ projectRoot: root }),
+      /collides with the skill of the same name at \.agents\/local\/skills\//,
     );
-    assert.deepEqual(indexed, ['.agents/skills/core/process/real/SKILL.md']);
   });
 
   it('the standalone entry point writes the same projection', () => {

@@ -26,14 +26,17 @@ known next command offers it that way, never as prose. A `/loop` cadence is host
 
 ### B. Skill Activation
 
-When a task engages a domain or technology, you MUST read the matching
-`.agents/skills/[tier]/[category]/[skill-name]/SKILL.md` — tiers
-**`core/`** (universal process; test-first discipline lives in
-[`rules/testing-standards.md`](rules/testing-standards.md)) and
-**`stack/`** (tech-specific) — and apply its constraints: the **Policy
-Capsule** on engagement; `reference.md` / `examples/` only when needed.
-Unsure? Match against the `description`s in
-`.agents/skills/skills.index.json`.
+You MUST read and apply the matching skill before you:
+
+- refresh a baseline or add a quality gate:
+  [gates-and-baselines](skills/core/gates-and-baselines/SKILL.md);
+- record an ADR or prune a living doc:
+  [documentation-and-adrs](skills/core/documentation-and-adrs/SKILL.md);
+- change rendered UI or a browser test:
+  [playwright](skills/stack/qa/playwright/SKILL.md);
+- drive a QA session: [qa-harness](skills/stack/qa/qa-harness/SKILL.md).
+
+Project skills: `.agents/local/skills/`.
 
 ### C. Proactive Documentation
 

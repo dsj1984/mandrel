@@ -195,12 +195,6 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/generate-skills-index.js",
-      "lines": 92.44,
-      "branches": 87.76,
-      "functions": 100
-    },
-    {
       "path": ".agents/scripts/generate-workflows-doc.js",
       "lines": 100,
       "branches": 100,
@@ -1668,12 +1662,6 @@
       "path": ".agents/scripts/lib/findings/severity.js",
       "lines": 100,
       "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/format-generated-json.js",
-      "lines": 93.85,
-      "branches": 66.67,
       "functions": 100
     },
     {
@@ -3549,18 +3537,6 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/lib/skills/parse-skill.js",
-      "lines": 86.59,
-      "branches": 82.5,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/skills/skills-index.js",
-      "lines": 70.23,
-      "branches": 40.91,
-      "functions": 85.71
-    },
-    {
       "path": ".agents/scripts/lib/skills/walk-skill-files.js",
       "lines": 100,
       "branches": 95,
@@ -4266,12 +4242,6 @@
       "path": ".agents/scripts/update-ticket-state.js",
       "lines": 100,
       "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/validate-skills.js",
-      "lines": 86.7,
-      "branches": 63.33,
       "functions": 100
     },
     {

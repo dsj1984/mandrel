@@ -343,9 +343,8 @@ spawn**, so the shipped set is kept deliberately lean. The recommended core to
 load into your system prompt is [`instructions.md`](instructions.md),
 [`rules/security-baseline.md`](rules/security-baseline.md), and
 [`rules/git-conventions.md`](rules/git-conventions.md). Read everything else —
-the on-demand rules, every `SKILL.md` under [`skills/`](skills/) (each split
-into a Policy Capsule plus an on-demand `reference.md`; descriptions live in
-[`skills/skills.index.json`](skills/skills.index.json)), and
+the on-demand rules, every `SKILL.md` under [`skills/`](skills/) (each opens
+with a Policy Capsule; `instructions.md` § 1.B says when to read which), and
 [`docs/execution-reference.md`](docs/execution-reference.md) — only when the
 task engages it. Each on-demand rule opens with a one-line "this rule applies
 when…" scope header. `instructions.md` § 1.F is the canonical statement of
@@ -577,7 +576,7 @@ Every workflow begins with a flat YAML-ish frontmatter block delimited by
 
 ```yaml
 ---
-description: <one-paragraph summary surfaced in the skill index>
+description: <one-paragraph summary surfaced in the command list>
 ---
 ```
 
@@ -977,11 +976,8 @@ the consumer-writable zone. Author your own sign-in skill in the local zone:
 
 `.agents/local/` is never copied into by `mandrel sync`, never pruned, and
 never reported as payload drift by `mandrel doctor`, so a skill you write
-there survives every upgrade. It is held to the same bar as a shipped skill —
-`validate-skills.js` checks its frontmatter and Policy Capsule, and
-`generate-skills-index.js` writes it into its own
-`.agents/local/skills/skills.index.json` (never into the shipped manifest,
-which must stay byte-identical to the package payload).
+there survives every upgrade. Give it `name` and `description` frontmatter, as
+the shipped skills have.
 
 A seam naming an id that resolves under neither root is rejected by
 `qa-ledger.js start` — not silently carried
