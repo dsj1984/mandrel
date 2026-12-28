@@ -7,6 +7,7 @@ import {
   getRunners,
   getWorktreeIsolation,
   resolveConfig,
+  resolveRuntime,
   resolveWorktreeEnabled,
 } from '../config-resolver.js';
 import { expandIdList } from '../util/parse-id-list.js';
@@ -48,52 +49,97 @@ export function parseConcurrencyOverride(raw) {
 }
 
 /**
+ * `--cloud-workers` lifts the worktree clamp, so it is refused wherever the
+ * workers could still share this checkout.
+ *
+ * @param {boolean} [cloudWorkers]
+ * @param {NodeJS.ProcessEnv} [env]
+ * @returns {string|null}
+ */
+export function cloudWorkersError(cloudWorkers, env = process.env) {
+  if (!cloudWorkers || resolveRuntime({}, env).isRemote) return null;
+  return '--cloud-workers needs a Claude Code cloud session (CLAUDE_CODE_REMOTE=true). Beat without it here.';
+}
+
+const CONFIG_KEY = 'delivery.deliverRunner.concurrencyCap';
+const CLOUD_CONFIG_KEY = 'delivery.deliverRunner.cloudConcurrencyCap';
+
+/**
  * Resolve the per-beat cap and the precedence that produced it. The flag wins
  * over config but never silently: a request above the configured cap is
  * reported, not refused (the configured cap is a default, not a safety
- * limit). The worktree clamp outranks both.
+ * limit). The worktree clamp outranks both, except for cloud workers: each has
+ * its own clone, so there is no shared checkout to protect.
  *
  * @param {object} [opts]
  * @param {string} [opts.cwd]
  * @param {object} [opts.config]   Pre-resolved config (test injection).
  * @param {number} [opts.override] Validated `--concurrency`.
+ * @param {boolean} [opts.cloudWorkers] Each Story gets its own cloud session;
+ *   the caller has already ruled out {@link cloudWorkersError}.
  * @param {NodeJS.ProcessEnv} [opts.env]
  * @returns {{
  *   cap: number,
- *   source: 'flag'|'config'|'worktree-clamp',
+ *   source: 'flag'|'config'|'cloud-config'|'worktree-clamp',
  *   configuredCap: number,
  *   requestedCap: number|null,
  *   exceedsConfigured: boolean,
  *   note: string,
  * }}
  */
-export function resolveCapPrecedence({ cwd, config, override, env } = {}) {
+export function resolveCapPrecedence({
+  cwd,
+  config,
+  override,
+  cloudWorkers = false,
+  env,
+} = {}) {
   const resolved = config ?? resolveConfig({ cwd });
   const { deliverRunner } = getRunners(resolved);
-  const configuredCap = deliverRunner.concurrencyCap;
-  const requested =
-    override == null
-      ? {
-          cap: configuredCap,
-          source: 'config',
-          configuredCap,
-          requestedCap: null,
-          exceedsConfigured: false,
-          note: `cap ${configuredCap} from delivery.deliverRunner.concurrencyCap (no --concurrency given)`,
-        }
-      : {
-          cap: override,
-          source: 'flag',
-          configuredCap,
-          requestedCap: override,
-          exceedsConfigured: override > configuredCap,
-          note:
-            override > configuredCap
-              ? `cap ${override} from --concurrency, which OVERRIDES and EXCEEDS the configured delivery.deliverRunner.concurrencyCap ${configuredCap} — this run is deliberately above the project default`
-              : `cap ${override} from --concurrency, which overrides the configured delivery.deliverRunner.concurrencyCap ${configuredCap}`,
-        };
-
+  if (cloudWorkers) {
+    return requestedCap({
+      configuredCap: deliverRunner.cloudConcurrencyCap,
+      key: CLOUD_CONFIG_KEY,
+      source: 'cloud-config',
+      override,
+    });
+  }
+  const requested = requestedCap({
+    configuredCap: deliverRunner.concurrencyCap,
+    key: CONFIG_KEY,
+    source: 'config',
+    override,
+  });
   return resolveWorktreeClamp({ requested, config: resolved, env });
+}
+
+/**
+ * The cap before any floor: `--concurrency` when given, else the config key.
+ *
+ * @param {{ configuredCap: number, key: string, source: 'config'|'cloud-config', override?: number|null }} args
+ */
+function requestedCap({ configuredCap, key, source, override }) {
+  if (override == null) {
+    return {
+      cap: configuredCap,
+      source,
+      configuredCap,
+      requestedCap: null,
+      exceedsConfigured: false,
+      note: `cap ${configuredCap} from ${key} (no --concurrency given)`,
+    };
+  }
+  const exceedsConfigured = override > configuredCap;
+  return {
+    cap: override,
+    source: 'flag',
+    configuredCap,
+    requestedCap: override,
+    exceedsConfigured,
+    note: exceedsConfigured
+      ? `cap ${override} from --concurrency, which OVERRIDES and EXCEEDS the configured ${key} ${configuredCap} — this run is deliberately above the project default`
+      : `cap ${override} from --concurrency, which overrides the configured ${key} ${configuredCap}`,
+  };
 }
 
 /**
@@ -118,10 +164,7 @@ function resolveWorktreeClamp({ requested, config, env } = {}) {
   );
   if (worktreeEnabled) return requested;
 
-  const from =
-    requested.source === 'flag'
-      ? '--concurrency'
-      : 'delivery.deliverRunner.concurrencyCap';
+  const from = requested.source === 'flag' ? '--concurrency' : CONFIG_KEY;
   return {
     cap: WORKTREE_DISABLED_CONCURRENCY_CAP,
     source: 'worktree-clamp',

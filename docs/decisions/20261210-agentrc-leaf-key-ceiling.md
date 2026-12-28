@@ -118,6 +118,11 @@ filled with rows that differed only by key.
   is one rule, and GitHub names the required checks.
 - Removed `delivery.refactorStage.enabled` (Story #6532, 157): it had no
   reader, so it switched nothing.
+- `delivery.deliverRunner.cloudConcurrencyCap` (Story #6543, 158): how many
+  cloud sessions one run may keep busy is a limit of the operator's account.
+  `concurrencyCap` cannot supply it, because it is sized to one machine that
+  every worker shares
+  ([`20261228-cloud-session-workers`](20261228-cloud-session-workers.md)).
 
 ### Consequences
 

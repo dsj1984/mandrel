@@ -774,6 +774,108 @@ describe('deliver-run — the dispatch prompt (AC-3)', () => {
   });
 });
 
+describe('deliver-run — workers in their own cloud sessions', () => {
+  const CLOUD = { env: { CLAUDE_CODE_REMOTE: 'true' } };
+  const WORKERS = { ...CLOUD, cloudWorkers: true };
+  const IDS = [101, 102, 103, 104, 105, 106, 107, 108, 109];
+  const stories = IDS.join(',');
+  const nodes = IDS.map((id) => node(id));
+  const readyIds = (envelope) => envelope.ready.map((r) => r.id);
+
+  it('hands out up to the cloud cap in one beat, and --peek names its key', async () => {
+    const { envelope } = await beat({ nodes }, { stories, ...WORKERS });
+    assert.deepEqual(readyIds(envelope), IDS.slice(0, 8));
+    assert.strictEqual(envelope.concurrencyCap, 8);
+
+    const { envelope: next } = await peek({ nodes }, { stories, ...WORKERS });
+    assert.strictEqual(next.capPrecedence.source, 'cloud-config');
+    assert.match(next.capPrecedence.note, /cloudConcurrencyCap/);
+  });
+
+  it('lets --concurrency win', async () => {
+    const { envelope } = await beat(
+      { nodes },
+      { stories, ...WORKERS, concurrency: '2' },
+    );
+    assert.deepEqual(readyIds(envelope), [101, 102]);
+  });
+
+  it('hands out one Story in a cloud session without the flag', async () => {
+    const { envelope } = await beat({ nodes }, { stories, ...CLOUD });
+    assert.deepEqual(readyIds(envelope), [101]);
+  });
+
+  it('still withholds a shared file, a dependent and a foreign lease', async () => {
+    const { envelope } = await beat(
+      {
+        nodes: [
+          node(101, { files: ['lib/a.js'] }),
+          node(102, { files: ['lib/a.js'] }),
+          node(103, { dependsOn: [101] }),
+          node(104, { labels: ['agent::executing'] }),
+          node(105),
+        ],
+        foreignHeld: [{ id: 104, holder: 'someone-else' }],
+        inFlight: 1,
+      },
+      { stories: '101-105', ...WORKERS },
+    );
+    assert.deepEqual(readyIds(envelope), [101, 105]);
+    assert.deepEqual(envelope.foreignHeld, [
+      { id: 104, holder: 'someone-else' },
+    ]);
+  });
+
+  it('writes a prompt that stands alone in another clone', async () => {
+    const cwd = makeTempDir('deliver-run-');
+    const { envelope } = await beat(
+      { nodes: [node(101)] },
+      { stories: '101', cwd, ...WORKERS },
+    );
+    const prompt = readFileSync(envelope.ready[0].promptPath, 'utf8');
+    assert.ok(!prompt.includes(cwd), prompt);
+    assert.doesNotMatch(prompt, /main-repo|docs digest|story-worker/i);
+    assert.match(prompt, /\/mandrel-deliver 101 --yes/);
+    const [workflow] = prompt.match(/\.agents\/workflows\/[\w-]+\.md/);
+    assert.ok(existsSync(path.join(REPO_ROOT, workflow)), workflow);
+    assert.match(prompt, /until its pull request merges/);
+    assert.match(prompt, /Nobody is at the keyboard/);
+  });
+
+  it('refuses the flag outside a cloud session, on a beat and a peek', async () => {
+    for (const run of [beat, peek]) {
+      const { envelope, exitCode } = await run(
+        { nodes },
+        { stories, cloudWorkers: true, env: {} },
+      );
+      assert.strictEqual(exitCode, 1);
+      assert.match(
+        envelope.inputError,
+        /--cloud-workers needs .*cloud session/,
+      );
+    }
+  });
+
+  it('refuses the flag with --handoff', async () => {
+    const { envelope, exitCode } = await beat(
+      { nodes },
+      { stories, ...WORKERS, handoff: ['101'] },
+    );
+    assert.strictEqual(exitCode, 1);
+    assert.match(envelope.inputError, /--cloud-workers .* --handoff/);
+  });
+
+  it('reads the flag from the command line', () => {
+    const result = spawnSync(
+      process.execPath,
+      [CLI, '--stories', '101', '--cloud-workers', '--handoff', '101'],
+      { cwd: makeTempDir('deliver-run-'), encoding: 'utf8' },
+    );
+    assert.strictEqual(result.status, 1);
+    assert.match(result.stdout, /--cloud-workers cannot be combined/);
+  });
+});
+
 describe('deliver-run — the close command (AC-4)', () => {
   it('adds --merge-watch-mode async on a multi-Story run', async () => {
     const { envelope } = await beat(

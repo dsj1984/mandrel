@@ -36,7 +36,7 @@ const INPUT_ERROR_EXIT_CODE = 1;
 
 const USAGE = {
   invocation:
-    'node .agents/scripts/deliver-run.js --stories <ids> [--handoff <id>]... [--peek] [--concurrency <n>] [--run-id <id>] [--cwd <path>]',
+    'node .agents/scripts/deliver-run.js --stories <ids> [--handoff <id>]... [--peek] [--concurrency <n>] [--cloud-workers] [--run-id <id>] [--cwd <path>]',
   summary:
     'Run one beat of a multi-Story delivery: tick from live state, write a dispatch prompt per ready Story, and render the close command for each hand-off. Prints one JSON envelope.',
   flags: [
@@ -57,6 +57,10 @@ const USAGE = {
       'Per-beat concurrency override, forwarded to the tick. Omit it so delivery.deliverRunner.concurrencyCap (and any .agentrc.local.json override) wins.',
     ],
     [
+      '--cloud-workers',
+      "Every Story of this run goes to a new cloud session of its own. The cap comes from delivery.deliverRunner.cloudConcurrencyCap (--concurrency still wins), the worktree clamp does not apply, and each dispatch prompt tells its session to land the Story itself, so a confirm[] entry is that session's while it runs. Pass it on every beat. Refused (exit 1) outside a Claude Code cloud session and with --handoff.",
+    ],
+    [
       '--run-id <id>',
       'Pin the run directory under <tempRoot>. Default: a stable digest of the Story id set, so every beat of the same run finds the same ledger. A path separator is refused (exit 1).',
     ],
@@ -69,7 +73,7 @@ const USAGE = {
     'Every close command carries --worker-model: every Story a beat hands out\nis worker-dispatched.',
     'confirm[] lists every Story in the run that is closed but not yet\nagent::done (a superseded not_planned/duplicate close excluded), each with\nthe single-story-confirm-merge.js command that finishes its flip and land\ntail. Run each verbatim on every beat. It is advisory:\nit never gates done.',
     "sessionTitle is the title of a stage change, { title, apply: true }:\ndelivered over the run's ids when done, blocked over the blocked ids when any\nStory is blocked, landing when a one-Story run hands back its close, and\ndelivering on the first beat after a block clears; else null, and always null\nwith delivery.routing.sessionTitles false. Apply a non-null one\n(runbooks/session-titles.md).",
-    '--peek prints the planner envelope (kind "stories-ready-set") instead of the\nbeat envelope. Beside ready, inFlight, blocked, wedged, foreignHeld and\nstalledDispatch it explains an unfilled slot:\n  capPrecedence         the cap and what set it: config, flag or worktree-clamp\n                        (worktree isolation off clamps the cap to 1, even over\n                        --concurrency)\n  inFlightReservation   Stories withheld by one in flight from an earlier beat\n                        or held by a foreign lease, with the blocker and paths\n  footprintGuard        Stories withheld by a peer admitted on the same beat;\n                        advisory[] lists collisions seen but not enforced',
+    '--peek prints the planner envelope (kind "stories-ready-set") instead of the\nbeat envelope. Beside ready, inFlight, blocked, wedged, foreignHeld and\nstalledDispatch it explains an unfilled slot:\n  capPrecedence         the cap and what set it: config, cloud-config, flag or\n                        worktree-clamp (worktree isolation off clamps the cap\n                        to 1, even over --concurrency, unless --cloud-workers)\n  inFlightReservation   Stories withheld by one in flight from an earlier beat\n                        or held by a foreign lease, with the blocker and paths\n  footprintGuard        Stories withheld by a peer admitted on the same beat;\n                        advisory[] lists collisions seen but not enforced',
     'crossRunOverlaps (--peek envelope) is ADVISORY: a Story of this run sharing a\nconcrete path with one in flight in another session. A beat and a peek each\nwarn about it on stderr; it never changes dispatch or the exit code. A failed\nread reports crossRunOverlapProbe: "unavailable" instead of an empty list.',
     'Exit codes:\n  0  beat emitted\n  1  input error\n  2  dependency cycle (cycleError)\n  3  wedged\n  4  blocked and nothing else can move — the HITL pause; stop the loop, do not poll\n     (a blocked Story beside movable work exits 0 with blocked[] populated)',
   ],
@@ -210,23 +214,45 @@ export function renderDispatchPrompt({
 }
 
 /**
+ * The prompt of a worker in its own cloud session. It reads none of this
+ * machine's files, so it names no local path, and it lands its own Story:
+ * close trusts only a handoff receipt in the clone that wrote it.
+ */
+function renderCloudDispatchPrompt({ storyId }) {
+  return [
+    `# Deliver Story #${storyId}`,
+    '',
+    `Run \`/mandrel-deliver ${storyId} --yes\`. If this session has no such command,`,
+    'read `.agents/workflows/mandrel-deliver.md` in this repository and follow it',
+    'with that argument. If `.agents/` is missing, install the dependencies first.',
+    '',
+    '- Start from the project base branch, whatever branch is checked out.',
+    '- You own this Story until its pull request merges: implement it, hand it off,',
+    '  close it and confirm the merge in this session. No other session does.',
+    '- Nobody is at the keyboard. A decision only the operator can make sets',
+    '  `agent::blocked` with a comment on the Story, and ends the run.',
+    '- Deliver this Story only, and start no further session.',
+    '',
+  ].join('\n');
+}
+
+/**
  * @returns {{ id: number, promptPath: string }}
  */
 function buildDispatchEntry(
-  { storyId, body, runTempDir, mainRepo, docsDigestPath },
+  { storyId, body, runTempDir, mainRepo, docsDigestPath, cloudWorkers },
   { writeFileFn = fs.writeFileSync } = {},
 ) {
   const promptPath = path.join(runTempDir, `dispatch-${storyId}.md`);
-  writeFileFn(
-    promptPath,
-    renderDispatchPrompt({
-      storyId,
-      mainRepo,
-      docsDigestPath,
-      bodySections: extractBodySections(body),
-    }),
-    'utf8',
-  );
+  const prompt = cloudWorkers
+    ? renderCloudDispatchPrompt({ storyId })
+    : renderDispatchPrompt({
+        storyId,
+        mainRepo,
+        docsDigestPath,
+        bodySections: extractBodySections(body),
+      });
+  writeFileFn(promptPath, prompt, 'utf8');
   return { id: storyId, promptPath };
 }
 
@@ -357,13 +383,15 @@ function resolveRun({ ids, runId: runIdOverride, cwd, config }, deps) {
  * @param {{ mainRepo: string, ledgered: number[] }} run
  */
 function tickRun(
-  { stories, concurrency, config, probe, context },
+  { stories, concurrency, cloudWorkers, env, config, probe, context },
   { mainRepo, ledgered },
   { tickFn = runProbedStoriesWaveTick },
 ) {
   return tickFn({
     stories,
     concurrency,
+    cloudWorkers,
+    env,
     // Additive, never authoritative: the probe filters it against live state.
     dispatched: ledgered.join(','),
     cwd: mainRepo,
@@ -414,6 +442,12 @@ export async function runDeliverRunBeat(args = {}, deps = {}) {
 
   const { ids, handoffIds, error } = resolveRunIds(args);
   if (error) return inputError(error);
+  if (args.cloudWorkers && handoffIds.length > 0) {
+    return inputError(
+      '[deliver-run] --cloud-workers cannot be combined with --handoff: a ' +
+        'cloud worker closes its own Story. Drop --handoff.',
+    );
+  }
 
   const run = resolveRun({ ...args, ids }, deps);
   if (run.error) return inputError(run.error);
@@ -458,6 +492,7 @@ export async function runDeliverRunBeat(args = {}, deps = {}) {
         runTempDir,
         mainRepo,
         docsDigestPath,
+        cloudWorkers: args.cloudWorkers,
       },
       entryDeps,
     ),
@@ -551,7 +586,7 @@ function renderConfirmEntries(ids) {
 }
 
 /**
- * @returns {{ stories?: string, handoff: string[], peek: boolean, concurrency?: string, runId?: string, cwd?: string }}
+ * @returns {{ stories?: string, handoff: string[], peek: boolean, concurrency?: string, cloudWorkers: boolean, runId?: string, cwd?: string }}
  */
 function parseArgv(argv) {
   const { values } = parseArgs({
@@ -561,6 +596,7 @@ function parseArgv(argv) {
       handoff: { type: 'string', multiple: true },
       peek: { type: 'boolean' },
       concurrency: { type: 'string' },
+      'cloud-workers': { type: 'boolean' },
       'run-id': { type: 'string' },
       cwd: { type: 'string' },
     },
@@ -572,6 +608,7 @@ function parseArgv(argv) {
     handoff: values.handoff ?? [],
     peek: Boolean(values.peek),
     concurrency: values.concurrency,
+    cloudWorkers: Boolean(values['cloud-workers']),
     runId: values['run-id'],
     cwd: values.cwd,
   };

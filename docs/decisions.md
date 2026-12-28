@@ -33,13 +33,14 @@ the floor-vs-ratchet policy are tooling commitments rather than ADRs and live in
 
 <!-- ADR-INDEX:START -->
 
-**In force (76).** Each governs the surface named beside it; a
+**In force (77).** Each governs the surface named beside it; a
 `Rejected` row governs no surface and names its reopening trip-wire in the body.
 A `Status` of `Accepted in part` means some clause of the entry has been
 superseded — open it before citing it.
 
 | Decision | Governs | Surface | Status |
 | --- | --- | --- | --- |
+| [`20261228-cloud-session-workers`](decisions/20261228-cloud-session-workers.md) | A cloud run hands each Story to a new cloud session that lands it; only that lifts the worktree clamp | `.agents/scripts/lib/wave-runner/tick-inputs.js` | Accepted |
 | [`20261224-friction-stays-local`](decisions/20261224-friction-stays-local.md) | Friction records stay on disk for a reader to open; nothing files, rolls up or ledgers them | `.agents/scripts/lib/observability/signals-writer.js` | Accepted |
 | [`20261224-coordination-channel-removed`](decisions/20261224-coordination-channel-removed.md) | Parallel Stories are kept apart by the dispatch guards, not by a channel of event comments | `.agents/scripts/lib/wave-runner/footprint.js` | Accepted |
 | [`20261224-duplication-scored-from-git`](decisions/20261224-duplication-scored-from-git.md) | The duplication gate scans the branch and its merge base, and commits no rows | `.agents/scripts/lib/baselines/duplication-two-sided.js` | Accepted |

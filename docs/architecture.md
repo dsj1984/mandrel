@@ -314,7 +314,8 @@ own PR.
 
 The fan-out cap is resolved deterministically by
 `resolveCapPrecedence` in `lib/wave-runner/tick-inputs.js`
-(from `delivery.deliverRunner.concurrencyCap`) and surfaced on the
+(from `delivery.deliverRunner.concurrencyCap`, or `cloudConcurrencyCap` for a
+`--cloud-workers` run) and surfaced on the
 envelopes `deliver-run.js` emits. Do not confuse it with the deleted
 `resolveConcurrency`; the throughput surface it belonged to is archived at
 [The epic-runner-era concurrency surface](archive/architecture-2026-08.md#the-epic-runner-era-concurrency-surface).
@@ -564,7 +565,10 @@ orchestration primitives into a Story-sequencing coordinator (see
 [`workflows/mandrel-deliver.md`](../.agents/workflows/mandrel-deliver.md)). There is no
 remote-trigger surface and no deliver-runner CLI — a delivery runs in the
 session that started it, on the operator's machine or in a cloud session, with
-Story sub-agents launched through the Agent tool. The Story's `agent::*` label,
+Story sub-agents launched through the Agent tool. The one exception is a
+multi-Story run in a cloud session whose host can start other sessions: it hands
+each Story to a new cloud session, which lands it
+([`20261228-cloud-session-workers`](decisions/20261228-cloud-session-workers.md)). The Story's `agent::*` label,
 its GitHub Projects column and its PR show how far it has got.
 
 **Side effects are direct calls, not events.** Epic #2172 routed phase

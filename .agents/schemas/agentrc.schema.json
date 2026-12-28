@@ -581,6 +581,12 @@
               "description": "Maximum ready Stories dispatched by /mandrel-deliver at once. Default 3. Moderate by design — keeps host-quota consumption predictable while allowing a small ready-set fan-out. Set 1 for strictly sequential delivery; raise further on hosts with adequate parallel-agent quota. See deliver.md for the sequencing model and throughput tradeoff.",
               "default": 3
             },
+            "cloudConcurrencyCap": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Maximum ready Stories /mandrel-deliver has in flight at once when it runs in a Claude Code cloud session and hands each Story to a new cloud session of its own (deliver-run.js --cloud-workers). Default 8. Separate from concurrencyCap, which is sized to one machine: each cloud worker has its own machine and clone, so the limit is account quota. A cloud run that cannot start sessions delivers one Story at a time and ignores this key.",
+              "default": 8
+            },
             "footprintGuard": {
               "type": "string",
               "enum": ["enforce", "advisory"],

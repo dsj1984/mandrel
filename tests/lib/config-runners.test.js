@@ -10,6 +10,7 @@ describe('getRunners', () => {
     for (const input of [null, undefined, {}, { delivery: {} }]) {
       const r = getRunners(input);
       assert.equal(r.deliverRunner.concurrencyCap, 3);
+      assert.equal(r.deliverRunner.cloudConcurrencyCap, 8);
       // The footprint guard defaults to enforce and stays there: it encodes
       // delivery-time-only knowledge no depends_on edge carries.
       assert.equal(r.deliverRunner.footprintGuard, 'enforce');
@@ -28,6 +29,7 @@ describe('getRunners', () => {
     const r = getRunners(config);
     assert.deepEqual(r.deliverRunner, {
       concurrencyCap: 5,
+      cloudConcurrencyCap: 8,
       footprintGuard: 'enforce',
     });
   });
@@ -38,8 +40,17 @@ describe('getRunners', () => {
     });
     assert.deepEqual(r.deliverRunner, {
       concurrencyCap: 3,
+      cloudConcurrencyCap: 8,
       footprintGuard: 'advisory',
     });
+  });
+
+  it('reads the cloud cap apart from the local one', () => {
+    const r = getRunners({
+      delivery: { deliverRunner: { cloudConcurrencyCap: 12 } },
+    });
+    assert.equal(r.deliverRunner.cloudConcurrencyCap, 12);
+    assert.equal(r.deliverRunner.concurrencyCap, 3);
   });
 
   it('keeps the returned shape closed over the framework defaults', () => {
@@ -51,6 +62,7 @@ describe('getRunners', () => {
     });
     assert.deepEqual(r.deliverRunner, {
       concurrencyCap: 4,
+      cloudConcurrencyCap: 8,
       footprintGuard: 'enforce',
     });
   });
