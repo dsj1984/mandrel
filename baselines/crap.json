@@ -476,6 +476,7 @@
       "parseArgv": 1,
       "readLedgerDispatched": 2,
       "renderCloseCommand": 2,
+      "renderCloudDispatchPrompt": 1,
       "renderConfirmEntries": 2,
       "renderDispatchPrompt": 3,
       "renderStalledDispatchReason": 4,
@@ -8812,8 +8813,10 @@
       "toPlannerRecords": 1
     },
     ".agents/scripts/lib/wave-runner/tick-inputs.js": {
+      "cloudWorkersError": 3,
       "parseConcurrencyOverride": 5,
       "parseIdCsv": 2,
+      "requestedCap": 3,
       "resolveCapPrecedence": 3,
       "resolveFootprintGuardSettings": 1,
       "resolveWorktreeClamp": 3
