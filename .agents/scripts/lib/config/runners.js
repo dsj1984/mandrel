@@ -7,16 +7,18 @@ export const DEFAULT_DECOMPOSER = Object.freeze({
  * predictable. `footprintGuard: 'enforce'` stays the default: the overlap
  * guard knows delivery-time state (open windows, foreign leases) no plan-time
  * `depends_on` edge can carry; `advisory` reports would-be withholds but
- * dispatches on declared edges alone.
+ * dispatches on declared edges alone. `cloudConcurrencyCap` applies instead of
+ * `concurrencyCap` when every worker is a cloud session on its own machine.
  */
 const DEFAULT_DELIVER_RUNNER = Object.freeze({
   concurrencyCap: 3,
+  cloudConcurrencyCap: 8,
   footprintGuard: 'enforce',
 });
 
 /**
  * @returns {{
- *   deliverRunner: { concurrencyCap: number, footprintGuard: 'enforce'|'advisory' },
+ *   deliverRunner: { concurrencyCap: number, cloudConcurrencyCap: number, footprintGuard: 'enforce'|'advisory' },
  *   decomposer: { concurrencyCap: number },
  * }}
  */

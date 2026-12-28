@@ -31,7 +31,8 @@ node .agents/scripts/deliver-run.js \
 
 Pass the ids of `stories[]`, the same list on every beat, and never an Epic id.
 The run ledger under `<tempRoot>/run-<id>/` keeps the accounting, so you carry
-nothing from one beat to the next.
+nothing from one beat to the next. In a Claude Code cloud session, read
+[§ 4](#cloud) before the first beat.
 
 **Do not add `--concurrency` unless the operator explicitly asked** for a cap
 ("one at a time" → `--concurrency 1`, "run 5 at once" → `--concurrency 5`): an
@@ -89,7 +90,38 @@ during a close waits its turn.
 4. **When a confirm returns**, act on its `status`. A block you can fix leaves
    its Story at `agent::closing`: fix and resume it before the next close.
 
-## 4. Finish
+## 4. In a cloud session: one new session per Story {#cloud}
+
+A Claude Code cloud session (`CLAUDE_CODE_REMOTE=true`) has one checkout and no
+worktrees, so a plain beat there hands out one Story at a time. Separate cloud
+sessions lift that limit: each has its own machine and clone.
+
+**Look for the tool first.** Among the tools this session lists, loaded or
+deferred, search the `mcp__claude-code-remote__*` server for one that starts a
+new cloud session, and read its schema before you call it. Claude Code does not
+document that tool, so go by what the session lists, never by a remembered name.
+
+- **There is none, or it refuses** → tell the operator once that the run
+  delivers one Story at a time, and follow §§ 2–3 without the flag.
+- **There is one** → add `--cloud-workers` to every beat. The cap is then
+  `delivery.deliverRunner.cloudConcurrencyCap` (default 8), and §§ 2–3 change
+  as follows.
+
+| Part of the beat | With `--cloud-workers` |
+| --- | --- |
+| `ready[]` | Start one cloud session per entry, all in one turn, on this repository, its base branch and this session's own cloud environment. The text of the `promptPath` file is the whole prompt: the new session cannot read your disk, so never send the path. Note which session has which Story. |
+| `close[]`, § 3 | Not used, and `--handoff` is refused. Each session closes and lands its own Story: it alone has the handoff receipt close trusts, and no two of them share a checkout. |
+| `confirm[]` | The Story's own session runs it. Run an entry here only when that session ended without finishing. |
+| `stalledDispatch[]` | Expected while a new session clones and installs. Look at the session before you call it stalled. |
+| `blocked[]` | Relay it with a link to the session that has the Story. |
+
+**Between beats**, act on a completion notice when the host sends one. When it
+sends none, wait about ten minutes in one background command, then beat. Every
+beat reads live state, so a run that was paused or restarted goes on with the
+same command. If the run ledger was lost with its machine, first check that no
+session is already on a Story that still reads `agent::ready`.
+
+## 5. Finish
 
 Repeat each worker's list of work it left alone in the closing summary. When
 the run stopped on a block instead, end on the closing card with the close

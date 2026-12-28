@@ -138,6 +138,13 @@ const DELIVER_RUNNER_SCHEMA = {
       // Runtime reads DEFAULT_DELIVER_RUNNER; a parity test keeps them equal.
       default: 3,
     },
+    cloudConcurrencyCap: {
+      type: 'integer',
+      minimum: 1,
+      description:
+        'Maximum ready Stories /mandrel-deliver has in flight at once when it runs in a Claude Code cloud session and hands each Story to a new cloud session of its own (deliver-run.js --cloud-workers). Default 8. Separate from concurrencyCap, which is sized to one machine: each cloud worker has its own machine and clone, so the limit is account quota. A cloud run that cannot start sessions delivers one Story at a time and ignores this key.',
+      default: 8,
+    },
     footprintGuard: {
       type: 'string',
       enum: ['enforce', 'advisory'],

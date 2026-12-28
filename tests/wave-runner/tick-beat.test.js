@@ -282,6 +282,53 @@ describe('resolveCapPrecedence — the resolved cap', () => {
   });
 });
 
+describe('resolveCapPrecedence — workers in their own cloud sessions', () => {
+  const CLOUD = { CLAUDE_CODE_REMOTE: 'true' };
+  const config = {
+    delivery: { deliverRunner: { concurrencyCap: 2, cloudConcurrencyCap: 7 } },
+  };
+
+  it('takes the cloud cap, unclamped, and names its key', () => {
+    const p = resolveCapPrecedence({ config, env: CLOUD, cloudWorkers: true });
+    assert.strictEqual(p.cap, 7);
+    assert.strictEqual(p.source, 'cloud-config');
+    assert.strictEqual(p.configuredCap, 7);
+    assert.match(p.note, /delivery\.deliverRunner\.cloudConcurrencyCap/);
+  });
+
+  it('defaults to 8', () => {
+    const p = resolveCapPrecedence({
+      config: {},
+      env: CLOUD,
+      cloudWorkers: true,
+    });
+    assert.strictEqual(p.cap, 8);
+  });
+
+  it('lets --concurrency win, measured against the cloud cap', () => {
+    const at = (override) =>
+      resolveCapPrecedence({
+        config,
+        env: CLOUD,
+        cloudWorkers: true,
+        override,
+      });
+    assert.strictEqual(at(3).cap, 3);
+    assert.strictEqual(at(3).source, 'flag');
+    assert.strictEqual(at(3).exceedsConfigured, false);
+    assert.strictEqual(at(9).cap, 9);
+    assert.strictEqual(at(9).exceedsConfigured, true);
+    assert.match(at(9).note, /EXCEEDS .*cloudConcurrencyCap 7/);
+  });
+
+  it('keeps the clamp in a cloud session that does not say so', () => {
+    const p = resolveCapPrecedence({ config, env: CLOUD });
+    assert.strictEqual(p.cap, 1);
+    assert.strictEqual(p.source, 'worktree-clamp');
+    assert.strictEqual(p.requestedCap, 2, 'the local cap is what was clamped');
+  });
+});
+
 describe('parseConcurrencyOverride', () => {
   it('returns null/null for an absent value', () => {
     const { value, error } = parseConcurrencyOverride(undefined);

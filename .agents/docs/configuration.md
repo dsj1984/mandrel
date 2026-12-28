@@ -163,6 +163,7 @@ Everything `/mandrel-deliver` and `single-story-close` consume: worktree isolati
 | `tempRetention.classes.scratch` | No | `boolean` | `true` | <tempRoot>/scratch/ — agent-authored scratch. `scratch/story-<id>/` is purged when that Story lands; any other `scratch/` entry is age-floored. |
 | `deliverRunner` | No | `object` | — | Bounded-concurrency knob for the /mandrel-deliver fan-out. |
 | `deliverRunner.concurrencyCap` | No | `integer` | `3` | Maximum ready Stories dispatched by /mandrel-deliver at once. Default 3. Moderate by design — keeps host-quota consumption predictable while allowing a small ready-set fan-out. Set 1 for strictly sequential delivery; raise further on hosts with adequate parallel-agent quota. See deliver.md for the sequencing model and throughput tradeoff. |
+| `deliverRunner.cloudConcurrencyCap` | No | `integer` | `8` | Maximum ready Stories /mandrel-deliver has in flight at once when it runs in a Claude Code cloud session and hands each Story to a new cloud session of its own (deliver-run.js --cloud-workers). Default 8. Separate from concurrencyCap, which is sized to one machine: each cloud worker has its own machine and clone, so the limit is account quota. A cloud run that cannot start sessions delivers one Story at a time and ignores this key. |
 | `deliverRunner.footprintGuard` | No | `"enforce"` \| `"advisory"` | `"enforce"` | How a file-footprint collision affects dispatch. 'enforce' (default, and the behaviour to keep unless you have a reason) withholds a Story whose footprint races a peer admitted this beat or one still in flight — the guard encodes delivery-time-only knowledge (open implementation windows, foreign leases, ground that moved since planning) that no depends_on edge can carry. 'advisory' still DETECTS every collision and reports each would-be withhold in the tick envelope, but lets dispatch follow the declared depends_on edges alone — a deliberate throughput trade for a run whose ordering is fully declared. See deliver-run.js --help and helpers/deliver-reference.md. |
 | `worktreeIsolation` | No | `object` | — | Per-Story git worktree provisioning. Each Story is implemented in its own checkout so concurrent siblings never share a working tree. |
 | `worktreeIsolation.enabled` | No | `boolean` | `true` | When true, `single-story-init.js` materializes a worktree per Story. False implements every Story in the main checkout, which is only safe for strictly serial delivery. |
@@ -1266,6 +1267,12 @@ environment variable identifies one person:
 - Leave `GITHUB_TOKEN` and `GH_TOKEN` unset. Every GitHub request from a
   hosted cloud session goes through the Claude Code GitHub proxy, which
   supplies your connected GitHub account's credential for REST calls.
+- To change how many Stories one cloud run delivers at once, set
+  `delivery.deliverRunner.cloudConcurrencyCap` (default 8) in the committed
+  `.agentrc.json`: a cloud session never sees `.agentrc.local.json`. For one
+  run, say it when you deliver ("run 12 at once"), which passes
+  `--concurrency 12`. The key applies when the session can start other cloud
+  sessions; otherwise the run delivers one Story at a time.
 
 The proxy answers **all** GitHub GraphQL with HTTP 403, even when you set
 your own token. Close detects that during `init` and runs the pull-request

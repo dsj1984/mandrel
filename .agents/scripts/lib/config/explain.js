@@ -93,6 +93,8 @@ const KEY_MEANINGS = Object.freeze({
     'Docs the audit-documentation lens folds into its target set.',
   'delivery.deliverRunner.concurrencyCap':
     'Maximum Stories dispatched in parallel within one wave. Default 3 — conservative by design to keep host-quota consumption predictable. Operators running wide waves with adequate parallel-agent quota should raise this to reduce wall-clock time proportionally.',
+  'delivery.deliverRunner.cloudConcurrencyCap':
+    'Maximum Stories delivered at once when a cloud session hands each one to a new cloud session. Default 8; concurrencyCap still governs every other run.',
   'delivery.worktreeIsolation.enabled':
     'Whether each Story runs in its own git worktree.',
   'delivery.worktreeIsolation.root':

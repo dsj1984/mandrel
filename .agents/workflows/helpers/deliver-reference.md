@@ -61,8 +61,8 @@ node .agents/scripts/deliver-run.js --stories <id,id,...> --peek
 It reads the run's ledger, changes nothing, and exits with the code the real
 command would. Its envelope is the scheduling half: `ready`, `inFlight`,
 `capPrecedence`, `inFlightReservation`, `footprintGuard`, `foreignHeld`,
-`blocked` and `wedged`. Pass the run's `--run-id` and `--concurrency` when the
-run carries them. It takes no `--handoff`.
+`blocked` and `wedged`. Pass the run's `--run-id`, `--concurrency` and
+`--cloud-workers` when the run carries them. It takes no `--handoff`.
 
 **A spawn that never reached init is the ledger's one sharp edge.** It stays
 withheld as in flight — an empty `ready[]` with a non-zero `inFlight` that reads

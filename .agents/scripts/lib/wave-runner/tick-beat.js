@@ -13,6 +13,7 @@ import { buildStoryAdjacency } from '../story-adjacency.js';
 import { createProbeContext, probeLiveState } from './live-probe.js';
 import { GUARD_MODES, planReadySet, WITHHOLD_SCOPES } from './ready-set.js';
 import {
+  cloudWorkersError,
   parseConcurrencyOverride,
   parseIdCsv,
   resolveCapPrecedence,
@@ -249,6 +250,7 @@ function detectWedge({ nodes, doneIds, ready, inFlight }) {
  * @param {object} args
  * @param {string} args.stories
  * @param {string|number} [args.concurrency]
+ * @param {boolean} [args.cloudWorkers] Each Story goes to its own cloud session.
  * @param {string} [args.dispatched]
  * @param {string} [args.cwd]
  * @param {object} [args.config]
@@ -262,6 +264,7 @@ function detectWedge({ nodes, doneIds, ready, inFlight }) {
 export async function runProbedStoriesWaveTick({
   stories,
   concurrency,
+  cloudWorkers = false,
   dispatched,
   cwd,
   config,
@@ -272,8 +275,9 @@ export async function runProbedStoriesWaveTick({
 } = {}) {
   const { value: override, error: concurrencyError } =
     parseConcurrencyOverride(concurrency);
-  if (concurrencyError) {
-    return inputErrorResult(concurrencyError);
+  const inputError = concurrencyError ?? cloudWorkersError(cloudWorkers, env);
+  if (inputError) {
+    return inputErrorResult(inputError);
   }
 
   let ids;
@@ -291,7 +295,13 @@ export async function runProbedStoriesWaveTick({
     return inputErrorResult(dispatchedError);
   }
 
-  const capPrecedence = resolveCapPrecedence({ cwd, config, override, env });
+  const capPrecedence = resolveCapPrecedence({
+    cwd,
+    config,
+    override,
+    cloudWorkers,
+    env,
+  });
   const concurrencyCap = capPrecedence.cap;
 
   let probed;

@@ -94,6 +94,7 @@
     },
     "deliverRunner": {
       "concurrencyCap": 3,
+      "cloudConcurrencyCap": 8,
       "footprintGuard": "enforce"
     },
     "worktreeIsolation": {

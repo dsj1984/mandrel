@@ -611,6 +611,17 @@ describe('delivery.* shape', () => {
     );
   });
 
+  it('accepts a cloudConcurrencyCap of 1 or more, and refuses 0 and a fraction', () => {
+    const withCap = (cloudConcurrencyCap) => ({
+      ...REQ,
+      delivery: { deliverRunner: { cloudConcurrencyCap } },
+    });
+    assert.equal(validate(withCap(1)), true);
+    assert.equal(validate(withCap(12)), true);
+    expectErrors(withCap(0), /must be >= 1/);
+    expectErrors(withCap(2.5), /must be integer/);
+  });
+
   it('rejects legacy deliverRunner.enabled', () => {
     expectErrors(
       {

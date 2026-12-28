@@ -90,6 +90,12 @@ const RESTATED_DEFAULTS = Object.freeze([
     expected: () => getRunners({}).deliverRunner.concurrencyCap,
   },
   {
+    path: 'delivery.deliverRunner.cloudConcurrencyCap',
+    reason:
+      'getRunners() resolves the value inline; there is no exported constant to import.',
+    expected: () => getRunners({}).deliverRunner.cloudConcurrencyCap,
+  },
+  {
     path: 'delivery.worktreeIsolation.nodeModulesStrategy',
     reason:
       'WORKTREE_ISOLATION_DEFAULTS.nodeModulesStrategy is evaluated at import time and becomes `per-worktree` on win32; the inventory pins the cross-platform documented default.',

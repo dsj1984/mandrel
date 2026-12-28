@@ -140,6 +140,35 @@ describe('a one-Story run', () => {
   });
 });
 
+describe('a multi-Story run in a cloud session', () => {
+  it('is sent from the entry doc to the one section that covers it', () => {
+    assertDocMentions(
+      read(ROUTER),
+      /cloud session, whether the ids came from an Epic or a list, .*helpers\/deliver-run\.md#cloud/,
+    );
+    const run = read(RUN);
+    assert.ok(collectAnchors(run, maskCodeRegions(run)).has('cloud'));
+  });
+
+  it('says how to find the tool, what to do without it, and who lands a Story', () => {
+    for (const pattern of [
+      /search the `mcp__claude-code-remote__\*` server/,
+      /one Story at a time, and follow §§ 2–3 without the flag/,
+      /add `--cloud-workers` to every beat/,
+      /Each session closes and lands its own Story/,
+      /Run an entry here only when that session ended without finishing/,
+      /wait about ten minutes in one background command, then beat/,
+    ]) {
+      assertDocMentions(read(RUN), pattern);
+    }
+    assert.ok(help('deliver-run.js').includes('--cloud-workers'));
+  });
+
+  it('names no session-starting tool as fact', () => {
+    assertDocOmits(read(RUN), /mcp__claude-code-remote__\w/);
+  });
+});
+
 describe('the rules an agent once skipped', () => {
   it('are stated in what an inline run reads', () => {
     for (const [rule, pattern] of [

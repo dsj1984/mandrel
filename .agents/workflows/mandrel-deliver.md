@@ -83,7 +83,9 @@ attended run.
      [`helpers/deliver-story.md`](helpers/deliver-story.md) in this session,
      with no `story-worker` spawn.
    - **Several**: read [`helpers/deliver-run.md`](helpers/deliver-run.md) and
-     follow it until its run is done.
+     follow it until its run is done. In a Claude Code cloud session, whether
+     the ids came from an Epic or a list, each Story can go to a new cloud
+     session of its own ([how](helpers/deliver-run.md#cloud)).
 
 3. **Correct what the change invalidated.** If a memory you recalled this
    session is now wrong, fix that entry now and say so in your report. No
