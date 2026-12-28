@@ -15,6 +15,13 @@ All notable changes to this project will be documented in this file.
 -->
 <!-- markdownlint-disable-file MD004 MD012 MD037 -->
 
+## [2.152.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.151.0...mandrel-v2.152.0) (2026-12-28)
+
+
+### Added
+
+* deliver several Stories in parallel cloud sessions, under their own cap of 8 ([#6543](https://github.com/dsj1984/mandrel/issues/6543)) ([#6544](https://github.com/dsj1984/mandrel/issues/6544)) ([3467909](https://github.com/dsj1984/mandrel/commit/3467909d39baeee4e10abb0e5b027380a52de13c))
+
 ## [2.151.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.150.0...mandrel-v2.151.0) (2026-12-27)
 
 
