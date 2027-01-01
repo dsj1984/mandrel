@@ -5415,13 +5415,16 @@
       "describeNoFiles": 2,
       "describeSensitivity": 3,
       "isLightReceipt": 1,
+      "nameAmendedIssue": 6,
       "normalizeAmends": 8.233045061447429,
       "normalizeCeiling": 4,
       "normalizeMagnitude": 5,
       "overCeiling": 1,
+      "peelTitleLead": 3,
       "resolveDiffCeilings": 1,
       "resolveImplAdded": 4,
       "resolveLightGateOutcome": 3,
+      "resolveReceiptTitle": 6,
       "selectRefusingClasses": 2,
       "slugifyPrompt": 1,
       "toReceiptChanges": 5
@@ -6822,6 +6825,7 @@
       "blankFencedLines": 1,
       "collectBreakingNotes": 6,
       "compareTypeCandidates": 3,
+      "containsTypeHeader": 1,
       "isConventionalSubject": 2,
       "leadsWithAcronym": 2,
       "markBreaking": 3,
@@ -6829,7 +6833,8 @@
       "pickDominantType": 3,
       "readFooterNote": 6,
       "scanForBreaking": 6,
-      "shapeDescription": 4
+      "shapeDescription": 4,
+      "splitConventionalSubject": 2
     },
     ".agents/scripts/lib/orchestration/single-story-close/phases/finish.js": {
       "<anon blocked(terminal,storyId,prUrl)#0>": 1,
