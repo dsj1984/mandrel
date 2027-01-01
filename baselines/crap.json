@@ -7054,7 +7054,15 @@
       "syncRefreshLine": 3
     },
     ".agents/scripts/lib/orchestration/single-story-close/phases/pr-body-trailers.js": {
+      "<anon liftTrailers/filter(message)#0>": 1,
+      "<anon liftTrailers/map(message)#0>": 1,
+      "<anon liftTrailers/parsed.findLastIndex(t)#0>": 1,
+      "<anon mentionsKey/some(line)#0>": 1,
+      "<anon parseTrailers/map(key,value)#0>": 1,
+      "<anon parseTrailers/run.filter(value)#0>": 1,
+      "foldTrailers": 5,
       "liftTrailers": 3,
+      "mentionsKey": 1,
       "parseTrailers": 3
     },
     ".agents/scripts/lib/orchestration/single-story-close/phases/pre-push.js": {
