@@ -52,7 +52,8 @@ On exit **0**, act on every part of the envelope:
 - **`confirm[]`** → run every command verbatim, on every beat. Each is a closed
   Story still owing its `agent::done` flip and land tail. It never gates `done`.
 - **`blocked[]`** → a sibling is paused while the rest still move: relay
-  `blockedReason` once and keep beating.
+  `blockedReason` once and keep beating. The title turns blocked only when the
+  whole run is paused (exit 4).
 - **`stalledDispatch[]`** → these ids were handed out but still read
   `agent::ready`. For a beat or two that is a worker starting; after that a
   spawn that never started, which beating again cannot clear. Relay

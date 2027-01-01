@@ -155,6 +155,8 @@ export function createContext(input, io, deps) {
     storyProgress,
     /** @type {import('../story-contract.js').StoryContract|null} */
     contract: null,
+    /** Set when this run took its own `agent::blocked` off. */
+    blockCleared: false,
     appCheck: null,
     verifyWaivers: [],
     // Undefined fields take runStreamed's defaults.

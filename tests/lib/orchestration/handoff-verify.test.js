@@ -200,7 +200,9 @@ describe('readVerifyWaivers', () => {
 });
 
 describe('readStoryContract', () => {
-  const provider = (body) => ({ getTicket: async () => ({ body }) });
+  const provider = (body) => ({
+    getTicket: async () => ({ title: 'A Story', body }),
+  });
 
   it('returns both lists, empty when a section is absent', async () => {
     assert.deepEqual(
@@ -209,7 +211,12 @@ describe('readStoryContract', () => {
         provider: () =>
           provider('## Goal\ng\n\n## Acceptance\n- [ ] AC-1: it holds\n'),
       }),
-      { acceptance: ['it holds'], verify: [], light: false },
+      {
+        acceptance: ['it holds'],
+        verify: [],
+        light: false,
+        title: 'A Story',
+      },
     );
   });
 
@@ -221,7 +228,7 @@ describe('readStoryContract', () => {
       provider: {
         getTicket: async () => {
           reads += 1;
-          return { body };
+          return { title: 'A Story', body };
         },
       },
     });
@@ -229,6 +236,7 @@ describe('readStoryContract', () => {
       acceptance: ['it holds'],
       verify: [],
       light: true,
+      title: 'A Story',
     });
     assert.equal(reads, 1);
   });

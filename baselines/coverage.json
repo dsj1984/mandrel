@@ -2013,6 +2013,12 @@
       "functions": 100
     },
     {
+      "path": ".agents/scripts/lib/orchestration/block-claim.js",
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    {
       "path": ".agents/scripts/lib/orchestration/block-class-recovery.js",
       "lines": 100,
       "branches": 100,

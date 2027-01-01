@@ -4579,6 +4579,12 @@
       "applyBehindUpdate": 4,
       "settleUpdate": 4
     },
+    ".agents/scripts/lib/orchestration/block-claim.js": {
+      "<anon newestBlockEvent/events.findLast(e)#0>": 2,
+      "isClaimed": 4,
+      "newestBlockEvent": 1,
+      "readBlocked": 1
+    },
     ".agents/scripts/lib/orchestration/block-class-recovery.js": {
       "<anon CLOSE_PHASE_BLOCK_CLASSES.map(blockClass)#0>": 1,
       "recoveryOf": 2
@@ -6665,6 +6671,7 @@
       "pickEvent": 6,
       "readLastTitle": 2,
       "stageTitle": 2,
+      "stateTitle": 2,
       "textTitle": 2,
       "trimToWords": 4
     },
@@ -6880,6 +6887,8 @@
       "lockWaitPending": 1
     },
     ".agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-block.js": {
+      "<anon blockIfOperatorOwned/readOrNull()#0>": 1,
+      "<anon blockOnUnlanded/readOrNull()#0>": 1,
       "<anon pinnedRun/checkRunFn()#0>": 1,
       "<anon pinnedRun/writeDigestFn(args)#0>": 1,
       "<anon recordRed/disarmFn()#0>": 1,
@@ -6891,6 +6900,7 @@
       "pendOnFlipFailed": 3,
       "pinnedRun": 2,
       "postFriction": 2,
+      "readOrNull": 1,
       "recordRed": 2
     },
     ".agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-decision.js": {
@@ -7193,6 +7203,7 @@
       "alreadyClosedResult": 2,
       "baselinesEnvelopeGates": 2,
       "closeEnvelopeGates": 3,
+      "closeEvent": 2,
       "closeNextActions": 3,
       "closeResult": 1,
       "closeTitle": 3,
@@ -7390,7 +7401,8 @@
       "stageSeams": 1,
       "stepOrder": 2,
       "stopEnvelope": 4,
-      "timed": 1
+      "timed": 1,
+      "titleEnvelope": 4
     },
     ".agents/scripts/lib/orchestration/story-handoff/app-check.js": {
       "<anon appCheckStop/readFiles()#0>": 1,
@@ -7480,12 +7492,8 @@
       "<anon blockStory/attempt(what,fn)#0>": 1,
       "<anon hasCommitSince(ctx,head)#0>": 1,
       "<anon messageOf(err)#0>": 1,
-      "<anon newestBlockEvent/events.findLast(e)#0>": 2,
       "blockStory": 7,
       "clearOwnBlock": 6,
-      "isClaimed": 3,
-      "newestBlockEvent": 1,
-      "readBlocked": 1,
       "resumeText": 3
     },
     ".agents/scripts/lib/orchestration/story-handoff/post-capture.js": {
@@ -9583,6 +9591,7 @@
       "ratchetBlocked": 1,
       "readCloseArmEvidence": 2,
       "readThroughLimits": 3,
+      "releaseOwnMergeBlock": 6,
       "remainingWaitSeconds": 2,
       "resolveConfirmPrNumber": 5,
       "resolvePrNumber": 5,
@@ -9716,8 +9725,10 @@
       "seat": 2
     },
     ".agents/scripts/update-ticket-state.js": {
-      "<anon runAsCli()#0>": 1,
+      "<anon readStateTitle/boundedLookup()#0>": 1,
+      "main": 1,
       "parseTicketStateArgs": 4,
+      "readStateTitle": 3,
       "runUpdateTicketState": 4,
       "transitionOpts": 3
     },

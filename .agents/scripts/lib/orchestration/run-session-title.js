@@ -13,8 +13,18 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { getDeliveryRouting } from '../config/delivery-routing.js';
+import { AGENT_LABELS } from '../label-constants.js';
 
 export const MAX_TITLE = 60;
+/** The stage each `agent::*` state is titled as. */
+const STATE_EVENTS = Object.freeze({
+  [AGENT_LABELS.REVIEW_SPEC]: 'plan-ticket',
+  [AGENT_LABELS.READY]: 'planned',
+  [AGENT_LABELS.EXECUTING]: 'deliver',
+  [AGENT_LABELS.CLOSING]: 'landing',
+  [AGENT_LABELS.DONE]: 'delivered',
+  [AGENT_LABELS.BLOCKED]: 'blocked',
+});
 const LOOKUP_TIMEOUT_MS = 3000;
 const STATE_FILE = 'session-title.json';
 
@@ -133,6 +143,17 @@ export function stageTitle(config, event, given = {}) {
 }
 
 /**
+ * The title of a ticket that just moved to `state`.
+ *
+ * @param {string} state an `agent::*` label; any other has no title
+ * @param {{ id: number, ticketTitle?: string|null }} ticket
+ */
+export function stateTitle(config, state, { id, ticketTitle }) {
+  const event = STATE_EVENTS[state];
+  return event ? stageTitle(config, event, { ids: [id], ticketTitle }) : null;
+}
+
+/**
  * Bound a ticket read: any failure or a timeout yields null, so the
  * title falls back to the ids alone and never holds up its script.
  *
@@ -166,19 +187,19 @@ function readLastTitle(statePath, readFileFn) {
 
 /**
  * @param {{ epilogueDue?: boolean, blocked?: number[] }} tick
- * @param {{ ids: number[], handoffIds: number[], lastTitle: string | null }} run
+ * @param {{ ids: number[], handoffIds: number[], paused: boolean, lastTitle: string | null }} run
  */
-function pickEvent(tick, { ids, handoffIds, lastTitle }) {
+function pickEvent(tick, { ids, handoffIds, paused, lastTitle }) {
   if (tick.epilogueDue === true) return 'delivered';
-  if ((tick.blocked ?? []).length > 0) return 'blocked';
+  if (paused && (tick.blocked ?? []).length > 0) return 'blocked';
   if (ids.length === 1 && handoffIds.length > 0) return 'landing';
   return lastTitle === 'blocked' ? 'deliver' : null;
 }
 
 /**
- * The title a deliver-run beat carries, only on a stage change: delivered and
- * blocked while they hold, landing on the beat a one-Story run hands back its
- * close, and deliver on the first beat after a block clears. Every other beat
+ * The title a deliver-run beat carries, only on a stage change: delivered while
+ * it holds, blocked while the whole run is paused on a block, landing on the beat a one-Story run hands back its
+ * close, and deliver on the first beat after that pause. Every other beat
  * renames nothing.
  *
  * The last emitted event lives beside the run ledger, read only to spot the
@@ -186,19 +207,19 @@ function pickEvent(tick, { ids, handoffIds, lastTitle }) {
  *
  * A run started from one Epic passes it as `epic`, and every title names it.
  *
- * @param {{ config?: object | null, runTempDir: string, tick: { epilogueDue?: boolean, blocked?: number[] }, ids: number[], handoffIds: number[], titleById: Map<number, string>, epic?: { id: number, title: string|null }|null }} run
+ * @param {{ config?: object | null, runTempDir: string, tick: { epilogueDue?: boolean, blocked?: number[] }, ids: number[], handoffIds: number[], paused: boolean, titleById: Map<number, string>, epic?: { id: number, title: string|null }|null }} run
  * @param {{ readFileFn?: (p: string, enc: string) => string, writeFileFn?: (p: string, c: string, enc: string) => void }} [deps]
  * @returns {{ title: string, apply: true } | null} null when the stage is unchanged or titles are off
  */
 export function nextRunTitle(
-  { config, runTempDir, tick, ids, handoffIds, titleById, epic },
+  { config, runTempDir, tick, ids, handoffIds, paused, titleById, epic },
   { readFileFn = fs.readFileSync, writeFileFn = fs.writeFileSync } = {},
 ) {
   const statePath = path.join(runTempDir, STATE_FILE);
   const lastTitle = readLastTitle(statePath, readFileFn);
   const event =
     getDeliveryRouting(config).sessionTitles &&
-    pickEvent(tick, { ids, handoffIds, lastTitle });
+    pickEvent(tick, { ids, handoffIds, paused, lastTitle });
   if (!event) return null;
   writeFileFn(statePath, `${JSON.stringify({ lastTitle: event })}\n`, 'utf8');
   if (epic) {

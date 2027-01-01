@@ -70,6 +70,17 @@ describe('closeTitle', () => {
     });
   }
 
+  it('titles a block by who clears it: landing for the agent, blocked for an operator', () => {
+    const titleOf = (recovery) =>
+      closeTitle(configWith(true), {
+        status: 'blocked',
+        storyId: STORY,
+        blocked: { recovery },
+      }).title;
+    assert.equal(titleOf('agent'), `◕ #${STORY}`);
+    assert.equal(titleOf('operator'), `⊗ #${STORY}`);
+  });
+
   it('titles nothing for escalated, which has no Story', () => {
     assert.equal(
       closeTitle(configWith(true), { status: 'escalated', storyId: null }),

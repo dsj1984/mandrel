@@ -22,6 +22,7 @@ import { Logger } from './lib/Logger.js';
 import { emitTerminalFriction } from './lib/observability/runtime-friction.js';
 import { recordStoryOutcome } from './lib/observability/story-outcome.js';
 import { emitTerseResult } from './lib/observability/terse-result.js';
+import { isClaimed, readBlocked } from './lib/orchestration/block-claim.js';
 import { probeCloseArtifacts } from './lib/orchestration/deliver-recover.js';
 import { MERGE_WAIT_GH_TIMEOUT_MS } from './lib/orchestration/merge-poll.js';
 import { boundedLookup } from './lib/orchestration/run-session-title.js';
@@ -40,6 +41,10 @@ import {
   terminalFromWaitOutcome,
 } from './lib/orchestration/story-deliver-terminal.js';
 import { resolveStoryHeadPr } from './lib/orchestration/story-head-pr.js';
+import {
+  STATE_LABELS,
+  transitionTicketState,
+} from './lib/orchestration/ticketing.js';
 import { PROJECT_ROOT } from './lib/project-root.js';
 import { createProvider } from './lib/provider-factory.js';
 import { confirmAndLand } from './lib/single-story/confirm-and-land.js';
@@ -389,6 +394,38 @@ function readCloseArmEvidence({ storyId, config, readCloseEnvelopeFn }) {
 }
 
 /**
+ * Take off the `agent::blocked` the last merge wait set, so a resumed wait
+ * reads as landing while it runs. Anyone else's block stays. Best-effort: the
+ * wait runs either way, and blocks again on a condition that still holds.
+ */
+async function releaseOwnMergeBlock(ctx) {
+  const { storyId, provider, config } = ctx;
+  const { envelope } = ctx.readCloseEnvelopeFn({ storyId, config });
+  const block = envelope?.storyId === storyId ? envelope.blocked : null;
+  if (!block?.blockEventId || !block.frictionCommentId) return;
+  const claim = {
+    eventId: block.blockEventId,
+    commentId: block.frictionCommentId,
+  };
+  try {
+    if (!(await readBlocked(provider, storyId))) return;
+    if (!(await isClaimed(provider, storyId, claim))) {
+      progress('CONFIRM', 'agent::blocked stays: someone else has blocked it.');
+      return;
+    }
+    await transitionTicketState(provider, storyId, STATE_LABELS.CLOSING, {
+      config,
+    });
+    progress('CONFIRM', `🏷️  Story #${storyId} resumed → agent::closing`);
+  } catch (err) {
+    progress(
+      'CONFIRM',
+      `⚠️ Could not clear agent::blocked: ${err?.message ?? err}`,
+    );
+  }
+}
+
+/**
  * `--wait` runs the SAME phase as close so the cumulative budget give-up
  * (the only path to `agent::blocked`) is reachable from a
  * resume. The budget is anchored at the latest auto-merge arm or head
@@ -402,6 +439,7 @@ function readCloseArmEvidence({ storyId, config, readCloseEnvelopeFn }) {
 async function resumeMergeWait(ctx) {
   const { storyId, storyBranch, baseBranch, prNumber } = ctx;
   const evidence = readCloseArmEvidence(ctx);
+  await releaseOwnMergeBlock(ctx);
   const boundSeconds = remainingWaitSeconds(ctx);
   const waitOutcome = await ctx.runConfirmMergePhaseFn({
     ...ctx.waitClock,

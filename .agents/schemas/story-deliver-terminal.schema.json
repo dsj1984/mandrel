@@ -169,6 +169,10 @@
           "type": ["string", "null"],
           "description": "Pointer to the friction comment carrying the operator-facing remediation."
         },
+        "blockEventId": {
+          "type": ["integer", "null"],
+          "description": "The label event with which the merge wait set agent::blocked. A resumed wait takes the label off only while this event and the friction comment are still the newest. null when the wait set no block of its own."
+        },
         "recovery": {
           "type": "string",
           "enum": ["agent", "operator"],

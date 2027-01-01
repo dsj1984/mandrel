@@ -11,7 +11,7 @@ stage:
 | `◑` | delivering (also any in-progress audit, QA or orchestrate run) |
 | `◕` | landing: close's branch check, review, PR, CI and merge wait |
 | `●` | delivered (also a finished audit or QA run) |
-| `⊗` | blocked |
+| `⊗` | blocked: an operator must act. A block the session fixes itself stays at its stage |
 
 Ids follow the glyph, then the first ticket's title. A session on one Epic
 reads `<glyph> Epic #<id>: <Epic title>` from plan to delivered.
@@ -25,6 +25,9 @@ workflows name the `session-title.js` command that prints the same object
 (`node .agents/scripts/session-title.js --help`), where `"apply": false` means
 skip.
 
+- **A cleared block retitles.** `update-ticket-state.js` prints the title for
+  the state it set. Move a Story out of `agent::blocked` as soon as the blocker
+  is answered and apply that title, before going on.
 - **Top-level session only.** A subagent never renames. The session driving a
   `deliver-run.js` run takes its titles from the beat, not from each Story's
   close.

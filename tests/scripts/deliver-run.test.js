@@ -618,11 +618,15 @@ describe('deliver-run — stage-transition session titles', () => {
     const args = { stories: '101,102', cwd };
     const blocked = await beat(
       {
-        nodes: [node(101, { labels: ['agent::blocked'] }), node(102)],
+        nodes: [
+          node(101, { labels: ['agent::blocked'] }),
+          node(102, { dependsOn: [101] }),
+        ],
         blockedIds: [101],
       },
       args,
     );
+    assert.strictEqual(blocked.exitCode, 4);
     assert.deepEqual(
       blocked.envelope.sessionTitle,
       titled('⊗ #101: Story 101 title'),
@@ -638,10 +642,27 @@ describe('deliver-run — stage-transition session titles', () => {
     assert.strictEqual(steady.envelope.sessionTitle, null);
   });
 
+  it('is not titled blocked while a sibling still moves, and still names the blocked Story', async () => {
+    const { envelope, exitCode } = await beat(
+      {
+        nodes: [node(101, { labels: ['agent::blocked'] }), node(102)],
+        blockedIds: [101],
+      },
+      { stories: '101,102' },
+    );
+    assert.strictEqual(exitCode, 0);
+    assert.strictEqual(envelope.sessionTitle, null);
+    assert.deepEqual(envelope.blocked, [101]);
+  });
+
   it('titles a block by the first blocked Story, not the first of the run', async () => {
     const { envelope } = await beat(
       {
-        nodes: [node(101), node(102, { labels: ['agent::blocked'] })],
+        nodes: [
+          node(101, { labels: ['agent::done'] }),
+          node(102, { labels: ['agent::blocked'] }),
+        ],
+        doneIds: new Set([101]),
         blockedIds: [102],
       },
       { stories: '101,102' },
@@ -654,7 +675,10 @@ describe('deliver-run — stage-transition session titles', () => {
       (getTicket = async () => ({ title: 'Board', labels: ['type::epic'] })) =>
       () => ({ provider: { getTicket }, owner: 'o', repo: 'r', self: null });
     const blockedProbe = {
-      nodes: [node(101, { labels: ['agent::blocked'] }), node(102)],
+      nodes: [
+        node(101, { labels: ['agent::blocked'] }),
+        node(102, { dependsOn: [101] }),
+      ],
       blockedIds: [101],
     };
 
@@ -701,7 +725,7 @@ describe('deliver-run — stage-transition session titles', () => {
           throw new Error('network down');
         }),
       });
-      assert.strictEqual(exitCode, 0);
+      assert.strictEqual(exitCode, 4);
       assert.deepEqual(envelope.sessionTitle, titled('⊗ Epic #200'));
     });
 

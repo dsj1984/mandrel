@@ -8,9 +8,8 @@
  * @typedef {{ head: string, eventId: number, commentId: number }} BlockClaim
  */
 
-import { forgetStructuredComment } from '../ticketing/reads.js';
+import { isClaimed, newestBlockEvent, readBlocked } from '../block-claim.js';
 import {
-  findStructuredComment,
   STATE_LABELS,
   transitionTicketState,
   upsertStructuredComment,
@@ -46,36 +45,6 @@ function resumeText(storyId, reason, nextCommand) {
     advice:
       'The worker cannot fix this by editing the branch; an operator must clear it, then re-run `story-handoff.js`.',
   };
-}
-
-async function readBlocked(provider, storyId) {
-  const { labels } = await provider.getTicket(storyId, { fresh: true });
-  return labels.includes(STATE_LABELS.BLOCKED);
-}
-
-/** The id of the event that last set `agent::blocked`. */
-async function newestBlockEvent(provider, storyId) {
-  const events = await provider.getTicketEvents(storyId);
-  return events.findLast(
-    (e) => e?.event === 'labeled' && e.label?.name === STATE_LABELS.BLOCKED,
-  )?.id;
-}
-
-/**
- * Whether the block now on the Story is the one `claim` names. Another phase
- * that blocks an already blocked Story adds no label event, only its friction
- * comment, so both must match.
- *
- * @param {BlockClaim|undefined} claim
- */
-async function isClaimed(provider, storyId, claim) {
-  if (!claim) return false;
-  if ((await newestBlockEvent(provider, storyId)) !== claim.eventId) {
-    return false;
-  }
-  forgetStructuredComment(provider, storyId, 'friction');
-  const newest = await findStructuredComment(provider, storyId, 'friction');
-  return newest?.id === claim.commentId;
 }
 
 /**
@@ -171,6 +140,7 @@ export async function clearOwnBlock(ctx, createProviderFn) {
         STATE_LABELS.EXECUTING,
         { config: ctx.config },
       );
+      ctx.blockCleared = true;
       ctx.progress(
         'BLOCK',
         `new commit since the review-cap block at ${claim.head.slice(0, 9)} — agent::blocked → agent::executing`,

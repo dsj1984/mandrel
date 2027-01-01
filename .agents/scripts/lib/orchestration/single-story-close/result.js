@@ -28,17 +28,24 @@ const CLOSE_EVENTS = Object.freeze({
   blocked: 'blocked',
 });
 
+/** A block the session clears itself leaves the Story at `agent::closing`. */
+function closeEvent(terminal) {
+  return terminal?.blocked?.recovery === 'agent'
+    ? CLOSE_EVENTS.pending
+    : CLOSE_EVENTS[terminal?.status];
+}
+
 /**
  * The session title a close terminal envelope carries. Without a
  * `ticketTitle` (a crash, or an ending before the Story was read) it has the
  * id alone.
  *
- * @param {{ status?: string, storyId?: number | null }} terminal
+ * @param {{ status?: string, storyId?: number | null, blocked?: { recovery?: string } | null }} terminal
  * @param {string | null} [ticketTitle]
  * @returns {{ title: string, apply: true } | null} null when titles are off or the status has no stage
  */
 export function closeTitle(config, terminal, ticketTitle) {
-  const event = CLOSE_EVENTS[terminal?.status];
+  const event = closeEvent(terminal);
   if (!event || !terminal.storyId) return null;
   return stageTitle(config, event, { ids: [terminal.storyId], ticketTitle });
 }

@@ -51,6 +51,7 @@ import {
 import { requestedLanes } from './preflight-lanes.js';
 import { probeHeldReviewDiff } from './review-deposit.js';
 import { readReviewHistory } from './review-history.js';
+import { stageTitle } from './run-session-title.js';
 import { appCheckStop } from './story-handoff/app-check.js';
 import {
   stepBankLowerBaselines,
@@ -376,6 +377,17 @@ const contractEnvelope = ({ appCheck, verifyWaivers }) => ({
   ...(verifyWaivers.length > 0 ? { verifyWaivers } : {}),
 });
 
+/** The title of a label this run changed: blocked, or executing again. */
+function titleEnvelope(ctx, status) {
+  const blocked = status === HANDOFF_STATUS.BLOCKED;
+  if (!blocked && !ctx.blockCleared) return {};
+  const sessionTitle = stageTitle(ctx.config, blocked ? 'blocked' : 'deliver', {
+    ids: [ctx.storyId],
+    ticketTitle: ctx.contract?.title,
+  });
+  return { sessionTitle };
+}
+
 async function buildEnvelope(ctx, { steps, stop, status, gates }, io) {
   const credited = steps.find((s) => s.name === 'credited-run');
   return {
@@ -398,6 +410,7 @@ async function buildEnvelope(ctx, { steps, stop, status, gates }, io) {
     ...gates,
     ...contractEnvelope(ctx),
     ...stopEnvelope(stop),
+    ...titleEnvelope(ctx, status),
     attempt: await nextHandoffAttempt({
       storyId: ctx.storyId,
       config: ctx.config,

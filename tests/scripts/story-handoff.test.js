@@ -5040,11 +5040,19 @@ describe('story-handoff — a new commit clears the handoff’s own review-cap b
     let seen;
     h.deps.readContract = async () => {
       seen = story.state();
-      return { acceptance: ['AC-1 holds'], verify: [] };
+      return {
+        acceptance: ['AC-1 holds'],
+        verify: [],
+        title: 'A capped Story',
+      };
     };
     const { envelope } = await h.run();
     assert.equal(seen, 'agent::executing');
     assert.equal(envelope.status, 'ready');
+    assert.deepEqual(envelope.sessionTitle, {
+      title: `◑ #${STORY}: A capped Story`,
+      apply: true,
+    });
     assert.match(h.log.join('\n'), /BLOCK .*agent::blocked → agent::executing/);
   });
 
@@ -5076,6 +5084,7 @@ describe('story-handoff — a new commit clears the handoff’s own review-cap b
     const story = await cappedStory();
     const again = await handoffOn(story, { ...CAPPED, head: FIX }).run();
     assert.equal(again.envelope.cause, 'review-cap');
+    assert.match(again.envelope.sessionTitle.title, /^⊗ /);
     assert.equal(again.envelope.reviewRound.persistent, 2);
     assert.equal(story.state(), 'agent::blocked');
     assert.equal(
@@ -5148,8 +5157,9 @@ describe('story-handoff — a new commit clears the handoff’s own review-cap b
 
   test('a Story nobody blocked costs no GitHub read', async () => {
     const story = storyOnGitHub();
-    await handoffOn(story, { head: FIX }).run();
+    const { envelope } = await handoffOn(story, { head: FIX }).run();
     assert.deepEqual(story.calls, []);
+    assert.equal('sessionTitle' in envelope, false);
   });
 
   test('only the review-cap comment names a fix and the override', async () => {

@@ -11,6 +11,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
+import {
+  noteRefusedLimit,
+  takeRefusedLimit,
+} from '../../.agents/scripts/lib/gh-rate-limit.js';
 import { setLevel } from '../../.agents/scripts/lib/Logger.js';
 import { transitionTicketState } from '../../.agents/scripts/lib/orchestration/ticketing.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
@@ -112,7 +116,84 @@ describe('runUpdateTicketState — mutation paths', () => {
       ticketId: 7,
       state: 'agent::executing',
       removedLabel: null,
+      sessionTitle: { title: '◑ #7', apply: true },
     });
+  });
+
+  it('returns the title of the state it set, so leaving agent::blocked drops the blocked glyph', async () => {
+    const { calls, transition } = fakeTransition();
+    const provider = {
+      ...fakeProvider(),
+      getTicket: async () => ({ title: 'fix: A Story (refs #7)' }),
+    };
+    const titleFor = async (state, over = {}) =>
+      (
+        await runUpdateTicketState({
+          argv: ['--ticket', '7', '--state', state],
+          provider,
+          transition,
+          config,
+          ...over,
+        })
+      ).sessionTitle;
+    for (const [state, glyph] of [
+      ['agent::blocked', '⊗'],
+      ['agent::ready', '◔'],
+      ['agent::executing', '◑'],
+      ['agent::closing', '◕'],
+      ['agent::done', '●'],
+    ]) {
+      assert.deepEqual(await titleFor(state), {
+        title: `${glyph} #7: A Story`,
+        apply: true,
+      });
+    }
+    const off = {
+      ...config,
+      delivery: { routing: { sessionTitles: false } },
+    };
+    const before = calls.length;
+    assert.equal(await titleFor('agent::executing', { config: off }), null);
+    assert.equal(calls.length, before + 1, 'the label still changes');
+  });
+
+  it('a title read that fails, a used-up limit included, does not fail the transition', async () => {
+    const { calls, transition } = fakeTransition();
+    const res = await runUpdateTicketState({
+      argv: ['--ticket', '7', '--state', 'agent::executing'],
+      provider: {
+        ...fakeProvider(),
+        getTicket: async () => {
+          noteRefusedLimit({ resource: 'core', resetAtMs: null });
+          throw new Error('API rate limit exceeded');
+        },
+      },
+      transition,
+      config,
+    });
+    assert.equal(calls.length, 1);
+    assert.equal(res.sessionTitle.title, '◑ #7');
+    assert.equal(takeRefusedLimit(), null, 'the exit code stays 0');
+  });
+
+  it('a used-up limit the transition swallowed still ends the command, before any title read', async () => {
+    let reads = 0;
+    await assert.rejects(
+      runUpdateTicketState({
+        argv: ['--ticket', '7', '--state', 'agent::executing'],
+        provider: {
+          ...fakeProvider(),
+          getTicket: async () => {
+            reads += 1;
+          },
+        },
+        transition: async () =>
+          noteRefusedLimit({ resource: 'core', resetAtMs: null }),
+        config,
+      }),
+      /rate limit exceeded/,
+    );
+    assert.equal(reads, 0);
   });
 
   it('forwards --reason as block.reason only for agent::blocked', async () => {
@@ -257,6 +338,53 @@ describe('update-ticket-state CLI entry', () => {
 
     assert.notEqual(run.status, 0);
     assert.match(run.stderr, /Usage: node update-ticket-state\.js/);
+  });
+
+  it('ends with one JSON line on stdout', {
+    skip: process.platform === 'win32' && 'a POSIX fake gh',
+  }, () => {
+    const cwd = makeTempDir('ticket-state-json-');
+    fs.writeFileSync(
+      path.join(cwd, '.agentrc.json'),
+      JSON.stringify({
+        project: {
+          baseBranch: 'main',
+          paths: { agentRoot: '.agents', docsRoot: 'docs', tempRoot: 'temp' },
+        },
+        github: { owner: 'o', repo: 'r', operatorHandle: '@o' },
+      }),
+    );
+    const issue = JSON.stringify({
+      number: 42,
+      title: 'A Story',
+      state: 'open',
+      body: '',
+      labels: [{ name: 'type::story' }],
+    });
+    fs.writeFileSync(path.join(cwd, 'gh'), `#!/bin/sh\necho '${issue}'\n`, {
+      mode: 0o755,
+    });
+    const run = spawnSync(
+      process.execPath,
+      [SCRIPT, '--ticket', '42', '--remove-label', 'x'],
+      {
+        cwd,
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          PATH: `${cwd}${path.delimiter}${process.env.PATH}`,
+          AP_AGENTRC_CWD: cwd,
+          MANDREL_TEST_TEMP_ROOT: cwd,
+          GH_TOKEN: 'fake',
+        },
+      },
+    );
+    assert.equal(run.status, 0, run.stderr);
+    assert.deepEqual(JSON.parse(run.stdout.trim().split('\n').at(-1)), {
+      ticketId: 42,
+      state: null,
+      removedLabel: 'x',
+    });
   });
 
   it('a used-up GitHub limit prints one line naming the reset, no stack, and exits 79', {

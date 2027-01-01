@@ -174,6 +174,10 @@ Waiter traps: [`parallel-tooling.md`](../workflows/helpers/parallel-tooling.md) 
   and **exit non-zero**.
   **Never fall silent** — a stalled child with no label and no commit is
   indistinguishable from a dead one.
+- **Unblocked.** Resumed with an answer? Before any other work run
+  `node <main-repo>/.agents/scripts/update-ticket-state.js --ticket <storyId> --state agent::executing`. Its
+  `sessionTitle` is for the session that spawned you: report it, and apply it
+  only when you are a session of your own.
 - **Friction.** When a command fails for an environment reason you can work
   around (a tool that errors, a missing file, a credential that does not
   work), make your next attempt through

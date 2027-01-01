@@ -363,7 +363,9 @@ function decideBlocked({ storyId, pr, closeArtifacts, evidence }) {
       detail:
         `Story is at \`agent::blocked\`. The block was already classified when it was ` +
         `filed — read the \`friction\` comment on #${storyId} for the class-specific ` +
-        `remediation, resolve it, then transition back to \`agent::executing\`. ` +
+        `remediation, resolve it, then transition back with ` +
+        `\`node .agents/scripts/update-ticket-state.js --ticket ${storyId} --state ` +
+        `${pr?.state === 'OPEN' ? STATE_LABELS.CLOSING : STATE_LABELS.EXECUTING}\`. ` +
         `Re-run this probe afterwards to confirm the strand cleared.`,
       evidence,
     }
