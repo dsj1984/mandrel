@@ -15,6 +15,15 @@ All notable changes to this project will be documented in this file.
 -->
 <!-- markdownlint-disable-file MD004 MD012 MD037 -->
 
+## [2.153.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.152.0...mandrel-v2.153.0) (2027-01-01)
+
+
+### Fixed
+
+* close drops a declared PR-body trailer that sits above attribution trailers, and cuts a wrapped one ([#6547](https://github.com/dsj1984/mandrel/issues/6547)) ([#6548](https://github.com/dsj1984/mandrel/issues/6548)) ([f03a1fa](https://github.com/dsj1984/mandrel/commit/f03a1fa0d56410cb1a48e304b8e44cad3f2dcc31))
+* docs:gen leaves the generated agentrc JSON Biome-formatted (refs [#6550](https://github.com/dsj1984/mandrel/issues/6550)) ([#6551](https://github.com/dsj1984/mandrel/issues/6551)) ([ef447db](https://github.com/dsj1984/mandrel/commit/ef447db461f2672a0bffa226b5328c93f9a382ed))
+* light deliveries carry a written title instead of the prompt cut at 72 characters ([#6546](https://github.com/dsj1984/mandrel/issues/6546)) ([#6552](https://github.com/dsj1984/mandrel/issues/6552)) ([0668081](https://github.com/dsj1984/mandrel/commit/06680810bd8710dd5fd5728105c480f928bea5aa))
+
 ## [2.152.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.151.0...mandrel-v2.152.0) (2026-12-28)
 
 
