@@ -7480,12 +7480,8 @@
       "<anon blockStory/attempt(what,fn)#0>": 1,
       "<anon hasCommitSince(ctx,head)#0>": 1,
       "<anon messageOf(err)#0>": 1,
-      "<anon newestBlockEvent/events.findLast(e)#0>": 2,
       "blockStory": 7,
       "clearOwnBlock": 6,
-      "isClaimed": 3,
-      "newestBlockEvent": 1,
-      "readBlocked": 1,
       "resumeText": 3
     },
     ".agents/scripts/lib/orchestration/story-handoff/post-capture.js": {
@@ -9716,7 +9712,6 @@
       "seat": 2
     },
     ".agents/scripts/update-ticket-state.js": {
-      "<anon runAsCli()#0>": 1,
       "parseTicketStateArgs": 4,
       "runUpdateTicketState": 4,
       "transitionOpts": 3
