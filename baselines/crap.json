@@ -7054,7 +7054,6 @@
       "syncRefreshLine": 3
     },
     ".agents/scripts/lib/orchestration/single-story-close/phases/pr-body-trailers.js": {
-      "<anon liftTrailers/parsed.findLast(t)#0>": 1,
       "liftTrailers": 3,
       "parseTrailers": 3
     },
