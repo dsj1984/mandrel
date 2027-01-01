@@ -303,7 +303,7 @@ describe('runPlanPersist — flat Story ops', () => {
       { label: 'Deliver now', command: `/mandrel-deliver ${result.epic.id}` },
     ]);
     assert.deepEqual(result.sessionTitle, {
-      title: `◔ #${result.epic.id}: Container`,
+      title: `◔ Epic #${result.epic.id}: Container`,
       apply: true,
     });
   });

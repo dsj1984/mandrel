@@ -24,9 +24,11 @@ async function run(argv, config = {}, deps = {}) {
     { argv },
     {
       resolveConfigImpl: () => config,
-      lookupTitleImpl: async (id) => {
+      lookupTicketImpl: async (id) => {
         lookups.push(id);
-        return 'feat(titles): Session titles with ticket context (refs #12)';
+        return {
+          title: 'feat(titles): Session titles with ticket context (refs #12)',
+        };
       },
       stdout: { write: (s) => (out += s) },
       stderr: { write: (s) => (err += s) },
@@ -95,7 +97,7 @@ describe('session-title — ticket-title summary', () => {
       ['--event', 'deliver', '--ids', '12'],
       {},
       {
-        lookupTitleImpl: async () => {
+        lookupTicketImpl: async () => {
           throw new Error('network down');
         },
       },
@@ -106,7 +108,7 @@ describe('session-title — ticket-title summary', () => {
 
   test('a lookup past the timeout leaves the id-only title', async () => {
     const title = await titleOf(['--event', 'blocked', '--ids', '12'], {
-      lookupTitleImpl: () => new Promise(() => {}),
+      lookupTicketImpl: () => new Promise(() => {}),
       lookupTimeoutMs: 10,
     });
     assert.equal(title, '⊗ #12');
@@ -114,7 +116,7 @@ describe('session-title — ticket-title summary', () => {
 
   test('a missing ticket title leaves the id-only title', async () => {
     const title = await titleOf(['--event', 'planned', '--ids', '12'], {
-      lookupTitleImpl: async () => null,
+      lookupTicketImpl: async () => null,
     });
     assert.equal(title, '◔ #12');
   });
@@ -139,7 +141,7 @@ describe('session-title — ticket-title summary', () => {
 });
 
 describe('session-title — ids', () => {
-  const noTitle = { lookupTitleImpl: async () => null };
+  const noTitle = { lookupTicketImpl: async () => null };
 
   test('one to three ids lead the title, # dropped and re-added', async () => {
     assert.equal(
@@ -166,6 +168,43 @@ describe('session-title — ids', () => {
   });
 });
 
+describe('session-title — a single Epic', () => {
+  const epic = (title) => ({
+    lookupTicketImpl: async () => ({ title, labels: ['type::epic'] }),
+  });
+
+  for (const [event, glyph] of [
+    ['plan-ticket', '○'],
+    ['planned', '◔'],
+    ['deliver', '◑'],
+    ['blocked', '⊗'],
+    ['delivered', '●'],
+  ]) {
+    test(`${event} names the Epic`, async () => {
+      assert.equal(
+        await titleOf(['--event', event, '--ids', '12'], epic('Board')),
+        `${glyph} Epic #12: Board`,
+      );
+    });
+  }
+
+  test('an Epic among several ids keeps the plain id form', async () => {
+    assert.equal(
+      await titleOf(['--event', 'deliver', '--ids', '12,13'], epic('Board')),
+      '◑ #12 #13: Board',
+    );
+  });
+
+  test('the cap shortens only the summary', async () => {
+    const title = await titleOf(
+      ['--event', 'deliver', '--ids', '6112'],
+      epic('Dispatch board that serialises every launch across all sessions'),
+    );
+    assert.ok([...title].length <= 60);
+    assert.match(title, /^◑ Epic #6112: Dispatch board .*…$/);
+  });
+});
+
 describe('session-title — text and the 60-character cap', () => {
   test('control characters are stripped and whitespace collapsed', async () => {
     assert.equal(
@@ -180,8 +219,10 @@ describe('session-title — text and the 60-character cap', () => {
 
   test('a long ticket title is cut at a word boundary, keeping the glyph and ids', async () => {
     const title = await titleOf(['--event', 'delivered', '--ids', '6185'], {
-      lookupTitleImpl: async () =>
-        'fix: dispatch board: serialise launches per Story, write the record atomically',
+      lookupTicketImpl: async () => ({
+        title:
+          'fix: dispatch board: serialise launches per Story, write the record atomically',
+      }),
     });
     assert.ok([...title].length <= 60);
     assert.equal(
@@ -278,7 +319,7 @@ describe('stageTitle — the title every entry envelope carries', () => {
       const { json } = await run(
         ['--event', event, '--ids', ids.join(',')],
         {},
-        { lookupTitleImpl: async () => ticketTitle },
+        { lookupTicketImpl: async () => ({ title: ticketTitle }) },
       );
       assert.deepEqual(
         stageTitle({}, event, { ids: ids.map(Number), ticketTitle }),

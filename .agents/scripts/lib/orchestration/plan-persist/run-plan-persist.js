@@ -485,5 +485,6 @@ function plannedTitle({ config, dryRun, containerEpic, created }) {
   return stageTitle(config, 'planned', {
     ids: titled.map((ticket) => ticket.id),
     ticketTitle: titled[0]?.title,
+    epic: Boolean(containerEpic),
   });
 }
