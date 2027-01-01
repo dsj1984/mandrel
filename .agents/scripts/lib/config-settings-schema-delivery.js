@@ -327,7 +327,7 @@ const PULL_REQUEST_DELIVERY_SCHEMA = {
       items: { type: 'string', pattern: TRAILER_KEY_PATTERN },
       uniqueItems: true,
       description:
-        'Story #5875. Git-trailer keys close lifts from the Story branch commits into the PR body, for a consumer whose required check reads a body line (e.g. `Policy-impact`). For each key the last branch commit carrying `<Key>: <value>` as a trailer wins, and the line is appended after the auto-opened marker and before any `BREAKING CHANGE:` footer. A key no commit carries appends nothing and logs one info line. Workers record the value with `git commit --trailer`. Default [] leaves the body unchanged.',
+        'Story #5875. Git-trailer keys close lifts from the Story branch commits into the PR body, for a consumer whose required check reads a body line (e.g. `Policy-impact`). For each key the last branch commit carrying `<Key>: <value>` as a trailer wins, and the line is appended after the auto-opened marker and before any `BREAKING CHANGE:` footer. Only the closing paragraphs made entirely of trailers are read, and a value folded over indented lines is joined into one. A declared key found in a commit body in any other shape is not copied, and close warns naming the commit. A key no commit carries appends nothing and logs one info line. Workers record the value with `git commit --trailer`. Default [] leaves the body unchanged.',
       default: [...PULL_REQUEST_DELIVERY_DEFAULTS.bodyTrailers],
     },
   },
