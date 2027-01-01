@@ -13,7 +13,7 @@ import {
 } from './verify-credit.js';
 
 /**
- * @typedef {{ acceptance: string[], verify: string[], light: boolean }} StoryContract
+ * @typedef {{ acceptance: string[], verify: string[], light: boolean, title?: string }} StoryContract
  *   `light` marks a receipt the light path opened.
  * @typedef {{ command: string, reason: string }} VerifyWaiver
  */
@@ -34,6 +34,7 @@ export async function readStoryContract({ storyId, provider }) {
       acceptance: acceptance ?? [],
       verify: verify ?? [],
       light: isLightReceipt(ticket.body),
+      title: ticket.title,
     };
   } catch (err) {
     rethrowPrimaryLimit(err);

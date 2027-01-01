@@ -20,10 +20,12 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import { forEachLine } from '../.agents/scripts/lib/observability/signals-writer.js';
+import { blockOnUnlanded } from '../.agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-block.js';
 import { resolveMergeWaitConfig } from '../.agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-decision.js';
 import {
   exitCodeForTerminal,
   NEXT_COMMANDS,
+  terminalFromWaitOutcome,
 } from '../.agents/scripts/lib/orchestration/story-deliver-terminal.js';
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
 import { runConfirmMerge } from '../.agents/scripts/single-story-confirm-merge.js';
@@ -136,7 +138,7 @@ describe('single-story-confirm-merge --wait', () => {
     assert.equal(terminal.blocked.blockClass, 'checks-pending-timeout');
     assert.equal(success, true, 'blocked is a reported terminal, not a crash');
     assert.deepEqual(terminal.sessionTitle, {
-      title: '⊗ #555: Waiting on merge',
+      title: '◕ #555: Waiting on merge',
       apply: true,
     });
   });
@@ -237,6 +239,156 @@ describe('single-story-confirm-merge --wait', () => {
 
     assert.equal(entered, false, 'the default path must not wait');
     assert.equal(terminal.status, 'landed');
+  });
+});
+
+describe('single-story-confirm-merge --wait — its own agent::blocked', () => {
+  const FRICTION = '<!-- ap:structured-comment type="friction" -->';
+
+  /** One Story on GitHub: labels, the events they leave, and comments. */
+  function storyOnGitHub(label = 'agent::closing') {
+    const story = { label, events: [], comments: [], nextId: 1 };
+    story.set = (next) => {
+      if (next === story.label) return;
+      story.label = next;
+      story.events.push({
+        id: story.nextId++,
+        event: 'labeled',
+        label: { name: next },
+      });
+    };
+    story.comment = (body) => {
+      const id = story.nextId++;
+      story.comments.push({ id, body });
+      return { commentId: id };
+    };
+    story.provider = {
+      getTicket: async () => ({
+        ...OPEN_STORY,
+        labels: ['type::story', story.label],
+      }),
+      getTicketEvents: async () => [...story.events],
+      getTicketComments: async () => [...story.comments],
+      postComment: async (_id, { body }) => story.comment(body),
+      updateTicket: async (_id, { labels }) => story.set(labels.add[0]),
+    };
+    return story;
+  }
+
+  const blockOn = (story) =>
+    blockOnUnlanded({
+      storyId: 555,
+      prNumber: 77,
+      prProbe: { state: 'OPEN', checksStatus: 'success' },
+      budget: { elapsedSeconds: 1 },
+      provider: story.provider,
+      blockClassOverride: 'branch-protection-human-required',
+      reasonOverride: 'needs an approval',
+    });
+
+  const envelopeOf = (waitOutcome) =>
+    terminalFromWaitOutcome({
+      waitOutcome,
+      prNumber: 77,
+      prUrl: null,
+      autoMergeEnabled: true,
+      storyId: 555,
+      elapsedSeconds: 1,
+    });
+
+  /** Resume over `envelope`; returns the label the wait started under. */
+  async function resume(story, envelope, { titles = true, outcome } = {}) {
+    let during;
+    const { terminal } = await runConfirmMerge({
+      storyId: 555,
+      cwd: '/repo',
+      pr: 77,
+      wait: true,
+      injectedProvider: story.provider,
+      injectedConfig: {
+        ...fakeConfig(),
+        delivery: { routing: { sessionTitles: titles } },
+      },
+      injectedGh: makeGh(),
+      injectedNotify: async () => {},
+      readCloseEnvelopeFn: () => ({ envelope }),
+      runConfirmMergePhaseFn: async () => {
+        during = story.label;
+        return outcome
+          ? outcome()
+          : {
+              confirmed: false,
+              terminal: 'pending',
+              prProbe: { state: 'OPEN', checksStatus: 'still-running' },
+            };
+      },
+    });
+    return { during, terminal };
+  }
+
+  it('is taken off before the wait starts, titles on or off', async () => {
+    for (const titles of [true, false]) {
+      const story = storyOnGitHub();
+      const envelope = envelopeOf(await blockOn(story));
+      assert.equal(story.label, 'agent::blocked');
+      const { during, terminal } = await resume(story, envelope, { titles });
+      assert.equal(during, 'agent::closing');
+      assert.equal(
+        terminal.sessionTitle?.title,
+        titles ? '◕ #555: Waiting on merge' : undefined,
+      );
+    }
+  });
+
+  it('comes back when the condition still holds, and the next resume clears it again', async () => {
+    const story = storyOnGitHub();
+    const envelope = envelopeOf(await blockOn(story));
+    const { terminal } = await resume(story, envelope, {
+      outcome: () => blockOn(story),
+    });
+    assert.equal(story.label, 'agent::blocked');
+    assert.equal(terminal.sessionTitle.title, '⊗ #555: Waiting on merge');
+    assert.equal((await resume(story, terminal)).during, 'agent::closing');
+  });
+
+  for (const [name, prepare] of [
+    [
+      'a person set after clearing ours',
+      (story) => {
+        story.set('agent::closing');
+        story.set('agent::blocked');
+      },
+    ],
+    [
+      'another phase added to ours',
+      (story) => story.comment(`${FRICTION}\n\nbase-sync refused`),
+    ],
+  ]) {
+    it(`a block ${name} stays`, async () => {
+      const story = storyOnGitHub();
+      const envelope = envelopeOf(await blockOn(story));
+      prepare(story);
+      assert.equal((await resume(story, envelope)).during, 'agent::blocked');
+    });
+  }
+
+  it('a block that was there before the merge wait blocked is never claimed', async () => {
+    const story = storyOnGitHub();
+    story.set('agent::blocked');
+    const envelope = envelopeOf(await blockOn(story));
+    assert.equal(envelope.blocked.blockEventId, null);
+    assert.equal((await resume(story, envelope)).during, 'agent::blocked');
+  });
+
+  it('a refused read leaves the block and still runs the wait', async () => {
+    const story = storyOnGitHub();
+    const envelope = envelopeOf(await blockOn(story));
+    story.provider.getTicketEvents = async () => {
+      throw new Error('HTTP 502');
+    };
+    const { during, terminal } = await resume(story, envelope);
+    assert.equal(during, 'agent::blocked');
+    assert.equal(terminal.status, 'pending');
   });
 });
 

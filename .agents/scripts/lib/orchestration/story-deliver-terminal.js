@@ -428,6 +428,7 @@ function blockedFromWaitOutcome(waitOutcome, prBase, common) {
       blockClass: waitOutcome.blockClass,
       reason: waitOutcome.reason,
       frictionCommentId: waitOutcome.frictionCommentId ?? null,
+      blockEventId: waitOutcome.blockEventId ?? null,
     },
     nextCommand: resume(common.storyId),
   });

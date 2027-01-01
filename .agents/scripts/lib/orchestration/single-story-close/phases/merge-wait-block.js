@@ -5,6 +5,7 @@
  */
 
 import { tempRootFrom } from '../../../config/temp-paths.js';
+import { newestBlockEvent, readBlocked } from '../../block-claim.js';
 import { recoveryOf } from '../../block-class-recovery.js';
 import { writeCiDigest } from '../../ci-rerun-guard.js';
 import {
@@ -154,20 +155,35 @@ function closeBlock(reason, phase, prUrl) {
   return { block: { reason, phase, prUrl } };
 }
 
-/** Only an operator-class block is the HITL pause; best-effort. */
+/** An unreadable origin is never claimed. */
+async function readOrNull(read) {
+  try {
+    return (await read()) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Only an operator-class block is the HITL pause; best-effort.
+ *
+ * @returns {Promise<number|null>} the label event this flip caused, or `null`
+ *   when it flipped nothing or cannot prove the block is its own.
+ */
 async function blockIfOperatorOwned({
   provider,
   storyId,
   blockClass,
   prUrl,
   progress,
+  wasBlocked,
 }) {
   if (recoveryOf(blockClass) === 'agent') {
     progress?.(
       'CONFIRM',
       `🔧 Story #${storyId} stays agent::closing (${blockClass}, recovery: agent).`,
     );
-    return;
+    return null;
   }
   try {
     await transitionTicketState(
@@ -180,11 +196,15 @@ async function blockIfOperatorOwned({
       'CONFIRM',
       `🛑 Story #${storyId} → agent::blocked (${blockClass}).`,
     );
+    return wasBlocked === false
+      ? await readOrNull(() => newestBlockEvent(provider, storyId))
+      : null;
   } catch (err) {
     progress?.(
       'CONFIRM',
       `⚠️ Failed to flip Story #${storyId} to agent::blocked: ${err?.message ?? err}`,
     );
+    return null;
   }
 }
 
@@ -218,6 +238,11 @@ export async function blockOnUnlanded({
       });
   const elapsedSeconds = budget?.elapsedSeconds ?? 0;
 
+  // Asked before the writes below, which would hide whose block it was.
+  const wasBlocked =
+    recoveryOf(blockClass) === 'operator'
+      ? await readOrNull(() => readBlocked(provider, storyId))
+      : null;
   const frictionCommentId = await postFriction({
     provider,
     storyId,
@@ -235,12 +260,13 @@ export async function blockOnUnlanded({
     progress,
   });
 
-  await blockIfOperatorOwned({
+  const blockEventId = await blockIfOperatorOwned({
     provider,
     storyId,
     blockClass,
     prUrl,
     progress,
+    wasBlocked,
   });
 
   return {
@@ -249,6 +275,7 @@ export async function blockOnUnlanded({
     blockClass,
     reason,
     frictionCommentId,
+    blockEventId,
     elapsedSeconds,
     ...(redRecord ? { redRecord } : {}),
     // The envelope's `pr.state` / `pr.checksStatus` come from here.

@@ -113,7 +113,8 @@ evidence a collision is scored against.
 Read the friction comment with `gh issue view <id> --comments`, and resume only once the operator
 has unblocked it:
 `node .agents/scripts/update-ticket-state.js --ticket <id> --state agent::ready`.
-A resumed Story runs like any other.
+A resumed Story runs like any other. Do not apply the `sessionTitle` that
+command prints: it names one Story, and the next beat titles the run.
 
 ## Operator-merge implies no-wait
 

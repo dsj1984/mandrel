@@ -33,6 +33,10 @@ settle, read [`deliver-story-reference.md`](deliver-story-reference.md).
 - **Blocked.** When you cannot go on, set `agent::blocked`, comment the decision
   you need on the Story, and stop. The same failure surviving the same fix
   three times is one of those cases.
+- **Unblocked.** Once the blocker is answered or gone, move the Story back
+  before any other work: `--state agent::closing` when its PR is open, else
+  `agent::executing`. Then apply the `sessionTitle` the command prints. Never
+  work on under `agent::blocked`.
 
 ## Step 0 — Initialize
 
@@ -78,6 +82,8 @@ node <main-repo>/.agents/scripts/story-handoff.js --story <storyId> --cwd <workC
 | `ready` | 0 | Go to Step 3. A worker returns the envelope and stops. |
 | `fix-required` | 2 | Fix what `cause` and the findings name, in a new commit, and run the same command again. A base conflict: `git merge origin/<base>` in `workCwd`, resolve, commit. |
 | `blocked` | 1 | It already set `agent::blocked` and commented. Cause `light-scope`: run its `nextCommand`, not the handoff again. Any other: relay it and stop. |
+
+Apply a non-null `sessionTitle` whatever the outcome: the run changed the label.
 
 Two commit-body lines answer a finding you cannot fix; the reviewer checks each
 as a claim. `Verify-waiver: <command> — <reason>` skips a `verify[]` entry that

@@ -2501,7 +2501,7 @@ describe('runSingleStoryClose — the lease is held until the merge confirms (St
     assert.equal(terminal.status, 'blocked');
     assert.equal(
       terminal.sessionTitle.title,
-      '⊗ #4861: blocked but still owned',
+      '◕ #4861: blocked but still owned',
     );
     assert.deepEqual(
       releaseCalls,

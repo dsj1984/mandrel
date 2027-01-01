@@ -65,6 +65,7 @@ const USAGE = {
   review-cap (blocked)  The finding is right: commit a fix and run again, which moves the Story back to agent::executing first. The finding is wrong: an operator overrides it with single-story-close.js --override-review-block "<reason>". A block anyone else set stays.
   light-scope (blocked) The change outgrew the light path: run nextCommand, /mandrel-plan <id>.`,
     'It can take longer than a foreground command may: run it in the background with an explicit timeout and wait for its completion. A lost envelope is the envelope field of temp/orchestration/story-handoff-<id>.json.',
+    'sessionTitle is present when this run set agent::blocked or took it off: the title for the new state, { title, apply: true }, or null with delivery.routing.sessionTitles false.',
     'How each step works: .agents/workflows/helpers/deliver-reference.md, section "How the handoff works".',
   ],
 };

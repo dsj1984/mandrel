@@ -1,7 +1,13 @@
 import { parseArgs } from 'node:util';
 import { runAsCli } from './lib/cli-utils.js';
+import { getDeliveryRouting } from './lib/config/delivery-routing.js';
 import { resolveConfig } from './lib/config-resolver.js';
+import { takeRefusedLimit } from './lib/gh-rate-limit.js';
 import { Logger } from './lib/Logger.js';
+import {
+  boundedLookup,
+  stateTitle,
+} from './lib/orchestration/run-session-title.js';
 import { transitionTicketState } from './lib/orchestration/ticketing.js';
 import { createProvider } from './lib/provider-factory.js';
 
@@ -25,7 +31,10 @@ const USAGE = {
       'With --state agent::blocked: why, carried in the operator alert.',
     ],
   ],
-  notes: ['Exactly one of --state or --remove-label is required.'],
+  notes: [
+    'Exactly one of --state or --remove-label is required.',
+    'Ends with one JSON line on stdout: { ticketId, state, removedLabel, sessionTitle }. sessionTitle is the title for the new state, { title, apply: true }, or null with delivery.routing.sessionTitles false. Apply it (runbooks/session-titles.md), so the session leaves the blocked title when the ticket leaves agent::blocked.',
+  ],
 };
 
 function parseTicketStateArgs(argv) {
@@ -57,6 +66,23 @@ function transitionOpts(config, state, reason) {
   if (state !== 'agent::blocked' || typeof reason !== 'string')
     return { config };
   return { config, block: { reason } };
+}
+
+/**
+ * The title for the state just set. The transition has succeeded, so a read
+ * that fails, a used-up limit included, leaves the id alone.
+ */
+async function readStateTitle({ ticketing, config, ticketId, state }) {
+  if (!getDeliveryRouting(config).sessionTitles) return null;
+  // One the transition itself swallowed still ends the command.
+  const limit = takeRefusedLimit();
+  if (limit) throw limit;
+  const ticket = await boundedLookup(async () => ticketing.getTicket(ticketId));
+  takeRefusedLimit();
+  return stateTitle(config, state, {
+    id: ticketId,
+    ticketTitle: ticket?.title,
+  });
 }
 
 /**
@@ -98,11 +124,22 @@ export async function runUpdateTicketState({
     });
   }
 
+  const sessionTitle = await readStateTitle({
+    ticketing,
+    config,
+    ticketId,
+    state,
+  });
   Logger.info('[State-Sync] ✅ Success');
-  return { ticketId, state, removedLabel: removeLabel ?? null };
+  return { ticketId, state, removedLabel: removeLabel ?? null, sessionTitle };
 }
 
-runAsCli(import.meta.url, () => runUpdateTicketState(), {
+async function main() {
+  const result = await runUpdateTicketState();
+  process.stdout.write(`${JSON.stringify(result)}\n`);
+}
+
+runAsCli(import.meta.url, main, {
   source: 'update-ticket-state',
   usage: USAGE,
 });
