@@ -572,6 +572,10 @@ describe('resolveReceiptTitle — the title is written, never cut', () => {
     ['fix: amend #123: outline it', 'fix: amend #123: outline it'],
     ['fix: amend #123: fix: outline it', 'fix: amend #123: outline it'],
     ['fix: outline it, as #123 asked', 'fix: outline it, as #123 asked'],
+    ['fix(#123): outline it', 'fix(#123): outline it'],
+    ['#123: fix: outline it', 'fix: amend #123: outline it'],
+    ['amend #123: #123: fix!: outline it', 'fix!: amend #123: outline it'],
+    ['#123 outline it', '#123 outline it', 'fix: #123 outline it'],
     ['fix: undo #1234', 'fix: amend #123: undo #1234'],
   ]) {
     test(`amending 123 with "${title}" names it once, under one type`, () => {

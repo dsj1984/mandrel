@@ -453,21 +453,42 @@ function normalizeAmends(amends) {
 }
 
 /**
+ * Strip every leading type and mention of the amended issue, in any order,
+ * keeping the first type header.
+ *
+ * @returns {{ header: string|null, description: string }}
+ */
+function peelTitleLead(title, amendsId) {
+  const mention = new RegExp(
+    `^(?:amends? #${amendsId}(?!\\d):?|#${amendsId}:)\\s+`,
+    'i',
+  );
+  let header = null;
+  let description = title;
+  let before;
+  do {
+    before = description;
+    description = description.replace(mention, '');
+    const typed = splitConventionalSubject(description);
+    if (typed) {
+      header ??= typed.header;
+      description = typed.description;
+    }
+  } while (description !== before);
+  return { header, description };
+}
+
+/**
  * Put the amended issue after the title's type, so the title stays a
  * conventional subject and close adds no second type.
  */
 function nameAmendedIssue(title, amendsId) {
-  const lead = new RegExp(`^amends? #${amendsId}(?!\\d):?\\s+`, 'i');
-  const bare = title.replace(lead, '');
-  const typed = splitConventionalSubject(bare);
-  const rest = (typed?.description ?? bare).replace(lead, '');
-  const description = splitConventionalSubject(rest)?.description ?? rest;
-  const named = new RegExp(`#${amendsId}(?!\\d)`).test(description);
-  if (typed === null) {
-    return named ? description : `Amend #${amendsId}: ${description}`;
-  }
-  const amend = named ? '' : `amend #${amendsId}: `;
-  return `${typed.header} ${amend}${description}`;
+  const { header, description } = peelTitleLead(title, amendsId);
+  const bare = header === null ? description : `${header} ${description}`;
+  if (new RegExp(`#${amendsId}(?!\\d)`).test(bare)) return bare;
+  return header === null
+    ? `Amend #${amendsId}: ${description}`
+    : `${header} amend #${amendsId}: ${description}`;
 }
 
 /**
