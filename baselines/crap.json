@@ -6073,7 +6073,6 @@
       "<anon storyFootprintPaths/map(p)#0>": 1.0122894856622666,
       "<anon withTicketCache/cached.getTicket(id)#0>": 2,
       "<anon withTicketCache/cached.primeTickets(listed)#0>": 2,
-      "<anon withTicketCache/cached.ticketTitle(id)#0>": 1,
       "assertDispatchable": 4,
       "assigneeLogins": 2,
       "buildStoriesEnvelope": 1,
@@ -9543,7 +9542,6 @@
       "<anon parseIds/map(id)#0>": 1,
       "<anon runAsCli()#0>": 1,
       "<anon runSessionTitle/boundedLookup()#0>": 1,
-      "lookupTicketTitle": 2,
       "parseEvent": 10,
       "parseIds": 3,
       "runSessionTitle": 2
