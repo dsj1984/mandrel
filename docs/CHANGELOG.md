@@ -15,6 +15,18 @@ All notable changes to this project will be documented in this file.
 -->
 <!-- markdownlint-disable-file MD004 MD012 MD037 -->
 
+## [2.154.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.153.0...mandrel-v2.154.0) (2027-01-01)
+
+
+### Added
+
+* session titles name the Epic as Epic #&lt;id&gt; through its whole run ([#6553](https://github.com/dsj1984/mandrel/issues/6553)) ([#6555](https://github.com/dsj1984/mandrel/issues/6555)) ([66c4da7](https://github.com/dsj1984/mandrel/commit/66c4da7e6b780fb90447d2f0fbfbadaa632fead7))
+
+
+### Fixed
+
+* an unblocked Story leaves agent::blocked and the session title follows ([#6554](https://github.com/dsj1984/mandrel/issues/6554)) ([#6557](https://github.com/dsj1984/mandrel/issues/6557)) ([143be68](https://github.com/dsj1984/mandrel/commit/143be686574ab5fecadaf4952a8cd24e018b20a9))
+
 ## [2.153.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.152.0...mandrel-v2.153.0) (2027-01-01)
 
 
