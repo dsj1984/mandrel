@@ -7,7 +7,7 @@
  *
  * Shape: `<glyph>[ <status>][ <ids>:][ <summary>]`. An id event's summary is
  * its first ticket's title, which the caller passes in; without one the title
- * carries the ids alone.
+ * carries the ids alone. A single Epic's id reads `Epic #<id>`.
  */
 
 import fs from 'node:fs';
@@ -39,7 +39,8 @@ export const TITLE_EVENTS = Object.freeze({
   'qa-done': { glyph: '●', status: 'QA', input: 'summary' },
 });
 
-function formatIds(ids) {
+function formatIds(ids, epic) {
+  if (epic && ids.length === 1) return `Epic #${ids[0]}`;
   if (ids.length <= 3) return ids.map((id) => `#${id}`).join(' ');
   const nums = ids.map(Number);
   return `#${Math.min(...nums)}–#${Math.max(...nums)} (${ids.length})`;
@@ -97,8 +98,8 @@ function fit(head, idGroup, summary) {
 }
 
 /** An id event keeps its ids whatever its summary holds. */
-function idsTitle(head, { ids, ticketTitle }) {
-  return fit(head, formatIds(ids), normaliseTicketTitle(ticketTitle));
+function idsTitle(head, { ids, ticketTitle, epic }) {
+  return fit(head, formatIds(ids, epic), normaliseTicketTitle(ticketTitle));
 }
 
 /** A summary or lens event with no words has nothing to say. */
@@ -116,11 +117,12 @@ function buildTitle(event, given) {
 
 /**
  * The title object for one stage. `text` is a summary or lens event's words,
- * `ticketTitle` the raw title of the first id's ticket.
+ * `ticketTitle` the raw title of the first id's ticket, `epic` whether that
+ * ticket is an Epic.
  *
  * @param {object|null|undefined} config
  * @param {keyof typeof TITLE_EVENTS} event
- * @param {{ ids?: Array<number|string>, ticketTitle?: string|null, text?: string }} [given]
+ * @param {{ ids?: Array<number|string>, ticketTitle?: string|null, epic?: boolean, text?: string }} [given]
  * @returns {{ title: string, apply: true } | null} null when
  *   `delivery.routing.sessionTitles` is false, or a text event has no text
  */
@@ -131,11 +133,12 @@ export function stageTitle(config, event, given = {}) {
 }
 
 /**
- * Bound a ticket-title read: any failure or a timeout yields null, so the
+ * Bound a ticket read: any failure or a timeout yields null, so the
  * title falls back to the ids alone and never holds up its script.
  *
- * @param {() => Promise<string|null|undefined>} lookup
- * @returns {Promise<string|null>}
+ * @template T
+ * @param {() => Promise<T>} lookup
+ * @returns {Promise<T|null>}
  */
 export async function boundedLookup(lookup, timeoutMs = LOOKUP_TIMEOUT_MS) {
   let timer;
@@ -181,12 +184,14 @@ function pickEvent(tick, { ids, handoffIds, lastTitle }) {
  * The last emitted event lives beside the run ledger, read only to spot the
  * block clearing; a missing or unreadable file reads as no prior title.
  *
- * @param {{ config?: object | null, runTempDir: string, tick: { epilogueDue?: boolean, blocked?: number[] }, ids: number[], handoffIds: number[], titleById: Map<number, string> }} run
+ * A run started from one Epic passes it as `epic`, and every title names it.
+ *
+ * @param {{ config?: object | null, runTempDir: string, tick: { epilogueDue?: boolean, blocked?: number[] }, ids: number[], handoffIds: number[], titleById: Map<number, string>, epic?: { id: number, title: string|null }|null }} run
  * @param {{ readFileFn?: (p: string, enc: string) => string, writeFileFn?: (p: string, c: string, enc: string) => void }} [deps]
  * @returns {{ title: string, apply: true } | null} null when the stage is unchanged or titles are off
  */
 export function nextRunTitle(
-  { config, runTempDir, tick, ids, handoffIds, titleById },
+  { config, runTempDir, tick, ids, handoffIds, titleById, epic },
   { readFileFn = fs.readFileSync, writeFileFn = fs.writeFileSync } = {},
 ) {
   const statePath = path.join(runTempDir, STATE_FILE);
@@ -196,6 +201,13 @@ export function nextRunTitle(
     pickEvent(tick, { ids, handoffIds, lastTitle });
   if (!event) return null;
   writeFileFn(statePath, `${JSON.stringify({ lastTitle: event })}\n`, 'utf8');
+  if (epic) {
+    return stageTitle(config, event, {
+      ids: [epic.id],
+      ticketTitle: epic.title,
+      epic: true,
+    });
+  }
   const titled = event === 'blocked' ? tick.blocked : ids;
   return stageTitle(config, event, {
     ids: titled,

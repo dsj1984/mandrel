@@ -14,6 +14,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { runAsCli } from './lib/cli-utils.js';
 import { resolveStoryWorkerModel } from './lib/config/agent-models.js';
+import { getDeliveryRouting } from './lib/config/delivery-routing.js';
 import {
   RUN_LEDGER_BASENAME,
   RUN_LEDGER_KIND,
@@ -23,9 +24,13 @@ import { getPaths, resolveConfig } from './lib/config-resolver.js';
 import { takeRefusedLimit } from './lib/gh-rate-limit.js';
 import { Logger } from './lib/Logger.js';
 import { ensureDocsDigest } from './lib/orchestration/docs-digest.js';
-import { nextRunTitle } from './lib/orchestration/run-session-title.js';
+import {
+  boundedLookup,
+  nextRunTitle,
+} from './lib/orchestration/run-session-title.js';
 import { NEXT_COMMANDS } from './lib/orchestration/story-deliver-terminal.js';
 import { expandIdList } from './lib/util/parse-id-list.js';
+import { createProbeContext } from './lib/wave-runner/live-probe.js';
 import {
   BLOCKED_EXIT_CODE,
   inputErrorResult,
@@ -36,7 +41,7 @@ const INPUT_ERROR_EXIT_CODE = 1;
 
 const USAGE = {
   invocation:
-    'node .agents/scripts/deliver-run.js --stories <ids> [--handoff <id>]... [--peek] [--concurrency <n>] [--cloud-workers] [--run-id <id>] [--cwd <path>]',
+    'node .agents/scripts/deliver-run.js --stories <ids> [--handoff <id>]... [--epic <id>] [--peek] [--concurrency <n>] [--cloud-workers] [--run-id <id>] [--cwd <path>]',
   summary:
     'Run one beat of a multi-Story delivery: tick from live state, write a dispatch prompt per ready Story, and render the close command for each hand-off. Prints one JSON envelope.',
   flags: [
@@ -47,6 +52,10 @@ const USAGE = {
     [
       '--handoff <id>',
       'A Story whose worker has pushed its branch. Repeatable. Each one gets a close[] entry carrying the exact single-story-close.js command.',
+    ],
+    [
+      '--epic <id>',
+      'The container Epic the run was started from. Every sessionTitle then names it instead of the Stories; nothing else changes, the run id included. Pass it on every beat.',
     ],
     [
       '--peek',
@@ -72,7 +81,7 @@ const USAGE = {
     '--merge-watch-mode async is added to every close command when the run holds\nmore than one Story, and omitted for a run of one. Close sees a single Story\nand cannot make that call for itself.',
     'Every close command carries --worker-model: every Story a beat hands out\nis worker-dispatched.',
     'confirm[] lists every Story in the run that is closed but not yet\nagent::done (a superseded not_planned/duplicate close excluded), each with\nthe single-story-confirm-merge.js command that finishes its flip and land\ntail. Run each verbatim on every beat. It is advisory:\nit never gates done.',
-    "sessionTitle is the title of a stage change, { title, apply: true }:\ndelivered over the run's ids when done, blocked over the blocked ids when any\nStory is blocked, landing when a one-Story run hands back its close, and\ndelivering on the first beat after a block clears; else null, and always null\nwith delivery.routing.sessionTitles false. Apply a non-null one\n(runbooks/session-titles.md).",
+    "sessionTitle is the title of a stage change, { title, apply: true }:\ndelivered over the run's ids when done, blocked over the blocked ids when any\nStory is blocked, landing when a one-Story run hands back its close, and\ndelivering on the first beat after a block clears; each over the Epic instead\nwith --epic; else null, and always null\nwith delivery.routing.sessionTitles false. Apply a non-null one\n(runbooks/session-titles.md).",
     '--peek prints the planner envelope (kind "stories-ready-set") instead of the\nbeat envelope. Beside ready, inFlight, blocked, wedged, foreignHeld and\nstalledDispatch it explains an unfilled slot:\n  capPrecedence         the cap and what set it: config, cloud-config, flag or\n                        worktree-clamp (worktree isolation off clamps the cap\n                        to 1, even over --concurrency, unless --cloud-workers)\n  inFlightReservation   Stories withheld by one in flight from an earlier beat\n                        or held by a foreign lease, with the blocker and paths\n  footprintGuard        Stories withheld by a peer admitted on the same beat;\n                        advisory[] lists collisions seen but not enforced',
     'crossRunOverlaps (--peek envelope) is ADVISORY: a Story of this run sharing a\nconcrete path with one in flight in another session. A beat and a peek each\nwarn about it on stderr; it never changes dispatch or the exit code. A failed\nread reports crossRunOverlapProbe: "unavailable" instead of an empty list.',
     'Exit codes:\n  0  beat emitted\n  1  input error\n  2  dependency cycle (cycleError)\n  3  wedged\n  4  blocked and nothing else can move — the HITL pause; stop the loop, do not poll\n     (a blocked Story beside movable work exits 0 with blocked[] populated)',
@@ -431,6 +440,31 @@ export async function runDeliverRunPeek(args = {}, deps = {}) {
 }
 
 /**
+ * @param {string|undefined} raw
+ * @returns {{ epicId: number|null, error?: string }}
+ */
+function parseEpicId(raw) {
+  if (raw === undefined) return { epicId: null };
+  const match = /^#?([1-9]\d*)$/.exec(String(raw).trim());
+  return match
+    ? { epicId: Number(match[1]) }
+    : { epicId: null, error: '[deliver-run] --epic takes one Epic id.' };
+}
+
+/**
+ * The Epic the run's titles name. A failed read keeps the id.
+ *
+ * @returns {Promise<{ id: number, title: string|null }|null>}
+ */
+async function readTitleEpic(epicId, { config, context = createProbeContext }) {
+  if (epicId === null || !getDeliveryRouting(config).sessionTitles) return null;
+  const ticket = await boundedLookup(async () =>
+    context().provider.getTicket(epicId),
+  );
+  return { id: epicId, title: ticket?.title ?? null };
+}
+
+/**
  * @returns {Promise<{ envelope: object, exitCode: number }>}
  */
 export async function runDeliverRunBeat(args = {}, deps = {}) {
@@ -442,6 +476,8 @@ export async function runDeliverRunBeat(args = {}, deps = {}) {
 
   const { ids, handoffIds, error } = resolveRunIds(args);
   if (error) return inputError(error);
+  const { epicId, error: epicError } = parseEpicId(args.epic);
+  if (epicError) return inputError(epicError);
   if (args.cloudWorkers && handoffIds.length > 0) {
     return inputError(
       '[deliver-run] --cloud-workers cannot be combined with --handoff: a ' +
@@ -498,6 +534,11 @@ export async function runDeliverRunBeat(args = {}, deps = {}) {
     ),
   );
 
+  const epic = await readTitleEpic(epicId, {
+    config: resolved,
+    context: args.context,
+  });
+
   // Before the ledger: a Story recorded by a beat that then fails is withheld.
   const limit = takeRefusedLimit();
   if (limit) throw limit;
@@ -550,7 +591,15 @@ export async function runDeliverRunBeat(args = {}, deps = {}) {
       }),
       withheld: collectWithheld(tick),
       sessionTitle: nextRunTitle(
-        { config: resolved, runTempDir, tick, ids, handoffIds, titleById },
+        {
+          config: resolved,
+          runTempDir,
+          tick,
+          ids,
+          handoffIds,
+          titleById,
+          epic,
+        },
         entryDeps,
       ),
     },
@@ -586,7 +635,7 @@ function renderConfirmEntries(ids) {
 }
 
 /**
- * @returns {{ stories?: string, handoff: string[], peek: boolean, concurrency?: string, cloudWorkers: boolean, runId?: string, cwd?: string }}
+ * @returns {{ stories?: string, handoff: string[], epic?: string, peek: boolean, concurrency?: string, cloudWorkers: boolean, runId?: string, cwd?: string }}
  */
 function parseArgv(argv) {
   const { values } = parseArgs({
@@ -594,6 +643,7 @@ function parseArgv(argv) {
     options: {
       stories: { type: 'string' },
       handoff: { type: 'string', multiple: true },
+      epic: { type: 'string' },
       peek: { type: 'boolean' },
       concurrency: { type: 'string' },
       'cloud-workers': { type: 'boolean' },
@@ -606,6 +656,7 @@ function parseArgv(argv) {
   return {
     stories: values.stories,
     handoff: values.handoff ?? [],
+    epic: values.epic,
     peek: Boolean(values.peek),
     concurrency: values.concurrency,
     cloudWorkers: Boolean(values['cloud-workers']),

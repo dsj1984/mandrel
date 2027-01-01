@@ -649,6 +649,72 @@ describe('deliver-run — stage-transition session titles', () => {
     assert.deepEqual(envelope.sessionTitle, titled('⊗ #102: Story 102 title'));
   });
 
+  describe('a run started from one Epic', () => {
+    const epicContext =
+      (getTicket = async () => ({ title: 'Board', labels: ['type::epic'] })) =>
+      () => ({ provider: { getTicket }, owner: 'o', repo: 'r', self: null });
+    const blockedProbe = {
+      nodes: [node(101, { labels: ['agent::blocked'] }), node(102)],
+      blockedIds: [101],
+    };
+
+    it('names the Epic while blocked, delivering again and delivered', async () => {
+      const cwd = makeTempDir('deliver-run-');
+      const args = {
+        stories: '101,102',
+        epic: '200',
+        cwd,
+        context: epicContext(),
+      };
+      const blocked = await beat(blockedProbe, args);
+      assert.deepEqual(
+        blocked.envelope.sessionTitle,
+        titled('⊗ Epic #200: Board'),
+      );
+      assert.deepEqual(blocked.envelope.blocked, [101]);
+      assert.strictEqual(blocked.envelope.runId, deriveRunId([101, 102]));
+
+      const resumed = await beat({ nodes: [node(101), node(102)] }, args);
+      assert.deepEqual(
+        resumed.envelope.sessionTitle,
+        titled('◑ Epic #200: Board'),
+      );
+
+      const done = await beat(
+        {
+          nodes: [101, 102].map((id) => node(id, { labels: ['agent::done'] })),
+          doneIds: new Set([101, 102]),
+        },
+        args,
+      );
+      assert.deepEqual(
+        done.envelope.sessionTitle,
+        titled('● Epic #200: Board'),
+      );
+    });
+
+    it('keeps the Epic id when its title cannot be read', async () => {
+      const { envelope, exitCode } = await beat(blockedProbe, {
+        stories: '101,102',
+        epic: '#200',
+        context: epicContext(async () => {
+          throw new Error('network down');
+        }),
+      });
+      assert.strictEqual(exitCode, 0);
+      assert.deepEqual(envelope.sessionTitle, titled('⊗ Epic #200'));
+    });
+
+    it('refuses a value that is not one id', async () => {
+      const { envelope, exitCode } = await beat(blockedProbe, {
+        stories: '101,102',
+        epic: '200,201',
+      });
+      assert.strictEqual(exitCode, 1);
+      assert.match(envelope.inputError, /--epic takes one Epic id/);
+    });
+  });
+
   it('names nothing when delivery.routing.sessionTitles is false', async () => {
     const off = {
       ...CONFIG,

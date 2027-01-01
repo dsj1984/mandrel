@@ -1255,7 +1255,7 @@ describe('sessionTitle — the opening title rides the resolve envelope', () => 
       { argv: ['--event', 'deliver', '--ids', ids] },
       {
         resolveConfigImpl: () => CONFIG,
-        lookupTitleImpl: async (id) => issues.get(Number(id))?.title ?? null,
+        lookupTicketImpl: async (id) => issues.get(Number(id)) ?? null,
         stdout: { write: (s) => (out += s) },
       },
     );
@@ -1270,6 +1270,19 @@ describe('sessionTitle — the opening title rides the resolve envelope', () => 
       assert.deepEqual(envelope.sessionTitle, await cliTitle(ids));
     });
   }
+
+  it('names a lone Epic as an Epic, and not one among other ids', async () => {
+    const lone = await resolve('200');
+    assert.equal(
+      lone.envelope.sessionTitle.title,
+      '◑ Epic #200: The container Epic',
+    );
+    const mixed = await resolve('200,101');
+    assert.equal(
+      mixed.envelope.sessionTitle.title,
+      '◑ #200 #101: The container Epic',
+    );
+  });
 
   it('reuses the fetched records: no ticket is read twice', async () => {
     const { reads } = await resolve('200');

@@ -289,8 +289,7 @@ export function buildStoriesEnvelope({
 
 /**
  * The provider with each ticket read once per resolve, plus `primeTickets`,
- * which answers later reads from a listing, and `ticketTitle`, which answers
- * from those reads, or null for a ticket never read.
+ * which answers later reads from a listing.
  */
 export function withTicketCache(provider) {
   const tickets = new Map();
@@ -306,7 +305,6 @@ export function withTicketCache(provider) {
       }
     }
   };
-  cached.ticketTitle = async (id) => (await tickets.get(id))?.title ?? null;
   return cached;
 }
 

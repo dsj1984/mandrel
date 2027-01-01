@@ -26,10 +26,12 @@ One command per beat, repeated until the envelope reports `done: true`:
 
 ```bash
 node .agents/scripts/deliver-run.js \
-  --stories <id,id,...> [--handoff <id>]...
+  --stories <id,id,...> [--handoff <id>]... [--epic <id>]
 ```
 
 Pass the ids of `stories[]`, the same list on every beat, and never an Epic id.
+When the operator named exactly one Epic and nothing else, add `--epic <id>` to
+every beat, so the titles keep naming the Epic.
 The run ledger under `<tempRoot>/run-<id>/` keeps the accounting, so you carry
 nothing from one beat to the next. In a Claude Code cloud session, read
 [§ 4](#cloud) before the first beat.

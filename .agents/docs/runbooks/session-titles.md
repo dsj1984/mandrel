@@ -13,6 +13,9 @@ stage:
 | `●` | delivered (also a finished audit or QA run) |
 | `⊗` | blocked |
 
+Ids follow the glyph, then the first ticket's title. A session on one Epic
+reads `<glyph> Epic #<id>: <Epic title>` from plan to delivered.
+
 ## Applying a title
 
 **A script's `sessionTitle` is `{ "title": "...", "apply": true }` or `null`.

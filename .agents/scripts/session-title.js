@@ -16,6 +16,7 @@ import { parseArgs } from 'node:util';
 import { runAsCli } from './lib/cli-utils.js';
 import { getDeliveryRouting } from './lib/config/delivery-routing.js';
 import { resolveConfig } from './lib/config-resolver.js';
+import { isEpicTicket } from './lib/orchestration/epic-container.js';
 import {
   boundedLookup,
   collapseText,
@@ -42,7 +43,8 @@ title is applied: .agents/docs/runbooks/session-titles.md.
 
 Shape: <glyph> [<status>] [<ids>:] <summary>, at most ${MAX_TITLE} characters; only
 the summary is shortened. An --ids event looks up the first ticket's title as
-its summary; when the lookup fails the title carries the ids alone. The
+its summary; when the lookup fails the title carries the ids alone. A single
+id that is an Epic reads "Epic #<id>". The
 ticket lifecycle carries no status word: the glyph is the stage (○ planning,
 ◔ planned, ◑ delivering, ◕ landing, ● delivered, ⊗ blocked).
 
@@ -105,16 +107,15 @@ function parseEvent(values) {
   return { text };
 }
 
-async function lookupTicketTitle(id, config) {
-  const ticket = await createProvider(config).getTicket(Number(id));
-  return ticket?.title ?? null;
+async function lookupTicket(id, config) {
+  return createProvider(config).getTicket(Number(id));
 }
 
 /**
  * @param {{ argv?: string[] }} [args]
  * @param {{
  *   resolveConfigImpl?: typeof resolveConfig,
- *   lookupTitleImpl?: typeof lookupTicketTitle,
+ *   lookupTicketImpl?: typeof lookupTicket,
  *   lookupTimeoutMs?: number,
  *   stdout?: { write: (s: string) => unknown },
  *   stderr?: { write: (s: string) => unknown },
@@ -124,7 +125,7 @@ export async function runSessionTitle(
   { argv = process.argv.slice(2) } = {},
   {
     resolveConfigImpl = resolveConfig,
-    lookupTitleImpl = lookupTicketTitle,
+    lookupTicketImpl = lookupTicket,
     lookupTimeoutMs,
     stdout = process.stdout,
     stderr = process.stderr,
@@ -155,13 +156,17 @@ export async function runSessionTitle(
     stdout.write(`${JSON.stringify(DISABLED)}\n`);
     return 0;
   }
-  const ticketTitle =
+  const ticket =
     input.ids &&
     (await boundedLookup(
-      () => lookupTitleImpl(input.ids[0], config),
+      () => lookupTicketImpl(input.ids[0], config),
       lookupTimeoutMs,
     ));
-  const result = stageTitle(config, values.event, { ...input, ticketTitle });
+  const result = stageTitle(config, values.event, {
+    ...input,
+    ticketTitle: ticket?.title,
+    epic: isEpicTicket(ticket),
+  });
   stdout.write(`${JSON.stringify(result)}\n`);
   return 0;
 }

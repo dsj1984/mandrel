@@ -25,7 +25,10 @@ import { parseArgs } from 'node:util';
 import { runAsCli } from './lib/cli-utils.js';
 import { resolveConfig } from './lib/config-resolver.js';
 import { Logger, routeAllOutputToStderr } from './lib/Logger.js';
-import { nativeChildReader } from './lib/orchestration/epic-container.js';
+import {
+  isEpicTicket,
+  nativeChildReader,
+} from './lib/orchestration/epic-container.js';
 import { expandEpicIds } from './lib/orchestration/epic-expansion.js';
 import {
   buildStoriesEnvelope,
@@ -227,9 +230,11 @@ export async function runResolveStories(
     warn: () => {},
   });
   envelope.unmetBlockers = listUnmetBlockers(envelope, foreign.unreadable);
+  const firstTicket = await provider.getTicket(ids[0]);
   envelope.sessionTitle = stageTitle(config, 'deliver', {
     ids,
-    ticketTitle: await provider.ticketTitle(ids[0]),
+    ticketTitle: firstTicket?.title,
+    epic: isEpicTicket(firstTicket),
   });
 
   stdout.write(`${JSON.stringify(envelope, null, pretty ? 2 : 0)}\n`);

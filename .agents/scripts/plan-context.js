@@ -24,6 +24,7 @@ import {
   validateOrchestrationConfig,
 } from './lib/config-resolver.js';
 import { Logger, routeAllOutputToStderr } from './lib/Logger.js';
+import { isEpicTicket } from './lib/orchestration/epic-container.js';
 import {
   buildPlanContext,
   renderStoriesTemplate,
@@ -93,6 +94,7 @@ function planSessionTitle(args) {
     return stageTitle(config, 'plan-ticket', {
       ids: args.ticketIds,
       ticketTitle: envelope.sourceTickets?.[0]?.title,
+      epic: isEpicTicket(envelope.sourceTickets?.[0]),
     });
   }
   if (mode === 'amends') {

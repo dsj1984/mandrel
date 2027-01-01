@@ -693,6 +693,24 @@ describe('plan-context stdout purity (Story #2278 discipline)', () => {
       await titleFor({ mode: 'tickets', ticketIds: [4525, 4526] }),
       titled('○ #4525 #4526: Source ticket'),
     );
+    const epicProvider = {
+      ...buildProvider(),
+      getTicket: async (id) => ({
+        id,
+        number: id,
+        title: 'Container',
+        body: CLEAR_EPIC_BODY,
+        labels: ['type::epic'],
+      }),
+    };
+    assert.deepEqual(
+      await titleFor({
+        mode: 'tickets',
+        ticketIds: [4525],
+        provider: epicProvider,
+      }),
+      titled('○ Epic #4525: Container'),
+    );
     assert.deepEqual(
       await titleFor({ mode: 'amends', amendsId: 4525 }),
       titled('○ #4525: Source ticket'),
