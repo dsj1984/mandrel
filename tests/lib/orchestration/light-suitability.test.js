@@ -593,6 +593,30 @@ describe('resolveReceiptTitle — the title is written, never cut', () => {
   }
 });
 
+describe('resolveReceiptTitle — an amendment title it cannot tidy', () => {
+  for (const title of [
+    '#123 fix: outline it',
+    'Amend issue #123: fix: outline it',
+    'Fix: outline it',
+    'fix(#123): outline what #123 drew',
+    'fix: undo #123 as #123 asked',
+  ]) {
+    test(`"${title}" is refused, saying what to pass`, () => {
+      assert.throws(
+        () => resolveReceiptTitle({ title, amends: '#123' }),
+        /pass --title "<type>: <outcome>"/,
+      );
+    });
+  }
+
+  test('a word that only ends like a type is not one', () => {
+    assert.equal(
+      resolveReceiptTitle({ title: 'fix: drop the prefix: key', amends: 123 }),
+      'fix: amend #123: drop the prefix: key',
+    );
+  });
+});
+
 describe('deliver-light entry helpers', () => {
   test('parseCsvPaths splits, trims, and drops empties', () => {
     assert.deepEqual(parseCsvPaths(' a.js , b.js ,,'), ['a.js', 'b.js']);

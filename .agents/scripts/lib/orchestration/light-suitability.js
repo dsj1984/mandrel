@@ -10,7 +10,10 @@
 import { slugifyLabel } from '../util/slug.js';
 import { deriveStoryShape, SHAPE_CODES } from './complexity-gate.js';
 import { deriveChangeLevel } from './review-depth.js';
-import { splitConventionalSubject } from './single-story-close/phases/conventional-subject.js';
+import {
+  containsTypeHeader,
+  splitConventionalSubject,
+} from './single-story-close/phases/conventional-subject.js';
 
 /**
  * The sensitive-path classes the light path refuses, read by both the gate
@@ -480,15 +483,24 @@ function peelTitleLead(title, amendsId) {
 
 /**
  * Put the amended issue after the title's type, so the title stays a
- * conventional subject and close adds no second type.
+ * conventional subject and close adds no second type. The finished title is
+ * what is checked: no list of wordings to strip is ever complete.
  */
 function nameAmendedIssue(title, amendsId) {
   const { header, description } = peelTitleLead(title, amendsId);
-  const bare = header === null ? description : `${header} ${description}`;
-  if (new RegExp(`#${amendsId}(?!\\d)`).test(bare)) return bare;
-  return header === null
-    ? `Amend #${amendsId}: ${description}`
-    : `${header} amend #${amendsId}: ${description}`;
+  const mentions = new RegExp(`#${amendsId}(?!\\d)`, 'g');
+  const count = (`${header ?? ''} ${description}`.match(mentions) ?? []).length;
+  if (count > 1 || containsTypeHeader(description)) {
+    throw new Error(
+      `[deliver-light] --title cannot be used for an amendment: "${title}" ` +
+        `names #${amendsId} more than once, or has a type that is not ` +
+        'lowercase at its start. Nothing was created; pass --title ' +
+        `"<type>: <outcome>" and the script adds "amend #${amendsId}:"`,
+    );
+  }
+  const lead = header === null ? '' : `${header} `;
+  if (count === 1) return `${lead}${description}`;
+  return `${lead}${header === null ? 'Amend' : 'amend'} #${amendsId}: ${description}`;
 }
 
 /**
