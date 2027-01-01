@@ -72,6 +72,41 @@ describe('deliver-light.js with no --prompt', () => {
   });
 });
 
+describe('deliver-light.js without a usable --title', () => {
+  test('exits 1 saying what to pass, before the risk gate or any creation', async () => {
+    for (const [title, message] of [
+      [undefined, /--title <text> is required/],
+      [' ', /--title <text> is required/],
+      ['x'.repeat(73), /73 characters and the limit is 72/],
+    ]) {
+      const reached = [];
+      const spy = (name) => () => reached.push(name);
+      await assert.rejects(
+        runGateMode(
+          { title, prompt: 'fix a typo', refactors: 'src/billing/x.js' },
+          {
+            createProviderFn: spy('provider'),
+            emitFn: spy('emit'),
+            emitTerminalFn: spy('terminal'),
+            recordRefusalFn: spy('refusal'),
+            createReceiptFn: spy('receipt'),
+          },
+        ),
+        message,
+      );
+      assert.deepEqual(reached, []);
+    }
+    const result = spawnSync(
+      process.execPath,
+      [DELIVER_LIGHT, '--prompt', 'fix a typo'],
+      { cwd: makeTempDir('light-title-'), encoding: 'utf8' },
+    );
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stderr, /--title <text> is required/);
+    assert.equal(result.stdout, '');
+  });
+});
+
 describe('deliver-light.js with a retired flag', () => {
   for (const flag of ['--backstop', '--story', '--reason']) {
     test(`${flag} is an unknown option: nothing is judged or opened`, () => {
@@ -94,11 +129,16 @@ describe('the envelope a proceeding gate prints', () => {
     t.mock.method(process.stdout, 'write', (chunk) => chunks.push(chunk));
     try {
       await runGateMode(
-        { prompt: 'fix a typo', refactors: 'src/x.js', ...values },
+        {
+          title: 'fix: a typo',
+          prompt: 'fix a typo',
+          refactors: 'src/x.js',
+          ...values,
+        },
         {
           createProviderFn: () => ({}),
           resolveConfigFn: () => ({}),
-          createReceiptFn: async () => ({ storyId: 7, url: 'u', title: 't' }),
+          createReceiptFn: async () => ({ storyId: 7, url: 'u' }),
         },
       );
     } finally {
@@ -124,6 +164,7 @@ describe('the envelope a proceeding gate prints', () => {
       await assert.rejects(
         createLightReceipt({
           provider: {},
+          title: 'fix: a typo',
           prompt: 'fix a typo',
           createFn: async () => ({ created }),
         }),

@@ -133,6 +133,16 @@ export function shapeDescription(text) {
 }
 
 /**
+ * Split a conventional subject into its header (`fix(ui)!:`) and description,
+ * or `null` when the text is not one.
+ */
+export function splitConventionalSubject(subject) {
+  if (!isConventionalSubject(subject)) return null;
+  const [, prefix, bang, description] = subject.trim().match(HEADER_PARTS_RE);
+  return { header: `${prefix}${bang}:`, description };
+}
+
+/**
  * Insert `!` before the colon (after any scope); otherwise unchanged.
  */
 export function markBreaking(subject) {

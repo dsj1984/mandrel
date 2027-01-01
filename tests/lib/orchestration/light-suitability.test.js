@@ -38,12 +38,15 @@ import {
   LIGHT_RECEIPT_MARKER,
   LIGHT_REFUSAL_CLASSES,
   LIGHT_REFUSING_SENSITIVE_CLASSES,
+  RECEIPT_TITLE_MAX,
   resolveLightGateOutcome,
+  resolveReceiptTitle,
 } from '../../../.agents/scripts/lib/orchestration/light-suitability.js';
 import {
   DEFAULT_DIFF_WIDTH,
   deriveChangeLevel,
 } from '../../../.agents/scripts/lib/orchestration/review-depth.js';
+import { buildPullRequestFields } from '../../../.agents/scripts/lib/orchestration/single-story-close/phases/normalize-pr-title.js';
 import {
   TERMINAL_BEGIN_MARKER,
   TERMINAL_END_MARKER,
@@ -470,6 +473,7 @@ describe('checkLightDiffBackstop — blocks over-magnitude actual diffs (AC-4)',
 describe('buildReceiptStoryTicket — minimal receipt Story (AC-5)', () => {
   test('says only what was asked, and carries the named footprint', () => {
     const ticket = buildReceiptStoryTicket({
+      title: 'fix: show the current year in the footer',
       prompt: 'Fix the footer copyright year',
       changedFiles: ['src/footer.js', 'tests/footer.test.js'],
     });
@@ -479,16 +483,18 @@ describe('buildReceiptStoryTicket — minimal receipt Story (AC-5)', () => {
       acceptance: ['This is done: Fix the footer copyright year'],
       verify: ['npm test'],
     });
+    assert.equal(ticket.title, 'fix: show the current year in the footer');
     assert.ok(typeof ticket.slug === 'string' && ticket.slug.length > 0);
   });
 
   test('an amendment is prefixed and notes the amended issue', () => {
     const ticket = buildReceiptStoryTicket({
+      title: 'fix: darken the label',
       prompt: 'tweak the label color',
       changedFiles: ['src/label.js'],
       amends: '#123',
     });
-    assert.match(ticket.title, /^Amend #123:/);
+    assert.equal(ticket.title, 'fix: amend #123: darken the label');
     assert.equal(ticket.body.goal, 'tweak the label color Amends #123.');
     assert.deepEqual(ticket.body.acceptance, [
       'This is done: tweak the label color Amends #123.',
@@ -497,6 +503,7 @@ describe('buildReceiptStoryTicket — minimal receipt Story (AC-5)', () => {
 
   test('a prompt of several lines is still one acceptance item', () => {
     const { body } = buildReceiptStoryTicket({
+      title: 'feat: rename the flag',
       prompt: 'Rename the flag\n- in the help\n- in the docs',
     });
     assert.deepEqual(parseStoryBody(serializeStoryBody(body)).body.acceptance, [
@@ -509,7 +516,10 @@ describe('buildReceiptStoryTicket — minimal receipt Story (AC-5)', () => {
       'Fix the footer copyright year',
       'Raise the webServer boot timeout',
     ].map((prompt, id) => {
-      const { title, body } = buildReceiptStoryTicket({ prompt });
+      const { title, body } = buildReceiptStoryTicket({
+        title: prompt,
+        prompt,
+      });
       return { id, url: null, title, body: serializeStoryBody(body) };
     });
     assert.deepEqual(
@@ -522,6 +532,61 @@ describe('buildReceiptStoryTicket — minimal receipt Story (AC-5)', () => {
     assert.throws(() => buildReceiptStoryTicket({ prompt: '' }), /prompt/);
     assert.throws(() => buildReceiptStoryTicket({}), /prompt/);
   });
+});
+
+describe('resolveReceiptTitle — the title is written, never cut', () => {
+  const AT_LIMIT = `fix: ${'a'.repeat(RECEIPT_TITLE_MAX - 5)}`;
+
+  test('a title up to the limit is kept whole, whatever the prompt length', () => {
+    const prompt = 'word '.repeat(200).trim();
+    const ticket = buildReceiptStoryTicket({ title: AT_LIMIT, prompt });
+    assert.equal(ticket.title, AT_LIMIT);
+    assert.equal(ticket.body.goal, prompt);
+  });
+
+  test('a missing or blank title is refused, saying what to pass', () => {
+    for (const title of [undefined, '', '  \n ']) {
+      assert.throws(
+        () => resolveReceiptTitle({ title }),
+        /--title <text> is required.*at most 72 characters/,
+      );
+    }
+  });
+
+  test('a title over the limit is refused with its length and the limit', () => {
+    assert.throws(
+      () => resolveReceiptTitle({ title: `${AT_LIMIT}a` }),
+      /is 73 characters and the limit is 72/,
+    );
+    assert.throws(
+      () => resolveReceiptTitle({ title: AT_LIMIT, amends: '#123' }),
+      /is 84 characters, counting the words that name #123 .* limit is 72/,
+    );
+  });
+
+  for (const [title, story, pr] of [
+    ['outline it', 'Amend #123: outline it', 'fix: amend #123: outline it'],
+    ['fix: outline it', 'fix: amend #123: outline it'],
+    ['feat(ui)!: outline it', 'feat(ui)!: amend #123: outline it'],
+    ['Amend #123: fix: outline it', 'fix: amend #123: outline it'],
+    ['fix: amend #123: outline it', 'fix: amend #123: outline it'],
+    ['fix: amend #123: fix: outline it', 'fix: amend #123: outline it'],
+    ['fix: outline it, as #123 asked', 'fix: outline it, as #123 asked'],
+    ['fix: undo #1234', 'fix: amend #123: undo #1234'],
+  ]) {
+    test(`amending 123 with "${title}" names it once, under one type`, () => {
+      const resolved = resolveReceiptTitle({ title, amends: '#123' });
+      assert.equal(resolved, story);
+      const { title: prTitle } = buildPullRequestFields({
+        storyTitle: resolved,
+        storyId: 9,
+        storyBranch: 'story-9',
+        baseBranch: 'main',
+        gitSpawn: () => ({ status: 0, stdout: 'fix: x\u0000' }),
+      });
+      assert.equal(prTitle, `${pr ?? story} (#9)`);
+    });
+  }
 });
 
 describe('deliver-light entry helpers', () => {
@@ -613,11 +678,13 @@ describe('createLightReceipt — authors the receipt via the plan-persist surfac
     };
     const receipt = await createLightReceipt({
       provider,
+      title: 'feat: greet from bin/hello.js',
       prompt: 'add a bin/hello.js greeter',
       changedFiles: ['bin/hello.js'],
     });
     assert.equal(receipt.storyId, 4741);
     assert.equal(calls.length, 1);
+    assert.equal(calls[0].title, 'feat: greet from bin/hello.js');
     assert.match(calls[0].body, /add a bin\/hello\.js greeter/);
   });
 
@@ -630,6 +697,7 @@ describe('createLightReceipt — authors the receipt via the plan-persist surfac
           return { id: 4741 };
         },
       },
+      title: 'feat: greet from bin/hello.js',
       prompt: 'add a bin/hello.js greeter',
       changedFiles: ['bin/hello.js'],
     });
@@ -821,6 +889,7 @@ describe('deliver-light.js is a thin entry point, not a second engine (AC-8)', (
  * than a large one.
  */
 const OVER_SCOPE = {
+  title: 'refactor: rework billing',
   prompt: 'rework the whole billing pipeline end to end',
   refactors: 'src/billing/report.js,src/billing/ledger.js',
 };
@@ -839,20 +908,23 @@ async function driveGate(values, config = {}) {
   const receiptArgs = [];
   let created = 0;
   let providers = 0;
-  const code = await runGateMode(values, {
-    createProviderFn: () => {
-      providers += 1;
-      return {};
+  const code = await runGateMode(
+    { title: 'fix: a title', ...values },
+    {
+      createProviderFn: () => {
+        providers += 1;
+        return {};
+      },
+      resolveConfigFn: () => config,
+      createReceiptFn: async (args) => {
+        created += 1;
+        receiptArgs.push(args);
+        return { storyId: 1, url: 'https://example/1', title: 't' };
+      },
+      emitFn: (envelope) => gateEnvelopes.push(envelope),
+      emitTerminalFn: (envelope) => terminals.push(envelope),
     },
-    resolveConfigFn: () => config,
-    createReceiptFn: async (args) => {
-      created += 1;
-      receiptArgs.push(args);
-      return { storyId: 1, url: 'https://example/1', title: 't' };
-    },
-    emitFn: (envelope) => gateEnvelopes.push(envelope),
-    emitTerminalFn: (envelope) => terminals.push(envelope),
-  });
+  );
   return { code, terminals, gateEnvelopes, created, providers, receiptArgs };
 }
 
@@ -923,6 +995,8 @@ describe('an escalated run starts nothing (AC-2)', () => {
       process.execPath,
       [
         DELIVER_LIGHT_SRC,
+        '--title',
+        'refactor: rework billing',
         '--prompt',
         OVER_SCOPE.prompt,
         '--refactors',
@@ -1215,7 +1289,13 @@ describe('deliver-light.js CLI — the retired flags are gone (Story #5344 AC-1)
       encoding: 'utf8',
     });
     assert.equal(result.status, 0, result.stderr);
-    for (const flag of ['--prompt', '--creates', '--refactors', '--amends']) {
+    for (const flag of [
+      '--title',
+      '--prompt',
+      '--creates',
+      '--refactors',
+      '--amends',
+    ]) {
       assert.ok(result.stdout.includes(flag), `--help must document ${flag}`);
     }
     assert.doesNotMatch(result.stdout, /--operator-proceed-light/);
@@ -1420,6 +1500,7 @@ describe('light-path rejections are telemetered (Story #4856)', () => {
     const seen = [];
     const code = await runGateMode(
       {
+        title: 'refactor: rework reporting',
         prompt: 'rework the whole reporting pipeline end to end',
         refactors: 'apps/billing/x.js,apps/web/y.js',
         amends: '#4321',

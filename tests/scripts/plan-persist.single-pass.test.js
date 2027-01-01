@@ -571,6 +571,7 @@ describe('what a plan leaves on GitHub (AC-4, AC-6)', () => {
     const { provider, issues, writes } = recordingProvider();
     const { storyId } = await createLightReceipt({
       provider,
+      title: 'feat: print doctor results as JSON',
       prompt: 'Add a --json flag to doctor',
       changedFiles: [PATHS.alpha],
     });
@@ -579,6 +580,31 @@ describe('what a plan leaves on GitHub (AC-4, AC-6)', () => {
       ['createIssue'],
     );
     assert.deepEqual(issues.get(storyId).labels, [TYPE_LABELS.STORY]);
+  });
+
+  it('a light receipt is adopted under another title, which a planned Story is not', async () => {
+    const { provider, issues } = recordingProvider();
+    const receipt = (title) =>
+      createLightReceipt({
+        provider,
+        title,
+        prompt: 'Add a --json flag to doctor',
+        changedFiles: [PATHS.alpha],
+      });
+    const first = await receipt('feat: print doctor results as JSON');
+    const again = await receipt('feat: add JSON output to doctor');
+    assert.equal(again.storyId, first.storyId);
+    assert.equal(issues.size, 1);
+    assert.equal(
+      issues.get(first.storyId).title,
+      'feat: print doctor results as JSON',
+    );
+
+    const planned = await persist(provider, [story('beta')]);
+    const retitled = await persist(provider, [
+      story('beta', { title: 'Another title' }),
+    ]);
+    assert.notEqual(retitled.primaryStoryId, planned.primaryStoryId);
   });
 
   it('files the same bodies for the same artifacts', async () => {
