@@ -176,6 +176,26 @@ describe('runUpdateTicketState — mutation paths', () => {
     assert.equal(takeRefusedLimit(), null, 'the exit code stays 0');
   });
 
+  it('a used-up limit the transition swallowed still ends the command, before any title read', async () => {
+    let reads = 0;
+    await assert.rejects(
+      runUpdateTicketState({
+        argv: ['--ticket', '7', '--state', 'agent::executing'],
+        provider: {
+          ...fakeProvider(),
+          getTicket: async () => {
+            reads += 1;
+          },
+        },
+        transition: async () =>
+          noteRefusedLimit({ resource: 'core', resetAtMs: null }),
+        config,
+      }),
+      /rate limit exceeded/,
+    );
+    assert.equal(reads, 0);
+  });
+
   it('forwards --reason as block.reason only for agent::blocked', async () => {
     const { calls, transition } = fakeTransition();
     const provider = fakeProvider();
@@ -318,6 +338,53 @@ describe('update-ticket-state CLI entry', () => {
 
     assert.notEqual(run.status, 0);
     assert.match(run.stderr, /Usage: node update-ticket-state\.js/);
+  });
+
+  it('ends with one JSON line on stdout', {
+    skip: process.platform === 'win32' && 'a POSIX fake gh',
+  }, () => {
+    const cwd = makeTempDir('ticket-state-json-');
+    fs.writeFileSync(
+      path.join(cwd, '.agentrc.json'),
+      JSON.stringify({
+        project: {
+          baseBranch: 'main',
+          paths: { agentRoot: '.agents', docsRoot: 'docs', tempRoot: 'temp' },
+        },
+        github: { owner: 'o', repo: 'r', operatorHandle: '@o' },
+      }),
+    );
+    const issue = JSON.stringify({
+      number: 42,
+      title: 'A Story',
+      state: 'open',
+      body: '',
+      labels: [{ name: 'type::story' }],
+    });
+    fs.writeFileSync(path.join(cwd, 'gh'), `#!/bin/sh\necho '${issue}'\n`, {
+      mode: 0o755,
+    });
+    const run = spawnSync(
+      process.execPath,
+      [SCRIPT, '--ticket', '42', '--remove-label', 'x'],
+      {
+        cwd,
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          PATH: `${cwd}${path.delimiter}${process.env.PATH}`,
+          AP_AGENTRC_CWD: cwd,
+          MANDREL_TEST_TEMP_ROOT: cwd,
+          GH_TOKEN: 'fake',
+        },
+      },
+    );
+    assert.equal(run.status, 0, run.stderr);
+    assert.deepEqual(JSON.parse(run.stdout.trim().split('\n').at(-1)), {
+      ticketId: 42,
+      state: null,
+      removedLabel: 'x',
+    });
   });
 
   it('a used-up GitHub limit prints one line naming the reset, no stack, and exits 79', {
