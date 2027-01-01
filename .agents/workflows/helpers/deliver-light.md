@@ -35,16 +35,25 @@ committed diff, at the handoff
 
 ## Procedure
 
-1. **Predict + gate.** Name the files you expect to create and to edit, then
-   run the gate (`--help` documents its flags):
+1. **Predict + gate.** Write the title, name the files you expect to create and
+   to edit, then run the gate (`--help` documents its flags):
 
    ```bash
-   node .agents/scripts/deliver-light.js --prompt "<prompt>" \
+   node .agents/scripts/deliver-light.js --title "<title>" --prompt "<prompt>" \
      --creates <csv> --refactors <csv> [--amends '#<id>']
    ```
 
+   **The title is yours to write**, and it lands for good: as the Story, the
+   pull request, the squash commit and the changelog line. State the outcome of
+   the change in one line a reader understands without the prompt, opening with
+   its conventional type: `fix: give the shared button a visible outline`. Do
+   not paste or shorten the prompt; it is kept whole in the Story's goal. The
+   limit is 72 characters. A missing or longer title is refused (exit 1) before
+   anything is created: write a shorter one and run the gate again.
+
    `--amends '#<id>'` marks a small change to a delivered Story; it is judged
-   like any other prompt.
+   like any other prompt. The script adds `amend #<id>:` after the title's type,
+   and those words count towards the limit.
 
    - **`action: "proceed-light"`** → the receipt Story exists: a minimal
      `type::story` that carries the history, the labels and the line

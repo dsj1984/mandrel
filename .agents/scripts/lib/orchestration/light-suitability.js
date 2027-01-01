@@ -10,6 +10,10 @@
 import { slugifyLabel } from '../util/slug.js';
 import { deriveStoryShape, SHAPE_CODES } from './complexity-gate.js';
 import { deriveChangeLevel } from './review-depth.js';
+import {
+  containsTypeHeader,
+  splitConventionalSubject,
+} from './single-story-close/phases/conventional-subject.js';
 
 /**
  * The sensitive-path classes the light path refuses, read by both the gate
@@ -431,7 +435,8 @@ function slugifyPrompt(text) {
   });
 }
 
-const RECEIPT_TITLE_MAX = 72;
+/** The finished Story title's limit: git hosts fold a longer subject line. */
+export const RECEIPT_TITLE_MAX = 72;
 
 /**
  * `#<n>`, `<n>` or a number → positive issue number, else `null`.
@@ -450,15 +455,86 @@ function normalizeAmends(amends) {
   return null;
 }
 
-function deriveReceiptTitle(text, amendsId) {
-  const oneLine = text.replace(/\s+/g, ' ').trim();
-  const prefix = amendsId !== null ? `Amend #${amendsId}: ` : '';
-  const room = RECEIPT_TITLE_MAX - prefix.length;
-  const body =
-    oneLine.length > room
-      ? `${oneLine.slice(0, room - 1).trimEnd()}…`
-      : oneLine;
-  return `${prefix}${body}`;
+/**
+ * Strip every leading type and mention of the amended issue, in any order,
+ * keeping the first type header.
+ *
+ * @returns {{ header: string|null, description: string }}
+ */
+function peelTitleLead(title, amendsId) {
+  const mention = new RegExp(
+    `^(?:amends? #${amendsId}(?!\\d):?|#${amendsId}:)\\s+`,
+    'i',
+  );
+  let header = null;
+  let description = title;
+  let before;
+  do {
+    before = description;
+    description = description.replace(mention, '');
+    const typed = splitConventionalSubject(description);
+    if (typed) {
+      header ??= typed.header;
+      description = typed.description;
+    }
+  } while (description !== before);
+  return { header, description };
+}
+
+/**
+ * Put the amended issue after the title's type, so the title stays a
+ * conventional subject and close adds no second type. The finished title is
+ * what is checked: no list of wordings to strip is ever complete.
+ */
+function nameAmendedIssue(title, amendsId) {
+  const { header, description } = peelTitleLead(title, amendsId);
+  const mentions = new RegExp(`#${amendsId}(?!\\d)`, 'g');
+  const count = (`${header ?? ''} ${description}`.match(mentions) ?? []).length;
+  if (count > 1 || containsTypeHeader(description)) {
+    throw new Error(
+      `[deliver-light] --title cannot be used for an amendment: "${title}" ` +
+        `names #${amendsId} more than once, or has a type that is not ` +
+        'lowercase at its start. Nothing was created; pass --title ' +
+        `"<type>: <outcome>" and the script adds "amend #${amendsId}:"`,
+    );
+  }
+  const lead = header === null ? '' : `${header} `;
+  if (count === 1) return `${lead}${description}`;
+  return `${lead}${header === null ? 'Amend' : 'amend'} #${amendsId}: ${description}`;
+}
+
+/**
+ * The receipt Story's title from the one the agent wrote. Throws on a missing
+ * or over-limit title and never cuts one: the squash makes it permanent.
+ *
+ * @param {{ title?: unknown, amends?: unknown }} args
+ * @returns {string}
+ */
+export function resolveReceiptTitle({ title, amends }) {
+  const text =
+    typeof title === 'string' ? title.replace(/\s+/g, ' ').trim() : '';
+  if (text === '') {
+    throw new Error(
+      '[deliver-light] --title <text> is required: write one line that says ' +
+        'what the change does, such as "fix: give the shared button a visible ' +
+        `outline" (at most ${RECEIPT_TITLE_MAX} characters)`,
+    );
+  }
+  const amendsId = normalizeAmends(amends);
+  const full = amendsId === null ? text : nameAmendedIssue(text, amendsId);
+  const length = [...full].length;
+  if (length > RECEIPT_TITLE_MAX) {
+    const counted =
+      amendsId === null
+        ? ''
+        : `, counting the words that name #${amendsId} ("${full}")`;
+    throw new Error(
+      `[deliver-light] --title is too long: the Story title is ${length} ` +
+        `characters${counted} and the limit is ${RECEIPT_TITLE_MAX}. ` +
+        'Nothing was created; pass a shorter --title',
+    );
+  }
+  return full;
 }
 
 /**
@@ -478,16 +554,23 @@ function toReceiptChanges(changedFiles) {
 }
 
 /**
- * Minimal receipt Story in plan-persist's input shape; throws on empty prompt.
+ * Minimal receipt Story in plan-persist's input shape; throws on an empty
+ * prompt or an unusable title.
  *
  * @param {{
+ *   title?: unknown,
  *   prompt?: unknown,
  *   changedFiles?: unknown,
  *   amends?: unknown,
  * }} [args]
  * @returns {{ slug: string, title: string, body: object, labels: string[] }}
  */
-export function buildReceiptStoryTicket({ prompt, changedFiles, amends } = {}) {
+export function buildReceiptStoryTicket({
+  title,
+  prompt,
+  changedFiles,
+  amends,
+} = {}) {
   const text = typeof prompt === 'string' ? prompt.trim() : '';
   if (text === '') {
     throw new Error(
@@ -499,7 +582,7 @@ export function buildReceiptStoryTicket({ prompt, changedFiles, amends } = {}) {
 
   return {
     slug: slugifyPrompt(text),
-    title: deriveReceiptTitle(text, amendsId),
+    title: resolveReceiptTitle({ title, amends }),
     labels: [],
     body: {
       goal: `${text}${amendNote}`,

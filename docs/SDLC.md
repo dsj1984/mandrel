@@ -332,8 +332,9 @@ execution while keeping every gate
    sensitive-path class or a migration paired with its consumers escalates.
    An escalation emits an `escalated` terminal envelope naming the
    `/mandrel-plan` command that owns the work, and creates nothing.
-2. Otherwise it authors a minimal **receipt Story**, and the work runs through
-   the same `single-story-init.js` engine and `story-handoff.js`.
+2. Otherwise it authors a minimal **receipt Story** under the title the agent
+   wrote (`--title`, refused when missing or too long, never cut), and the work
+   runs through the same `single-story-init.js` engine and `story-handoff.js`.
 3. The receipt's body is marked, so its handoff first runs a **diff backstop**:
    on every run, `story-handoff.js` measures the actual committed diff against
    `LIGHT_DIFF_CEILINGS`. An over-ceiling or sensitive diff blocks (cause

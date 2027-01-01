@@ -55,6 +55,12 @@ const HEADER_PARTS_RE = new RegExp(
   `^((?:${TYPE_GROUP})(?:\\([^()\\r\\n]+\\))?)(!?): (.*)$`,
 );
 
+/** A type header anywhere in a line, in any case: `Fix:` reads as one too. */
+const ANY_TYPE_RE = new RegExp(
+  `(?<![\\w-])(?:${TYPE_GROUP})(?:\\([^()\\r\\n]+\\))?!?:(?=\\s|$)`,
+  'i',
+);
+
 /** Case-sensitive, as the parser's `noteKeywords` are. */
 const BREAKING_FOOTER_RE = /^BREAKING[ -]CHANGE:[ \t]*(.*)$/;
 
@@ -130,6 +136,21 @@ export function shapeDescription(text) {
   if (trimmed.length === 0) return trimmed;
   if (leadsWithAcronym(trimmed)) return trimmed;
   return trimmed.charAt(0).toLowerCase() + trimmed.slice(1);
+}
+
+/**
+ * Split a conventional subject into its header (`fix(ui)!:`) and description,
+ * or `null` when the text is not one.
+ */
+export function splitConventionalSubject(subject) {
+  if (!isConventionalSubject(subject)) return null;
+  const [, prefix, bang, description] = subject.trim().match(HEADER_PARTS_RE);
+  return { header: `${prefix}${bang}:`, description };
+}
+
+/** Whether the text holds a type header at any position. */
+export function containsTypeHeader(text) {
+  return ANY_TYPE_RE.test(text);
 }
 
 /**
