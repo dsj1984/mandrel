@@ -259,6 +259,92 @@ test('a declared key no commit carries appends nothing and logs one info line', 
   assert.equal(body, 'Closes #5004\n\n_Auto-opened by `/mandrel-deliver`._');
 });
 
+/** Lift `Release-note` from `messages`, recording what was logged. */
+function lift(...messages) {
+  const warnings = [];
+  const infos = [];
+  const lines = liftTrailers({
+    commitMessages: messages,
+    config: { delivery: { pullRequest: { bodyTrailers: ['Release-note'] } } },
+    logger: {
+      warn: (msg) => warnings.push(msg),
+      info: (msg) => infos.push(msg),
+    },
+  });
+  return { lines, warnings, infos };
+}
+
+const ATTRIBUTION = 'Co-Authored-By: A <a@example.com>\nClaude-Session: abc';
+
+for (const [name, tail] of [
+  ['attribution trailers', ATTRIBUTION],
+  ['a breaking-change footer', 'BREAKING CHANGE: the flag is gone'],
+  ['a wrapped breaking-change footer', 'BREAKING CHANGE: the flag\nis gone'],
+  ['both', `BREAKING-CHANGE: gone\n\n${ATTRIBUTION}`],
+]) {
+  test(`a declared trailer in its own paragraph above ${name} is copied`, () => {
+    const result = lift(
+      `fix: x\n\nWhy.\n\nRelease-note: staff — New.\n\n${tail}`,
+    );
+    assert.deepEqual(result, {
+      lines: ['', 'Release-note: staff — New.'],
+      warnings: [],
+      infos: [],
+    });
+  });
+}
+
+test('a folded trailer value is copied as one whole line', () => {
+  const { lines, warnings } = lift(
+    `fix: x\n\nRelease-note: staff — The Glossary\n  explains every\n\tterm.\nRefs: 1\n\n${ATTRIBUTION}`,
+    'docs: later commit without the trailer',
+  );
+  assert.deepEqual(lines, [
+    '',
+    'Release-note: staff — The Glossary explains every term.',
+  ]);
+  assert.deepEqual(warnings, []);
+});
+
+for (const [name, body] of [
+  ['wrapped without indentation', 'Release-note: staff — The\nGlossary.'],
+  ['sharing its paragraph with prose', 'Some prose.\nRelease-note: staff'],
+  [
+    'in prose above the trailers',
+    `Release-note: text\nis prose.\n\n${ATTRIBUTION}`,
+  ],
+  ['above a prose paragraph', 'Release-note: staff\n\nMore prose.'],
+  ['empty', 'Release-note:'],
+]) {
+  test(`a declared key ${name} is not copied, and the warning names the commit`, () => {
+    const { lines, warnings, infos } = lift(`fix: the culprit\n\n${body}`);
+    assert.deepEqual(lines, []);
+    assert.deepEqual(infos, []);
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0], /"Release-note".*"fix: the culprit"/);
+  });
+}
+
+test('an older liftable value is copied while the newer uncopied one is warned about', () => {
+  const { lines, warnings } = lift(
+    'fix: good\n\nRelease-note: older',
+    'fix: bad\n\nRelease-note: newer\nbut cut.',
+  );
+  assert.deepEqual(lines, ['', 'Release-note: older']);
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /"fix: bad"/);
+  assert.doesNotMatch(warnings[0], /"fix: good"/);
+});
+
+test('an uncopied value superseded by a later liftable one is not warned about', () => {
+  const { lines, warnings } = lift(
+    'fix: bad\n\nRelease-note: first\nbut cut.',
+    'fix: good\n\nRelease-note: second',
+  );
+  assert.deepEqual(lines, ['', 'Release-note: second']);
+  assert.deepEqual(warnings, []);
+});
+
 test('no declared keys leaves the body byte-identical even when trailers exist', () => {
   const { body } = build({
     storyTitle: 'Tidy up',
